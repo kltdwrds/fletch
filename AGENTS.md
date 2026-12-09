@@ -4,21 +4,18 @@ How to work on fletch. `CLAUDE.md` is a link to this file. Keep it under 200 lin
 enforces that, and that every path and code identifier named here in backticks exists). Point to the code for any
 list; never copy one here. Write a directory with a trailing `/`.
 
-## Start here: which entry point?
+## Start here: the loop
 
-fletch is built one way with two entry points (D-0012).
+fletch is built by one loop (`docs/loop/README.md`): a gap list, one thread and one isolated machine per gap, a PR
+with its proof in the body, CI and the gate-guard, then merge. You are one of three roles in it.
 
-- **Roadmap work is a part.** Every planned item is an `F<n>` part in `docs/plan-v2/parts.md`, with its Scope,
-  Acceptance and Not in scope, written by the orchestrator from a cluster's contract under the parity framework
-  (`docs/plan-v2/2026-10-29-parity-framework-design.md`). A part runs unattended (the `/goal` loop in
-  `docs/plan-v2/GOAL-PROMPT.md`) or with Kyle at the keyboard; either way follow `docs/plan-v2/KICKOFF.md`, and the
-  part is done only at `ACCEPT F<n>: PASS` plus the verifier's `VERIFIER: no blocking findings`.
-- **Everything else is a plain PR**: a bug fix, a small change, a harness tweak. No part id and no plan entry; it
-  passes `pnpm verify` and review. A change too big to describe in a PR body becomes a part first.
+- **Builder** (`docs/loop/BUILDER.md`): one gap or one plain change per thread. Done is the tasks passing, `pnpm verify`
+  green and the proof packet in the PR body.
+- **Reviewer** (`docs/loop/REVIEWER.md`): comments only; CI and the gate-guard are what block.
+- **Orchestrator** (`docs/loop/ORCHESTRATOR.md`): picks the gaps, starts the threads, reads the results.
 
-Is there a part for what you were asked? Follow `docs/plan-v2/KICKOFF.md`. If not, it is a normal PR. The loop that
-writes and dispatches parts is one orchestrator session (`docs/plan-v2/ORCHESTRATOR.md`); what waits on Kyle is in
-`docs/plan-v2/WAITING-ON-KYLE.md`.
+What only Kyle decides is the short list in `docs/loop/KYLE.md`; everything else is yours. Lessons that cost a run
+go in `docs/loop/FOOTGUNS.md`.
 
 ## Product contract
 
@@ -33,11 +30,13 @@ choices nobody else depends on are one line in `docs/decisions/log.md`. `scripts
 `pnpm check` and fails when a record goes stale: its confirming test is gone, its review date has passed, or
 something still cites a record that was replaced.
 
-- **Only `accepted` binds.** When work contradicts an accepted record, stop: write a `proposed` record that supersedes
-  it and a question in `docs/plan-v2/QUESTIONS.md`, and carry on only with what the conflict does not touch.
-- **Two-way doors** (cheap to reverse) are yours: a log line, or a record with `decider: agent` when others rely on it.
-- **One-way doors** (irreversible, spends money, a security boundary, a published package's contract, a storage
-  schema) you may only propose. Kyle accepts them; never write `decider: Kyle` yourself.
+- **Only `accepted` binds.** When work contradicts an accepted record, write a record that supersedes it, with
+  `decider: agent` unless it is on Kyle's list, and carry on.
+- **Decide and record.** Any choice not on Kyle's list (`docs/loop/KYLE.md`) is yours: a log line, or a record with
+  `decider: agent` when others rely on it. Name it under Choices made in the PR body.
+- **Kyle's list** (money, credentials and repository settings, a published contract, reaching people outside,
+  private data, a gate change): propose the record with a `kyle:` field and its kind, and carry on with what it does
+  not touch. Never write `decider: Kyle` yourself.
 - **A decision a check can hold becomes a check** (a test, a row in `scripts/check-boundaries.mjs`, a hook) that
   names the record's id, and the record names it as its `confirmation`.
 - **Cite, never copy**: a rule here points at its record (D-0001), so it cannot outlive it.
@@ -50,8 +49,9 @@ something still cites a record that was replaced.
 | `packages/host/` | `@qyvr/host` (published): the host contracts, no platform or app imports. Read `packages/host/AGENTS.md` first. |
 | `packages/host-cloudflare/` | `@qyvr/host-cloudflare` (published): keys, passkey login and the provisioning library on Cloudflare. Read `packages/host-cloudflare/AGENTS.md` first. |
 | `test/` | The hermetic suite (layout below). |
-| `scripts/` | The gates, each with a `*.test.mjs` beside it; `scripts/accept.ts`, the acceptance contract; `scripts/pre-commit.ts` and `scripts/pre-push.mjs`, the git hooks; `scripts/scans.ts`, the secret and privacy scans; `scripts/self-host.mjs`, the owner's deploy. |
-| `docs/plan-v2/` | The parity framework, the spine's contracts (one file per cluster, from F18), the part plan, its ledgers and the builder's protocol. |
+| `scripts/` | The gates, each with a `*.test.mjs` beside it; `scripts/gate-guard.mjs`, which holds the gates themselves; `scripts/pre-commit.ts` and `scripts/pre-push.mjs`, the git hooks; `scripts/scans.ts`, the secret and privacy scans; `scripts/self-host.mjs`, the owner's deploy. |
+| `docs/loop/` | How the loop runs: the roles' prompts, Kyle's list and the footguns. |
+| `docs/plan-v2/` | The parity framework, the interrogation protocol, the spine's contracts (one file per cluster) and the evidence. |
 | `docs/runbooks/` | Procedures with exact commands, one per file (`docs/runbooks/README.md` is the index). |
 | `docs/decisions/` | Decision records, their index and the log of reversible choices. |
 | `skills/` | Skills, one source each, linked into `.claude/skills/`. `skills/handoff` carries a long session across compaction. |
@@ -62,11 +62,12 @@ creates it.
 
 ### test/
 
-`test/workers/` (Worker and Durable Object tests by milestone), `test/scenarios/` (behaviour, run twice by accept),
+`test/workers/` (Worker and Durable Object tests by milestone), `test/scenarios/` (behaviour, run twice in CI),
 `test/m0/` (the harness's own acceptance), `test/evals/` (tasks as code, one folder per cluster),
 `test/support/` (the hermetic setup, fakes and shims), `test/fixtures/` (the only identities, in `test/fixtures/people.json`, and
 the only planted secrets). The primitives' tests sit in their packages' `test/` folders. Every top-level `describe`
-carries a part tag, `[F<n>]` for fletch's own or `[M<n>]` for one inherited from qyvr-co; `pnpm accept` selects by it.
+carries a tag: `[P<n>]` for a cluster's gap, `[F<n>]` for a part from before the loop, `[M<n>]` for one inherited
+from qyvr-co.
 
 ## Commands
 
@@ -74,16 +75,15 @@ carries a part tag, `[F<n>]` for fletch's own or `[M<n>]` for one inherited from
 |---|---|
 | `pnpm install` | Installs dependencies and the git hooks (simple-git-hooks through `prepare`). |
 | `pnpm check` | The fast gate, about 20 s: Biome lint, `pnpm harness`, then the typecheck. The pre-push hook runs it. |
-| `pnpm harness` | The harness checks (boundaries, the file-size ratchet, test hygiene, agent docs, decision records, the plan's ledgers, shellcheck) and both scans. |
+| `pnpm harness` | The harness checks (boundaries, the file-size ratchet, test hygiene, agent docs, decision records, shellcheck) and both scans. |
 | `pnpm test` | The gate scripts' own tests (`node --test`), then the hermetic vitest suite, about 90 s. |
 | `pnpm verify` | `check` then `test`. The release runs it on every push to main before it publishes. CI runs its steps on a PR whose diff touches code, the tests in three shards; a docs diff runs `check` alone, a contracts diff `check` and the tests related to it (`.github/workflows/ci.yml`). |
-| `pnpm accept F<n>` | A part's acceptance: lint, the tests tagged up to the part, the dry-run bundle, the scans, the harness checks and typecheck; it deploys nothing. Ends with one `ACCEPT` line. On a machine too loaded for the suite, the same run on a runner: `gh workflow run accept.yml --ref <branch> -f part=F<n>` (`.github/workflows/accept.yml`), its log the run's artifact. |
+| `pnpm bundle` | The agent Worker's dry-run bundle under wrangler; deploys nothing. |
 | `pnpm dev` | The agent Worker under `wrangler dev` on http://localhost:8787, with local Durable Objects and R2; prints the first-passkey link. Models only with `--remote-ai`, and then chat goes to Muse Spark through the gateway the base config names (`scripts/dev.ts`). |
 | `pnpm preview` | Leases a preview slot and deploys the working tree to it, from a laptop or a cloud session (`docs/runbooks/preview.md`). Slot 1 is staging, never leased: main, redeployed on every merge (`.github/workflows/deploy-staging.yml`). |
 | `pnpm self-host` | Deploys fletch from this checkout to the owner's account on their wrangler login (`docs/runbooks/self-host.md`). |
 | `pnpm evals <P<n>\|T-P<n>-<nn>>` | The tier-2 runner: a cluster's tasks on this worktree's preview slot, three trials each, a results file per task hash and one Markdown table (`docs/runbooks/evals.md`). |
 | `pnpm redact <file>` | The redaction gate over a capture before it is stored under `docs/plan-v2/evidence/`: deletes it on a secret, strips values outside the allowlist (`scripts/redact-capture.mjs`). |
-| `pnpm evidence-mirror` | Copies what is new under `docs/plan-v2/evidence/` to a folder outside every worktree (`FLETCH_EVIDENCE_MIRROR`, default fletch-evidence in the home folder), one way: never overwrites, never deletes, never fails (`scripts/evidence-mirror.mjs`). |
 | `pnpm ds` | Compiles the design tokens; the pre-commit hook refuses a stale `tokens.ts` or `icons.ts`. |
 | `pnpm release` | Builds the two primitives and publishes the changesets (CI only; `docs/runbooks/release.md`). |
 
@@ -112,8 +112,8 @@ trap with its fix; leave out exploration and dead ends; never copy a secret.
 ## Commits
 
 Conventional Commits (`feat(scripts): …`, `fix(login): …`, `docs: …`), with a subject that says what changed
-and why, and a DCO sign-off (`git commit -s`; CI refuses a commit without one). A part's commits name it
-(`feat(agent): F2 …`).
+and why. A commit made in a thread ends with a `Thread:` trailer naming it, so every change leads back to the
+conversation that made it. A gap's commits name it (`feat(agent): P7 …`).
 
 ## Design rules
 
@@ -139,9 +139,17 @@ and why, and a DCO sign-off (`git commit -s`; CI refuses a commit without one). 
 
 ## Raising a rule
 
-When review or the verifier finds the same defect class twice, propose one change in `docs/plan-v2/QUESTIONS.md`: add,
-sharpen or delete a rule here, add a check under `scripts/`, or add a hook. A rule that must never be broken is a
-hook, not a sentence. A rule changes only when Kyle agrees.
+When review or CI finds the same defect class twice, fix the cause in the same PR: add a check under `scripts/`, a
+hook or a test that plants the defect, and a line in `docs/loop/FOOTGUNS.md`. A rule that must never be broken is a
+check, not a sentence. A change to an existing gate needs the `gate-change` label (`scripts/gate-guard.mjs`), which
+is Kyle's.
+
+## In an orb
+
+A thread runs on its own machine, set up by `.agents/setup` and resumed by `.agents/resume`. It holds the repository,
+the dependencies and the browsers, never a production credential. Work on a branch, push, open the PR ready for review (a draft
+never auto-merges) and put the proof in its body; nothing waits for a person between green CI and merge except
+Kyle's list.
 
 ## Gotchas
 
@@ -149,8 +157,7 @@ hook, not a sentence. A rule changes only when Kyle agrees.
    `CLOUDFLARE_*` or `CF_*`, fails every file with `HERMETIC_CREDENTIAL_PRESENT`. A cloud session's shell has
    several, so run tests with a clean environment:
    `env -i PATH="$PATH" HOME="$HOME" QYVR_HERMETIC=1 pnpm exec vitest run`, adding
-   `PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH"` for the browser tests. `pnpm accept` builds that
-   environment itself.
+   `PLAYWRIGHT_BROWSERS_PATH="$PLAYWRIGHT_BROWSERS_PATH"` for the browser tests.
 2. The file-size ratchet compares with the merge base of `origin/main` and fails without one. Run
    `git fetch origin +refs/heads/main:refs/remotes/origin/main` (a plain `git fetch origin main` does not set it in
    a single-branch clone) or set `CHECK_FILE_SIZES_BASE`. The cloud session start runs that fetch.

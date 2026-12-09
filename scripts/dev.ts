@@ -19,7 +19,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
-import { root } from "./accept.ts";
+import { root } from "./lib/repo-root.ts";
 
 const AGENT = join(root, "packages/agent");
 /** 32 random bytes, base64url: the shape `pnpm self-host` mints MASTER_KEY and SETUP_TOKEN in (`mintSecrets` in scripts/preview-plan.mjs). */

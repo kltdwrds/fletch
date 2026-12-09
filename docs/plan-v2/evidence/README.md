@@ -14,7 +14,7 @@ PR body.
 
 `results/` is the one tracked folder: the tier-2 runner's verdicts (F19), one `<versionHash>.json` per task
 definition holding the task hash, each trial's outcome, timestamps and the slot's id, and never a line of agent or
-user text. A scorecard level of 2 or more cites a file there (`scripts/check-plan.mjs`), so CI can hold the row to it.
+user text. A scorecard level of 2 or more cites a file there.
 The folder appears with the first results file.
 
 ## Before a file is stored

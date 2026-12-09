@@ -2,8 +2,9 @@
 // The file-size ratchet, ported from qyvr's scripts/check-file-sizes.mjs (the ratchet form fletch's flat cap
 // deferred). A new or changed source file under packages/ may have at most `maxLines` lines; a file that was already
 // over the cap at the base may shrink or hold, never grow. There is no allowlist: split the file. The base is
-// CHECK_FILE_SIZES_BASE, else the merge base with origin/main, and must resolve, or the check fails; it never passes
-// blind (AGENTS.md, gotcha 2).
+// CHECK_FILE_SIZES_BASE, else the merge base with origin/main, else HEAD~1 (a clone without origin/main, such as a
+// fresh cloud checkout), else no base at all, when every governed file counts as new and is held to the cap. It never
+// passes blind: an explicit base that is not a commit fails the check.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -27,14 +28,25 @@ export function countLines(text) {
 export const governed = (file, policy = POLICY) =>
   policy.roots.some((r) => file.startsWith(r)) && policy.extensions.some((e) => file.endsWith(e));
 
-/** The ref to compare against: CHECK_FILE_SIZES_BASE, else the merge base with origin/main. */
+/**
+ * The commit to compare against, and where it came from: CHECK_FILE_SIZES_BASE, else the merge base with origin/main,
+ * else HEAD~1, else `{base: null, from: 'none'}` (no parent commit), when every governed file counts as new.
+ */
 export function resolveBase(cwd, env = process.env) {
-  if (env.CHECK_FILE_SIZES_BASE) return env.CHECK_FILE_SIZES_BASE;
-  try {
-    return git(['merge-base', 'origin/main', 'HEAD'], cwd).trim();
-  } catch {
-    throw new Error('check-file-sizes: no merge base with origin/main; fetch it or set CHECK_FILE_SIZES_BASE');
+  if (env.CHECK_FILE_SIZES_BASE) return { base: env.CHECK_FILE_SIZES_BASE, from: 'CHECK_FILE_SIZES_BASE' };
+  const tries = [
+    ['origin/main', ['merge-base', 'origin/main', 'HEAD']],
+    ['HEAD~1', ['rev-parse', '--verify', '--quiet', 'HEAD~1^{commit}']],
+  ];
+  for (const [from, args] of tries) {
+    try {
+      const base = git(args, cwd).trim();
+      if (base) return { base, from };
+    } catch {
+      // Not here: try the next.
+    }
   }
+  return { base: null, from: 'none' };
 }
 
 /**
@@ -59,14 +71,19 @@ function changedFiles(cwd, base) {
   return out;
 }
 
-/** Every governed file whose line count breaks the ratchet, comparing the working tree with `base`. */
+/**
+ * Every governed file whose line count breaks the ratchet, comparing the working tree with `base`. A null base is the
+ * empty tree: every file is new and held to the cap.
+ */
 export function findViolations(cwd, base, policy = POLICY) {
-  try {
-    git(['cat-file', '-e', `${base}^{commit}`], cwd);
-  } catch {
-    throw new Error(`check-file-sizes: base "${base}" is not a commit here; the check cannot run (fetch origin/main, or set CHECK_FILE_SIZES_BASE to a commit this clone has)`);
+  if (base !== null) {
+    try {
+      git(['cat-file', '-e', `${base}^{commit}`], cwd);
+    } catch {
+      throw new Error(`check-file-sizes: base "${base}" is not a commit here; the check cannot run (fetch origin/main, or set CHECK_FILE_SIZES_BASE to a commit this clone has)`);
+    }
   }
-  const changed = changedFiles(cwd, base);
+  const changed = changedFiles(cwd, base ?? git(['hash-object', '-t', 'tree', '/dev/null'], cwd).trim());
   const files = [...changed.keys()].filter((f) => governed(f, policy)).sort();
   const violations = [];
   for (const file of files) {
@@ -74,7 +91,7 @@ export function findViolations(cwd, base, policy = POLICY) {
     const was = changed.get(file) ?? null;
     let baseLines = null;
     try {
-      if (was !== null) baseLines = countLines(git(['show', `${base}:${was}`], cwd));
+      if (was !== null && base !== null) baseLines = countLines(git(['show', `${base}:${was}`], cwd));
     } catch {
       // Not in the base: a new file.
     }
@@ -86,13 +103,15 @@ export function findViolations(cwd, base, policy = POLICY) {
 
 function main() {
   const cwd = git(['rev-parse', '--show-toplevel'], process.cwd()).trim();
-  const base = resolveBase(cwd);
+  const { base, from } = resolveBase(cwd);
+  if (from === 'HEAD~1') console.log('check-file-sizes: no origin/main here; comparing with HEAD~1');
+  if (from === 'none') console.log('check-file-sizes: no origin/main and no parent commit; every governed file is held to the cap');
   const violations = findViolations(cwd, base);
   for (const v of violations) {
     const why = v.baseLines === null || v.baseLines <= POLICY.maxLines ? `the cap is ${POLICY.maxLines}` : `it was ${v.baseLines} at the base and may not grow`;
     console.error(`${v.file}: ${v.lines} lines; ${why}. Split the file.`);
   }
-  console.log(`check-file-sizes: cap ${POLICY.maxLines} over ${POLICY.roots.join(', ')} against ${base.slice(0, 12)}, ${violations.length} violation(s)`);
+  console.log(`check-file-sizes: cap ${POLICY.maxLines} over ${POLICY.roots.join(', ')} against ${base === null ? 'no base' : `${base.slice(0, 12)} (${from})`}, ${violations.length} violation(s)`);
   if (violations.length > 0) process.exit(1);
 }
 

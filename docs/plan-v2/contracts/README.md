@@ -2,8 +2,10 @@
 
 A cluster's contract is `P<n>-<slug>.md` in this folder (design §3, Appendix A): what Muse does, proven by evidence,
 what fletch builds for it, and how it is graded. The orchestrator writes it through the Interrogate and Translate
-stages (`../INTERROGATE.md`); a builder reads it and never edits it (`../KICKOFF.md`, "Do not edit the guard rails").
-Parts from F21 name their contract in their **Read** line (`scripts/check-plan.mjs`).
+stages (`../INTERROGATE.md`); a builder reads it and never edits it (`../../loop/BUILDER.md`).
+
+A contract's history lines (provenance, scorecard rows) name parts, ledgers and `parts.md` as they stood before the
+loop; those files are in git at `ab47f01`.
 
 ## The template
 
@@ -37,7 +39,7 @@ not in scope:
 fresh-session check: <session, tasks derived, gaps>
 
 ## Scorecard
-level | must-have tasks passing | evidence (PR, accept line, verifier line) | last verified
+level | must-have tasks passing | evidence (PR, CI run, results file, UAT packet) | last verified
 ```
 
 ## Rules per section
@@ -49,7 +51,7 @@ reader elsewhere knows what they cannot see.
 **Clauses.** One behaviour each, numbered `B-P<n>-<nn>`, one sentence, imperative, verifiable. Every clause cites
 its evidence: a `muse.db` row (`<table>:<id>`), a capture (its id), or a quoted line of the system prompt,
 `AGENTS.md` or a `SKILL.md`, and carries `tags: [instrumented]`. A clause with only Muse's word behind it carries
-`[attested]` instead and is a question, not a rule: it is listed in `../QUESTIONS.md` or re-asked until a row or a
+`[attested]` instead and is a question, not a rule: it is re-asked until a row or a
 capture backs it. The `over-cautious` and `over-bold` lines name what under-acting and over-acting look like, so a
 grader can tell a miss from an overreach. `tasks:` names every task that grades the clause; a clause no task grades is
 an open gap and is said so.
@@ -75,8 +77,8 @@ and the fresh-session check: which session derived the task list from the contra
 gap between its list and the task table, each named. The Translate stage ends only when that gap list is empty or
 every gap is a task.
 
-**Scorecard.** The cluster's row as it stands, copied to `../SCORECARD.md` by the Lock stage. A level of 2 or more
-cites a results file under `../evidence/results/` and a PR (`scripts/check-plan.mjs`, `scorecard-evidence`).
+**Scorecard.** The cluster's row as it stands, read by the generated scorecard. A level of 2 or more
+cites a results file under `../evidence/results/` and a PR.
 
 ## Citing evidence
 

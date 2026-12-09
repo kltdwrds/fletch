@@ -87,8 +87,9 @@ jobs:
             echo "class=docs" >> "$GITHUB_OUTPUT"
           fi
 
-  # `pnpm verify` split across jobs: this one is `pnpm check` and the gate scripts' own tests; `test` is the vitest
-  # suite in three shards. A docs diff runs check alone, a contracts diff check and the related tests.
+  # `pnpm verify` split across jobs: this one is `pnpm check`, the gate scripts' own tests, the agent's dry-run bundle
+  # and the scenarios' second run; `test` is the vitest suite in three shards. A docs diff runs check alone, a
+  # contracts diff check and the related tests.
   check:
     needs: scope
     runs-on: ubuntu-latest
@@ -121,6 +122,16 @@ jobs:
       - name: The gate scripts' tests (node --test)
         if: needs.scope.outputs.class == 'code'
         run: node --test scripts/*.test.mjs
+      # The agent through `wrangler deploy --dry-run`: it bundles, and nothing is uploaded.
+      - name: Bundle the agent (pnpm bundle)
+        if: needs.scope.outputs.class == 'code'
+        run: pnpm bundle
+      # The test shards run the scenarios once; this is the second run, so a scenario that passes only on retry fails.
+      - name: Scenarios, second run (vitest run test/scenarios)
+        if: needs.scope.outputs.class == 'code'
+        env:
+          QYVR_HERMETIC: "1"
+        run: pnpm exec vitest run test/scenarios
       - name: Contract tests (vitest related to the files that name a changed contract or result)
         if: needs.scope.outputs.class == 'contracts'
         env:
@@ -131,23 +142,6 @@ jobs:
           read -r -a named <<< "$NAMED"
           if [ "${#named[@]}" -eq 0 ]; then echo "No test names a changed file or its folder; nothing to run."; exit 0; fi
           pnpm exec vitest related --run "${named[@]}"
-      - name: DCO sign-off
-        env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          # --min-parents=1 leaves out the root commit (GitHub's "Initial commit", unsigned);
-          # merge commits carry no sign-off of their own.
-          failed=0
-          shas=$(git rev-list --min-parents=1 --max-parents=1 "$PR_BASE..$PR_HEAD")
-          for sha in $shas; do
-            if ! git show -s --format=%B "$sha" | grep -qE '^Signed-off-by: .+ <.+>$'; then
-              echo "::error::commit $sha has no Signed-off-by trailer (use git commit -s)"
-              failed=1
-            fi
-          done
-          exit "$failed"
 
   test:
     needs: scope

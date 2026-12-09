@@ -1,17 +1,20 @@
 ---
 id: D-0010
-title: Stub for Kyle's artifact record - artifacts live at `/library/artifacts/<slug>`, a collection of the page grammar
-status: proposed
+title: Artifacts live at `/library/artifacts/<slug>`, a collection of the page grammar
+status: accepted
 door: two-way
 decided: 2026-10-23
 decider: agent
 confirmation: review
-revisit-when: Kyle's record from the artifact thread lands; it replaces this file outright
+review-by: 2027-03-09
+revisit-when: an artifact needs an address the page grammar cannot give it
 ---
 Ruling: an artifact's address is `/library/artifacts/<slug>`, its id in path segments, a collection under the page
-grammar (D-0009) — because `docs/plan-v2/parts.md` (F4 to F7, from the 2026-10-23 router audit) cites D-0010 for exactly
-this and `scripts/check-decisions.mjs` fails a citation of a record that is not here — if wrong, Kyle's record says
-otherwise and this stub goes.
+grammar (D-0009) — because the parts F4 to F7 (from the 2026-10-23 router audit) cite D-0010 for exactly
+this and `scripts/check-decisions.mjs` fails a citation of a record that is not here — if wrong, a record
+that supersedes it says otherwise.
+
+Accepted 2026-12-09 by the agent (`docs/loop/README.md`): a two-way address choice nobody outside depends on yet.
 
 ## Context
 

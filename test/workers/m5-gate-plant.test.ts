@@ -1,7 +1,7 @@
 // M5.1, the planted guard for the zero-model-calls claim: the same 100 unchanged ticks as
 // `m5-jobs.test.ts`, with the production engine's gate replaced by one that is always open. The
 // claim's assertions must fail here, which shows the claim depends on the gate and is not
-// tautological (GOAL-PROMPT check-in for M5).
+// tautological (the M5 check-in).
 import { describe, expect, it, vi } from "vitest";
 import { jobWorld, watchBody } from "./support/job-world.ts";
 

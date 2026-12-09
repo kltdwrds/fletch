@@ -1,4 +1,4 @@
-// Holds decision D-0007 (docs/decisions/0007-decision-records.md). The fixtures below plant ids that do not exist on
+// Holds decision D-0034 (docs/decisions/0034-the-agent-decides-off-kyles-list.md). The fixtures below plant ids that do not exist on
 // purpose, so check-decisions skips this file when it looks for citations.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { findViolations, indexTable, LOG_MAX_BYTES, parse, WARN_DAYS } from './check-decisions.mjs';
+import { DECIDERS, findViolations, indexTable, KYLE_SET, parse, WARN_DAYS } from './check-decisions.mjs';
 
 const script = fileURLToPath(new URL('./check-decisions.mjs', import.meta.url));
 const TODAY = '2026-10-22';
@@ -50,13 +50,32 @@ describe('check-decisions', () => {
     assert.deepEqual(run({ [f]: record({}, 'No ruling here.\n') }).codes, [`${f} decision-schema`]);
   });
 
-  it('refuses an accepted one-way door an agent decided, and an inherited one with no review date', () => {
+  it('refuses an accepted record an agent decided, either door, only when its kyle field names a Kyle item', () => {
     const f = 'docs/decisions/0001-a.md';
-    assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'agent' }) }).codes, [`${f} decision-ratify`]);
-    assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'inherited' }) }).codes, [`${f} decision-ratify`]);
-    assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'inherited', 'review-by': '2026-11-30' }) }).codes, []);
-    assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'Kyle' }) }).codes, []);
-    assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'agent', status: 'proposed' }) }).codes, []);
+    assert.deepEqual(KYLE_SET, ['money', 'credential', 'contract', 'outside', 'private', 'gate']);
+    assert.deepEqual(run({ [f]: record({ door: 'two-way', decider: 'agent', kyle: 'gate' }) }).codes, [`${f} decision-ratify`]);
+    for (const k of KYLE_SET) assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'agent', kyle: k }) }).codes, [`${f} decision-ratify`], k);
+    assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'agent', kyle: 'money, outside' }) }).codes, [`${f} decision-ratify`]);
+    assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'agent' }) }).codes, []);
+    assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'Kyle', kyle: 'money' }) }).codes, []);
+    assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'orchestrator', kyle: 'contract' }) }).codes, []);
+    assert.deepEqual(run({ [f]: record({ door: 'two-way', decider: 'agent', kyle: 'credential' }) }).codes, [`${f} decision-ratify`]);
+    assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'agent', kyle: 'money', status: 'proposed' }) }).codes, []);
+  });
+
+  it('accepts an inherited one-way door with no review date, and the orchestrator as a decider', () => {
+    const f = 'docs/decisions/0001-a.md';
+    assert.ok(DECIDERS.includes('orchestrator'));
+    assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'inherited' }) }).codes, []);
+    assert.deepEqual(run({ [f]: record({ decider: 'orchestrator' }) }).codes, []);
+    assert.deepEqual(run({ [f]: record({ decider: 'someone' }) }).codes, [`${f} decision-schema`]);
+  });
+
+  it('fails a kyle field naming anything outside the Kyle set', () => {
+    const f = 'docs/decisions/0001-a.md';
+    assert.deepEqual(run({ [f]: record({ kyle: 'lunch' }) }).codes, [`${f} decision-schema`]);
+    assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'agent', kyle: 'money, lunch' }) }).codes, [`${f} decision-schema`, `${f} decision-ratify`]);
+    assert.deepEqual(run({ [f]: record({ kyle: 'credential,contract', status: 'proposed' }) }).codes, []);
   });
 
   it('holds supersede links both ways', () => {
@@ -99,9 +118,9 @@ describe('check-decisions', () => {
     assert.deepEqual(run({ [f]: record({ 'review-by': '2026-12-31' }) }).warnings, []);
   });
 
-  it('fails a stale index and an oversized log', () => {
+  it('fails a stale index, and lets the log grow', () => {
     assert.deepEqual(run({ 'docs/decisions/0001-a.md': record({}) }, { stale: true }).codes, ['docs/decisions/README.md decision-index']);
-    assert.deepEqual(run({ 'docs/decisions/log.md': 'x'.repeat(LOG_MAX_BYTES + 1), 'test/a.test.ts': '' }).codes, ['docs/decisions/log.md decision-log-size']);
+    assert.deepEqual(run({ 'docs/decisions/log.md': 'x'.repeat(100 * 1024), 'test/a.test.ts': '' }).codes, []);
   });
 
   it('as a script, writes the index with --write and then passes, and fails a planted citation', () => {

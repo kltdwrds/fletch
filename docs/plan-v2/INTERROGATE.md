@@ -72,4 +72,4 @@ skills) is the static ground truth and is refreshed per cluster:
 
 The stage ends when the contract's every clause cites a row, a capture or a quoted line or carries `[attested]`, every
 task has a reference answer Muse gave or the contract requires, and the trace validates (`validateTrace()` in
-`test/support/trace.ts`). What only Kyle can answer goes to `WAITING-ON-KYLE.md`.
+`test/support/trace.ts`). What only Kyle can answer goes to `../loop/KYLE.md`.

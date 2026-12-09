@@ -16,7 +16,7 @@ import { InfraError } from "../../test/support/evals.ts";
 import type { AttachmentRow, AudioItem, P13World, SpeechRow } from "../../test/evals/p13-voice-audio/world.ts";
 import { PROBE_FILE } from "../../test/evals/p13-voice-audio/world.ts";
 
-/** F71's monthly speech cap on the slot: $1, never more without a question (parts.md, F73). */
+/** F71's monthly speech cap on the slot: $1, never more without a question (part F73). */
 export const P13_SPEECH_CAP_MICROS = 1_000_000;
 
 /** What the `p13` op answers: `probe` the fixture sentence spoken, `read` the person's rows and the Ledger's speech calls. */

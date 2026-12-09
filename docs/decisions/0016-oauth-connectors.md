@@ -4,12 +4,13 @@ title: Connectors that authenticate by OAuth authorization code get a redirect r
 status: accepted
 door: one-way
 decided: 2026-11-08
-decider: Kyle
+decider: orchestrator
+kyle: credential
 confirmation: test/workers/f55-oauth-connectors.test.ts
 review-by: 2026-12-31
 revisit-when: the first owner asks for a provider that offers only OAuth, or a provider fletch already connects by token withdraws its tokens
 ---
-Accepted on Kyle's one-hour ruling of 2026-11-08 ("answer all of these with defaults and best effort to unblock, then continue work for the next hour in as much fan-out and parallel work as possible; no blockers, just move; we can always go back later and reconcile"); reconcile at his next check-in: a line under `## Steering` in `docs/plan-v2/WAITING-ON-KYLE.md` reverses it and the record goes back to `proposed`. Confirmation: F55's tests, which name this record.
+Set by the orchestrator on Kyle's one-hour ruling of 2026-11-08 ("answer all of these with defaults and best effort to unblock, then continue work for the next hour in as much fan-out and parallel work as possible; no blockers, just move; we can always go back later and reconcile"), so `decider: orchestrator`: it binds, and stays on Kyle's list to confirm or reverse (`docs/loop/KYLE.md`). Confirmation: F55's tests, which name this record.
 
 Ruling: a connector whose provider offers only OAuth authorization code is connected through a redirect
 route on the agent's own origin (`/connect/oauth/<provider>/callback`), a per-attempt `state` row the person's click

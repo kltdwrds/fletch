@@ -164,7 +164,7 @@ Findings against the dump slice: `dump/tools.md` lists `process` as `deferred: f
 (`agent.context_items:281018`); either an eager namespace accepts a redundant load or the flag is per session. The
 dump's 2026-09-14 probe held 9 `unavailable_namespaces`; today's holds none, so the scenario's step 7 asked for a
 thing no namespace serves instead of a namespace marked unavailable (`answers/step-7.md` 3: the loader reports no
-unavailable state at all). Both go to `../QUESTIONS.md` as notes. Seen in passing, for P15: the approvals surface
+unavailable state at all). Both are notes. Seen in passing, for P15: the approvals surface
 (`step-3-approvals-panel.md`), a card with a question, a one-sentence reason, See details, Allow and Deny, and a
 history whose outcomes read "Timed out", "Allowed for this scheduled task" and "Site always allowed".
 

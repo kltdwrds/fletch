@@ -8,20 +8,17 @@ A self-hostable personal agent on Cloudflare, and the plain TypeScript primitive
   provisioning library for one account (token scopes, bucket, memory index, Worker secrets).
 - `pnpm self-host` (`scripts/self-host.mjs`): the one command that deploys fletch from this checkout to your account.
 
-Apache-2.0. Contributions need a DCO sign-off (`git commit -s`).
+Apache-2.0.
 
 ```
 pnpm install
 pnpm verify
-pnpm accept F1
 ```
 
 `pnpm check` is the fast gate (lint, the harness checks and scans, typecheck) that the pre-push hook runs;
 `pnpm verify` adds the tests and is what CI runs on a pull request that touches code (a docs-only one runs `pnpm check`). Working on fletch, with an agent or without: start at `AGENTS.md`.
 
-`pnpm accept <F<n>|F<n>.<p>>` runs lint, the hermetic tests, the agent's dry-run bundle, the secret and privacy
-scans, the harness checks and typecheck, in that order, and ends with one `ACCEPT <id>: PASS` or
-`ACCEPT <id>: FAIL (<step>)` line.
+`pnpm bundle` builds the agent Worker's dry-run bundle; it deploys nothing.
 
 ## Set up your own fletch (aimed at ten minutes)
 
@@ -146,7 +143,7 @@ the UI shows; none is shown as empty or as success when it failed.
 The primitives are published as built packages (`dist/`), but inside the workspace everything runs from source:
 `@qyvr/host` and `@qyvr/host-cloudflare` export `./src/index.ts` under the `development` condition, which
 `tsconfig.base.json` (`customConditions`), vitest, `pnpm dev` (`node --conditions=development`) and the
-wrangler bundles (`WRANGLER_BUILD_CONDITIONS`, in `pnpm accept`, `pnpm preview` and `pnpm self-host`) all ask for. So
+wrangler bundles (`WRANGLER_BUILD_CONDITIONS`, in `pnpm bundle`, `pnpm preview` and `pnpm self-host`) all ask for. So
 `pnpm check` needs no build. If you run a workspace script with plain `node` and see a missing `dist/`, pass
 `--conditions=development` or run `pnpm -r --filter "./packages/host*" build`.
 

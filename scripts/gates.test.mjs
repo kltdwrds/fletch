@@ -24,16 +24,12 @@ describe('the gates are wired', () => {
     assert.ok(harness.includes('node scripts/scans.ts privacy'));
   });
 
-  it('accept runs the same harness checks', () => {
-    const listed = /const HARNESS_CHECKS = \[([^\]]*)\]/.exec(read('scripts/accept.ts'))?.[1] ?? '';
-    const inAccept = [...listed.matchAll(/"scripts\/([^"]+)"/g)].map((m) => m[1]).sort();
-    assert.deepEqual(inAccept, checks);
-  });
-
   it('check is lint, harness, typecheck; verify is check then the tests', () => {
     assert.deepEqual(steps(pkg.scripts.check), ['pnpm lint', 'pnpm harness', 'pnpm typecheck']);
     assert.deepEqual(steps(pkg.scripts.verify), ['pnpm check', 'pnpm test']);
     assert.match(pkg.scripts.test, /node --test scripts\/\*\.test\.mjs/);
+    assert.equal(pkg.scripts.bundle, 'node scripts/bundle.ts');
+    for (const gone of ['accept', 'evidence-mirror']) assert.equal(pkg.scripts[gone], undefined, `${gone} is retired`);
   });
 
   it('the git hooks run the pre-commit scans and the pre-push check', () => {
@@ -68,6 +64,15 @@ describe('the gates are wired', () => {
     // The contracts path can bring a browser test, so the check job installs Chromium for it.
     const [chromium] = step('check', /run: pnpm exec playwright-core install/);
     assert.match(chromium ?? '', gate("== 'contracts'"));
+    // What accept proved beyond verify: the agent bundles, and the scenarios pass a second run. CI is the proof now.
+    const [bundle] = step('check', /^\s+run: pnpm bundle$/m);
+    const [scenarios] = step('check', /^\s+run: pnpm exec vitest run test\/scenarios$/m);
+    assert.ok(bundle && scenarios, 'the check job lost the dry-run bundle or the scenarios\' second run');
+    assert.match(bundle, gate("== 'code'"));
+    assert.match(scenarios, gate("== 'code'"));
+    assert.match(scenarios, /QYVR_HERMETIC: "1"/);
+    assert.doesNotMatch(ci, /Signed-off-by|DCO/, 'the DCO sign-off step is retired');
+    assert.ok(!existsSync(path.join(root, '.github/workflows/accept.yml')), 'accept.yml is retired');
     const test = jobs.test ?? '';
     assert.match(test, /^ {4}needs: scope\n/m);
     assert.match(test, /^ {4}if: needs\.scope\.outputs\.class == 'code'$/m);
@@ -77,6 +82,20 @@ describe('the gates are wired', () => {
     // its script.
     assert.match(jobs.ci ?? '', /^ {4}needs: \[scope, check, test\]$/m, 'no single status over the jobs');
     assert.match(jobs.ci ?? '', /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m, 'the status job is skipped when a job it needs fails');
+  });
+
+  it('gate-guard runs from the base branch on every event that can change its verdict, and trusts only the owner\'s fresh label', () => {
+    const wf = read('.github/workflows/gate-guard.yml');
+    assert.match(wf, /^on:\n {2}pull_request_target:\n {4}types: \[opened, synchronize, reopened, labeled, unlabeled\]$/m, 'a pull request must not run its own copy of the check');
+    assert.match(wf, /^ {2}gate-guard:\n {4}name: gate-guard\n/m, 'the job id and name are gate-guard, for a required check');
+    assert.match(wf, /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n {10}fetch-depth: 0\n {10}persist-credentials: false/, 'the base is checked out, with the merge base');
+    assert.match(wf, /refs\/pull\/\$PR\/head:refs\/remotes\/pr\/head/, 'the head is fetched as data');
+    assert.match(wf, /\[ "\$ACTION" = synchronize \][\s\S]*-X DELETE "repos\/\$REPO\/issues\/\$PR\/labels\/gate-change"/, 'a new push takes the label off');
+    assert.match(wf, /if \[ "\$who" = "\$OWNER" \]; then ok=true/, 'only the owner\'s label counts');
+    assert.match(wf, /^ +node scripts\/gate-guard\.mjs --base "\$BASE" --head refs\/remotes\/pr\/head "\$\{flags\[@\]\}"$/m);
+    assert.doesNotMatch(wf, /pnpm (?:install|exec|run)|npm (?:ci|install)/, 'nothing from the head runs');
+    assert.ok(existsSync(path.join(root, 'scripts/gate-guard.mjs')));
+    assert.doesNotMatch(pkg.scripts.harness, /gate-guard/, 'gate-guard needs a pull request base, so it is not in pnpm harness');
   });
 
   it('Claude Code runs the hook guard, the handoff hook and the session start', () => {

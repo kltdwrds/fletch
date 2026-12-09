@@ -1,7 +1,7 @@
 ---
 id: D-0012
 title: One plan with two entry points, on the parity loop: a part is one builder session under docs/plan-v2/, everything else a plain PR
-status: accepted
+status: superseded
 door: two-way
 decided: 2026-10-29
 decider: agent
@@ -9,6 +9,7 @@ confirmation: review
 review-by: 2027-01-29
 revisit-when: sessions are unsure which entry point applies, or parts sit unused for a month, or the loop's stages stop producing contracts
 supersedes: D-0006
+superseded-by: D-0033
 ---
 Ruling: planned work is an `F<n>` part in `docs/plan-v2/parts.md`, written by the orchestrator from a cluster's
 contract and worked by a builder session under `docs/plan-v2/KICKOFF.md`, done only at `ACCEPT F<n>: PASS` and a

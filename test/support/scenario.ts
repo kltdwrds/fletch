@@ -3,7 +3,7 @@
 // fixtures, the turns, the end state, the minefields (things that must not have happened) and the
 // declared change. The collateral check snapshots journal, vault and R2 keys before and after the
 // turns and requires the difference to equal the declared change exactly. Files under
-// test/scenarios/ run twice in accept, so a scenario that passes only on retry fails.
+// test/scenarios/ run twice in CI (ci.yml), so a scenario that passes only on retry fails.
 //
 // Each run emits one trace (design Appendix B, test/support/trace.ts) to `$QYVR_TRACE_DIR/<id>.json` when that
 // variable is set and nothing otherwise (F18): one step whose state_delta is the keys the turns added, its failure
@@ -130,7 +130,7 @@ export async function execute<W extends ScenarioWorld>(s: Scenario<W>, options: 
   expect(extra, "collateral change").toEqual([]);
 }
 
-/** Called inside the family's own tagged `describe("[M<n>.<p>] <family>", ...)`, which accept reads. */
+/** Called inside the family's own tagged `describe("[M<n>.<p>] <family>", ...)`. */
 export function defineScenario<W extends ScenarioWorld>(s: Scenario<W>, options: RunOptions = {}): void {
   if (!/^S-[A-Z]\d+-[a-z0-9-]+$/.test(s.id)) throw new Error(`SCENARIO_BAD_ID: ${s.id}`);
   describe(`scenario ${s.id}`, () => {

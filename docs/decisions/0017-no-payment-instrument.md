@@ -4,12 +4,13 @@ title: fletch holds no payment instrument and submits no payment; the person pay
 status: accepted
 door: one-way
 decided: 2026-11-08
-decider: Kyle
+decider: orchestrator
+kyle: money
 confirmation: review
 review-by: 2026-12-31
 revisit-when: the first owner asks the agent to pay for something it cannot hand over, or a connector fletch wants (a direct checkout, a booking API) can only complete with a payment method the agent holds
 ---
-Accepted on Kyle's one-hour ruling of 2026-11-08 ("answer all of these with defaults and best effort to unblock, then continue work for the next hour in as much fan-out and parallel work as possible; no blockers, just move; we can always go back later and reconcile"); reconcile at his next check-in: a line under `## Steering` in `docs/plan-v2/WAITING-ON-KYLE.md` reverses it and the record goes back to `proposed`.
+Set by the orchestrator on Kyle's one-hour ruling of 2026-11-08 ("answer all of these with defaults and best effort to unblock, then continue work for the next hour in as much fan-out and parallel work as possible; no blockers, just move; we can always go back later and reconcile"), so `decider: orchestrator`: it binds, and stays on Kyle's list to confirm or reverse (`docs/loop/KYLE.md`).
 
 Ruling: the agent keeps no payment instrument of any shape (no card number, expiry or code, no provider customer or
 method id, no network token) and never submits a payment; a purchase is proposed to the person's card and, when

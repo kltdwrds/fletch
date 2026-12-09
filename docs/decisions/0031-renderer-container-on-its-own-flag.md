@@ -5,6 +5,7 @@ status: proposed
 door: one-way
 decided: 2026-11-09
 decider: agent
+kyle: money
 confirmation: review
 review-by: 2026-12-31
 revisit-when: a deploy's container bill is measured, the free-plan spike (Q2) shows containers on the free plan, or a cheaper renderer than a container exists

@@ -1,6 +1,6 @@
 // M24.3 item 2, the boundary rule: the agent has one file vocabulary, so a second one (a file tool
 // defined outside files/tools.ts, the Workspace outside tree/, an edit or grep in the home store)
-// fails the boundary check, run as accept's harness step runs it, against this repository and against
+// fails the boundary check, run as `pnpm harness` runs it, against this repository and against
 // a temporary repository with each violation planted.
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";

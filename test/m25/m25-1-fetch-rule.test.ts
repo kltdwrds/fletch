@@ -1,5 +1,5 @@
 // M25.1 item 5, the audit rule: the agent script's only `fetch` callers are the egress module and named
-// bindings. The boundary check's `agent-fetch` rule, run as accept's harness step runs it, against this
+// bindings. The boundary check's `agent-fetch` rule, run as `pnpm harness` runs it, against this
 // repository (clean) and against a temporary repository with each violation planted: a connector that
 // fetches on its own, an alias of the global, and the platform channels as they stood before M25.1.
 import { spawnSync } from "node:child_process";

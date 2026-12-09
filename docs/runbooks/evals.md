@@ -9,7 +9,7 @@ the chat socket).
 
 ## When
 
-- A part's acceptance names a tier-2 task set, or a scorecard level needs a results file.
+- A gap's definition of done names a tier-2 task set (`docs/loop/BUILDER.md`), or a scorecard level needs a results file.
 - A contract's task changed (its `versionHash` is new) and needs a first baseline.
 
 ## Steps
@@ -47,7 +47,7 @@ the chat socket).
    failed: no lease, a lapsed lease, a 5xx before the first model call, no session). `infra` is never a fail; fix the
    slot and run again. A `regressed` or `improved` note compares with the last pass or fail for the same task hash.
 
-4. Commit the results file(s) with the part. The exit code is 0 when every task passed, 1 otherwise.
+4. Commit the results file(s) with the gap's PR. The exit code is 0 when every task passed, 1 otherwise.
 
 `--results <dir>` writes the results elsewhere for a dry run. A task the runner cannot drive (a prompt by anyone but
 the slot's owner, an event other than `decide`, `tick`, `reload`, `open` or `prompt` (and for P3 `midchild` and

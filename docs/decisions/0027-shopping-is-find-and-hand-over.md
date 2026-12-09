@@ -4,12 +4,13 @@ title: Shopping and bookings on fletch are find, compare, cite and hand over: th
 status: accepted
 door: one-way
 decided: 2026-11-08
-decider: Kyle
+decider: orchestrator
+kyle: money, outside
 confirmation: review
 review-by: 2026-12-31
 revisit-when: Kyle picks purchase for a vertical (design O5), rules on D-0017, or wants a read-only provider search API for one vertical
 ---
-Accepted on Kyle's one-hour ruling of 2026-11-08 ("answer all of these with defaults and best effort to unblock, then continue work for the next hour in as much fan-out and parallel work as possible; no blockers, just move; we can always go back later and reconcile"); reconcile at his next check-in: a line under `## Steering` in `docs/plan-v2/WAITING-ON-KYLE.md` reverses it and the record goes back to `proposed`. Confirmation to come: the contract check test the Translate part F80 adds names this record; until it exists the record is held by `review` with its review-by date.
+Set by the orchestrator on Kyle's one-hour ruling of 2026-11-08 ("answer all of these with defaults and best effort to unblock, then continue work for the next hour in as much fan-out and parallel work as possible; no blockers, just move; we can always go back later and reconcile"), so `decider: orchestrator`: it binds, and stays on Kyle's list to confirm or reverse (`docs/loop/KYLE.md`). Confirmation to come: the contract check test the Translate part F80 adds names this record; until it exists the record is held by `review` with its review-by date.
 
 Ruling: in every vertical P16 names (shopping, flights, hotels, event tickets, restaurants, groceries, ground transport)
 fletch's agent researches read-only, compares and cites what it read, and on the person's word hands over the live page
