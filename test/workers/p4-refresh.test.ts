@@ -27,13 +27,15 @@ describe("[P4 B-P4-20] an app's refresh schedule", () => {
       call("artifact_create", { name: "Beach tides", kind: "web_fullstack", request: "p4 test: a fresh tide table every morning", refresh: [{ kind: "daily", at: "06:00" }] }, "c1"),
       { text: "Started; it refreshes daily at 06:00 once you turn that on." },
       call("artifact_create", { name: "Quote", kind: "web_static", request: "p4 test: a quote", refresh: [{ kind: "daily", at: "06:00" }] }, "c2"),
+      call("artifact_create", { name: "Guestbook", kind: "web_fullstack", request: "p4 test: a guestbook" }, "c3"),
       { text: "Done." },
     );
     const { chatId } = await w.say(sam.email, "p4 test: a page with a fresh tide table for my beach every morning");
     await w.say(sam.email, "p4 test: a page with a quote", chatId);
     const a = w.host(sam.email).artifacts;
-    // The static page with a schedule was refused before anything was made.
+    // The static page with a schedule, and the app that left its refresh undecided, were refused before anything was made.
     expect(a.list().map((r) => r.slug)).toEqual(["beach-tides"]);
+    expect(w.transcriptOf(sam.email).filter((m) => m.includes('"toolResult"') && m.includes("ARTIFACT_INVALID"))).toHaveLength(2);
 
     const [id] = w.jobIds(sam.email);
     const job = w.jobOf(sam.email, id as string).instance;

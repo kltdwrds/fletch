@@ -26,7 +26,7 @@ const CreateParams = Type.Object({
     Type.Array(Schedule_, {
       maxItems: 4,
       description:
-        "web_fullstack only, for content that goes stale or is reshuffled: one repeating schedule for each the person asked for (\"every morning\" is daily); when they named none, one daily schedule, which you tell them about. Leave it out when they asked for a one-time result or declined a refresh.",
+        "Required for web_fullstack, never for web_static. For content that goes stale or is reshuffled: one repeating schedule for each the person asked for (\"every morning\" is daily); when they named none, one daily schedule, which you tell them about. Pass [] when the app's content does not go stale (it only keeps what visitors enter), or the person asked for a one-time result or declined a refresh.",
     }),
   ),
 });
@@ -238,6 +238,8 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     description: "Start building a web page or app the person asked for, or said a clear yes to; it builds in the background. Pick the kind from what it must do at use time. When the ask names only a kind or a topic, ask one short question first instead, and never call this in the same turn as a question whose answer would change it. Never a second create over an existing artifact: revise it.",
     parameters: CreateParams,
     execute: async (_id, p) => {
+      // An app's refresh is decided every time (B-P4-20): leaving it out would skip the daily default unsaid.
+      if (p.kind === "web_fullstack" && p.refresh === undefined) fail("ARTIFACT_INVALID", "an app takes refresh: its schedules, one daily when the person named none, or [] when its content does not go stale or they asked for a one-time result or declined a refresh; nothing was built");
       const asked = (p.refresh ?? []) as ScheduleInput[];
       // A refresh is checked before anything is made: a static page has none, and a schedule must be one a job can keep.
       if (asked.length && p.kind !== "web_fullstack") fail("ARTIFACT_INVALID", "only an app (web_fullstack) has a refresh schedule; a static page is built once, so leave refresh out");
