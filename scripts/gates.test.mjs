@@ -84,15 +84,16 @@ describe('the gates are wired', () => {
     assert.match(jobs.ci ?? '', /^ {4}if: \$\{\{ !cancelled\(\) \}\}$/m, 'the status job is skipped when a job it needs fails');
   });
 
-  it('gate-guard runs on every pull request event that can change its verdict, as its own job, with the label', () => {
+  it('gate-guard runs from the base branch on every event that can change its verdict, and trusts only the owner\'s fresh label', () => {
     const wf = read('.github/workflows/gate-guard.yml');
-    assert.match(wf, /^on:\n {2}pull_request:\n {4}types: \[opened, synchronize, reopened, labeled, unlabeled\]$/m);
+    assert.match(wf, /^on:\n {2}pull_request_target:\n {4}types: \[opened, synchronize, reopened, labeled, unlabeled\]$/m, 'a pull request must not run its own copy of the check');
     assert.match(wf, /^ {2}gate-guard:\n {4}name: gate-guard\n/m, 'the job id and name are gate-guard, for a required check');
-    assert.match(wf, /fetch-depth: 0/, 'the guard needs the merge base');
-    assert.match(wf, /BASE: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
-    assert.match(wf, /GATE_CHANGE: \$\{\{ contains\(github\.event\.pull_request\.labels\.\*\.name, 'gate-change'\) \}\}/);
-    assert.match(wf, /git show "\$BASE:scripts\/gate-guard\.mjs"/, 'the base branch\'s guard judges the pull request');
-    assert.match(wf, /^ +node "\$guard" --base "\$BASE" --head "\$HEAD_SHA" "\$\{flags\[@\]\}"$/m);
+    assert.match(wf, /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n {10}fetch-depth: 0\n {10}persist-credentials: false/, 'the base is checked out, with the merge base');
+    assert.match(wf, /refs\/pull\/\$PR\/head:refs\/remotes\/pr\/head/, 'the head is fetched as data');
+    assert.match(wf, /\[ "\$ACTION" = synchronize \][\s\S]*-X DELETE "repos\/\$REPO\/issues\/\$PR\/labels\/gate-change"/, 'a new push takes the label off');
+    assert.match(wf, /if \[ "\$who" = "\$OWNER" \]; then ok=true/, 'only the owner\'s label counts');
+    assert.match(wf, /^ +node scripts\/gate-guard\.mjs --base "\$BASE" --head refs\/remotes\/pr\/head "\$\{flags\[@\]\}"$/m);
+    assert.doesNotMatch(wf, /pnpm (?:install|exec|run)|npm (?:ci|install)/, 'nothing from the head runs');
     assert.ok(existsSync(path.join(root, 'scripts/gate-guard.mjs')));
     assert.doesNotMatch(pkg.scripts.harness, /gate-guard/, 'gate-guard needs a pull request base, so it is not in pnpm harness');
   });

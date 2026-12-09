@@ -1,8 +1,8 @@
 # Decisions
 
 A decision others must obey is one record here, `NNNN-slug.md`. Reversible choices nobody else depends on are one
-line in [log.md](log.md); lines from before November 2026 sit in [log-2026-10.md](log-2026-10.md), moved whole when the live log reached its cap. `scripts/check-decisions.mjs` runs in `pnpm check` and fails when a record goes stale.
-Why it is shaped this way: D-0007 and `docs/research/2026-10-22-decision-records.md`.
+line in [log.md](log.md); lines from before November 2026 sit in [log-2026-10.md](log-2026-10.md). `scripts/check-decisions.mjs` runs in `pnpm check` and fails when a record goes stale.
+Why it is shaped this way: D-0034 and `docs/research/2026-10-22-decision-records.md`.
 
 ## How a decision becomes binding
 
@@ -59,7 +59,7 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0004](0004-paid-bindings-are-opt-in.md) | Code Mode and Images are not in the base config; create-fletch --paid adds them | superseded | two-way | 2026-10-20 |  |
 | [D-0005](0005-create-fletch-deploys-from-a-checkout.md) | create-fletch deploys the agent from a fletch checkout, not from a published package | superseded | two-way | 2026-10-20 | 2027-01-20 |
 | [D-0006](0006-one-plan-two-entry-points.md) | One plan with two entry points: roadmap work is an `F<n>` part, everything else a plain PR | superseded | two-way | 2026-10-22 | 2027-01-22 |
-| [D-0007](0007-decision-records.md) | Binding decisions are records with a status, a ratifier, a confirmation and a review date, checked in pnpm check | accepted | two-way | 2026-10-22 | 2027-01-22 |
+| [D-0007](0007-decision-records.md) | Binding decisions are records with a status, a ratifier, a confirmation and a review date, checked in pnpm check | superseded | two-way | 2026-10-22 | 2027-01-22 |
 | [D-0008](0008-preview-slots-on-a-per-worker-token.md) | Cloud sessions deploy to a fixed pool of preview slots with a token scoped to the slot Workers alone | accepted | one-way | 2026-10-22 |  |
 | [D-0009](0009-page-grammar.md) | Every page is a path in one grammar module both the server and the page script read; anything else is a 404 page | accepted | two-way | 2026-10-23 |  |
 | [D-0010](0010-artifact-collection-address.md) | Artifacts live at `/library/artifacts/<slug>`, a collection of the page grammar | accepted | two-way | 2026-10-23 | 2027-03-09 |
@@ -86,4 +86,5 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0031](0031-renderer-container-on-its-own-flag.md) | The document renderer's container rides on its own flag, --render, which the staging deploy carries; a paid deploy does not add it | proposed | one-way | 2026-11-09 | 2026-12-31 |
 | [D-0032](0032-parity-loop-runs-on-amp-orbs.md) | The parity loop runs in the cloud, one Amp orb per job, with the orchestrator a cloud Fable session | proposed | one-way | 2026-12-09 | 2027-01-09 |
 | [D-0033](0033-the-loop-in-docs-loop.md) | Work runs as one loop in docs/loop/, one thread per gap, merged on green CI with the proof in the PR; only Kyle's list waits on him | accepted | two-way | 2026-12-09 |  |
+| [D-0034](0034-the-agent-decides-off-kyles-list.md) | Decision records stay, but the agent accepts any record not on Kyle's list, one-way doors included; the kyle field marks his | accepted | two-way | 2026-12-09 | 2027-03-09 |
 <!-- index:end -->

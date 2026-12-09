@@ -546,7 +546,7 @@ The one owner-visible surface Muse drew for this cluster is the `shopping_result
 control, lazily painted on reload). Under D-0027 fletch's form of it would be a cited read, each row opening the
 product's page, never a "Buy" or cart control. No P16 part draws it: F80 and F81 grade a cited text comparison. If
 Kyle wants the card, the orchestrator first makes `packages/agent/src/design/fletch/ds/specimens/shopping-results.html`
-from those captures in fletch's tokens, lists it in `WAITING-ON-KYLE.md` as a `look` item, and only then writes a part
+from those captures in fletch's tokens, and only then gives a builder the gap
 that draws it (design §4.5).
 
 ### Fresh-session check

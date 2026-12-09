@@ -79,8 +79,9 @@ describe('gate-guard', () => {
     assert.ok(!globToRegExp('biome.json').test('biomeXjson'));
   });
 
-  it('counts it( and test( calls, with modifiers, and never a method .test(', () => {
-    assert.equal(countCases('it("a", f);\ntest("b", f);\nit.each([1])("c", f);\ntest.skip("d", f);\n'), 4);
+  it('counts running it( and test( calls, never a skipped, a to-do, a commented-out one or a method .test(', () => {
+    assert.equal(countCases('it("a", f);\ntest("b", f);\nit.each([1])("c", f);\ntest.skip("d", f);\nit.todo("e");\n'), 3);
+    assert.equal(countCases('// it("x", f);\n/* test("y", f); */\nit("z", f); // it("w")\n'), 1);
     assert.equal(countCases('/x/.test(s); RE.test(s); edit("a"); submit(); describe("d", f);\n'), 0);
   });
 
@@ -135,6 +136,18 @@ describe('gate-guard', () => {
     const r = reasons({ 'test/m1/a.test.ts': 'it("a", () => {});\n' });
     assert.deepEqual(r, ['(c) lowers the test cases from 4 to 2 (test/m1/a.test.ts -2)']);
     assert.deepEqual(reasons({ 'test/m1/a.test.ts': 'it("a", () => {});\n', 'test/m1/b.test.ts': 'it("x", f);\nit("y", f);\n' }), []);
+  });
+
+  it('(d) fails a changed or deleted gate script or hook config in a package.json, and passes a new or other script', () => {
+    const pkg = (scripts, hooks = { 'pre-commit': 'x' }) => `${JSON.stringify({ scripts, 'simple-git-hooks': hooks })}\n`;
+    const base = { 'package.json': pkg({ check: 'pnpm lint', typecheck: 'tsc', dev: 'node dev' }) };
+    assert.deepEqual(reasons({ 'package.json': pkg({ check: 'pnpm lint', typecheck: 'true', dev: 'node dev' }) }, base), [
+      '(d) modifies package.json: changes the gate scripts typecheck',
+    ]);
+    assert.deepEqual(reasons({ 'package.json': pkg({ check: 'pnpm lint', typecheck: 'tsc' }, {}) }, base), [
+      '(d) modifies package.json: changes the gate scripts simple-git-hooks',
+    ]);
+    assert.deepEqual(reasons({ 'package.json': pkg({ check: 'pnpm lint', typecheck: 'tsc', dev: 'node dev2', 'lint:fix': 'b' }) }, base), []);
   });
 
   it('judges from the merge base, so main moving on is not the pull request\'s change', () => {

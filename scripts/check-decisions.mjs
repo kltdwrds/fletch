@@ -5,8 +5,9 @@
 //   - decision-schema:   front matter with every field in FIELDS, a known status, door and decider, dates as YYYY-MM-DD,
 //                        an id that matches the file name, an optional `kyle:` list drawn from KYLE_SET, and a `Ruling:`
 //                        line in the body;
-//   - decision-ratify:   an accepted one-way door decided by `agent` whose `kyle:` field names any of KYLE_SET (money,
-//                        a credential, a published contract, or outsiders) fails: those doors are Kyle's alone. Every
+//   - decision-ratify:   an accepted record decided by `agent` whose `kyle:` field names any of KYLE_SET (money, a
+//                        credential, a published contract, outsiders, private data, a gate) fails, one-way or two-way:
+//                        those are Kyle's alone (docs/loop/KYLE.md). Every
 //                        other record is accepted on merge; `orchestrator` records a choice the orchestrator took on
 //                        Kyle's verbal ruling, and `inherited` one taken before the records existed;
 //   - decision-supersede: `supersedes` and `superseded-by` name records that exist and name each other back, and a record
@@ -29,8 +30,8 @@ export const FIELDS = ['id', 'title', 'status', 'door', 'decided', 'decider', 'c
 export const STATUSES = ['proposed', 'accepted', 'rejected', 'superseded', 'deprecated'];
 export const DOORS = ['one-way', 'two-way'];
 export const DECIDERS = ['Kyle', 'agent', 'orchestrator', 'inherited'];
-/** What only Kyle may ratify: a one-way door an agent decided fails when its `kyle:` field names any of these. */
-export const KYLE_SET = ['money', 'credential', 'contract', 'outside'];
+/** What only Kyle may ratify: an accepted record an agent decided fails when its `kyle:` field names any of these. */
+export const KYLE_SET = ['money', 'credential', 'contract', 'outside', 'private', 'gate'];
 export const WARN_DAYS = 14;
 const RECORD = /^docs\/decisions\/(\d{4})-[a-z0-9-]+\.md$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -93,9 +94,9 @@ export function findViolations(files, read, today) {
     const kyle = list(f.kyle);
     for (const k of kyle) if (!KYLE_SET.includes(k)) bad('decision-schema', `kyle ${k} is not one of ${KYLE_SET.join(', ')}`);
     if (!/^Ruling: .+/m.test(r.body)) bad('decision-schema', 'no "Ruling: X — because Y — if wrong, Z" line');
-    if (f.status === 'accepted' && f.door === 'one-way' && f.decider === 'agent') {
+    if (f.status === 'accepted' && f.decider === 'agent') {
       const kyles = kyle.filter((k) => KYLE_SET.includes(k));
-      if (kyles.length) bad('decision-ratify', `an accepted one-way door touching ${kyles.join(', ')} is ratified by Kyle; an agent may only propose it`);
+      if (kyles.length) bad('decision-ratify', `an accepted record touching ${kyles.join(', ')} is ratified by Kyle; an agent may only propose it`);
     }
     for (const target of list(f.supersedes)) {
       const t = byId.get(target);

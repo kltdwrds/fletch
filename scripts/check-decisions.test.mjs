@@ -1,4 +1,4 @@
-// Holds decision D-0007 (docs/decisions/0007-decision-records.md). The fixtures below plant ids that do not exist on
+// Holds decision D-0034 (docs/decisions/0034-the-agent-decides-off-kyles-list.md). The fixtures below plant ids that do not exist on
 // purpose, so check-decisions skips this file when it looks for citations.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -50,15 +50,16 @@ describe('check-decisions', () => {
     assert.deepEqual(run({ [f]: record({}, 'No ruling here.\n') }).codes, [`${f} decision-schema`]);
   });
 
-  it('refuses an accepted one-way door an agent decided only when its kyle field names a Kyle door', () => {
+  it('refuses an accepted record an agent decided, either door, only when its kyle field names a Kyle item', () => {
     const f = 'docs/decisions/0001-a.md';
-    assert.deepEqual(KYLE_SET, ['money', 'credential', 'contract', 'outside']);
+    assert.deepEqual(KYLE_SET, ['money', 'credential', 'contract', 'outside', 'private', 'gate']);
+    assert.deepEqual(run({ [f]: record({ door: 'two-way', decider: 'agent', kyle: 'gate' }) }).codes, [`${f} decision-ratify`]);
     for (const k of KYLE_SET) assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'agent', kyle: k }) }).codes, [`${f} decision-ratify`], k);
     assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'agent', kyle: 'money, outside' }) }).codes, [`${f} decision-ratify`]);
     assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'agent' }) }).codes, []);
     assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'Kyle', kyle: 'money' }) }).codes, []);
     assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'orchestrator', kyle: 'contract' }) }).codes, []);
-    assert.deepEqual(run({ [f]: record({ door: 'two-way', decider: 'agent', kyle: 'credential' }) }).codes, []);
+    assert.deepEqual(run({ [f]: record({ door: 'two-way', decider: 'agent', kyle: 'credential' }) }).codes, [`${f} decision-ratify`]);
     assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'agent', kyle: 'money', status: 'proposed' }) }).codes, []);
   });
 
@@ -74,7 +75,7 @@ describe('check-decisions', () => {
     const f = 'docs/decisions/0001-a.md';
     assert.deepEqual(run({ [f]: record({ kyle: 'lunch' }) }).codes, [`${f} decision-schema`]);
     assert.deepEqual(run({ [f]: record({ door: 'one-way', decider: 'agent', kyle: 'money, lunch' }) }).codes, [`${f} decision-schema`, `${f} decision-ratify`]);
-    assert.deepEqual(run({ [f]: record({ kyle: 'credential,contract' }) }).codes, []);
+    assert.deepEqual(run({ [f]: record({ kyle: 'credential,contract', status: 'proposed' }) }).codes, []);
   });
 
   it('holds supersede links both ways', () => {

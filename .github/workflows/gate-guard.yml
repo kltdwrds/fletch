@@ -1,9 +1,11 @@
 name: gate-guard
-# A pull request that changes a gate, a grader or the test count fails here unless it carries the `gate-change` label,
-# which Kyle applies; so an unattended loop cannot weaken its own gates and go green (scripts/gate-guard.mjs). Labelling
-# or unlabelling re-runs it. The job's id and name are both gate-guard, to be made a required check.
+# A pull request that changes a gate, a grader or the test count fails here unless the repository's owner put the
+# `gate-change` label on it after its last push (scripts/gate-guard.mjs). It runs on pull_request_target, so the
+# workflow and the guard both come from the base branch: a pull request cannot rewrite the check that judges it. The
+# job checks out the base, fetches the head's commits as data and runs nothing from them. A new push takes the label
+# off, so a label covers only the commits Kyle saw. The job's id and name are both gate-guard, to be a required check.
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
 concurrency:
@@ -12,6 +14,8 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: write
+  issues: read
 
 jobs:
   gate-guard:
@@ -20,24 +24,50 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      # The guard reads git alone, so it needs no install. It runs the base branch's copy of itself, so a pull request
-      # that edits the guard is judged by the guard it had; the head's copy runs only when the base has none yet.
+      - name: Fetch the head as data
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "+refs/pull/$PR/head:refs/remotes/pr/head"
+      # The label counts only when the repository's owner applied it, and only until the next push.
+      - name: Trust the label
+        id: label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          PR: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'gate-change') }}
+        run: |
+          set -euo pipefail
+          ok=false
+          if [ "$LABELLED" = true ] && [ "$ACTION" = synchronize ]; then
+            gh api -X DELETE "repos/$REPO/issues/$PR/labels/gate-change" > /dev/null
+            echo "gate-change removed: a new push needs a new label"
+          elif [ "$LABELLED" = true ]; then
+            page=1; who=""
+            while :; do
+              batch=$(gh api "repos/$REPO/issues/$PR/events?per_page=100&page=$page")
+              last=$(jq -r '[.[] | select(.event == "labeled" and .label.name == "gate-change")] | last | .actor.login // empty' <<<"$batch")
+              if [ -n "$last" ]; then who=$last; fi
+              [ "$(jq length <<<"$batch")" -lt 100 ] && break
+              page=$((page + 1))
+            done
+            if [ "$who" = "$OWNER" ]; then ok=true; else echo "gate-change was applied by ${who:-nobody known}, not $OWNER"; fi
+          fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
       - name: Gate guard
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          GATE_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'gate-change') }}
+          GATE_CHANGE: ${{ steps.label.outputs.ok }}
         run: |
           set -euo pipefail
-          guard=scripts/gate-guard.mjs
-          if git cat-file -e "$BASE:scripts/gate-guard.mjs" 2>/dev/null; then
-            guard="$RUNNER_TEMP/gate-guard.mjs"
-            git show "$BASE:scripts/gate-guard.mjs" > "$guard"
-          fi
           flags=()
           if [ "$GATE_CHANGE" = true ]; then flags+=(--gate-change); fi
-          node "$guard" --base "$BASE" --head "$HEAD_SHA" "${flags[@]}"
+          node scripts/gate-guard.mjs --base "$BASE" --head refs/remotes/pr/head "${flags[@]}"

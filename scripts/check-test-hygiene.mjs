@@ -2,7 +2,7 @@
 // The test-hygiene check (harness-conventions.md, in the monorepo's style). Under test/, and in the
 // vitest config, it rejects:
 //   - a focused test (`.only` on describe, it, test, suite or bench), which silently drops the rest;
-//   - a retry (`retry:` or `retry(`), because a test that passes on retry is a bug (KICKOFF.md);
+//   - a retry (`retry:` or `retry(`), because a test that passes on retry is a bug (AGENTS.md, Design rules);
 //   - a sleep-style wait (setTimeout, setInterval, a sleep() helper, timers/promises, Atomics.wait,
 //     scheduler.wait, vi.waitFor, vi.waitUntil), because tests own the store, not the clock.
 // Code is read with comments and the contents of strings blanked, so a test may name these in a title

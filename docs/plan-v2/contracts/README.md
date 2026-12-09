@@ -4,6 +4,9 @@ A cluster's contract is `P<n>-<slug>.md` in this folder (design §3, Appendix A)
 what fletch builds for it, and how it is graded. The orchestrator writes it through the Interrogate and Translate
 stages (`../INTERROGATE.md`); a builder reads it and never edits it (`../../loop/BUILDER.md`).
 
+A contract's history lines (provenance, scorecard rows) name parts, ledgers and `parts.md` as they stood before the
+loop; those files are in git at `ab47f01`.
+
 ## The template
 
 ```

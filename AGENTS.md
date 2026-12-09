@@ -66,7 +66,8 @@ creates it.
 `test/m0/` (the harness's own acceptance), `test/evals/` (tasks as code, one folder per cluster),
 `test/support/` (the hermetic setup, fakes and shims), `test/fixtures/` (the only identities, in `test/fixtures/people.json`, and
 the only planted secrets). The primitives' tests sit in their packages' `test/` folders. Every top-level `describe`
-carries a part tag, `[F<n>]` for fletch's own or `[M<n>]` for one inherited from qyvr-co.
+carries a tag: `[P<n>]` for a cluster's gap, `[F<n>]` for a part from before the loop, `[M<n>]` for one inherited
+from qyvr-co.
 
 ## Commands
 
@@ -146,8 +147,9 @@ is Kyle's.
 ## In an orb
 
 A thread runs on its own machine, set up by `.agents/setup` and resumed by `.agents/resume`. It holds the repository,
-the dependencies and the browsers, never a production credential. Work on a branch, push, open a draft PR and put
-the proof in its body; nothing waits for a person between green CI and merge except Kyle's list.
+the dependencies and the browsers, never a production credential. Work on a branch, push, open the PR ready for review (a draft
+never auto-merges) and put the proof in its body; nothing waits for a person between green CI and merge except
+Kyle's list.
 
 ## Gotchas
 

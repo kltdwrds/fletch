@@ -6,7 +6,7 @@
 // `scripts/check-shell.mjs` to need shellcheck for. Every step is safe to run twice; the log is
 // ~/.cache/amp/logs/setup.log. Untested in a real orb until the first probe; the probe runs it in three fresh orbs.
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,14 @@ const node = readFileSync(join(root, ".tool-versions"), "utf8").match(/^nodejs\s
 const pnpm = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).packageManager?.replace(/^pnpm@/, "");
 if (!node || !pnpm) throw new Error("setup: .tool-versions names no nodejs, or package.json no packageManager");
 
-function run(cmd, args, what, env = process.env) {
+// `pnpm env use --global` installs Node under PNPM_HOME; that folder goes first on PATH here and in later login shells.
+const pnpmHome = process.env.PNPM_HOME ?? join(homedir(), ".local/share/pnpm");
+const env = { ...process.env, PNPM_HOME: pnpmHome, PATH: `${pnpmHome}:${process.env.PATH}` };
+const profile = join(homedir(), ".profile");
+const line = `export PNPM_HOME="${pnpmHome}"; export PATH="$PNPM_HOME:$PATH" # fletch .agents/setup`;
+if (!(existsSync(profile) && readFileSync(profile, "utf8").includes(line))) appendFileSync(profile, `${line}\n`);
+
+function run(cmd, args, what) {
   say(`${what}…`);
   const res = spawnSync(cmd, args, { cwd: root, env, stdio: ["ignore", 2, 2] });
   if (res.status !== 0) {

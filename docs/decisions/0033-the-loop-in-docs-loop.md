@@ -30,5 +30,5 @@ CI, and structural guardrails (protected main, CI that blocks, a commit-to-threa
 
 ## Consequences
 
-The ledgers, prompts and `pnpm accept` are deleted; the last commit with them is `ab47f01`. A repository ruleset and
+The ledgers, prompts, `pnpm accept` and the DCO sign-off step in CI are deleted; the last commit with them is `ab47f01`. A repository ruleset and
 auto-merge on main are Kyle's to turn on (`docs/loop/KYLE.md`); until then a PR waits for a merge click.

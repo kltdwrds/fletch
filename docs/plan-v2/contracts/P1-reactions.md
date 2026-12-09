@@ -113,8 +113,8 @@ Finding against the dump brief: `docs/briefs/reactions-dump-2026-10-23.md` read 
 Steps B and C show every person reaction starts a turn with a handoff (B-P1-02); ambient is the agent's choice in that
 turn (B-P1-04), not the absence of a wake. Finding against the design (§7, "108 functions, 32 namespaces"): the live
 `tools.json` counts `{"namespaces": 19, "functions": 109}` with 9 unavailable namespaces, and holds no reaction
-function; the reaction tool is injected per session (`answers/step-1.md`, `answers/step-2.md` i). Both go to
-`../QUESTIONS.md` as notes, not blockers.
+function; the reaction tool is injected per session (`answers/step-1.md`, `answers/step-2.md` i). Both are notes,
+not blockers.
 
 ## Tasks
 

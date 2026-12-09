@@ -1,4 +1,4 @@
-// The chat page's socket that reconnects (QUESTIONS.md Q7, M14.2): a close the page did not ask for
+// The chat page's socket that reconnects (Q7 of the old questions ledger, M14.2): a close the page did not ask for
 // is followed by a new socket after a backoff, and every state is shown, so a message typed while the
 // socket is down is said not to be sent rather than going nowhere. Shipped inside the page as script
 // text; the hermetic suite runs this same text against a scripted socket.

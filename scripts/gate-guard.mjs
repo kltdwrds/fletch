@@ -14,8 +14,10 @@
 //       strictness changes (STRICT_KEYS: the strict family, `extends`, `include`, `exclude`, `files`);
 //   (b) modifies or deletes a file under test/evals/, a planted*.test.ts or a grader or oracle (PROTECTED.frozen);
 //       adding one is fine;
-//   (c) lowers the number of test cases: `it(` and `test(` calls (with `.each`, `.skip` and the like) across every
-//       *.test.* file, counted at the base and at the head.
+//   (c) lowers the number of test cases: `it(` and `test(` calls (with `.each` and the like, but never `.skip` or
+//       `.todo`, and never inside a comment) across every *.test.* file, counted at the base and at the head;
+//   (d) changes or deletes a gate's npm script in a package.json (GATED_SCRIPTS: `check`, `lint`, `typecheck`, ...),
+//       or the git hooks it installs (`simple-git-hooks`); adding a script is fine.
 // Exit 0: no reason, or reasons and the label. Exit 1: reasons and no label. Exit 2: bad usage or a git error, which
 // is a failure too; it never passes blind.
 import { execFileSync } from 'node:child_process';
@@ -56,6 +58,9 @@ export const PROTECTED = {
     'test/support/hermetic-network.ts',
     'test/support/network-interceptor.ts',
     'test/support/probes/**',
+    // The setup every test file runs, and the fakes and shims it installs.
+    'test/support/*.setup.ts',
+    'test/support/vendors/**',
     // Lint and types.
     'biome.json',
     'biome.jsonc',
@@ -108,8 +113,12 @@ const STRICT_TOP = ['extends', 'include', 'exclude', 'files', 'references'];
 
 /** A test file, whose `it(` and `test(` calls are counted. */
 export const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
-/** A test case: `it(` or `test(`, optionally through modifiers (`it.each(`, `test.skip(`), never a method `.test(`. */
-const CASE = /(?<![\w$.])(?:it|test)(?:\.[A-Za-z]+)*\s*\(/g;
+/** A test case: `it(` or `test(`, optionally through modifiers (`it.each(`), never a method `.test(`. */
+const CASE = /(?<![\w$.])(?:it|test)((?:\.[A-Za-z]+)*)\s*\(/g;
+/** Modifiers that make a call no running case: a skipped or to-do test does not count. */
+const NOT_RUN = /\.(?:skip|todo|skipIf)\b/;
+/** The npm scripts that are gates: a change to one, or its deletion, is a gate change. */
+export const GATED_SCRIPTS = /^(?:check|verify|test|harness|lint|typecheck|bundle|prepare)(?::|$)/;
 
 /** A glob over repository paths as a RegExp: `**` any depth, `*` within one segment; `**\/` may match nothing. */
 export function globToRegExp(glob) {
@@ -136,8 +145,18 @@ const FROZEN = matchers(PROTECTED.frozen);
 const firstMatch = (list, file) => list.find((m) => m.re.test(file))?.glob ?? null;
 export const isTsconfig = (file) => /(?:^|\/)tsconfig[^/]*\.json$/.test(file);
 
-/** Count of test cases in one file's text. */
-export const countCases = (text) => (text.match(CASE) ?? []).length;
+/** Text without its `//` and `/* */` comments (a URL's `//` inside a string is cut too; that only lowers a count). */
+export const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+
+/** Count of running test cases in one file's text. */
+export const countCases = (text) => [...stripComments(text).matchAll(CASE)].filter((m) => !NOT_RUN.test(m[1])).length;
+
+/** The gated npm scripts and the hook config of a package.json, as comparable JSON; a parse failure throws. */
+export function gatedScripts(text) {
+  const json = JSON.parse(text);
+  const scripts = Object.entries(json.scripts ?? {}).filter(([k]) => GATED_SCRIPTS.test(k));
+  return { scripts: Object.fromEntries(scripts), hooks: JSON.stringify(json['simple-git-hooks'] ?? null) };
+}
 
 /** JSON with comments and trailing commas, as tsconfig allows. Throws on anything else. */
 export function parseJsonc(text) {
@@ -195,6 +214,19 @@ export function findReasons({ changes, show, cases, base, head }) {
     }
     if (gate) {
       reasons.push(`(a) ${verb} ${file}, a gate (${gate})`);
+      continue;
+    }
+    if (/(?:^|\/)package\.json$/.test(file) && status !== 'A') {
+      let lost = [];
+      try {
+        const was = gatedScripts(show(base, file));
+        const now = status === 'D' ? { scripts: {}, hooks: 'null' } : gatedScripts(show(head, file));
+        lost = Object.entries(was.scripts).filter(([k, v]) => now.scripts[k] !== v).map(([k]) => k);
+        if (was.hooks !== now.hooks) lost.push('simple-git-hooks');
+      } catch {
+        lost = ['(unparseable)'];
+      }
+      if (lost.length) reasons.push(`(d) ${verb} ${file}: changes the gate scripts ${lost.join(', ')}`);
       continue;
     }
     const frozen = firstMatch(FROZEN, file);

@@ -1,12 +1,13 @@
 ---
 id: D-0007
 title: Binding decisions are records with a status, a ratifier, a confirmation and a review date, checked in pnpm check
-status: accepted
+status: superseded
 door: two-way
 decided: 2026-10-22
 decider: Kyle
 confirmation: scripts/check-decisions.test.mjs
 review-by: 2027-01-22
+superseded-by: D-0034
 revisit-when: the check fails more often on bookkeeping than on real staleness
 ---
 Ruling: a decision others must obey is one file in `docs/decisions/`, an agent may only propose a one-way door, and
