@@ -14,7 +14,7 @@ import { homeKey } from "../memory/home.ts";
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS artifacts (
   id TEXT PRIMARY KEY, owner TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, kind TEXT NOT NULL,
   pinned INTEGER NOT NULL DEFAULT 0, live_version INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
-  removed_at INTEGER
+  removed_at INTEGER, unjournaled INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS artifact_versions (
   artifact TEXT NOT NULL, n INTEGER NOT NULL, request TEXT NOT NULL, build TEXT NOT NULL, verified_at INTEGER NOT NULL,
@@ -50,7 +50,8 @@ export interface ArtifactRecord {
   createdAt: number;
   updatedAt: number;
 }
-export type ArtifactStatus = ArtifactRecord & { versions: VersionEntry[]; history: HistoryEntry[] };
+/** `unjournaled` counts changes the Ledger did not take: the history is complete only when it is 0. */
+export type ArtifactStatus = ArtifactRecord & { versions: VersionEntry[]; history: HistoryEntry[]; unjournaled: number };
 
 export type ArtifactCall =
   | { op: "list" }
@@ -83,7 +84,7 @@ export interface ArtifactBucket {
   delete(key: string): Promise<unknown>;
 }
 
-type Row = { id: string; owner: string; slug: string; name: string; kind: WebKind; pinned: number; live_version: number | null; created_at: number; updated_at: number; removed_at: number | null };
+type Row = { id: string; owner: string; slug: string; name: string; kind: WebKind; pinned: number; live_version: number | null; created_at: number; updated_at: number; removed_at: number | null; unjournaled: number };
 type VRow = { artifact: string; n: number; request: string; build: string; verified_at: number; bytes_key: string; size: number; sha256: string };
 type AudioRow = { id: string; kind: "audio" | "episode"; path: string; created_at: number };
 
@@ -141,15 +142,19 @@ export class PersonArtifacts implements ArtifactsApi {
     return homeKey(this.owner, `${ARTIFACTS_DIR}/${id}`);
   }
 
-  /** Writes the row; whether the Ledger took it. A row the Ledger refused or never answered is `false`, never a throw. */
-  private async record(row: JournalRow): Promise<boolean> {
-    if (!this.journal) return false;
+  /**
+   * Writes the row; whether the Ledger took it. A row the Ledger refused or never answered is `false`, never a throw,
+   * and is counted on the artifact, so its history is never read back as complete without it.
+   */
+  private async record(row: JournalRow, id: string): Promise<boolean> {
+    let ok = false;
     try {
-      const r = (await this.journal.write(row)) as { ok?: boolean } | undefined;
-      return r?.ok === true;
+      ok = ((await this.journal?.write(row)) as { ok?: boolean } | undefined)?.ok === true;
     } catch {
-      return false;
+      ok = false;
     }
+    if (!ok) this.sql.exec("UPDATE artifacts SET unjournaled = unjournaled + 1 WHERE id = ?", id);
+    return ok;
   }
 
   /** A live artifact by slug or id; a removed one is not found. */
@@ -208,7 +213,7 @@ export class PersonArtifacts implements ArtifactsApi {
     const r = this.find(ref);
     if (!r) {
       const a = this.audio("AND id = ?", String(ref ?? ""))[0];
-      if (a) return { ok: true, status: { ...this.audioView(a), versions: [], history: [] } };
+      if (a) return { ok: true, status: { ...this.audioView(a), versions: [], history: [], unjournaled: 0 } };
       return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
     }
     const versions = this.versions(r.id).map((v) => ({ n: v.n, live: v.n === r.live_version, request: v.request, build: v.build, verifiedAt: v.verified_at, size: v.size, sha256: v.sha256 }));
@@ -219,7 +224,7 @@ export class PersonArtifacts implements ArtifactsApi {
     } catch {
       return refuse("ARTIFACT_UNAVAILABLE", "the artifact's history could not be read, so its status was not given");
     }
-    return { ok: true, status: { ...this.view(r), versions, history } };
+    return { ok: true, status: { ...this.view(r), versions, history, unjournaled: r.unjournaled } };
   }
 
   /** A change outside a version: applied only when it changes something, then journaled. */
@@ -228,7 +233,7 @@ export class PersonArtifacts implements ArtifactsApi {
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
     if (!differs(r)) return { ok: true, record: this.view(r), journaled: false, changed: false };
     apply(r);
-    const journaled = await this.record(artifactRow({ owner: this.owner, by, action, id: r.id, at: this.now() }));
+    const journaled = await this.record(artifactRow({ owner: this.owner, by, action, id: r.id, at: this.now() }), r.id);
     return { ok: true, record: this.view(this.find(r.id) as Row), journaled, changed: true };
   }
 
@@ -238,8 +243,11 @@ export class PersonArtifacts implements ArtifactsApi {
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
     if (!this.versions(r.id).some((v) => v.n === n)) return refuse("ARTIFACT_VERSION_NOT_FOUND", `${r.slug} has no version ${n}`);
     if (r.live_version === n) return { ok: true, record: this.view(r), journaled: false, changed: false };
+    // A version whose bytes are gone or changed is never made live: the pointer would name a page that cannot be served.
+    const kept = await this.bytes(r.id, this.owner, n);
+    if (!kept.ok) return refuse(kept.code, `${kept.reason}, so it was not restored`);
     this.sql.exec("UPDATE artifacts SET live_version = ?, updated_at = ? WHERE id = ?", n, this.now(), r.id);
-    const journaled = await this.record(artifactRow({ owner: this.owner, by, action: "restore", id: r.id, at: this.now() }));
+    const journaled = await this.record(artifactRow({ owner: this.owner, by, action: "restore", id: r.id, at: this.now() }), r.id);
     return { ok: true, record: this.view(this.find(r.id) as Row), journaled, changed: true };
   }
 
@@ -276,7 +284,7 @@ export class PersonArtifacts implements ArtifactsApi {
     const n = (this.versions(r.id)[0]?.n ?? 0) + 1;
     this.sql.exec("INSERT INTO artifact_versions (artifact, n, request, build, verified_at, bytes_key, size, sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", r.id, n, request, v.build, v.verifiedAt, id, v.bytes.byteLength, sha256);
     this.sql.exec("UPDATE artifacts SET live_version = ?, updated_at = ? WHERE id = ?", n, this.now(), r.id);
-    const journaled = await this.record(artifactRow({ owner: this.owner, by, action: n === 1 ? "create" : "edit", id: r.id, at: this.now() }));
+    const journaled = await this.record(artifactRow({ owner: this.owner, by, action: n === 1 ? "create" : "edit", id: r.id, at: this.now() }), r.id);
     return { ok: true, record: this.view(this.find(r.id) as Row), n, journaled };
   }
 

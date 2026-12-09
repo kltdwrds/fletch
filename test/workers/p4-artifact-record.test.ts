@@ -4,6 +4,7 @@
 // text kept out of the journal, an audio piece read through the same listing, and the purge.
 import { describe, expect, it } from "vitest";
 import { artifactRow, slugOf } from "../../packages/agent/src/artifacts/store.ts";
+import { statusText } from "../../packages/agent/src/artifacts/tools.ts";
 import { checkJournalRow } from "../../packages/agent/src/grants/journal.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
 
@@ -89,6 +90,29 @@ describe("[P4] the artifact record (D-0036)", () => {
     const key = [...w.r2.objects.keys()].filter((k) => k.includes("/artifacts/")).at(-1) as string;
     await w.r2.put(key, PAGE("tampered"));
     expect(await a.bytes("how-tides-work", sam.email)).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+  });
+
+  it("refuses to restore a version whose stored bytes are gone, and leaves the live version as it was", async () => {
+    const { w, a } = await world();
+    const v1 = [...w.r2.objects.keys()].filter((k) => k.includes("/artifacts/"))[0] as string;
+    await w.r2.delete(v1);
+    expect(await a.call({ op: "restore", ref: "how-tides-work", n: 1 }, sam.email, "person")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    const s = await a.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent");
+    expect(s.ok && "status" in s && s.status.liveVersion).toBe(2);
+  });
+
+  it("marks the history incomplete when the Ledger did not take a change, rather than reading it back as whole", async () => {
+    const { w, a } = await world();
+    const ledger = w.ledger() as unknown as { journal: (row: unknown) => Promise<unknown> };
+    const real = ledger.journal;
+    ledger.journal = async () => ({ ok: false, code: "JOURNAL_ROW_INVALID", reason: "planted" });
+    expect(await a.call({ op: "pin", ref: "how-tides-work", pinned: true }, sam.email, "person")).toMatchObject({ ok: true, changed: true, journaled: false });
+    ledger.journal = real;
+    const s = await a.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent");
+    if (!s.ok || !("status" in s)) throw new Error("status");
+    expect(s.status.unjournaled).toBe(1);
+    expect(s.status.history.map((h) => h.action)).toEqual(["create", "edit"]);
+    expect(statusText(s.status)).toContain("INCOMPLETE: 1 change(s)");
   });
 
   it("lists a P13 audio piece through the same fields, named from its file, beside the web artifacts", async () => {

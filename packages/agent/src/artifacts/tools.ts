@@ -38,7 +38,7 @@ export function statusText(s: ArtifactStatus): string {
   ];
   const versions = s.versions.map((v) => `v${v.n}${v.live ? " (live)" : ""}: verified ${iso(v.verifiedAt)}, build ${v.build}, ${v.size} bytes; request: ${v.request}`);
   const history = s.history.map((h) => `${iso(h.at)} ${h.action} by ${h.actor}`);
-  return [...head, `versions (newest first): ${versions.length ? `\n${versions.join("\n")}` : "none"}`, `history (oldest first): ${history.length ? `\n${history.join("\n")}` : "none"}`].join("\n");
+  return [...head, `versions (newest first): ${versions.length ? `\n${versions.join("\n")}` : "none"}`, `history (oldest first${s.unjournaled ? `; INCOMPLETE: ${s.unjournaled} change(s) the journal did not take are missing` : ""}): ${history.length ? `\n${history.join("\n")}` : "none"}`].join("\n");
 }
 
 /** The namespace for the owner's chat over their record on their `Person` object. */
