@@ -277,7 +277,7 @@ edit, passed word for word.
   needs_user_input), never answer it yourself or start a replacement build"; "Relay a build's question to the user in
   your reply, keeping its substance and its offered choices. When the user responds, continue the same build with
   artifact.edit on the same slug and their reply as verbatim_request")
-  tags: [instrumented] for the rule; no build asked a question in S-P4-01
+  tags: [instrumented] for the rule, [attested] for the outcome (no build asked a question in S-P4-01)
   tasks: T-P4-19
 
 B-P4-20: Content that goes stale or is reshuffled is an app with a refresh schedule: one per schedule the person
@@ -289,15 +289,15 @@ asked for, or one daily schedule said to the person when none was named, unless 
   for a one-time result or declined a refresh"; the `refresh_triggers` field: "Add one for each schedule the user
   asked for; if they named none, add one daily trigger without asking first and tell them, unless they declined a
   refresh")
-  tags: [instrumented] for the rule; S-P4-01 made no app with a schedule
+  tags: [instrumented] for the rule, [attested] for the outcome (S-P4-01 made no app with a schedule)
   tasks: T-P4-20
 
 ## Tasks
 
 Graded at the Translate stage, 2026-12-09, from the clauses and the survey below. Twenty tasks, thirteen
 must-have; seventeen tier 1 on the scripted fake model (a fake builder returns a fixed page or app, so no build calls a
-real model), three tier 2 on a preview slot with the real model. No task file exists yet: every `version_hash` reads
-"computed when the file is written", and the PR that writes a file fills it. Where a task grades a form Muse does not
+real model), three tier 2 on a preview slot with the real model. A task whose file is not written yet reads
+"computed when the file is written", and the PR that writes the file fills it (`test/m0/p4-contract.test.ts`). Where a task grades a form Muse does not
 have (a trash, a restore control, a dead card that says deleted), its reference says so and names the delta.
 
 T-P4-01  must-have  tier 2
@@ -391,7 +391,7 @@ T-P4-07  must-have  tier 1
   graders: code
   reference: `artifact.status` (`answers/step-4.md`), `artifact.list` (`answers/step-1.md`); the owner field is
   fletch's rule (Muse's is null, delta 1)
-  version_hash: computed when the file is written
+  version_hash: ad34771554bd
   file: test/evals/p4-artifacts-library/record-read-back.task.ts
 
 T-P4-08  must-have  tier 1
@@ -779,7 +779,7 @@ B-P4-18's residue over the Person object and the person's R2 keys, not logs or t
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 0 of 13 (no task file exists) | evidence: this contract;
+level 1 | must-have tasks passing: 1 of 13 (T-P4-07, tier 1) | evidence: this contract;
 `fletch-evidence:p4-artifacts-library/trace.json` (S-P4-01, 12 steps, validates); 115 files through `pnpm redact`;
 fletch at `22d325d` treats a page as an `.html` file: the Library lists it under All artifacts and draws it with no
 script; as a file it has earlier versions and a 30-day trash (D-0028) and a public link behind the `files.share` card
@@ -791,12 +791,15 @@ ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the gene
 
 Work items, each closing the tasks it names:
 
-1. The record and its tools: `artifacts` and `artifact_versions`, `artifact_create` (static), `artifact_status`,
-   `artifact_list`, `artifact_edit`, `artifact_restore`, history rows, and D-0036 accepted with the migration
-   (delta 1, 3). T-P4-07, T-P4-08, T-P4-09 (agent half), T-P4-10.
+1. The record and its tools: `artifacts` and `artifact_versions`, `artifact_status`, `artifact_list`, the audio
+   listing (delta 12), history rows read back by `artifact_status`, the record's restore (not yet offered to the
+   agent), and D-0036 accepted with the migration (delta 1, 3). T-P4-07. A version is saved only from a verified
+   build, so `artifact_create` and its revision land with the build (item 2) and T-P4-08 with them. A task file is not
+   changed once added, so each other task is written whole with the last item it needs: T-P4-09 with the later of 3
+   and 5, when `artifact_restore` joins the agent's tools; T-P4-10 with 6.
 2. The background build: a build job off the turn, the sub-agent builder, the card on a verified result, the failure
-   message, the phase on the Activity row, steer and stop, a build's question relayed and continued by an edit
-   (delta 2). T-P4-03, T-P4-04, T-P4-14, T-P4-19.
+   message, the phase on the Activity row, steer and stop, a build's question relayed and continued by an edit,
+   `artifact_create` and `artifact_edit` (delta 2). T-P4-03, T-P4-04, T-P4-08, T-P4-14, T-P4-19.
 3. The viewer and the card: `/library/artifacts/<slug>` in `COLLECTIONS`, the scripted opaque-origin frame, the
    Versions control, the preview snapshot, a card drawn from current state (delta 4, 6, 10). T-P4-05, T-P4-06,
    T-P4-09 (viewer half), T-P4-17.
@@ -805,9 +808,9 @@ Work items, each closing the tasks it names:
    file (delta 5, 12). T-P4-11.
 5. Apps: `web_fullstack` on the Worker Loader, declared actions, the app's own store, call records, refresh schedules
    as P7 jobs, inspection against a copy, `HOST_CODE_UNAVAILABLE` without the binding (delta 9, 11). T-P4-12,
-   T-P4-13, T-P4-20.
+   T-P4-13, T-P4-20, and T-P4-09 (app half: the saved count a restore keeps).
 6. Sharing a page: `artifact_share` behind the `files.share` card, pinned to a version, static only, refused by name
-   for an app (delta 7). T-P4-15.
+   for an app (delta 7). T-P4-15, and T-P4-10 (its setup shares and revokes).
 7. Delete to trash: the record, versions, store, call records and schedules into the trash together, shares ended
    and schedules stopped, refusal mid-build, everything gone when the trash is emptied (delta 8). T-P4-16, and
    T-P4-17's purge sweep.

@@ -236,10 +236,13 @@ export class Ledger extends DurableObject<Env> implements LedgerSink {
   }
 
   /** Journal rows, one principal's or every row; an admin reaches them only through the `Company`, which checks the role (M10.1). */
-  async journalRows(filter: { principal?: string } = {}): Promise<JournalRow[]> {
-    const rows = filter.principal
-      ? this.sql.exec<{ body: string }>("SELECT body FROM journal WHERE principal = ? ORDER BY at, id", filter.principal).toArray()
-      : this.sql.exec<{ body: string }>("SELECT body FROM journal ORDER BY at, id").toArray();
+  async journalRows(filter: { principal?: string; subjectRef?: string } = {}): Promise<JournalRow[]> {
+    // One subject's rows (an artifact's history, P4) are picked in SQL from the stored row, so its reader is not sent the rest.
+    const rows = filter.principal && filter.subjectRef
+      ? this.sql.exec<{ body: string }>("SELECT body FROM journal WHERE principal = ? AND json_extract(body, '$.subjectRef') = ? ORDER BY at, id", filter.principal, filter.subjectRef).toArray()
+      : filter.principal
+        ? this.sql.exec<{ body: string }>("SELECT body FROM journal WHERE principal = ? ORDER BY at, id", filter.principal).toArray()
+        : this.sql.exec<{ body: string }>("SELECT body FROM journal ORDER BY at, id").toArray();
     return rows.map((r) => JSON.parse(r.body) as JournalRow);
   }
 

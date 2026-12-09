@@ -1,14 +1,17 @@
 ---
 id: D-0036
 title: A built artifact is a record and its versions in the owner's Person object, its files in R2, an app's data in a store of its own, and a generated audio piece the same record through P13's row
-status: proposed
+status: accepted
 door: one-way
 decided: 2026-12-09
 decider: agent
-confirmation: review
+confirmation: test/workers/p4-artifact-record.test.ts
 review-by: 2027-03-09
-revisit-when: the first artifact migration lands (accept or replace this record in that PR), or an artifact needs a field the record cannot hold without a second migration
+revisit-when: an artifact needs a field the record cannot hold without a second migration
 ---
+Accepted 2026-12-09 by the agent under D-0034 (no `kyle:` field), in the PR that adds the migration `person.artifacts`
+(`packages/agent/src/artifacts/store.ts`): two new tables and an R2 prefix with no owner's artifact in them yet.
+
 Ruling: a web artifact is one `artifacts` row (id, owner, slug, name, kind `web_static` or `web_fullstack`, pinned,
 live version, created_at, updated_at, removed_at) and one `artifact_versions` row per version (artifact, n, request,
 build, verified_at, bytes key) in the owner's Person Durable Object, under one named migration; a version's files sit
@@ -43,5 +46,15 @@ adds the migration does so.
 
 ## Consequences
 
-The migration, the R2 prefix and the per-app store land together in the first P4 build PR, which sets this record to
-`accepted` or writes one that replaces it. Offboarding's purge covers the new tables and prefix as it covers D-0028's.
+The ruling lands in parts, each with the P4 work item that first needs it (the contract's Scorecard section):
+
+- **Now, with the acceptance (work item 1):** the migration `person.artifacts` (`artifacts` and `artifact_versions`),
+  the R2 prefix `artifacts/` under each home key, and offboarding's purge of both.
+- **With apps (work item 5):** the per-app SQLite store and its call records, reached only through declared actions.
+  Until then no `web_fullstack` artifact has data to keep.
+- **With delete (work item 7):** an artifact, its versions, its store and its call records move to D-0028's trash
+  together. Until then nothing deletes an artifact.
+- **With P13's removal moved under D-0028:** an audio piece's removal follows the same trash. Until then it is P13's
+  own (no expiry).
+
+A later part that cannot follow this ruling as written supersedes this record rather than diverging from it.

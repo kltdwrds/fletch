@@ -64,6 +64,8 @@ export interface EngineHooks {
   speech?: import("../speech/speech.ts").SpeechEnv;
   /** The owner's audio pieces and voice on their `Person` object (F71); with speech on, `speak` saves through it. */
   audio?: (person: string) => import("../speech/audio.ts").AudioApi;
+  /** The owner's artifact record on their `Person` object (P4, D-0036); without it there is no `artifacts` namespace. */
+  artifacts?: (person: string) => import("../artifacts/store.ts").ArtifactsApi;
   /** Further namespaces: fixtures in tests; a function receives the chat's view (its pending simulated calls). */
   namespaces?: Namespace[] | ((view: ChatView) => Namespace[]);
   /** The principal's grants on their `Person` (M7.1); without it nothing gated runs. */

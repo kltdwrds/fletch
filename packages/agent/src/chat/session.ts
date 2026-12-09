@@ -3,6 +3,7 @@
 // agent's own records (`todo`, `db_query`) are the owner's: a colleague's request never reaches them.
 import { chatBrowse } from "../browse/hook.ts";
 import { URLS_KEY } from "../browse/urls.ts";
+import { artifactsNamespace } from "../artifacts/tools.ts";
 import { codeNamespace } from "../code/tool.ts";
 import { colleaguesNamespace } from "../colleagues/tools.ts";
 import { connectorNamespaces } from "../connectors/namespaces.ts";
@@ -86,6 +87,9 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   const audio = context.counterpart.kind === "own-agent" ? hooks.audio?.(person) : undefined;
   const speechDeps = audio ? { person, chatId: d.chatId, audio, effects, said: () => store.latestTypedText(), now: d.now, ...(d.journal ? { journal: d.journal } : {}) } : undefined;
   namespaces.push(speechNamespace(speechOf(speechEnv, d.speechWire), speechEnv, speechDeps));
+  // Artifacts (P4): the owner's record, so a colleague's turn gets none.
+  const artifacts = ownTurn ? hooks.artifacts?.(person) : undefined;
+  if (artifacts) namespaces.push(artifactsNamespace(artifacts, person));
   const extra = hooks.namespaces;
   namespaces.push(...(typeof extra === "function" ? extra({ owner: d.owner, pending: d.pending }) : (extra ?? [])));
   return namespaces;

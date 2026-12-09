@@ -8,6 +8,7 @@ import { COLUMNS as DELIVERY_COLUMNS, SCHEMA as DELIVERY } from "../delivery/ser
 import { SCHEMA as FILES } from "../files/store.ts";
 import { SCHEMA as LINKS } from "../files/links.ts";
 import { SCHEMA as FILE_VERSIONS } from "../files/versions.ts";
+import { SCHEMA as ARTIFACTS } from "../artifacts/store.ts";
 import { SCHEMA as CARDS } from "../chat/cards.ts";
 import { SCHEMA as CHAT } from "../chat/schema.ts";
 import { SCHEMA as MAILBOX } from "../chat/mailbox.ts";
@@ -83,6 +84,9 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   // A Library that keeps what it replaced (F103, D-0028 PROPOSED, one-way): two new tables, nothing else touched, so a
   // rejection deletes this line, `files/versions.ts` and the bytes under each home key's `versions/` prefix.
   schema("person.file-versions", "f103", FILE_VERSIONS),
+  // The artifact record (P4 delta 1, D-0036): two new tables, nothing else touched; the bytes sit under each home key's
+  // `artifacts/` prefix (`artifacts/store.ts`).
+  schema("person.artifacts", "p4", ARTIFACTS),
 ];
 
 export const COMPANY_MIGRATIONS: readonly Migration[] = [

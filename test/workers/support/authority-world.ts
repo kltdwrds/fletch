@@ -17,6 +17,7 @@ import { companyView } from "../../../packages/agent/src/company/authority.ts";
 import { displayNames } from "../../../packages/agent/src/company/members.ts";
 import { PersonFiles } from "../../../packages/agent/src/files/store.ts";
 import { PersonAudio, settingsVoiceSet } from "../../../packages/agent/src/speech/audio.ts";
+import { PersonArtifacts } from "../../../packages/agent/src/artifacts/store.ts";
 import { documentCall, PersonLinks, routeShare } from "../../../packages/agent/src/files/links.ts";
 import { historyCall, journaledDelete } from "../../../packages/agent/src/files/journaled.ts";
 import { documentsApi } from "../../../packages/agent/src/render/tools.ts";
@@ -123,6 +124,8 @@ export interface WorldOptions {
   subagents?: { reads: (person: string) => Namespace[] };
   /** Speech (F71): the chats' `speech` hook over this `AI` binding, and each person's audio record as `objects/person.ts` builds it. */
   speech?: { ai: unknown };
+  /** Each member's artifact record (P4, D-0036) as `objects/person.ts` builds it, offered to their chats as `objects/chat.ts` does. */
+  artifacts?: boolean;
   /** Each member's attachments as `objects/person.ts` and `objects/chat.ts` wire them (M24.3): the sender's store shares, the recipient's keeps. */
   attachments?: { share: NonNullable<import("../../../packages/agent/src/colleagues/tools.ts").ColleaguesApi["shareAttachments"]>; attach: (to: string) => NonNullable<import("../../../packages/agent/src/person/requests.ts").RequestDeps["attach"]> };
 }
@@ -150,7 +153,7 @@ export function authorityWorld(o: WorldOptions = {}) {
     get: (i, r) => company().memoryGet(i, r),
     append: (by, i) => company().memoryAppend(by, i),
   };
-  const persons = new Map<string, ObjectHarness<{ authority: PersonAuthority; chats: PersonChats; memory: MemoryService; files: PersonFiles; links: PersonLinks; audio: PersonAudio; tree: PersonTree; jobs: PersonJobIndex }>>();
+  const persons = new Map<string, ObjectHarness<{ authority: PersonAuthority; chats: PersonChats; memory: MemoryService; files: PersonFiles; links: PersonLinks; audio: PersonAudio; artifacts: PersonArtifacts; tree: PersonTree; jobs: PersonJobIndex }>>();
   const host = (email: string) => {
     let h = persons.get(email);
     if (!h) {
@@ -170,6 +173,8 @@ export function authorityWorld(o: WorldOptions = {}) {
             // Signed links and shares (M24.3) and the audio record (F71) over the same files and storage, as `objects/person.ts` builds them.
             return { files, links: new PersonLinks(storage, files, asBucket(r2), () => clock.now), audio: new PersonAudio(storage, files, asBucket(r2) as never, email, () => clock.now) };
           })(),
+          // The artifact record (P4), as `objects/person.ts` builds it: the journal written and read in the Ledger.
+          artifacts: new PersonArtifacts(storage.sql, asBucket(r2) as never, email, () => clock.now, { write: (row) => ledgerH.instance.journal(row), rows: (subjectRef) => ledgerH.instance.journalRows({ principal: email, subjectRef }) }),
           // The working tree (M24.3), as `objects/person.ts` builds it: the Workspace over this object's storage.
           tree: treeOf(storage, email),
           jobs: new PersonJobIndex(storage),
@@ -363,6 +368,7 @@ export function authorityWorld(o: WorldOptions = {}) {
           ...(o.stores ? { memory: (p: string) => host(p).memory, files: filesOf, tree: (p: string) => directTreeApi(host(p).tree) } : {}),
           ...(o.docs ? { skills: docsCatalog } : {}),
           ...(o.speech ? { speech: { AI: o.speech.ai }, audio: (p: string) => host(p).audio } : {}),
+          ...(o.artifacts ? { artifacts: (p: string) => host(p).artifacts } : {}),
           ...(o.render ? { documents: (p: string) => documentsApi(async (call, requester) => documentCall(host(p).files, host(p).links, requester, call, (row) => ledgerH.instance.journal(row)), o.render as never) } : {}),
           authority: (p) => ({
             decide: (d) => host(p).authority.decide(d),

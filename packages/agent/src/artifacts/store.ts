@@ -1,0 +1,317 @@
+// The artifact record (P4 delta 1, D-0036): what a built web page or app is, in its owner's Person object. One
+// `artifacts` row per artifact (its id, owner, slug, name, kind, pin and live version) and one `artifact_versions` row
+// per version (the request that made it, its build, when it was verified, and its bytes' key, size and sha256), under
+// the migration `person.artifacts`; a version's bytes are one R2 object under the owner's home key and an `artifacts/`
+// prefix, named by a random id so no key carries a name. A version is written only from a verified build
+// (`saveVersion`); nothing here builds. A restore moves the live pointer and adds no version (B-P4-09). Every change
+// outside a version's bytes, and each version itself, is one content-free Ledger journal row on the subject
+// `resource:artifact:<id>` (delta 3, B-P4-10): the request text stays on its version row. P13's `audio_items` rows are
+// listed through the same fields as artifacts of kind `audio` or `episode` (delta 12); they keep their own table and
+// their own removal. Every call is the owner's alone.
+import type { JournalRow } from "../grants/journal.ts";
+import { homeKey } from "../memory/home.ts";
+
+export const SCHEMA = `CREATE TABLE IF NOT EXISTS artifacts (
+  id TEXT PRIMARY KEY, owner TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, kind TEXT NOT NULL,
+  pinned INTEGER NOT NULL DEFAULT 0, live_version INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+  removed_at INTEGER, unjournaled INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS artifact_versions (
+  artifact TEXT NOT NULL, n INTEGER NOT NULL, request TEXT NOT NULL, build TEXT NOT NULL, verified_at INTEGER NOT NULL,
+  bytes_key TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL, PRIMARY KEY (artifact, n)
+)`;
+
+export const ARTIFACTS_DIR = "artifacts";
+export const WEB_KINDS = ["web_static", "web_fullstack"] as const;
+export type WebKind = (typeof WEB_KINDS)[number];
+export type ArtifactKind = WebKind | "audio" | "episode";
+export const NAME_MAX = 80;
+export const REQUEST_MAX = 4000;
+
+/** Who acted: the owner's agent through a tool, or the owner in the app. */
+export type ArtifactActor = "agent" | "person";
+
+export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE";
+export type ArtifactRefusal = { ok: false; code: ArtifactCode; reason: string };
+
+export interface VersionEntry { n: number; live: boolean; request: string; build: string; verifiedAt: number; size: number; sha256: string }
+/** One history entry: a journal row's action, actor and time, and no content. */
+export interface HistoryEntry { action: string; actor: string; at: number; outcome: string }
+/** One artifact as the agent and the Library read it. An audio piece has no slug, no versions and no pin. */
+export interface ArtifactRecord {
+  id: string;
+  slug: string | null;
+  name: string;
+  kind: ArtifactKind;
+  owner: string;
+  pinned: boolean;
+  shared: boolean;
+  liveVersion: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+/** `unjournaled` counts changes the Ledger did not take: the history is complete only when it is 0. */
+export type ArtifactStatus = ArtifactRecord & { versions: VersionEntry[]; history: HistoryEntry[]; unjournaled: number };
+
+export type ArtifactCall =
+  | { op: "list" }
+  | { op: "status"; ref: string }
+  | { op: "restore"; ref: string; n: number }
+  | { op: "pin"; ref: string; pinned: boolean }
+  | { op: "rename"; ref: string; name: string };
+
+export type ArtifactResult =
+  | { ok: true; artifacts: ArtifactRecord[] }
+  | { ok: true; status: ArtifactStatus }
+  | { ok: true; record: ArtifactRecord; journaled: boolean; changed: boolean }
+  | ArtifactRefusal;
+
+/** What the chat reaches on the owner's Person object, over RPC in production. */
+export interface ArtifactsApi {
+  call(c: ArtifactCall, requester: string, by: ArtifactActor): Promise<ArtifactResult>;
+}
+
+/** The owner's Ledger: one row written per change, and one artifact's rows read back as its history. */
+export interface ArtifactJournal {
+  write(row: JournalRow): Promise<unknown>;
+  rows(subjectRef: string): Promise<JournalRow[]>;
+}
+
+/** The bucket calls the record needs; R2 answers them. */
+export interface ArtifactBucket {
+  put(key: string, value: Uint8Array, opts?: { httpMetadata?: { contentType?: string }; customMetadata?: Record<string, string> }): Promise<unknown>;
+  get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null>;
+  delete(key: string): Promise<unknown>;
+}
+
+type Row = { id: string; owner: string; slug: string; name: string; kind: WebKind; pinned: number; live_version: number | null; created_at: number; updated_at: number; removed_at: number | null; unjournaled: number };
+type VRow = { artifact: string; n: number; request: string; build: string; verified_at: number; bytes_key: string; size: number; sha256: string };
+type AudioRow = { id: string; kind: "audio" | "episode"; path: string; created_at: number };
+
+const refuse = (code: ArtifactCode, reason: string): ArtifactRefusal => ({ ok: false, code, reason });
+const rid = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+export const SUBJECT = (id: string) => `personal;resource:artifact:${id}`;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+async function sha(bytes: Uint8Array): Promise<string> {
+  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** An address segment from a name: lower case, words joined by `-`, at most 60 characters; never empty, never an id's shape. */
+export function slugOf(name: string): string {
+  const s = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
+  // A slug shaped like an id would make one artifact's slug name another's id.
+  return !s ? "artifact" : UUID.test(s) ? `artifact-${s}`.slice(0, 60) : s;
+}
+
+/** One content-free row for an artifact change of the owner's: identifiers and codes only (delta 3). */
+export function artifactRow(o: { owner: string; by: ArtifactActor; action: string; id: string; at: number; outcome?: string }): JournalRow {
+  return {
+    id: `artifacts.${o.action}.${rid()}`,
+    at: o.at,
+    actor: `${o.by}:${o.owner}`,
+    principal: o.owner,
+    actionKind: `artifacts.${o.action}`,
+    subjectRef: SUBJECT(o.id),
+    counterpart: "own-agent",
+    origin: o.owner,
+    hops: 0,
+    decision: "auto",
+    grantId: null,
+    outcome: o.outcome ?? "DONE",
+    runId: `artifacts:${o.at}`,
+    tokens: 0,
+  };
+}
+
+export class PersonArtifacts implements ArtifactsApi {
+  private readonly sql: SqlStorage;
+  private readonly bucket: ArtifactBucket;
+  private readonly owner: string;
+  private readonly now: () => number;
+  private readonly journal?: ArtifactJournal;
+
+  constructor(sql: SqlStorage, bucket: ArtifactBucket, owner: string, now: () => number, journal?: ArtifactJournal) {
+    this.sql = sql;
+    this.bucket = bucket;
+    this.owner = owner;
+    this.now = now;
+    this.journal = journal;
+  }
+
+  /** The R2 key of one version's bytes: under the home key's `artifacts/` prefix, by id. */
+  key(id: string): string {
+    return homeKey(this.owner, `${ARTIFACTS_DIR}/${id}`);
+  }
+
+  /**
+   * Writes the row; whether the Ledger took it. A row the Ledger refused or never answered is `false`, never a throw,
+   * and is counted on the artifact, so its history is never read back as complete without it.
+   */
+  private async record(row: JournalRow, id: string): Promise<boolean> {
+    let ok = false;
+    try {
+      ok = ((await this.journal?.write(row)) as { ok?: boolean } | undefined)?.ok === true;
+    } catch {
+      ok = false;
+    }
+    if (!ok) this.sql.exec("UPDATE artifacts SET unjournaled = unjournaled + 1 WHERE id = ?", id);
+    return ok;
+  }
+
+  /** A live artifact by id, else by slug (a slug is never id-shaped, `slugOf`); a removed one is not found. */
+  private find(ref: string): Row | undefined {
+    const r = String(ref ?? "");
+    const by = (col: "id" | "slug") => this.sql.exec<Row>(`SELECT * FROM artifacts WHERE ${col} = ? AND removed_at IS NULL`, r).toArray()[0];
+    return by("id") ?? by("slug");
+  }
+
+  private versions(id: string): VRow[] {
+    return this.sql.exec<VRow>("SELECT * FROM artifact_versions WHERE artifact = ? ORDER BY n DESC", id).toArray();
+  }
+
+  private view(r: Row): ArtifactRecord {
+    return { id: r.id, slug: r.slug, name: r.name, kind: r.kind, owner: r.owner, pinned: r.pinned === 1, shared: false, liveVersion: r.live_version, createdAt: r.created_at, updatedAt: r.updated_at };
+  }
+
+  /** A P13 audio piece read through the shared fields (delta 12): its file's name, the object's owner, no slug or versions. */
+  private audioView(a: AudioRow): ArtifactRecord {
+    return { id: a.id, slug: null, name: a.path.split("/").pop() ?? a.path, kind: a.kind, owner: this.owner, pinned: false, shared: false, liveVersion: null, createdAt: a.created_at, updatedAt: a.created_at };
+  }
+
+  /** P13's live audio pieces; none before its table exists on this object. */
+  private audio(where = "", ...args: SqlStorageValue[]): AudioRow[] {
+    const has = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'audio_items'").one().n > 0;
+    return has ? this.sql.exec<AudioRow>(`SELECT id, kind, path, created_at FROM audio_items WHERE removed_at IS NULL ${where} ORDER BY created_at, id`, ...args).toArray() : [];
+  }
+
+  async call(c: ArtifactCall, requester: string, by: ArtifactActor): Promise<ArtifactResult> {
+    if (requester !== this.owner) return refuse("ARTIFACT_NOT_OWNER", "artifacts are their own person's");
+    switch (c?.op) {
+      case "list":
+        return { ok: true, artifacts: this.list() };
+      case "status":
+        return this.status(c.ref);
+      case "restore":
+        return this.restore(c.ref, Number(c.n), by);
+      case "pin":
+        return this.change(c.ref, by, "pin", (r) => (r.pinned === 1) !== Boolean(c.pinned), (r) => this.sql.exec("UPDATE artifacts SET pinned = ?, updated_at = ? WHERE id = ?", c.pinned ? 1 : 0, this.now(), r.id));
+      case "rename": {
+        const name = String(c.name ?? "").trim();
+        if (!name || name.length > NAME_MAX) return refuse("ARTIFACT_INVALID", `a name is 1 to ${NAME_MAX} characters`);
+        return this.change(c.ref, by, "rename", (r) => r.name !== name, (r) => this.sql.exec("UPDATE artifacts SET name = ?, updated_at = ? WHERE id = ?", name, this.now(), r.id));
+      }
+      default:
+        return refuse("ARTIFACT_INVALID", "no such artifact call");
+    }
+  }
+
+  /** Every live artifact and audio piece, newest change first. */
+  list(): ArtifactRecord[] {
+    const web = this.sql.exec<Row>("SELECT * FROM artifacts WHERE removed_at IS NULL").toArray().map((r) => this.view(r));
+    return [...web, ...this.audio().map((a) => this.audioView(a))].sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+  }
+
+  /** One artifact's record, its versions newest first, and its history from the owner's journal, oldest first. */
+  async status(ref: string): Promise<ArtifactResult> {
+    const r = this.find(ref);
+    if (!r) {
+      const a = this.audio("AND id = ?", String(ref ?? ""))[0];
+      if (a) return { ok: true, status: { ...this.audioView(a), versions: [], history: [], unjournaled: 0 } };
+      return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    }
+    const versions = this.versions(r.id).map((v) => ({ n: v.n, live: v.n === r.live_version, request: v.request, build: v.build, verifiedAt: v.verified_at, size: v.size, sha256: v.sha256 }));
+    let history: HistoryEntry[] = [];
+    try {
+      const rows = (await this.journal?.rows(SUBJECT(r.id))) ?? [];
+      history = rows.filter((j) => j.subjectRef === SUBJECT(r.id)).sort((a, b) => a.at - b.at).map((j) => ({ action: j.actionKind.replace(/^artifacts\./, ""), actor: j.actor.split(":")[0] as string, at: j.at, outcome: j.outcome }));
+    } catch {
+      return refuse("ARTIFACT_UNAVAILABLE", "the artifact's history could not be read, so its status was not given");
+    }
+    return { ok: true, status: { ...this.view(r), versions, history, unjournaled: r.unjournaled } };
+  }
+
+  /** A change outside a version: applied only when it changes something, then journaled. */
+  private async change(ref: string, by: ArtifactActor, action: "pin" | "rename", differs: (r: Row) => boolean, apply: (r: Row) => void): Promise<ArtifactResult> {
+    const r = this.find(ref);
+    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    if (!differs(r)) return { ok: true, record: this.view(r), journaled: false, changed: false };
+    apply(r);
+    const journaled = await this.record(artifactRow({ owner: this.owner, by, action, id: r.id, at: this.now() }), r.id);
+    return { ok: true, record: this.view(this.find(r.id) as Row), journaled, changed: true };
+  }
+
+  /** Version `n` becomes live: no builder, no new version; the others stay listed (B-P4-09). */
+  private async restore(ref: string, n: number, by: ArtifactActor): Promise<ArtifactResult> {
+    const r = this.find(ref);
+    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    if (!this.versions(r.id).some((v) => v.n === n)) return refuse("ARTIFACT_VERSION_NOT_FOUND", `${r.slug} has no version ${n}`);
+    if (r.live_version === n) return { ok: true, record: this.view(r), journaled: false, changed: false };
+    // A version whose bytes are gone or changed is never made live: the pointer would name a page that cannot be served.
+    const kept = await this.bytes(r.id, this.owner, n);
+    if (!kept.ok) return refuse(kept.code, `${kept.reason}, so it was not restored`);
+    this.sql.exec("UPDATE artifacts SET live_version = ?, updated_at = ? WHERE id = ?", n, this.now(), r.id);
+    const journaled = await this.record(artifactRow({ owner: this.owner, by, action: "restore", id: r.id, at: this.now() }), r.id);
+    return { ok: true, record: this.view(this.find(r.id) as Row), journaled, changed: true };
+  }
+
+  /**
+   * A new record with no live version, its slug unique among every artifact the person ever had: the start of a build.
+   * The record is the build's; it has no version until a verified result is saved.
+   */
+  create(input: { name: string; kind: WebKind }): ArtifactRecord | ArtifactRefusal {
+    const name = String(input.name ?? "").trim();
+    if (!name || name.length > NAME_MAX) return refuse("ARTIFACT_INVALID", `a name is 1 to ${NAME_MAX} characters`);
+    if (!(WEB_KINDS as readonly string[]).includes(input.kind)) return refuse("ARTIFACT_INVALID", `a kind is one of ${WEB_KINDS.join(", ")}`);
+    const base = slugOf(name);
+    let slug = base;
+    for (let i = 2; this.sql.exec("SELECT 1 FROM artifacts WHERE slug = ?", slug).toArray().length > 0; i++) slug = `${base}-${i}`;
+    const id = crypto.randomUUID();
+    const at = this.now();
+    this.sql.exec("INSERT INTO artifacts (id, owner, slug, name, kind, pinned, live_version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, NULL, ?, ?)", id, this.owner, slug, name, input.kind, at, at);
+    return this.view(this.find(id) as Row);
+  }
+
+  /**
+   * Saves a verified build's bytes as the next version and makes it live; journals `create` for the first version and
+   * `edit` for a later one. The bytes are written before the row, so a row never names bytes that were not kept.
+   */
+  async saveVersion(ref: string, v: { request: string; build: string; verifiedAt: number; bytes: Uint8Array; mediaType: string }, by: ArtifactActor): Promise<{ ok: true; record: ArtifactRecord; n: number; journaled: boolean } | ArtifactRefusal> {
+    const r = this.find(ref);
+    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    const request = String(v.request ?? "");
+    if (!request || request.length > REQUEST_MAX) return refuse("ARTIFACT_INVALID", `a request is 1 to ${REQUEST_MAX} characters`);
+    const id = rid();
+    const sha256 = await sha(v.bytes);
+    const put = await this.bucket.put(this.key(id), v.bytes, { httpMetadata: { contentType: v.mediaType }, customMetadata: { sha256 } });
+    if (!put) return refuse("ARTIFACT_UNAVAILABLE", "the store refused the version's bytes, so no version was saved");
+    const n = (this.versions(r.id)[0]?.n ?? 0) + 1;
+    this.sql.exec("INSERT INTO artifact_versions (artifact, n, request, build, verified_at, bytes_key, size, sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", r.id, n, request, v.build, v.verifiedAt, id, v.bytes.byteLength, sha256);
+    this.sql.exec("UPDATE artifacts SET live_version = ?, updated_at = ? WHERE id = ?", n, this.now(), r.id);
+    const journaled = await this.record(artifactRow({ owner: this.owner, by, action: n === 1 ? "create" : "edit", id: r.id, at: this.now() }), r.id);
+    return { ok: true, record: this.view(this.find(r.id) as Row), n, journaled };
+  }
+
+  /** A version's bytes (the live one unless `n` names another), checked against its row; the owner alone. */
+  async bytes(ref: string, requester: string, n?: number): Promise<{ ok: true; record: ArtifactRecord; n: number; bytes: Uint8Array } | ArtifactRefusal> {
+    if (requester !== this.owner) return refuse("ARTIFACT_NOT_OWNER", "artifacts are their own person's");
+    const r = this.find(ref);
+    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    const want = n ?? r.live_version;
+    const v = this.versions(r.id).find((x) => x.n === want);
+    if (!v) return refuse("ARTIFACT_VERSION_NOT_FOUND", want === null ? `${r.slug} has no live version yet` : `${r.slug} has no version ${want}`);
+    const obj = await this.bucket.get(this.key(v.bytes_key));
+    const bytes = obj ? new Uint8Array(await obj.arrayBuffer()) : null;
+    if (bytes === null || (await sha(bytes)) !== v.sha256) return refuse("ARTIFACT_UNAVAILABLE", `the stored bytes of ${r.slug} version ${v.n} are missing or differ from their record`);
+    return { ok: true, record: this.view(r), n: v.n, bytes };
+  }
+
+  /** Offboarding's purge: every version's bytes, then every row. How many artifacts went. */
+  async purgeAll(): Promise<number> {
+    for (const v of this.sql.exec<{ bytes_key: string }>("SELECT bytes_key FROM artifact_versions").toArray()) await this.bucket.delete(this.key(v.bytes_key));
+    const n = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM artifacts").one().n;
+    this.sql.exec("DELETE FROM artifact_versions");
+    this.sql.exec("DELETE FROM artifacts");
+    return Number(n);
+  }
+}
