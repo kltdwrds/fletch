@@ -58,7 +58,10 @@ export interface BuildView { id: string; op: "create" | "revise"; state: "runnin
 /** An inspection's findings (delta 11): read against a copy, so nothing in them was written. */
 export interface Inspection {
   version: number;
+  /** The words in the page's source with its scripts and styles taken out: not a render, so text a script adds is missing. */
   text: string;
+  /** Whether the page has a script, which may show more than `text` holds once it runs. */
+  scripted: boolean;
   actions: AppAction[];
   tables: Array<{ name: string; rows: number; fields: string[] }>;
   reads: Array<{ action: string; result: string }>;
@@ -455,26 +458,31 @@ export class PersonArtifacts implements ArtifactsApi {
 
   /** Offboarding's purge: every version's bytes and preview, then every row. How many artifacts went. */
   /**
-   * An inspection (delta 11, B-P4-13): the live version's text, its declared actions, each table of a copy of the app's
+   * An inspection (delta 11, B-P4-13): the live version's source text (not a render), its declared actions, each table of a copy of the app's
    * store with its row count and fields, and what each reading action returns over that copy. No writing action runs,
-   * no call is recorded and nothing is saved, so inspecting changes nothing the person made.
+   * no call is recorded and nothing is saved, so inspecting changes nothing the person made. An app whose reads cannot
+   * run, as on a deploy with no Worker Loader, is refused whole rather than reported with its reads missing.
    */
   private async inspect(ref: string): Promise<ArtifactResult> {
     const r = this.find(ref);
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
     const page = await this.bytes(r.id, this.owner);
     if (!page.ok) return page;
-    const text = new TextDecoder().decode(page.bytes).replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 2000);
+    const source = new TextDecoder().decode(page.bytes);
+    const scripted = /<script[\s>]/i.test(source);
+    const text = source.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 2000);
     const app = r.kind === "web_fullstack" ? this.appOf(r) : null;
-    if (!app) return { ok: true, record: this.view(r), inspection: { version: page.n, text, actions: [], tables: [], reads: [] } };
+    if (!app) return { ok: true, record: this.view(r), inspection: { version: page.n, text, scripted, actions: [], tables: [], reads: [] } };
+    const runner = this.runner;
+    if (!runner && app.actions.some((x) => !x.writes)) return refuse("HOST_CODE_UNAVAILABLE", `this deploy has no Worker Loader, which runs ${r.slug}'s reading actions, so it could not be inspected; nothing ran`);
     const copy = (): Record<string, unknown> => JSON.parse(this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0]?.store ?? "{}");
     const tables = Object.entries(copy()).map(([name, rows]) => ({ name, rows: Array.isArray(rows) ? rows.length : 1, fields: Array.isArray(rows) && rows[0] && typeof rows[0] === "object" ? Object.keys(rows[0] as object) : [] }));
     const reads: Inspection["reads"] = [];
     for (const a of app.actions.filter((x) => !x.writes)) {
-      const run = this.runner ? await this.runner(app.code, { action: a.name, args: {}, store: copy() }) : { ok: false as const, code: "HOST_CODE_UNAVAILABLE", reason: "no Worker Loader" };
+      const run = await (runner as AppRunner)(app.code, { action: a.name, args: {}, store: copy() });
       reads.push(run.ok ? { action: a.name, result: JSON.stringify(run.result).slice(0, 500) } : { action: a.name, result: `not read: ${run.code}` });
     }
-    return { ok: true, record: this.view(r), inspection: { version: page.n, text, actions: app.actions, tables, reads } };
+    return { ok: true, record: this.view(r), inspection: { version: page.n, text, scripted, actions: app.actions, tables, reads } };
   }
 
   /** An app's live declared actions and code, for its next build; null for a page. */

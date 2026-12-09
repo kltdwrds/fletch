@@ -191,7 +191,11 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     const made = t.a.create({ name: "Tide times", kind: "web_static" });
     if (!("id" in made)) throw new Error(made.code);
     await t.a.saveVersion(made.id, { request: "p4 test: tides", build: "b1", verifiedAt: t.w.clock.now, bytes: page("High tide 6:12"), mediaType: "text/html" }, "agent");
-    expect(await t.a.call({ op: "inspect", ref: "tide-times" }, sam.email, "agent")).toMatchObject({ ok: true, inspection: { text: "High tide 6:12", actions: [], tables: [] } });
+    expect(await t.a.call({ op: "inspect", ref: "tide-times" }, sam.email, "agent")).toMatchObject({ ok: true, inspection: { text: "High tide 6:12", scripted: false, actions: [], tables: [] } });
+    const drawn = t.a.create({ name: "Quote", kind: "web_static" });
+    if (!("id" in drawn)) throw new Error(drawn.code);
+    await t.a.saveVersion(drawn.id, { request: "p4 test: a quote", build: "b1", verifiedAt: t.w.clock.now, bytes: new TextEncoder().encode('<!doctype html><html><body><p id="q"></p><script>q.textContent = "Fortune favours";</script></body></html>'), mediaType: "text/html" }, "agent");
+    expect(await t.a.call({ op: "inspect", ref: "quote" }, sam.email, "agent")).toMatchObject({ ok: true, inspection: { text: "", scripted: true } });
   });
 
   it("lets the agent read the count through artifact_action, and lists the app's actions in its record", async () => {
@@ -293,6 +297,7 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     const t = await app({ apps: false });
     expect((await t.act("increment")).body).toMatchObject({ ok: false, code: "HOST_CODE_UNAVAILABLE" });
     expect(t.calls()).toEqual([]);
+    expect(await t.a.call({ op: "inspect", ref: "click-counter" }, sam.email, "agent")).toMatchObject({ ok: false, code: "HOST_CODE_UNAVAILABLE" });
     const { chatId } = (await t.w.host(sam.email).chats.open(t.w.clock.now)) as { chatId: string };
     expect(await t.w.host(sam.email).builds.call({ op: "create", name: "Tally", kind: "web_fullstack", request: "p4 test: a tally", chatId }, sam.email, "agent")).toMatchObject({ ok: false, code: "HOST_CODE_UNAVAILABLE" });
     expect(await t.w.host(sam.email).builds.call({ op: "revise", ref: "click-counter", request: "p4 test: count by twos", chatId }, sam.email, "agent")).toMatchObject({ ok: false, code: "HOST_CODE_UNAVAILABLE" });

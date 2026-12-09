@@ -704,9 +704,12 @@ and the one storage door is the agent's to accept under D-0034.
     established (`answers/step-4.md`); fletch's builder saves one screenshot of the version when it verifies it,
     stored beside the version, and the card shows it; a version with none shows the name alone. The card names no
     kind: Muse labels both kinds alike. Rejected: rendering the page live in the card (a running script per card).
-11. **Inspection reads a copy.** `artifact_inspect` renders the live version against a copy of the app's store, so a
+11. **Inspection reads a copy.** `artifact_inspect` reads the live version against a copy of the app's store, so a
     page that reads on load records no call and nothing the person made can change. Muse's inspection render
-    recorded its reads as action calls (B-P4-13). Rejected: rendering against the live store.
+    recorded its reads as action calls (B-P4-13). Rejected: rendering against the live store. What lands now is the
+    page's source text, labelled as source and flagged when a script may show more, with each reading action run
+    over the copy; an app whose reads cannot run (no Worker Loader) is refused `HOST_CODE_UNAVAILABLE` whole. A
+    Browser Run render of the page against the copy comes later.
 12. **An audio piece is an artifact through P13's row (D-0026, P13 delta 3).** Each `audio_items` row
     (`packages/agent/src/speech/audio.ts`) is an artifact of its own kind, `audio` or `episode`. One listing maps it
     onto the shared fields: the id as it is; the owner as the Person object's owner (the table has no owner column
