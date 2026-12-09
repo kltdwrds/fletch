@@ -144,6 +144,7 @@ function directory(env: Env): Directory {
       // The person's audio pieces and voice (F72), decided by their own `Person` as the chat's speech namespace reaches them.
       audio: async (person) => (await getAgentByName(env.PERSON, person)).audioCall(person, { op: "list" }) as never,
       voice: async (person) => (await getAgentByName(env.PERSON, person)).audioCall(person, { op: "voice" }) as never,
+      artifacts: async (person, call) => (await getAgentByName(env.PERSON, person)).artifactCall(person, call, "person") as never,
       voiceSet: async (person, speaker) => (await getAgentByName(env.PERSON, person)).voiceFromSettings(person, speaker) as never,
       // The composer's /clear and /status, and the usage display /usage sets (G-02): each answered for its owner alone.
       chatSlash: async (person, chatId, op) => (await getAgentByName(env.CHAT, chatId)).slash(person, op),

@@ -64,13 +64,18 @@ export type ArtifactCall =
   | { op: "create"; name: string; kind: string; request: string; chatId: string }
   | { op: "revise"; ref: string; request: string; kind?: string; chatId: string }
   | { op: "steer"; ref: string; direction: string }
-  | { op: "stop"; ref: string; build?: string };
+  | { op: "stop"; ref: string; build?: string }
+  /** The viewer's reads (delta 4, 10): a version's page (the live one unless `n` names another) and the live preview. */
+  | { op: "page"; ref: string; n?: number }
+  | { op: "preview"; ref: string };
 
 export type ArtifactResult =
   | { ok: true; artifacts: ArtifactRecord[] }
   | { ok: true; status: ArtifactStatus }
   | { ok: true; record: ArtifactRecord; journaled: boolean; changed: boolean }
   | { ok: true; record: ArtifactRecord; build: BuildView | null }
+  | { ok: true; record: ArtifactRecord; n: number; bytes: Uint8Array }
+  | { ok: true; n: number; png: Uint8Array }
   | ArtifactRefusal;
 
 /** What the chat reaches on the owner's Person object, over RPC in production. */
@@ -204,6 +209,10 @@ export class PersonArtifacts implements ArtifactsApi {
         return this.status(c.ref);
       case "restore":
         return this.restore(c.ref, Number(c.n), by);
+      case "page":
+        return this.bytes(c.ref, requester, c.n === undefined ? undefined : Number(c.n));
+      case "preview":
+        return this.preview(c.ref, requester);
       case "pin":
         return this.change(c.ref, by, "pin", (r) => (r.pinned === 1) !== Boolean(c.pinned), (r) => this.sql.exec("UPDATE artifacts SET pinned = ?, updated_at = ? WHERE id = ?", c.pinned ? 1 : 0, this.now(), r.id));
       case "rename": {
@@ -316,9 +325,29 @@ export class PersonArtifacts implements ArtifactsApi {
     return { ok: true, record: this.view(r), n: v.n, bytes };
   }
 
-  /** Offboarding's purge: every version's bytes, then every row. How many artifacts went. */
+  /** A version's card preview (delta 10): one PNG beside its bytes, under the same key. Whether the store took it. */
+  async savePreview(ref: string, n: number, png: Uint8Array): Promise<boolean> {
+    const r = this.find(ref);
+    const v = r ? this.versions(r.id).find((x) => x.n === n) : undefined;
+    return v ? Boolean(await this.bucket.put(`${this.key(v.bytes_key)}.png`, png, { httpMetadata: { contentType: "image/png" } })) : false;
+  }
+
+  /** The live version's preview, the owner alone; `ARTIFACT_VERSION_NOT_FOUND` when it has none, as a card then shows the name alone. */
+  async preview(ref: string, requester: string): Promise<{ ok: true; n: number; png: Uint8Array } | ArtifactRefusal> {
+    if (requester !== this.owner) return refuse("ARTIFACT_NOT_OWNER", "artifacts are their own person's");
+    const r = this.find(ref);
+    const v = r ? this.versions(r.id).find((x) => x.n === r.live_version) : undefined;
+    const obj = v ? await this.bucket.get(`${this.key(v.bytes_key)}.png`) : null;
+    if (!v || !obj) return refuse("ARTIFACT_VERSION_NOT_FOUND", `${String(ref).slice(0, 80)} has no preview of a live version`);
+    return { ok: true, n: v.n, png: new Uint8Array(await obj.arrayBuffer()) };
+  }
+
+  /** Offboarding's purge: every version's bytes and preview, then every row. How many artifacts went. */
   async purgeAll(): Promise<number> {
-    for (const v of this.sql.exec<{ bytes_key: string }>("SELECT bytes_key FROM artifact_versions").toArray()) await this.bucket.delete(this.key(v.bytes_key));
+    for (const v of this.sql.exec<{ bytes_key: string }>("SELECT bytes_key FROM artifact_versions").toArray()) {
+      await this.bucket.delete(this.key(v.bytes_key));
+      await this.bucket.delete(`${this.key(v.bytes_key)}.png`);
+    }
     const n = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM artifacts").one().n;
     this.sql.exec("DELETE FROM artifact_versions");
     this.sql.exec("DELETE FROM artifacts");

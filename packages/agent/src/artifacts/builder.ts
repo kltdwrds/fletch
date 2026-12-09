@@ -6,6 +6,7 @@
 // ones get another pass. Every call is admitted and recorded by the Ledger like any other.
 import { normalizeContext } from "@earendil-works/pi-ai";
 import { fence } from "../context/fence.ts";
+import type { BrowserBinding } from "../browse/binding.ts";
 import type { LedgerSink } from "../ledger/types.ts";
 import { createStreamFn } from "../model/adapter.ts";
 import { type ModelConfig, modelFor } from "../model/routes.ts";
@@ -106,5 +107,28 @@ export function modelBuilder(deps: BuilderDeps): Builder {
     // A page from before the person's latest direction is not the build they steered: never saved as if it were.
     if (pageSeen < i.directions().length) return { status: "failed", reason: `the page could not take in your latest direction${check ? `: it failed its check (${check})` : " in the passes the builder has"}` };
     return { status: "verified", bytes: new TextEncoder().encode(page), mediaType: "text/html; charset=utf-8" };
+  };
+}
+
+/** What a page may load when it is drawn (delta 4): its own inline script, style and data, and nothing from the network. */
+export const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:";
+
+/** The page with `PAGE_CSP` as its first rule, for a browser that draws it outside the viewer's frame. */
+export function underCsp(page: Uint8Array): string {
+  const html = new TextDecoder().decode(page);
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">`;
+  const at = /<head[^>]*>/i.exec(html) ?? /<html[^>]*>/i.exec(html);
+  return at ? html.slice(0, at.index + at[0].length) + meta + html.slice(at.index + at[0].length) : meta + html;
+}
+
+/**
+ * The card's preview (delta 10): Browser Run's screenshot of a verified page, drawn under `PAGE_CSP` so the page
+ * reaches no network while it is drawn; null when the deploy has no `BROWSER` binding or the screenshot fails.
+ */
+export function snapshotWith(browser: Pick<BrowserBinding, "quickAction"> | undefined): (page: Uint8Array) => Promise<Uint8Array | null> {
+  return async (page) => {
+    if (!browser) return null;
+    const res = await browser.quickAction("screenshot", { html: underCsp(page), viewport: { width: 1200, height: 750 } });
+    return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
   };
 }

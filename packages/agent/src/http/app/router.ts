@@ -96,12 +96,13 @@ function drawPage(boot, at) {
   }
   drawnAt = at; setDrawnAt = null;
   if (!p) { show("nowhere"); $("nowhere-path").textContent = ROUTER.missing.replace("{path}", path); retitle(); return; }
-  if (p.row.name === "files" && boot && !(history.state && history.state.page === "file")) {
+  if ((p.row.name === "files" || p.row.name === "artifacts") && boot && !(history.state && history.state.page === "file")) {
     // A fresh tab at a file: the list is rebuilt beneath it, so the viewer's Back lands on the Library, not outside.
     history.replaceState(null, "", "/library"); history.pushState({ page: "file" }, "", at);
   }
   show(p.row.view);
   if (p.row.name === "files") libShow(p.id);
+  else if (p.row.name === "artifacts") artShow(p.id);
   else if (p.row.name === "library") closeViewer();
   // Home is the open chat, or (reached from the placeholder, F8) the chat a fresh open draws, opened here.
   if (p.row.name === "home") {
