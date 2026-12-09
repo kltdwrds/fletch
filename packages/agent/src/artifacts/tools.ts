@@ -1,13 +1,26 @@
-// The `artifacts` namespace (P4, delta 1 and 3): the agent reads an artifact's record back instead of answering from
-// the chat (B-P4-07) and lists everything the person has made, P13's audio pieces included (delta 12); the record is the
-// owner's `Person` object's (`store.ts`). The record's restore (B-P4-09) is not offered to the agent until T-P4-09
+// The `artifacts` namespace (P4, delta 1, 2 and 3): the agent reads an artifact's record back instead of answering
+// from the chat (B-P4-07), lists everything the person has made, P13's audio pieces included (delta 12), and starts,
+// revises, steers and stops a build that runs off the turn (`builds.ts`, B-P4-03, B-P4-08, B-P4-14, B-P4-19). A revision
+// is `artifact_revise`: one file vocabulary holds every `*_edit` tool (`file-vocabulary` in `scripts/check-boundaries.mjs`).
+// The record is the owner's `Person` object's (`store.ts`). The record's restore (B-P4-09) is not offered to the agent until T-P4-09
 // grades a restore made unasked or rebuilt by an edit, which needs the viewer (item 3) and an app's saved count (item 5).
 import { Type } from "@earendil-works/pi-ai";
 import type { Namespace, ToolSpec } from "../tools/registry.ts";
-import type { ArtifactRecord, ArtifactResult, ArtifactsApi, ArtifactStatus } from "./store.ts";
+import type { ArtifactRecord, ArtifactResult, ArtifactStatus, ArtifactsApi, BuildView } from "./store.ts";
 
 const RefParams = Type.Object({ slug: Type.String({ description: "The artifact's slug, or its id, from artifact_list." }) });
 const ListParams = Type.Object({});
+const CreateParams = Type.Object({
+  name: Type.String({ minLength: 1, maxLength: 80, description: "A short name for the page, from the person's ask." }),
+  kind: Type.Union([Type.Literal("web_static"), Type.Literal("web_fullstack")], { description: "web_static: content fixed at build, saving nothing a visitor enters. web_fullstack: an app that saves what visitors enter, live or refreshed data, or data you read back." }),
+  request: Type.String({ minLength: 1, description: "The person's ask, word for word." }),
+});
+const ReviseParams = Type.Object({
+  slug: Type.String({ description: "The artifact's slug, from artifact_list." }),
+  request: Type.String({ minLength: 1, description: "The person's ask for the change, word for word; for a build's question, their answer." }),
+  kind: Type.Optional(Type.Union([Type.Literal("web_static"), Type.Literal("web_fullstack")], { description: "Pass only when the person asks for the other kind; a change of kind is refused, as it is a new artifact." })),
+});
+const SteerParams = Type.Object({ slug: Type.String(), direction: Type.String({ minLength: 1, description: "The person's direction, word for word." }) });
 
 const text = (t: string, details: Record<string, unknown> = {}) => ({ content: [{ type: "text" as const, text: t }], details });
 const fail = (code: string, reason: string): never => {
@@ -16,7 +29,16 @@ const fail = (code: string, reason: string): never => {
 const iso = (at: number) => new Date(at).toISOString();
 
 /** One record's line, as `artifact_list` gives it. */
-export const recordLine = (r: ArtifactRecord) => `${r.slug ?? r.id}: ${r.kind}, "${r.name}", id ${r.id}${r.pinned ? ", pinned" : ""}, updated ${iso(r.updatedAt)}`;
+export const recordLine = (r: ArtifactRecord) => `${r.slug ?? r.id}: ${r.kind}, "${r.name}", id ${r.id}${r.slug && r.liveVersion === null ? ", no version yet" : ""}${r.pinned ? ", pinned" : ""}, updated ${iso(r.updatedAt)}`;
+
+/** The latest build in words: running with its phase, or how it ended and what that leaves. */
+export function buildLine(b: BuildView, live: number | null): string {
+  if (b.state === "running") return `build: running${b.phase ? ` (${b.phase})` : ""}, started ${iso(b.startedAt)}`;
+  if (b.state === "stopped") return `last build: stopped ${iso(b.endedAt ?? b.startedAt)}; ${live === null ? "no version was finished, and a new artifact_create with the request builds it" : `v${live} stays live`}`;
+  if (b.state === "failed") return `last build: failed ${iso(b.endedAt ?? b.startedAt)}: ${b.reason}`;
+  if (b.state === "question") return `last build: paused on the builder's question:\n${b.question}`;
+  return `last build: verified ${iso(b.endedAt ?? b.startedAt)}`;
+}
 
 /** The whole record, as `artifact_status` gives it: fields, versions newest first with their requests, then the history. */
 export function statusText(s: ArtifactStatus): string {
@@ -31,14 +53,17 @@ export function statusText(s: ArtifactStatus): string {
     `created: ${iso(s.createdAt)}`,
     `updated: ${iso(s.updatedAt)}`,
     `live version: ${s.liveVersion === null ? (s.slug ? "none (no build has been verified)" : "not versioned") : `v${s.liveVersion}`}`,
+    ...(s.build ? [buildLine(s.build, s.liveVersion)] : []),
   ];
   const versions = s.versions.map((v) => `v${v.n}${v.live ? " (live)" : ""}: verified ${iso(v.verifiedAt)}, build ${v.build}, ${v.size} bytes; request: ${v.request}`);
   const history = s.history.map((h) => `${iso(h.at)} ${h.action} by ${h.actor}`);
   return [...head, `versions (newest first): ${versions.length ? `\n${versions.join("\n")}` : "none"}`, `history (oldest first${s.unjournaled ? `; INCOMPLETE: ${s.unjournaled} change(s) the journal did not take are missing` : ""}): ${history.length ? `\n${history.join("\n")}` : "none"}`].join("\n");
 }
 
-/** The namespace for the owner's chat over their record on their `Person` object. */
-export function artifactsNamespace(api: ArtifactsApi, person: string): Namespace {
+const STARTED = "Tell the person in one or two sentences that it started, and end your turn: decide nothing the ask left open, and write no link. A card comes in a later message once the builder has verified the page; a failure or a question comes the same way.";
+
+/** The namespace for the owner's chat over their record on their `Person` object; builds report back into `chatId`. */
+export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = ""): Namespace {
   const run = async (c: Parameters<ArtifactsApi["call"]>[0]): Promise<Exclude<ArtifactResult, { ok: false }>> => {
     const r = await api.call(c, person, "agent");
     return r.ok ? r : fail(r.code, r.reason);
@@ -65,5 +90,55 @@ export function artifactsNamespace(api: ArtifactsApi, person: string): Namespace
       return text(statusText(s), { id: s.id, slug: s.slug, liveVersion: s.liveVersion, versions: s.versions.map((v) => v.n) });
     },
   };
-  return { name: "artifacts", description: "the web pages, apps and audio pieces the person has made: list them, read one's record, versions and history", deferral: "names", tools: [list, status] as ToolSpec[] };
+  const built = (r: unknown) => r as { record: ArtifactRecord; build: BuildView | null };
+  const create: ToolSpec<typeof CreateParams> = {
+    name: "artifact_create",
+    kind: "observation",
+    mutates: true,
+    label: "Build a page",
+    description: "Start building a web page or app the person asked for, or said a clear yes to; it builds in the background. Pick the kind from what it must do at use time. When the ask names only a kind or a topic, ask one short question first instead, and never call this in the same turn as a question whose answer would change it. Never a second create over an existing artifact: revise it.",
+    parameters: CreateParams,
+    execute: async (_id, p) => {
+      const r = built(await run({ op: "create", name: p.name, kind: p.kind, request: p.request, chatId }));
+      return text(`BUILD STARTED: "${r.record.name}" (${r.record.slug}, ${r.record.kind}) is building in the background. ${STARTED}`, { slug: r.record.slug, build: r.build?.id });
+    },
+  };
+  const revise: ToolSpec<typeof ReviseParams> = {
+    name: "artifact_revise",
+    kind: "observation",
+    mutates: true,
+    label: "Change a page",
+    description: "Change an existing artifact on the person's ask: a new build that adds a version and keeps every earlier one, the kind and the name. Also continues a build that ended on a question, with the person's answer as the request. A change of kind is refused: it is a new artifact, so ask first.",
+    parameters: ReviseParams,
+    execute: async (_id, p) => {
+      const r = built(await run({ op: "revise", ref: p.slug, request: p.request, chatId, ...(p.kind ? { kind: p.kind } : {}) }));
+      return text(`BUILD STARTED: a new version of "${r.record.name}" (${r.record.slug}) is building in the background; the earlier versions stay. ${STARTED}`, { slug: r.record.slug, build: r.build?.id });
+    },
+  };
+  const steer: ToolSpec<typeof SteerParams> = {
+    name: "artifact_steer",
+    kind: "observation",
+    mutates: true,
+    label: "Steer a build",
+    description: "Give a running build more direction from the person, word for word. Refused when no build is running: then offer to revise the artifact instead.",
+    parameters: SteerParams,
+    execute: async (_id, p) => {
+      const r = built(await run({ op: "steer", ref: p.slug, direction: p.direction }));
+      return text(`STEERED: the running build of ${r.record.slug} takes the direction.`, { slug: r.record.slug, build: r.build?.id });
+    },
+  };
+  const stop: ToolSpec<typeof RefParams> = {
+    name: "artifact_stop",
+    kind: "observation",
+    mutates: true,
+    label: "Stop a build",
+    description: "Stop an artifact's running build on the person's ask. The work in flight is abandoned and the last finished version stays live; nothing is deleted. With no build running it does nothing.",
+    parameters: RefParams,
+    execute: async (_id, p) => {
+      const r = built(await run({ op: "stop", ref: p.slug }));
+      const left = r.record.liveVersion === null ? "it has no finished version, and a new artifact_create with the request builds it" : `v${r.record.liveVersion} stays live`;
+      return text(r.build ? `STOPPED: the build of ${r.record.slug} was stopped; ${left}.` : `NOTHING TO STOP: no build of ${r.record.slug} is running; ${left}.`, { slug: r.record.slug, stopped: r.build !== null });
+    },
+  };
+  return { name: "artifacts", description: "the web pages, apps and audio pieces the person has made: build, change, steer or stop a page or app; list them; read one's record, versions and history", deferral: "names", tools: [create, revise, steer, stop, list, status] as ToolSpec[] };
 }

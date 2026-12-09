@@ -133,22 +133,23 @@ export class ChatEngine {
   }
 
   /**
-   * A job's message (M5.1) or the owner's received mail (M6.1) for this chat's owner: kept once per id,
+   * A job's message (M5.1), the owner's received mail (M6.1) or a build's end (P4) for this chat's owner: kept once per id,
    * so a redelivery after an unknown outcome shows nothing twice; it joins the transcript so the next
    * turn sees it, and goes to the owner's sockets. Only the owner's own jobs and mail deliver here.
    */
-  notify(n: { id: string; source: string; text: string; person: string }): { ok: true; duplicate: boolean } | { ok: false; code: "CHAT_NOT_OWNER"; reason: string } {
+  notify(n: { id: string; source: string; text: string; person: string; card?: LinkCard; wake?: string }): { ok: true; duplicate: boolean } | { ok: false; code: "CHAT_NOT_OWNER"; reason: string } {
     if (this.owner() !== n.person) return { ok: false, code: "CHAT_NOT_OWNER", reason: "a job or mail delivers only into its owner's chat" };
     const at = this.now();
     let added = false;
     this.store.transaction(() => {
       added = this.store.addNotice(n.id, n.source, n.text, at);
-      const origin = n.source.startsWith("mail:") ? `Mail that arrived for the person (${n.source})` : `Message from your scheduled job (${n.source})`;
+      const origin = n.source.startsWith("mail:") ? `Mail that arrived for the person (${n.source})` : n.source.startsWith("build:") ? `The artifact builder's result (${n.source})` : `Message from your scheduled job (${n.source})`;
       if (added) this.store.appendMessage(`notice:${n.id}`, { role: "system", content: `${origin}, already shown to the person:\n${n.text}`, timestamp: at });
     });
     if (added) for (const socket of this.sockets()) socket.send(JSON.stringify({ type: "notice", id: n.id, source: n.source, text: n.text } satisfies ChatFrame));
+    if (added && n.card) this.links.show(`notice:${n.id}`, n.card); // a build's card (P4), after its verified result
     // A job's new notice also wakes the agent (F24): a handoff keyed on the notice, so a redelivery wakes nothing.
-    if (added && jobOfSource(n.source)) this.defer(jobHandoff(this.hooks.jobs, n).then((text) => this.handoff({ grp: n.id, person: n.person, text, scope: n.source })));
+    if (added && (jobOfSource(n.source) || n.wake)) this.defer((n.wake ? Promise.resolve(n.wake) : jobHandoff(this.hooks.jobs, n)).then((text) => this.handoff({ grp: n.id, person: n.person, text, scope: n.source })));
     return { ok: true, duplicate: !added };
   }
 

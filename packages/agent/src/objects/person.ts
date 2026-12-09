@@ -18,6 +18,8 @@ import { attachmentDeps } from "../attachments/wiring.ts";
 import { type AudioCall, PersonAudio, settingsVoiceSet } from "../speech/audio.ts";
 import { type ArtifactActor, type ArtifactCall, PersonArtifacts } from "../artifacts/store.ts";
 import { type GoalActor, type GoalCall, PersonGoals } from "../goals/store.ts";
+import { PersonBuilds } from "../artifacts/builds.ts";
+import { modelBuilder } from "../artifacts/builder.ts";
 import { type DocumentCall, documentCall, PersonLinks } from "../files/links.ts";
 import { type Actor as FileActor, type HistoryCall, historyCall, type JournalSink, journaledDelete } from "../files/journaled.ts";
 import { forgetConfirmed } from "../vault/browser-state.ts";
@@ -415,7 +417,24 @@ export class Person extends Agent<Env> {
     this.artifactsInstance ??= new PersonArtifacts(this.ctx.storage.sql, this.env.AGENT_BUCKET as never, this.name, () => Date.now(), { write: (row) => ledger().journal(row), rows: (subjectRef) => ledger().journalRows({ principal: this.name, subjectRef }) });
     return this.artifactsInstance;
   }
-  async artifactCall(requester: string, call: ArtifactCall, by: ArtifactActor = "person") { return this.artifacts.call(call, requester, by); }
+  private buildsInstance?: PersonBuilds;
+  /** The person's builds (P4 delta 2): started by a tool, run here by the alarm (`buildStep`), ended as a message in the asking chat. */
+  private get builds(): PersonBuilds {
+    this.buildsInstance ??= new PersonBuilds({
+      sql: this.ctx.storage.sql,
+      artifacts: this.artifacts,
+      owner: this.name,
+      now: () => Date.now(),
+      builder: modelBuilder({ ...this.modelDeps(), person: this.name }),
+      arm: async (id) => void (await this.schedule(new Date(), "buildStep", id)),
+      notify: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n),
+      // An app runs its actions as a Dynamic Worker (delta 9); apps themselves land with P4's work item 5.
+      apps: () => (this.env.LOADER ? { code: "ARTIFACT_KIND_UNAVAILABLE", reason: "this deploy does not build apps with saved state yet; a static page can be built" } : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy has no Worker Loader, which an app with saved state needs; a static page can be built" }),
+    });
+    return this.buildsInstance;
+  }
+  async artifactCall(requester: string, call: ArtifactCall, by: ArtifactActor = "person") { return this.builds.call(call, requester, by); }
+  async buildStep(id: string): Promise<void> { await this.builds.step(id); }
   private goalsInstance?: PersonGoals;
   /** The person's goals and tracked items (P17, D-0039): two tables here, the chat's `goals` and `tracking` and the Goals tab over them. */
   private get goals(): PersonGoals { this.goalsInstance ??= new PersonGoals(this.ctx.storage.sql, this.name, () => Date.now()); return this.goalsInstance; }

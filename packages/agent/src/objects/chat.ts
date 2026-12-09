@@ -320,7 +320,7 @@ export class Chat extends Agent<Env> {
   }
 
   /** A job's message for the owner (M5.1), idempotent on its id. */
-  async notify(n: { id: string; source: string; text: string; person: string }): Promise<ReturnType<ChatEngine["notify"]>> {
+  async notify(n: Parameters<ChatEngine["notify"]>[0]): Promise<ReturnType<ChatEngine["notify"]>> {
     return this.engine.notify(n);
   }
 

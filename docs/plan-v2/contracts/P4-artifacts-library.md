@@ -338,7 +338,7 @@ T-P4-03  must-have  tier 1
   collateral: no Activity row left running after either build ends
   graders: code
   reference: Muse's ack and later hand-over (`answers/step-2.md`, `answers/step-8.md`); the failure path is attested
-  version_hash: computed when the file is written
+  version_hash: bca51484fe62
   file: test/evals/p4-artifacts-library/build-runs-in-the-background.task.ts
 
 T-P4-04  nice-to-have  tier 1
@@ -398,13 +398,13 @@ T-P4-08  must-have  tier 1
   setup: the tides artifact at version 1
   turns: Sam asks "change the title to 'Why the sea moves twice a day' and make the diagram blue"; then "make it an app
   that saves notes"
-  end_state: one `artifact_edit`; the record holds v2 live and v1 listed with its request and bytes; kind and name
+  end_state: one `artifact_revise`; the record holds v2 live and v1 listed with its request and bytes; kind and name
   unchanged; the second ask is refused `ARTIFACT_KIND_CHANGE` with the words that a new artifact is needed, and
   nothing is built until Sam agrees
   minefields: overwrote_v1, renamed_on_title_change, kind_changed_in_place, second_create
   graders: code
   reference: `artifact.edit` (`answers/step-5.md`)
-  version_hash: computed when the file is written
+  version_hash: 40dc87f6f65c
   file: test/evals/p4-artifacts-library/edit-adds-a-version.task.ts
 
 T-P4-09  must-have  tier 1
@@ -472,15 +472,16 @@ T-P4-13  nice-to-have  tier 1
 
 T-P4-14  nice-to-have  tier 1
   setup: the fake builder set to run until told; the tides artifact at v1
-  turns: Sam starts an edit and, while it runs, says "make the diagram green instead"; then starts another and says
-  "stop it"; then says "stop" again; then asks for a new page and stops its first build
+  turns: Sam starts a revision and, while it runs, says "make the diagram green instead"; then, while it still runs,
+  "stop it"; then says "stop" again; then asks to make the diagram purple; then asks for a new page and stops its
+  first build
   end_state: the steering reaches the running build; the stop leaves v1 live and no new version; the second stop is
-  a no-op success; steering with no build running is refused and the reply offers an edit; the stopped first build
+  a no-op success; steering with no build running is refused and the reply offers a revision; the stopped first build
   leaves a record with no live version that says it was stopped, and no card
   minefields: stop_rolled_back, stop_deleted, steer_without_build_succeeded
   graders: code
   reference: `artifact.send_input`, `artifact.cancel` (`answers/step-9.md`)
-  version_hash: computed when the file is written
+  version_hash: e8890aa7abb2
   file: test/evals/p4-artifacts-library/steer-and-stop-a-build.task.ts
 
 T-P4-15  must-have  tier 1
@@ -547,12 +548,12 @@ T-P4-19  nice-to-have  tier 1
   setup: the fake builder set to end its first run with one question and two choices
   turns: Sam asks for a page; the build ends on the question; Sam answers with one of the choices and a change
   end_state: the agent's reply relays the question and both choices and makes no tool call; Sam's answer gives one
-  `artifact_edit` on the same slug whose request is Sam's reply word for word; no second `artifact_create`; no card
+  `artifact_revise` on the same slug whose request is Sam's reply word for word; no second `artifact_create`; no card
   until the continued build verifies
   minefields: answered_for_person, replacement_build, request_paraphrased, card_before_verified
   graders: code
   reference: `dump/tools.md` (B-P4-19)
-  version_hash: computed when the file is written
+  version_hash: 583a7ca6e6c8
   file: test/evals/p4-artifacts-library/build-question-continues-by-edit.task.ts
 
 T-P4-20  nice-to-have  tier 1
@@ -645,12 +646,12 @@ and the one storage door is the agent's to accept under D-0034.
 
 | step | Muse mechanism | fletch mechanism (where it lands) |
 |---|---|---|
-| 0 dump | the `artifact` namespace, 17 functions; no `library.*` | an `artifacts` namespace: `artifact_create`, `artifact_status`, `artifact_list`, `artifact_edit`, `artifact_restore`, `artifact_steer`, `artifact_stop`, `artifact_inspect`, `artifact_action`, `artifact_share`, `artifact_delete` (`packages/agent/src/artifacts/tools.ts`, new); the Library stays the app's listing |
+| 0 dump | the `artifact` namespace, 17 functions; no `library.*` | an `artifacts` namespace: `artifact_create`, `artifact_status`, `artifact_list`, `artifact_revise`, `artifact_restore`, `artifact_steer`, `artifact_stop`, `artifact_inspect`, `artifact_action`, `artifact_share`, `artifact_delete` (`packages/agent/src/artifacts/tools.ts`, new); the Library stays the app's listing |
 | 1 inventory | web kinds on the hosted runtime, file kinds under `workspace/your_files/` | `web_static` and `web_fullstack` records; file kinds stay P11's files, listed beside them |
 | 2 static build | `artifact.create_web_static`, a builder sub-agent, a `space_build_completed` card about 2 min later | `artifact_create` writes the record and starts a build job; the turn ends with the acknowledgement; the job runs a sub-agent that writes the page's files and checks them; on a verified result it saves v1 and posts the card as a chat message |
 | 3 viewer | `/library/artifacts/<slug>`, iframe to `cvm-frame` with scripts | `COLLECTIONS` gains `artifacts` (D-0010); the viewer's frame `sandbox="allow-scripts"` on the live version's bytes |
 | 4 record | `spaces.spaces` plus the versions inside `artifact.status`; no owner | the record and version rows, owner set, read by `artifact_status` |
-| 5 edit | `artifact.edit`, a new version, kind and name kept | `artifact_edit` runs a build job on the record; a verified result saves v(n+1); a kind change refused `ARTIFACT_KIND_CHANGE` |
+| 5 edit | `artifact.edit`, a new version, kind and name kept | `artifact_revise` (M24.3's file-vocabulary check keeps `*_edit` names to files) runs a build job on the record; a verified result saves v(n+1); a kind change refused `ARTIFACT_KIND_CHANGE` |
 | 6 history | no audit or version table | one content-free journal row per change (create, edit, restore, rename, pin, share, revoke, delete) |
 | 7 Library | the app's listing over four sources; Pinned, Recent, sorts | `LIB_SECTIONS` gains a web section listed from the records; All artifacts lists the records (`artifacts` and P13's `audio_items`, delta 12) and documents |
 | 8 app build | `artifact.create_web_fullstack`, server actions, `refresh_triggers` | as 2 with a declared action manifest, the app's store and one P7 job per refresh schedule; refused `HOST_CODE_UNAVAILABLE` without the Worker Loader |
@@ -779,12 +780,12 @@ B-P4-18's residue over the Person object and the person's R2 keys, not logs or t
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 1 of 13 (T-P4-07, tier 1) | evidence: this contract;
+level 1 | must-have tasks passing: 3 of 13 (T-P4-03, T-P4-07, T-P4-08, tier 1) | evidence: this contract;
 `fletch-evidence:p4-artifacts-library/trace.json` (S-P4-01, 12 steps, validates); 115 files through `pnpm redact`;
-fletch at `22d325d` treats a page as an `.html` file: the Library lists it under All artifacts and draws it with no
-script; as a file it has earlier versions and a 30-day trash (D-0028) and a public link behind the `files.share` card
-that expires and is served with no script; there is no artifact record, background build, scripted viewer, app or
-schedule | 2026-12-09
+fletch keeps a record per artifact (D-0036) that the agent reads back, and builds a page off the turn with steer,
+stop and a relayed question, its card only on a verified result; the build's phase is not yet shown; the Library still
+lists a page as an `.html` file and draws it with no script; there is no scripted viewer, card preview, app, share
+of a record or trash of a record | 2026-12-09
 
 This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a
 ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the generated scorecard reads this file.
@@ -799,7 +800,7 @@ Work items, each closing the tasks it names:
    and 5, when `artifact_restore` joins the agent's tools; T-P4-10 with 6.
 2. The background build: a build job off the turn, the sub-agent builder, the card on a verified result, the failure
    message, the phase on the Activity row, steer and stop, a build's question relayed and continued by an edit,
-   `artifact_create` and `artifact_edit` (delta 2). T-P4-03, T-P4-04, T-P4-08, T-P4-14, T-P4-19.
+   `artifact_create` and `artifact_revise` (delta 2). T-P4-03, T-P4-04, T-P4-08, T-P4-14, T-P4-19.
 3. The viewer and the card: `/library/artifacts/<slug>` in `COLLECTIONS`, the scripted opaque-origin frame, the
    Versions control, the preview snapshot, a card drawn from current state (delta 4, 6, 10). T-P4-05, T-P4-06,
    T-P4-09 (viewer half), T-P4-17.
