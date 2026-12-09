@@ -20,12 +20,14 @@ export const LIBRARY_ARTIFACTS_TEXT = {
   shareSoon: "Sharing a page isn't available yet.",
   deleteSoon: "Deleting an artifact isn't available yet.",
   notDone: "That did not go through. Try again.",
+  records: "your web artifacts and audio",
 };
 
 export const LIBRARY_ARTIFACTS_SCRIPT = `const LART = ${JSON.stringify(LIBRARY_ARTIFACTS_TEXT)};
-let libRecs = [], artPicked = null;
+// \`libRecs\` is null when the records could not be read: a section that lists them then says so, never an empty state.
+let libRecs = [], libRecsCode = "", artPicked = null;
 // A record as the Library's lists take an item: \`lk\` its section kind, \`web\` for a page or an app, \`piece\` for audio.
-const artItems = () => libRecs.map((r) => ({ rec: r, lk: r.kind === "audio" || r.kind === "episode" ? "piece" : "web", updated_at: r.updatedAt, pinned: r.pinned }));
+const artItems = () => (libRecs || []).map((r) => ({ rec: r, lk: r.kind === "audio" || r.kind === "episode" ? "piece" : "web", updated_at: r.updatedAt, pinned: r.pinned }));
 function libName(f) { return f.rec ? f.rec.name : baseOf(f.path); }
 const artKindWord = (r) => r.kind === "web_fullstack" ? LART.app : r.kind === "web_static" ? LART.page : LART.audio;
 const artMeta = (r) => artKindWord(r) + " · " + libAgo(r.updatedAt) + (r.pinned ? " · " + LIB.pinned : "");
@@ -57,6 +59,12 @@ function artTile(f, grid) {
   }
   return wrap;
 }
+{ const base = drawLib; drawLib = function () {
+  base();
+  const kinds = LIB_SECT[libSection].kinds, lists = !!kinds && (kinds.includes("web") || kinds.includes("piece"));
+  if (libRecs === null && lists) { couldNot($("lib-note"), LART.records, { code: libRecsCode }); $("lib-empty").hidden = true; }
+  else if (libRecs === null && $("lib-note").dataset.code === libRecsCode) coded($("lib-note"), "", "");
+}; }
 // Share in a record's menu, made on first use with the link glyph the file viewer's Copy link carries.
 let artLibShare = null;
 function artShareItem() {

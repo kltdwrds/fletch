@@ -98,7 +98,7 @@ export class P4Library extends P4Viewer implements P4LibraryWorld {
           const share = await pg.$("#menu #lib-share");
           if (share) {
             await share.click();
-            await pg.waitForTimeout(300);
+            await pg.waitForFunction('(document.getElementById("lib-menu-note")?.textContent ?? "") !== ""', undefined, { timeout: 5_000 }).catch(() => {});
             await pg.evaluate(FRAMES);
           }
           const note = (await pg.evaluate('(() => { const n = document.getElementById("lib-menu-note"); return { note: (n && n.checkVisibility() && n.textContent) || "", code: (n && n.dataset.code) || "" }; })()')) as { note: string; code: string };

@@ -468,7 +468,7 @@ async function library() {
   try {
     const l = await getJson("/app/library");
     if (!l.files || l.files.ok === false) throw Object.assign(new Error("not read"), { code: l.files && l.files.code });
-    libFiles = l.files.files; libRecs = l.artifacts && l.artifacts.ok !== false ? l.artifacts.artifacts : []; libAudio = l.audio && l.audio.ok !== false ? l.audio.items : null; libAudioCode = (l.audio && l.audio.code) || "AUDIO_UNREAD"; libRead = true; $("lib-note").textContent = ""; drawLib();
+    libFiles = l.files.files; libRecs = !l.artifacts ? [] : l.artifacts.ok !== false ? l.artifacts.artifacts : null; libRecsCode = (l.artifacts && l.artifacts.code) || "ARTIFACTS_UNREAD"; libAudio = l.audio && l.audio.ok !== false ? l.audio.items : null; libAudioCode = (l.audio && l.audio.code) || "AUDIO_UNREAD"; libRead = true; $("lib-note").textContent = ""; drawLib();
   } catch (e) {
     libFiles = []; libRecs = []; libRead = false; closeMenu();
     for (const id of ["lib-pinned", "lib-list", "lib-all", "lib-files"]) $(id).replaceChildren();
