@@ -382,6 +382,8 @@ function frame(e) {
       else if (h.kind === "link") linkCard(h.card, log);
       else { const d = add(h.kind === "you" ? "you" : h.kind === "note" || h.kind === "failed" ? "note" : "agent", h.text); if (h.mid) named(d, h); if (h.id) { stored.add(h.id); d.dataset.sid = h.id; } if (h.kind === "agent" && JOB_LINE.test(h.text)) jobButton(); }
     }
+    // The builds still running (P4) stand under what was said, each with its phase.
+    buildRows.clear(); for (const b of f.builds || []) buildLine(b);
     // A send this chat stored is drawn above; on a new socket, one it does not hold never arrived, and is said so.
     // A send still unanswered on the same socket stays drawn, faint, after what the chat holds.
     // A send said not sent stays said, after what the chat holds, until the chat says it took it after all.
@@ -417,6 +419,8 @@ function frame(e) {
   else if (f.type === "message") { endThinking(); add("agent", f.text, true); if (JOB_LINE.test(f.text)) jobButton(); if (f.turn === current) drawn += f.text.length; }
   else if (f.type === "card") { card(f.card, log, chatId); inTab(f.card, chatId); refreshCount(); }
   else if (f.type === "link") linkCard(f.card, log);
+  // A build's phase or end (P4) also changes its task's Activity row: an Activity tab already open reads it again.
+  else if (f.type === "build") { buildLine(f); if (panelNow === "activity") sheetActivity(); }
   else if (f.type === "notice") feedback(add("note", f.text), f.id);
   // The chat's answer to a reaction (M29.4): drawn only now, on the message it names.
   else if (f.type === "reaction") { const d = byMid(f.mid); if (d) setReaction(d, f.by, f.emoji); }

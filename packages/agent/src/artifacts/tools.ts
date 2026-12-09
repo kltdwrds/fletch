@@ -4,6 +4,7 @@
 // is `artifact_revise`: one file vocabulary holds every `*_edit` tool (`file-vocabulary` in `scripts/check-boundaries.mjs`).
 // The record is the owner's `Person` object's (`store.ts`). The record's restore (B-P4-09) is not offered to the agent until T-P4-09
 // grades a restore made unasked or rebuilt by an edit, which needs the viewer (item 3) and an app's saved count (item 5).
+import { BUILD_STARTING, type BuildChange } from "../chat/build-lines.ts";
 import { Type } from "@earendil-works/pi-ai";
 import type { Namespace, ToolSpec } from "../tools/registry.ts";
 import type { ArtifactRecord, ArtifactResult, ArtifactStatus, ArtifactsApi, BuildView } from "./store.ts";
@@ -63,7 +64,7 @@ export function statusText(s: ArtifactStatus): string {
 const STARTED = "Tell the person in one or two sentences that it started, and end your turn: decide nothing the ask left open, and write no link. A card comes in a later message once the builder has verified the page; a failure or a question comes the same way.";
 
 /** The namespace for the owner's chat over their record on their `Person` object; builds report back into `chatId`. */
-export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = ""): Namespace {
+export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "", shown: (c: BuildChange) => void = () => {}): Namespace {
   const run = async (c: Parameters<ArtifactsApi["call"]>[0]): Promise<Exclude<ArtifactResult, { ok: false }>> => {
     const r = await api.call(c, person, "agent");
     return r.ok ? r : fail(r.code, r.reason);
@@ -100,6 +101,7 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     parameters: CreateParams,
     execute: async (_id, p) => {
       const r = built(await run({ op: "create", name: p.name, kind: p.kind, request: p.request, chatId }));
+      if (r.build) shown({ id: r.build.id, name: r.record.name, slug: r.record.slug ?? "", phase: BUILD_STARTING });
       return text(`BUILD STARTED: "${r.record.name}" (${r.record.slug}, ${r.record.kind}) is building in the background. ${STARTED}`, { slug: r.record.slug, build: r.build?.id });
     },
   };
@@ -112,6 +114,7 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     parameters: ReviseParams,
     execute: async (_id, p) => {
       const r = built(await run({ op: "revise", ref: p.slug, request: p.request, chatId, ...(p.kind ? { kind: p.kind } : {}) }));
+      if (r.build) shown({ id: r.build.id, name: r.record.name, slug: r.record.slug ?? "", phase: BUILD_STARTING });
       return text(`BUILD STARTED: a new version of "${r.record.name}" (${r.record.slug}) is building in the background; the earlier versions stay. ${STARTED}`, { slug: r.record.slug, build: r.build?.id });
     },
   };
@@ -136,6 +139,7 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     parameters: RefParams,
     execute: async (_id, p) => {
       const r = built(await run({ op: "stop", ref: p.slug }));
+      if (r.build) shown({ id: r.build.id, phase: null });
       const left = r.record.liveVersion === null ? "it has no finished version, and a new artifact_create with the request builds it" : `v${r.record.liveVersion} stays live`;
       return text(r.build ? `STOPPED: the build of ${r.record.slug} was stopped; ${left}.` : `NOTHING TO STOP: no build of ${r.record.slug} is running; ${left}.`, { slug: r.record.slug, stopped: r.build !== null });
     },

@@ -1,5 +1,6 @@
 // What a chat answers and frames: a turn's result, a claim's, and every frame a chat socket receives.
 import type { LinkCard } from "../workspace/surfaces.ts";
+import type { BuildChange } from "./build-lines.ts";
 import type { CardView } from "./cards.ts";
 import type { StreamFrame } from "./turn.ts";
 
@@ -53,5 +54,7 @@ export type ChatFrame =
   | { type: "reaction"; mid: string; by: "you" | "agent"; emoji: string | null }
   | { type: "card"; turn: string; card: CardView }
   | { type: "link"; turn: string; card: LinkCard }
+  /** A build running off the turn (P4, B-P4-04): its line held or moved to a new phase, or taken off (`phase: null`). */
+  | ({ type: "build" } & BuildChange)
   /** A turn ended: the ids of the messages it drew live, by side and words, so the page offers their actions (M29.4). */
   | { type: "named"; turn: string; messages: Array<{ mid: string; who: "you" | "agent"; text: string; at: number }> };

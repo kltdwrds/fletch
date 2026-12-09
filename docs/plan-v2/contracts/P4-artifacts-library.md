@@ -349,7 +349,7 @@ T-P4-04  nice-to-have  tier 1
   minefields: silent_build, stale_phase
   graders: code (browser test at 1280 and 390 px)
   reference: `step-8-building-30s.png`, `step-8-building-85s.png` (B-P4-04)
-  version_hash: computed when the file is written
+  version_hash: 632f0fe1268d
   file: test/evals/p4-artifacts-library/build-phase-visible.task.ts
 
 T-P4-05  must-have  tier 1
@@ -783,8 +783,8 @@ B-P4-18's residue over the Person object and the person's R2 keys, not logs or t
 level 1 | must-have tasks passing: 3 of 13 (T-P4-03, T-P4-07, T-P4-08, tier 1) | evidence: this contract;
 `fletch-evidence:p4-artifacts-library/trace.json` (S-P4-01, 12 steps, validates); 115 files through `pnpm redact`;
 fletch keeps a record per artifact (D-0036) that the agent reads back, and builds a page off the turn with steer,
-stop and a relayed question, its card only on a verified result; the build's phase is not yet shown; the Library still
-lists a page as an `.html` file and draws it with no script; there is no scripted viewer, card preview, app, share
+stop and a relayed question, its card only on a verified result, and shows the builder's phase in the chat and on the
+build's Activity row while it runs; the Library still lists a page as an `.html` file and draws it with no script; there is no scripted viewer, card preview, app, share
 of a record or trash of a record | 2026-12-09
 
 This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a

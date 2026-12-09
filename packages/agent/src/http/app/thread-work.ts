@@ -13,6 +13,7 @@
 // The script runs inside the chat's (CHAT_SCRIPT interpolates it), so it shares that scope: `add`, `thinking`,
 // `endThinking`, `el`, `icon`, `filePath`, `go` and `getJson`. Text is always set as text, never as markup.
 import { NOT_STEPS } from "../../chat/activity-steps.ts";
+import { BUILD_LINE } from "../../chat/build-lines.ts";
 import { CAPTURE_ITEM_SCRIPT } from "./capture-item.ts";
 
 /** What the status line says while each tool runs: the activity in words, never the tool's identifier. */
@@ -47,6 +48,12 @@ export const STATUS_WORDS: Record<string, string> = {
   page_read: "Reading a web page",
   browse_open: "Reading a web page",
   browse_live: "Using the live browser",
+  artifact_create: "Starting a build",
+  artifact_revise: "Starting a new version",
+  artifact_steer: "Passing on your direction",
+  artifact_stop: "Stopping the build",
+  artifact_list: "Looking at what you've made",
+  artifact_status: "Reading an artifact's record",
 };
 
 /** The line for a tool the table does not name. */
@@ -67,7 +74,7 @@ export const CARD_STATE_TEXT = {
 /** How many of a file's first lines its card previews (the bundle's `.qf-fcard--chat .pv` is four lines high). */
 export const CARD_PREVIEW_LINES = 4;
 
-export const THREAD_WORK_SCRIPT = `const STATUS = ${JSON.stringify(STATUS_WORDS)}, STATUS_OTHER = ${JSON.stringify(STATUS_OTHER)}, QUIET = ${JSON.stringify([...NOT_STEPS])}, CARD_STATE = ${JSON.stringify(CARD_STATE_TEXT)};
+export const THREAD_WORK_SCRIPT = `const STATUS = ${JSON.stringify(STATUS_WORDS)}, STATUS_OTHER = ${JSON.stringify(STATUS_OTHER)}, QUIET = ${JSON.stringify([...NOT_STEPS])}, CARD_STATE = ${JSON.stringify(CARD_STATE_TEXT)}, BUILD_LINE = ${JSON.stringify(BUILD_LINE)};
 // The status line (F24): the tool now running, worded by the table; null (the tool returned) draws nothing. It stands in
 // the thinking slot, so whatever ends the thinking dots ends it too.
 function statusLine(tool) {
@@ -79,6 +86,21 @@ function statusLine(tool) {
   for (let i = 0; i < 3; i++) dots.append(el("b"));
   line.append(dots, el("span", Object.prototype.hasOwnProperty.call(STATUS, tool) ? STATUS[tool] : STATUS_OTHER));
   thinking.append(line);
+}
+// A build running off the turn (P4, B-P4-04): one line per build, its phase in the builder's words as the chat holds it,
+// never the model's. It moves when the phase does and goes when the build ends; a history redraw draws the ones still held.
+const buildRows = new Map();
+function buildLine(b) {
+  let d = buildRows.get(b.id);
+  if (typeof b.phase !== "string") { if (d) { d.remove(); buildRows.delete(b.id); regroup(); } return; }
+  if (!d || !d.isConnected) {
+    d = add("shimmer building", ""); d.dataset.build = b.id; buildRows.set(b.id, d);
+    const line = el("div"); line.className = "qf-busy"; line.setAttribute("role", "status");
+    const dots = el("span"); dots.className = "qf-dots"; dots.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 3; i++) dots.append(el("b"));
+    line.append(dots, el("span", "")); d.append(line);
+  }
+  d.querySelector(".qf-busy > span:last-child").textContent = BUILD_LINE.replace("{name}", b.name).replace("{phase}", b.phase);
 }
 // A file in the person's store a link names: \`files/<path>\` as the agent writes it, or the viewer's own address; a path
 // with an empty, "." or ".." segment names none.

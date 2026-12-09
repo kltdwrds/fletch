@@ -33,6 +33,7 @@ import { type RequestInput, requestContext, requestText, type SendInput } from "
 import { MAX_STEPS_PER_TURN, runTurnLoop } from "./turn.ts";
 import { failureText } from "./failure-words.ts";
 import { jobHandoff, jobOfSource } from "./job-wake.ts";
+import { ChatBuilds } from "./build-lines.ts";
 import type { HistorySnapshot } from "./history.ts";
 import { admitTurn } from "./admission.ts";
 import { assembleTurn, liveTranscript } from "./assemble-turn.ts";
@@ -114,6 +115,7 @@ export class ChatEngine {
   private busy(): boolean { return this.opening || !!this.activeTurn || !!this.store.runningTurn(); }
 
   private readonly links = new LinkShelf(() => this.store, (f) => this.broadcast(f), () => this.now());
+  readonly builds = new ChatBuilds({ store: () => this.store, broadcast: (f) => this.broadcast(f), owner: () => this.owner(), show: (id, c) => this.links.show(id, c), artifacts: (p) => this.hooks.artifacts?.(p) }); // P4's builds off the turn
   private readonly messages = new ChatMessageActions(() => this.store, () => this.owner(), () => this.history().entries, (f) => this.broadcast(f), () => this.now());
 
   /** The person who owns this chat, once claimed. */
@@ -147,7 +149,7 @@ export class ChatEngine {
       if (added) this.store.appendMessage(`notice:${n.id}`, { role: "system", content: `${origin}, already shown to the person:\n${n.text}`, timestamp: at });
     });
     if (added) for (const socket of this.sockets()) socket.send(JSON.stringify({ type: "notice", id: n.id, source: n.source, text: n.text } satisfies ChatFrame));
-    if (added && n.card) this.links.show(`notice:${n.id}`, n.card); // a build's card (P4), after its verified result
+    if (n.id.startsWith("build:")) this.builds.ended(n, added); // a build's end (P4): its card, if verified, and its line off
     // A job's new notice also wakes the agent (F24): a handoff keyed on the notice, so a redelivery wakes nothing.
     if (added && (jobOfSource(n.source) || n.wake)) this.defer((n.wake ? Promise.resolve(n.wake) : jobHandoff(this.hooks.jobs, n)).then((text) => this.handoff({ grp: n.id, person: n.person, text, scope: n.source })));
     return { ok: true, duplicate: !added };
@@ -158,7 +160,7 @@ export class ChatEngine {
   /** What the page draws on open, reconnect and check (M15.5, M18.1), cards and the running turn included; who may read it is `connectFrame`'s decision. */
   history(): HistorySnapshot {
     const approvals = this.approvals();
-    return { entries: this.store.history(this.cards.list().map((c) => ({ kind: "card" as const, ...((v) => ({ text: v.title, card: v }))(approvals.view(c)), at: c.createdAt })), placedEntries(this.store, this.mailbox)), running: this.store.running() };
+    return { entries: this.store.history(this.cards.list().map((c) => ({ kind: "card" as const, ...((v) => ({ text: v.title, card: v }))(approvals.view(c)), at: c.createdAt })), placedEntries(this.store, this.mailbox)), running: this.store.running(), builds: this.builds.lines() };
   }
 
   notices(): Array<{ id: string; source: string; text: string; at: number }> { return this.store.notices(); }
@@ -375,6 +377,7 @@ export class ChatEngine {
   async stopTask(person: string, id: string): Promise<StopResult> {
     const task = this.taskFor(person, id), s = taskStop(task, this.owner() === person, this.store.runningTurn()?.id);
     if ("halt" in s) this.store.transaction(() => haltTurn(this.store, s.halt, task?.groups ?? [], this.now())), this.hooks.subagents?.stopped?.(s.halt);
+    if ("halt" in s && task) await this.builds.stopTask(person, task.turnIds);
     return "halt" in s ? { ok: true, turn: s.halt } : "turn" in s ? this.stop(person) : s;
   }
 
@@ -483,7 +486,7 @@ export class ChatEngine {
       reactTool(effects, () => this.history().entries),
     );
     const gateState = state ?? this.gateState("none");
-    const namespaces = [core, ...chatNamespaces({ store: this.store, hooks: this.hooks, chatId: this.chatId(), now: () => this.now(), schedule: this.schedule, owner: () => this.owner(), pending: () => this.cards.simulatedPending(), queryView: (i) => this.queryView(person, i), card: (id) => this.cards.get(id), models: modelConfig(this.env), speechWire: { ledger: this.ledger(), tenant: this.env.TENANT_ID, now: () => this.now() }, journal: (row) => (this.ledger() as LedgerSink & { journal(r: JournalRow): Promise<unknown> }).journal(row) }, person, effects, context, gateState)];
+    const namespaces = [core, ...chatNamespaces({ store: this.store, hooks: this.hooks, chatId: this.chatId(), now: () => this.now(), schedule: this.schedule, owner: () => this.owner(), pending: () => this.cards.simulatedPending(), queryView: (i) => this.queryView(person, i), card: (id) => this.cards.get(id), models: modelConfig(this.env), speechWire: { ledger: this.ledger(), tenant: this.env.TENANT_ID, now: () => this.now() }, journal: (row) => (this.ledger() as LedgerSink & { journal(r: JournalRow): Promise<unknown> }).journal(row), build: (c) => this.builds.change(c, true) }, person, effects, context, gateState)];
     const gate = new ChatGate({ principal: person, context, ...(this.hooks.authority ? { authority: this.hooks.authority(person) } : {}), effects, state: gateState, now: () => this.now(), nameOf: (e) => this.nameOf(e) });
     session = new ToolSession(new ToolRegistry(namespaces), this.loadedNamespaces(), gate, treeSpill(this.hooks.tree?.(person), person));
     return session;

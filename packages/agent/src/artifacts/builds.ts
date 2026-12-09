@@ -62,6 +62,8 @@ export interface BuildsDeps {
   /** Runs `step(id)` off the turn, after `delayMs` (default now): the Person object's alarm. */
   arm: (buildId: string, delayMs?: number) => Promise<void>;
   notify: (chatId: string, n: BuildNotice) => Promise<unknown>;
+  /** Says the builder's phase to the asking chat, which shows it while the build runs (B-P4-04). */
+  phase: (chatId: string, line: { id: string; name: string; slug: string; phase: string }) => Promise<unknown>;
   /** Why this deploy builds no app with saved state, or null when it does (delta 9). */
   apps: () => { code: string; reason: string } | null;
 }
@@ -263,7 +265,10 @@ export class PersonBuilds implements ArtifactsApi {
         previous: live?.ok ? live.bytes : null,
         directions: () => JSON.parse(this.row(id)?.directions ?? "[]") as string[],
         stopped: () => this.row(id)?.state !== "running",
-        phase: (p) => void this.d.sql.exec("UPDATE artifact_builds SET phase = ? WHERE id = ? AND state = 'running'", clip(p, 80), id),
+        phase: (p) => {
+          this.d.sql.exec("UPDATE artifact_builds SET phase = ? WHERE id = ? AND state = 'running'", clip(p, 80), id);
+          void this.d.phase(b.chat_id, { id, name: r.name, slug: r.slug ?? "", phase: clip(p, 80) }).catch(() => undefined);
+        },
       });
     } catch (err) {
       outcome = { status: "failed", reason: clip(err instanceof Error ? err.message : err, 300) || "the builder failed with no reason" };

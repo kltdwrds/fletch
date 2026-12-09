@@ -379,6 +379,43 @@ describe("[P4] a build's inputs and its end notice, held whole", () => {
   });
 });
 
+describe("[P4] a build's line in the asking chat (B-P4-04)", () => {
+  const script = [{ toolCall: { id: "l1", name: "tool_search", arguments: { load: ["artifacts"] } } }, { toolCall: { id: "c1", name: "artifact_create", arguments: { name: "How tides work", kind: "web_static", request: "p4 test: a page on tides" } } }, { text: "Started." }];
+  async function asked() {
+    const w = authorityWorld({ stores: true, artifacts: true, seed: [sam], script });
+    const { chatId } = await w.say(sam.email, "p4 test: a page on tides");
+    const chat = w.chats.harness(chatId).instance;
+    return { w, chat, task: () => chat.tasksFor(sam.email)?.[0] };
+  }
+
+  it("keeps the ask's task running with the build's phase until its end, and a phase after the end brings nothing back", async () => {
+    const { w, chat, task } = await asked();
+    const h = heldBuilder();
+    w.buildPort.builder = h.builder;
+    const done = w.host(sam.email).builds.step(w.buildPort.armed[0] as string);
+    expect(chat.history().builds?.map((b) => b.phase)).toEqual(["writing the page"]);
+    expect(task()).toMatchObject({ status: "running", building: "Building “How tides work”: writing the page" });
+    h.finish(verified);
+    await done;
+    expect(chat.history().builds).toEqual([]);
+    expect(task()).toMatchObject({ status: "done" });
+    expect(task()?.building).toBeUndefined();
+    h.seen[0]?.phase("checking the page");
+    expect(chat.history().builds).toEqual([]);
+  });
+
+  it("stops the build on the Person when its task is stopped from Activity, and tells the agent so", async () => {
+    const { w, chat, task } = await asked();
+    w.buildPort.builder = heldBuilder().builder;
+    void w.host(sam.email).builds.step(w.buildPort.armed[0] as string);
+    expect(await chat.stopTask(sam.email, task()?.id as string)).toMatchObject({ ok: true });
+    expect(await w.host(sam.email).builds.call({ op: "status", ref: "how-tides-work" }, sam.email, "person")).toMatchObject({ status: { build: { state: "stopped" } } });
+    expect(chat.history().builds).toEqual([]);
+    expect(task()).toMatchObject({ status: "stopped" });
+    expect(w.transcriptOf(sam.email).some((b) => b.includes("stopped this task while its artifact build was still running"))).toBe(true);
+  });
+});
+
 describe("[P4] the production builder's parse and check", () => {
   it("reads a fenced page or one question, and nothing else", () => {
     expect(parseBuilderAnswer("```html\n<html><body></body></html>\n```")).toEqual({ kind: "page", html: "<html><body></body></html>" });

@@ -262,8 +262,9 @@ const sheetActivity = latest(async (current) => {
       r.dataset.run = run.runId; continue;
     }
     // A row opens its task in the drawer (F15, activity.ts) by its chat and anchor turn.
-    // The row says the record's own words (its status and failed-step count, F31), with the failed-count mark for a task that finished with a failed step.
-    const r = prow(box, { glyph: t.failed && t.status === "done" ? ACTIVITY_GLYPH.failedSteps : ACTIVITY_GLYPH[t.status], title: t.title, desc: t.words, time: clock(t.startedAt), danger: t.status === "failed", tap: () => openTask(t.chatId, t.id) });
+    // The row says the record's own words (its status and failed-step count, F31), with the failed-count mark for a task that finished with a failed step,
+    // and while a build it started runs, that build's line (P4, B-P4-04).
+    const r = prow(box, { glyph: t.failed && t.status === "done" ? ACTIVITY_GLYPH.failedSteps : ACTIVITY_GLYPH[t.status], title: t.title, desc: t.building ? t.words + " · " + t.building : t.words, time: clock(t.startedAt), danger: t.status === "failed", tap: () => openTask(t.chatId, t.id) });
     r.dataset.task = t.id;
   }
 });

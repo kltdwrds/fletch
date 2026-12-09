@@ -431,6 +431,7 @@ export class Person extends Agent<Env> {
       builder: modelBuilder({ ...this.modelDeps(), person: this.name }),
       arm: async (id, ms = 0) => void (await this.schedule(new Date(Date.now() + ms), "buildStep", id)),
       notify: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n),
+      phase: async (chatId, line) => (await getAgentByName(this.env.CHAT, chatId)).buildPhase(this.name, line),
       // An app runs its actions as a Dynamic Worker (delta 9); apps themselves land with P4's work item 5.
       apps: () => (this.env.LOADER ? { code: "ARTIFACT_KIND_UNAVAILABLE", reason: "this deploy does not build apps with saved state yet; a static page can be built" } : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy has no Worker Loader, which an app with saved state needs; a static page can be built" }),
     });
