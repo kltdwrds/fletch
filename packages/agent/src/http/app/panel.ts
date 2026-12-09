@@ -195,8 +195,8 @@ const dollars = (micros) => micros === 0 ? PANEL.free : micros < 10000 ? PANEL.c
 const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const dayName = (at, now) => { const d = new Date(at), n = new Date(now); const days = Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000); return days === 0 ? PANEL.today : days === 1 ? PANEL.yesterday : d.toLocaleDateString(); };
 const whenOf = (at) => { const d = dayName(at, Date.now()); return d === PANEL.today ? clock(at) : d + ", " + clock(at); };
-// How long ago, as the canvas's history says it: minutes, hours, then days.
-const ago = (at) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)); return m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; };
+// How long ago, as the canvas's history says it: minutes, hours, then days; \`now\` is the server's clock where a route gave it.
+const ago = (at, now = Date.now()) => { const m = Math.max(0, Math.round((now - at) / 60000)); return m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; };
 const two = (n) => String(n).padStart(2, "0");
 const shortDate = (at) => { const d = new Date(at); return two(d.getMonth() + 1) + "." + two(d.getDate()) + "." + two(d.getFullYear() % 100); };
 // The panel's dot is the socket's state, the page's one connection status (M29.2: small avatars carry no dot): the
@@ -269,10 +269,11 @@ const sheetActivity = latest(async (current) => {
 });
 // One decided approval: the row opens to where it went, how it was decided, its words, and Revoke while the standing
 // grant it signed is in force. Whether it is in force is the person's grant store's answer (\`grants\`); a list that
-// could not be read offers no Revoke and says so.
-function approvalRow(hist, c, grants) {
+// could not be read offers no Revoke and says so. \`now\` is the server's clock (\`/app/approvals\`), the one the grant's
+// expiry was set on, so a grant in force on the server is never drawn as expired by the browser's clock.
+function approvalRow(hist, c, grants, now) {
   const wrap = el("div"); wrap.dataset.card = c.id;
-  const r = prow(wrap, { glyph: "shield", title: c.title, desc: c.status, time: ago(c.at), danger: c.state === "failed", chev: true, tap: () => { const open = detail.hidden; detail.hidden = !open; r.setAttribute("aria-expanded", String(open)); } });
+  const r = prow(wrap, { glyph: "shield", title: c.title, desc: c.status, time: ago(c.at, now), danger: c.state === "failed", chev: true, tap: () => { const open = detail.hidden; detail.hidden = !open; r.setAttribute("aria-expanded", String(open)); } });
   r.setAttribute("aria-expanded", "false");
   const detail = el("div"); detail.className = "prow-detail"; detail.hidden = true;
   const dl = el("dl");
@@ -283,7 +284,7 @@ function approvalRow(hist, c, grants) {
     const out = el("p"), g = grants ? grants.find((x) => x.id === c.standing) : undefined;
     if (!grants) coded(out, PANEL.grantsUnread, "GRANTS_UNREAD");
     else if (g && g.revoked_at) out.textContent = PANEL.wasRevoked;
-    else if (g && g.expires_at && g.expires_at <= Date.now()) out.textContent = PANEL.expired;
+    else if (g && g.expires_at && g.expires_at <= now) out.textContent = PANEL.expired;
     else if (g) {
       const b = el("button", PANEL.revoke); b.className = "qf-btn qf-btn--destructive"; b.dataset.revoke = g.id;
       b.onclick = async () => {
@@ -310,7 +311,8 @@ const sheetApprovals = latest(async (current) => {
   $("approvals-waiting").hidden = !a.cards.length;
   for (const c of a.cards) { const at = el("p", "In " + c.chatTitle + ":"); at.className = "t-cap t-2"; list.append(at); card(c, list, c.chatId); }
   if (!(a.decided || []).length) say(hist, PANEL.historyEmpty);
-  for (const c of a.decided || []) approvalRow(hist, c, grants);
+  const now = typeof a.now === "number" ? a.now : Date.now();
+  for (const c of a.decided || []) approvalRow(hist, c, grants, now);
 });
 // The cadence groups in the canvas's order; an interval job is grouped by its own minutes in the Daily group's form,
 // and monthly and yearly follow Weekly in the same form, so every listed job is drawn somewhere.
