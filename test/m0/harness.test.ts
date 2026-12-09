@@ -1,4 +1,4 @@
-// M0.2's acceptance claims, each on the production path: the harness check scripts run as accept runs
+// M0.2's acceptance claims, each on the production path: the harness check scripts run as `pnpm harness` runs
 // them, against a temporary repository with the violation planted; the network probe runs under the
 // hermetic config in a child vitest; the pre-commit hook is installed by simple-git-hooks from
 // package.json into a temporary clone and refuses a real `git commit`.
@@ -7,7 +7,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { hermeticEnv } from "../../scripts/accept.ts";
+import { hermeticEnv } from "../../scripts/lib/hermetic-env.ts";
 import { hermeticNetwork } from "../support/hermetic-network.ts";
 import { GIT_ENV, git, repoRoot, tempRepo } from "../support/temp-repo.ts";
 
@@ -16,7 +16,7 @@ afterAll(() => {
   for (const c of cleanups) c();
 });
 
-/** Runs a harness check script from this repository against `cwd`, as accept's step 9 does. */
+/** Runs a harness check script from this repository against `cwd`, as `pnpm harness` does. */
 function check(script: string, cwd: string, env: NodeJS.ProcessEnv = process.env) {
   const res = spawnSync(process.execPath, [join(repoRoot, "scripts", script)], { cwd, env, encoding: "utf8" });
   return { status: res.status, out: `${res.stdout}${res.stderr}` };

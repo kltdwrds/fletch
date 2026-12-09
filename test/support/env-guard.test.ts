@@ -1,12 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { hermeticEnv } from "../../scripts/accept.ts";
+import { hermeticEnv } from "../../scripts/lib/hermetic-env.ts";
 import config from "../../vitest.config.ts";
 import { assertHermeticEnv, credentialVariables } from "./env-guard.ts";
 import { repoRoot } from "./temp-repo.ts";
 
-/** Runs the environment probe in a child vitest under the hermetic config, as accept's step 3 would. */
+/** Runs the environment probe in a child vitest under the hermetic config, as a script running the hermetic lane would. */
 function probe(env: NodeJS.ProcessEnv) {
   const res = spawnSync(join(repoRoot, "node_modules/.bin/vitest"), ["run", "--config", "test/support/probes/vitest.probe.config.ts", "env.probe"], {
     cwd: repoRoot,
