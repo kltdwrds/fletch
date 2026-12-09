@@ -1,0 +1,43 @@
+#!/usr/bin/env node
+// Amp orb setup (docs/loop/README.md, "In an orb" in AGENTS.md): runs once per snapshot, before any thread. It installs
+// the .tool-versions Node through pnpm when the orb's own differs, the dependencies (and, through `prepare`, the git
+// hooks), playwright-core's own Chromium, and fetches origin/main for the file-size ratchet (AGENTS.md, gotcha 2).
+// It starts no server: .amp/services.yaml owns those. Node, not Bash, so the repository keeps no shell script for
+// `scripts/check-shell.mjs` to need shellcheck for. Every step is safe to run twice; the log is
+// ~/.cache/amp/logs/setup.log. Untested in a real orb until the first probe; the probe runs it in three fresh orbs.
+import { spawnSync } from "node:child_process";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const log = join(homedir(), ".cache/amp/logs/setup.log");
+mkdirSync(dirname(log), { recursive: true });
+const say = (line) => {
+  appendFileSync(log, `${new Date().toISOString()} ${line}\n`);
+  console.error(`setup: ${line}`);
+};
+
+const node = readFileSync(join(root, ".tool-versions"), "utf8").match(/^nodejs\s+(\S+)/m)?.[1];
+const pnpm = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).packageManager?.replace(/^pnpm@/, "");
+if (!node || !pnpm) throw new Error("setup: .tool-versions names no nodejs, or package.json no packageManager");
+
+function run(cmd, args, what, env = process.env) {
+  say(`${what}…`);
+  const res = spawnSync(cmd, args, { cwd: root, env, stdio: ["ignore", 2, 2] });
+  if (res.status !== 0) {
+    say(`${what} failed (exit ${res.status})`);
+    process.exit(1);
+  }
+}
+
+// pnpm itself, then the pinned Node beside it when the orb's differs (`pnpm env use` puts it first on the global bin).
+run("npm", ["install", "-g", `pnpm@${pnpm}`], `npm install -g pnpm@${pnpm}`);
+if (process.versions.node !== node) run("pnpm", ["env", "use", "--global", node], `pnpm env use --global ${node}`);
+run("pnpm", ["install", "--frozen-lockfile"], "pnpm install");
+// The browser tests launch the Chromium playwright-core pins (AGENTS.md, gotcha 5).
+run("pnpm", ["exec", "playwright-core", "install", "--with-deps", "chromium"], "playwright-core install chromium");
+const fetched = spawnSync("git", ["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main"], { cwd: root, stdio: ["ignore", 2, 2] });
+if (fetched.status !== 0) say("could not fetch origin/main; the file-size ratchet needs it (AGENTS.md, gotcha 2)");
+say("done");

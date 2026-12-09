@@ -5,6 +5,7 @@ status: proposed
 door: one-way
 decided: 2026-10-29
 decider: agent
+kyle: money, credential
 confirmation: review
 review-by: 2026-12-31
 revisit-when: the dry run (F20) shows unstable verdicts, previews move to an account of their own (Q3), or a slot's chat model needs a key the gateway cannot hold

@@ -1,14 +1,16 @@
 ---
 id: D-0028
 title: A Library file keeps its earlier versions and a deleted file sits in a trash, in the owner's Person object and R2, until the owner empties it or a cap ends it
-status: proposed
+status: accepted
 door: one-way
 decided: 2026-11-08
 decider: agent
 confirmation: review
 review-by: 2026-12-31
-revisit-when: Kyle accepts or rejects it, or the version and trash caps prove wrong in use (a Library over its R2 budget, or an owner who lost a version to the cap)
+revisit-when: the version and trash caps prove wrong in use (a Library over its R2 budget, or an owner who lost a version to the cap)
 ---
+Accepted 2026-12-09 by the agent: a storage schema with no owner's data in it yet, so cheap to change now (`docs/loop/KYLE.md` lists what is not).
+
 Ruling: every write over an existing file in the owner's home tree (`PersonFiles.write`, `writeBytes`, `rename` onto it
 being refused as today) first keeps the replaced bytes as version n of that path, in a `file_versions` table in the
 Person object (path, n, size, sha256, writer, at) with the bytes in R2 under the person's home key and a `versions/`

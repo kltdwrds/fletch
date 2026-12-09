@@ -6,7 +6,6 @@ door: one-way
 decided: 2026-10-19
 decider: inherited
 confirmation: scripts/check-boundaries.mjs
-review-by: 2026-11-21
 revisit-when: a primitive needs something only the agent has
 ---
 Ruling: nothing under `packages/host/` or `packages/host-cloudflare/` imports the agent or `create-fletch`, and

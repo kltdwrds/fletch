@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// gate-guard: the one blocking check an unattended loop cannot talk its way past. A pull request may change the gates,
+// gate-guard (D-0033): the one blocking check an unattended loop cannot talk its way past. A pull request may change the gates,
 // the graders and the test count only when Kyle has put the `gate-change` label on it; without the label this fails,
 // so such a PR never goes green and never auto-merges. It reads git alone (no install, no import of the tree under
 // test), so the workflow (.github/workflows/gate-guard.yml) runs the base branch's copy of this file against the diff.

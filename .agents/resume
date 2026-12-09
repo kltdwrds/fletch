@@ -1,0 +1,10 @@
+#!/usr/bin/env node
+// Amp orb resume: runs on every wake, and Amp waits at most 10 seconds for it. It only refreshes origin/main, so the
+// file-size ratchet compares with today's main (AGENTS.md, gotcha 2). No installs here: `.agents/setup` does those.
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const res = spawnSync("git", ["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main"], { cwd: root, stdio: ["ignore", 2, 2], timeout: 8000 });
+if (res.status !== 0) console.error("resume: could not fetch origin/main; the file-size ratchet needs it (AGENTS.md, gotcha 2)");

@@ -1,5 +1,8 @@
 # Parity framework: reverse-engineering Muse onto the fletch spine (design, v2)
 
+> **Frozen 2026-12-09.** The clusters, contracts, tiers and levels here still hold. How the work runs (parts,
+> ledgers, accept, the verifier, Kyle's tick) is replaced by the loop in `../loop/README.md`; read that for process.
+
 **Status:** design for Kyle's review. Not a plan; the plan follows approval.
 **Date:** 2026-10-29 (v2 the same day, after Kyle's review of the first draft; the changes are listed at the end).
 **Replaces:** the Muse-authored parity spec of 2026-10-26 (`superseded/2026-10-26-muse-parity-spec.md`; its inventory is

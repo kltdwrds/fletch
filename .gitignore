@@ -21,3 +21,6 @@ packages/agent/wrangler.self-host.jsonc
 docs/plan-v2/evidence/*
 !docs/plan-v2/evidence/README.md
 !docs/plan-v2/evidence/results/
+
+# Amp orb portal state (.amp/services.yaml)
+.amp/portals/

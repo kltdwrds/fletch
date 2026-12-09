@@ -43,7 +43,7 @@ One folder per concern under `packages/agent/src/`; `src/objects/` holds the Dur
 ## Tests and deploy
 
 No tests in the package: they live in the root `test/workers/`, `test/scenarios/` and `test/m*/`, under the
-hermetic setup with the test host from `test/support/host.ts`. There is no build; `pnpm accept` bundles the Worker
+hermetic setup with the test host from `test/support/host.ts`. There is no build; `pnpm bundle` bundles the Worker
 with `wrangler deploy --dry-run`, and `pnpm self-host` deploys it from the checkout (D-0022).
 
 ## Keep this file true

@@ -1,4 +1,4 @@
-// On Claude Code on the web only: make `pnpm check`, `pnpm accept` and `pnpm dev` run at once. The web's image ships
+// On Claude Code on the web only: make `pnpm check`, `pnpm test` and `pnpm dev` run at once. The web's image ships
 // Node 22 (fletch needs the .tool-versions Node, 24.19 or newer), pnpm only for that Node, and a Playwright Chromium
 // at another revision than playwright-core pins, so this installs the pinned Node through the image's nvm, pnpm for
 // it, the dependencies (and, through `prepare`, the git hooks) and playwright-core's own Chromium, then puts that Node

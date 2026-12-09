@@ -1,0 +1,7 @@
+# Amp orb services (https://ampcode.com/docs/orbs/portals). The agent Worker under `wrangler dev`, hermetic: no
+# credential and no model (`scripts/dev.ts`); its first-passkey link is in the service log. Amp gives it $PORT.
+services:
+  agent:
+    command: pnpm dev --port "$PORT"
+    health: /
+    portal: true

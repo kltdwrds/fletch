@@ -6,7 +6,6 @@ door: one-way
 decided: 2026-10-20
 decider: inherited
 confirmation: test/workers/f1-refusals.test.ts, packages/host/test/host.test.ts
-review-by: 2026-11-21
 revisit-when: a second host implementation ships, or a refusal code needs renaming
 ---
 Ruling: every capability the host cannot serve answers `{ ok: false, code: "HOST_<FEATURE>_UNAVAILABLE", reason }`

@@ -5,6 +5,7 @@ status: proposed
 door: one-way
 decided: 2026-11-08
 decider: agent
+kyle: credential
 confirmation: review
 review-by: 2026-12-31
 revisit-when: Kyle rules on this record, picks a search or places provider, or wants image generation off the AI binding
