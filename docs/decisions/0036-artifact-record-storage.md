@@ -46,5 +46,15 @@ adds the migration does so.
 
 ## Consequences
 
-The migration, the R2 prefix and the per-app store land together in the first P4 build PR, which sets this record to
-`accepted` or writes one that replaces it. Offboarding's purge covers the new tables and prefix as it covers D-0028's.
+The ruling lands in parts, each with the P4 work item that first needs it (the contract's Scorecard section):
+
+- **Now, with the acceptance (work item 1):** the migration `person.artifacts` (`artifacts` and `artifact_versions`),
+  the R2 prefix `artifacts/` under each home key, and offboarding's purge of both.
+- **With apps (work item 5):** the per-app SQLite store and its call records, reached only through declared actions.
+  Until then no `web_fullstack` artifact has data to keep.
+- **With delete (work item 7):** an artifact, its versions, its store and its call records move to D-0028's trash
+  together. Until then nothing deletes an artifact.
+- **With P13's removal moved under D-0028:** an audio piece's removal follows the same trash. Until then it is P13's
+  own (no expiry).
+
+A later part that cannot follow this ruling as written supersedes this record rather than diverging from it.

@@ -71,10 +71,10 @@ export interface ArtifactsApi {
   call(c: ArtifactCall, requester: string, by: ArtifactActor): Promise<ArtifactResult>;
 }
 
-/** The owner's Ledger: one row written per change, and the owner's rows read back for an artifact's history. */
+/** The owner's Ledger: one row written per change, and one artifact's rows read back as its history. */
 export interface ArtifactJournal {
   write(row: JournalRow): Promise<unknown>;
-  rows(): Promise<JournalRow[]>;
+  rows(subjectRef: string): Promise<JournalRow[]>;
 }
 
 /** The bucket calls the record needs; R2 answers them. */
@@ -90,16 +90,18 @@ type AudioRow = { id: string; kind: "audio" | "episode"; path: string; created_a
 
 const refuse = (code: ArtifactCode, reason: string): ArtifactRefusal => ({ ok: false, code, reason });
 const rid = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
-const SUBJECT = (id: string) => `personal;resource:artifact:${id}`;
+export const SUBJECT = (id: string) => `personal;resource:artifact:${id}`;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 async function sha(bytes: Uint8Array): Promise<string> {
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** An address segment from a name: lower case, words joined by `-`, at most 60 characters; never empty. */
+/** An address segment from a name: lower case, words joined by `-`, at most 60 characters; never empty, never an id's shape. */
 export function slugOf(name: string): string {
   const s = name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "");
-  return s || "artifact";
+  // A slug shaped like an id would make one artifact's slug name another's id.
+  return !s ? "artifact" : UUID.test(s) ? `artifact-${s}`.slice(0, 60) : s;
 }
 
 /** One content-free row for an artifact change of the owner's: identifiers and codes only (delta 3). */
@@ -157,9 +159,11 @@ export class PersonArtifacts implements ArtifactsApi {
     return ok;
   }
 
-  /** A live artifact by slug or id; a removed one is not found. */
+  /** A live artifact by id, else by slug (a slug is never id-shaped, `slugOf`); a removed one is not found. */
   private find(ref: string): Row | undefined {
-    return this.sql.exec<Row>("SELECT * FROM artifacts WHERE (slug = ? OR id = ?) AND removed_at IS NULL", String(ref ?? ""), String(ref ?? "")).toArray()[0];
+    const r = String(ref ?? "");
+    const by = (col: "id" | "slug") => this.sql.exec<Row>(`SELECT * FROM artifacts WHERE ${col} = ? AND removed_at IS NULL`, r).toArray()[0];
+    return by("id") ?? by("slug");
   }
 
   private versions(id: string): VRow[] {
@@ -191,7 +195,7 @@ export class PersonArtifacts implements ArtifactsApi {
       case "restore":
         return this.restore(c.ref, Number(c.n), by);
       case "pin":
-        return this.change(c.ref, by, "pin", (r) => (r.pinned === 1) !== Boolean(c.pinned), (r) => this.sql.exec("UPDATE artifacts SET pinned = ? WHERE id = ?", c.pinned ? 1 : 0, r.id));
+        return this.change(c.ref, by, "pin", (r) => (r.pinned === 1) !== Boolean(c.pinned), (r) => this.sql.exec("UPDATE artifacts SET pinned = ?, updated_at = ? WHERE id = ?", c.pinned ? 1 : 0, this.now(), r.id));
       case "rename": {
         const name = String(c.name ?? "").trim();
         if (!name || name.length > NAME_MAX) return refuse("ARTIFACT_INVALID", `a name is 1 to ${NAME_MAX} characters`);
@@ -219,7 +223,7 @@ export class PersonArtifacts implements ArtifactsApi {
     const versions = this.versions(r.id).map((v) => ({ n: v.n, live: v.n === r.live_version, request: v.request, build: v.build, verifiedAt: v.verified_at, size: v.size, sha256: v.sha256 }));
     let history: HistoryEntry[] = [];
     try {
-      const rows = (await this.journal?.rows()) ?? [];
+      const rows = (await this.journal?.rows(SUBJECT(r.id))) ?? [];
       history = rows.filter((j) => j.subjectRef === SUBJECT(r.id)).sort((a, b) => a.at - b.at).map((j) => ({ action: j.actionKind.replace(/^artifacts\./, ""), actor: j.actor.split(":")[0] as string, at: j.at, outcome: j.outcome }));
     } catch {
       return refuse("ARTIFACT_UNAVAILABLE", "the artifact's history could not be read, so its status was not given");

@@ -1,17 +1,13 @@
 // The `artifacts` namespace (P4, delta 1 and 3): the agent reads an artifact's record back instead of answering from
-// the chat (B-P4-07), lists everything the person has made, P13's audio pieces included (delta 12), and brings back a
-// saved version on the person's ask with no builder and no new version (B-P4-09). Each change is one content-free
-// journal row the record writes; the record is the owner's `Person` object's (`store.ts`).
+// the chat (B-P4-07) and lists everything the person has made, P13's audio pieces included (delta 12); the record is the
+// owner's `Person` object's (`store.ts`). The record's restore (B-P4-09) is not offered to the agent until T-P4-09
+// grades a restore made unasked or rebuilt by an edit, which needs the viewer (item 3) and an app's saved count (item 5).
 import { Type } from "@earendil-works/pi-ai";
 import type { Namespace, ToolSpec } from "../tools/registry.ts";
 import type { ArtifactRecord, ArtifactResult, ArtifactsApi, ArtifactStatus } from "./store.ts";
 
 const RefParams = Type.Object({ slug: Type.String({ description: "The artifact's slug, or its id, from artifact_list." }) });
 const ListParams = Type.Object({});
-const RestoreParams = Type.Object({
-  slug: Type.String({ description: "The artifact's slug, or its id, from artifact_list." }),
-  version: Type.Integer({ minimum: 1, description: "The version to make live, from artifact_status." }),
-});
 
 const text = (t: string, details: Record<string, unknown> = {}) => ({ content: [{ type: "text" as const, text: t }], details });
 const fail = (code: string, reason: string): never => {
@@ -69,18 +65,5 @@ export function artifactsNamespace(api: ArtifactsApi, person: string): Namespace
       return text(statusText(s), { id: s.id, slug: s.slug, liveVersion: s.liveVersion, versions: s.versions.map((v) => v.n) });
     },
   };
-  const restore: ToolSpec<typeof RestoreParams> = {
-    name: "artifact_restore",
-    kind: "observation",
-    mutates: true,
-    label: "Restore a version",
-    description: "Make a saved version of an artifact live again, only when the person asks to go back. Nothing is rebuilt and no version is added; the other versions stay listed, and an app's saved data stays as it is.",
-    parameters: RestoreParams,
-    execute: async (_id, p) => {
-      const r = (await run({ op: "restore", ref: p.slug, n: p.version })) as { record: ArtifactRecord; changed: boolean; journaled: boolean };
-      const said = r.changed ? `RESTORED: ${r.record.slug} is live at v${r.record.liveVersion}; nothing was rebuilt and every version stays listed.` : `UNCHANGED: v${r.record.liveVersion} of ${r.record.slug} was already live.`;
-      return text(said, { slug: r.record.slug, liveVersion: r.record.liveVersion, changed: r.changed, journaled: r.journaled });
-    },
-  };
-  return { name: "artifacts", description: "the web pages, apps and audio pieces the person has made: list them, read one's record, versions and history, bring back a version", deferral: "names", tools: [list, status, restore] as ToolSpec[] };
+  return { name: "artifacts", description: "the web pages, apps and audio pieces the person has made: list them, read one's record, versions and history", deferral: "names", tools: [list, status] as ToolSpec[] };
 }

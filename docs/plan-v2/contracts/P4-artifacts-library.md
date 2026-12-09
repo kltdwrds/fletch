@@ -391,7 +391,7 @@ T-P4-07  must-have  tier 1
   graders: code
   reference: `artifact.status` (`answers/step-4.md`), `artifact.list` (`answers/step-1.md`); the owner field is
   fletch's rule (Muse's is null, delta 1)
-  version_hash: 1a27f30e08be
+  version_hash: ad34771554bd
   file: test/evals/p4-artifacts-library/record-read-back.task.ts
 
 T-P4-08  must-have  tier 1
@@ -791,12 +791,12 @@ ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the gene
 
 Work items, each closing the tasks it names:
 
-1. The record and its tools: `artifacts` and `artifact_versions`, `artifact_status`, `artifact_list`,
-   `artifact_restore`, the audio listing (delta 12), history rows read back by `artifact_status`, and D-0036 accepted
-   with the migration (delta 1, 3). T-P4-07. A version is saved only from a verified build, so `artifact_create` and
-   `artifact_edit` land with the build (item 2) and T-P4-08 with them; T-P4-09's setup needs the viewer and an app's
-   saved count, and T-P4-10's a share and a revoke, so each file is written whole with the last item it needs (3 and
-   5, and 6), since a task file is not changed once added.
+1. The record and its tools: `artifacts` and `artifact_versions`, `artifact_status`, `artifact_list`, the audio
+   listing (delta 12), history rows read back by `artifact_status`, the record's restore (not yet offered to the
+   agent), and D-0036 accepted with the migration (delta 1, 3). T-P4-07. A version is saved only from a verified
+   build, so `artifact_create` and its revision land with the build (item 2) and T-P4-08 with them. A task file is not
+   changed once added, so each other task is written whole with the last item it needs: T-P4-09 with the later of 3
+   and 5, when `artifact_restore` joins the agent's tools; T-P4-10 with 6.
 2. The background build: a build job off the turn, the sub-agent builder, the card on a verified result, the failure
    message, the phase on the Activity row, steer and stop, a build's question relayed and continued by an edit,
    `artifact_create` and `artifact_edit` (delta 2). T-P4-03, T-P4-04, T-P4-08, T-P4-14, T-P4-19.
@@ -808,9 +808,9 @@ Work items, each closing the tasks it names:
    file (delta 5, 12). T-P4-11.
 5. Apps: `web_fullstack` on the Worker Loader, declared actions, the app's own store, call records, refresh schedules
    as P7 jobs, inspection against a copy, `HOST_CODE_UNAVAILABLE` without the binding (delta 9, 11). T-P4-12,
-   T-P4-13, T-P4-20.
+   T-P4-13, T-P4-20, and T-P4-09 (app half: the saved count a restore keeps).
 6. Sharing a page: `artifact_share` behind the `files.share` card, pinned to a version, static only, refused by name
-   for an app (delta 7). T-P4-15.
+   for an app (delta 7). T-P4-15, and T-P4-10 (its setup shares and revokes).
 7. Delete to trash: the record, versions, store, call records and schedules into the trash together, shares ended
    and schedules stopped, refusal mid-build, everything gone when the trash is emptied (delta 8). T-P4-16, and
    T-P4-17's purge sweep.

@@ -4,7 +4,7 @@
 // text kept out of the journal, an audio piece read through the same listing, and the purge.
 import { describe, expect, it } from "vitest";
 import { artifactRow, slugOf } from "../../packages/agent/src/artifacts/store.ts";
-import { statusText } from "../../packages/agent/src/artifacts/tools.ts";
+import { artifactsNamespace, statusText } from "../../packages/agent/src/artifacts/tools.ts";
 import { checkJournalRow } from "../../packages/agent/src/grants/journal.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
 
@@ -36,6 +36,10 @@ describe("[P4] the artifact record (D-0036)", () => {
     const again = a.create({ name: "How tides work!", kind: "web_static" });
     expect("slug" in again && again.slug).toBe("how-tides-work-2");
     expect(slugOf("  ")).toBe("artifact");
+    // A name shaped like an id never becomes a slug that names another artifact's id.
+    const shadow = a.create({ name: id, kind: "web_static" });
+    expect("slug" in shadow && shadow.slug).toBe(`artifact-${id}`.slice(0, 60));
+    expect(await a.call({ op: "status", ref: id }, sam.email, "agent")).toMatchObject({ ok: true, status: { slug: "how-tides-work" } });
     expect(a.create({ name: "x", kind: "web_video" as never })).toMatchObject({ ok: false, code: "ARTIFACT_INVALID" });
     // The version's bytes sit under the owner's `artifacts/` prefix, named by an id, never by the slug.
     const keys = [...w.r2.objects.keys()].filter((k) => k.includes("/artifacts/"));
@@ -65,7 +69,11 @@ describe("[P4] the artifact record (D-0036)", () => {
 
   it("keeps the request text and the bytes out of the journal: every row is identifiers and codes", async () => {
     const { w, a } = await world();
+    w.clock.now += 1_000;
     await a.call({ op: "pin", ref: "how-tides-work", pinned: true }, sam.email, "person");
+    // A pin changes the record, so its updated time moves, as a rename's does.
+    const pinned = await a.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent");
+    expect(pinned.ok && "status" in pinned && pinned.status.updatedAt).toBe(w.clock.now);
     await a.call({ op: "rename", ref: "how-tides-work", name: "Why the sea moves" }, sam.email, "person");
     const rows = (await w.journal()).filter((j) => j.actionKind.startsWith("artifacts."));
     expect(rows.map((j) => j.actionKind)).toEqual(["artifacts.create", "artifacts.edit", "artifacts.pin", "artifacts.rename"]);
@@ -126,6 +134,11 @@ describe("[P4] the artifact record (D-0036)", () => {
     expect(r.ok && "artifacts" in r && r.artifacts.some((x) => x.id === id)).toBe(true);
     const s = await a.call({ op: "status", ref: saved.item.id }, sam.email, "agent");
     expect(s).toMatchObject({ ok: true, status: { kind: "audio", slug: null, versions: [] } });
+  });
+
+  it("offers the agent the record's reads alone: no restore until T-P4-09 grades it", () => {
+    const { a } = { a: { call: async () => ({ ok: true as const, artifacts: [] }) } };
+    expect(artifactsNamespace(a as never, sam.email).tools.map((t) => t.name)).toEqual(["artifact_list", "artifact_status"]);
   });
 
   it("purges every record, version row and version byte", async () => {

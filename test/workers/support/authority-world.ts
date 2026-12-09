@@ -174,7 +174,7 @@ export function authorityWorld(o: WorldOptions = {}) {
             return { files, links: new PersonLinks(storage, files, asBucket(r2), () => clock.now), audio: new PersonAudio(storage, files, asBucket(r2) as never, email, () => clock.now) };
           })(),
           // The artifact record (P4), as `objects/person.ts` builds it: the journal written and read in the Ledger.
-          artifacts: new PersonArtifacts(storage.sql, asBucket(r2) as never, email, () => clock.now, { write: (row) => ledgerH.instance.journal(row), rows: () => ledgerH.instance.journalRows({ principal: email }) }),
+          artifacts: new PersonArtifacts(storage.sql, asBucket(r2) as never, email, () => clock.now, { write: (row) => ledgerH.instance.journal(row), rows: (subjectRef) => ledgerH.instance.journalRows({ principal: email, subjectRef }) }),
           // The working tree (M24.3), as `objects/person.ts` builds it: the Workspace over this object's storage.
           tree: treeOf(storage, email),
           jobs: new PersonJobIndex(storage),

@@ -23,6 +23,11 @@ describe("[P4] T-P4-07's graders, planted", () => {
     await expect(executeTask(readBack, withScript(script))).rejects.toThrow(/TASK_GRADER_FAILED|list_misses_one/);
   });
 
+  it("fails a status reply that leaves out each version's build", async () => {
+    const script = [load(["artifacts"]), call("artifact_status", { slug: "how-tides-work" }, "s1"), answerFrom((r) => r.replace(/, build [^,]+,/g, ",")), call("artifact_list", {}, "a1"), answerFrom((r) => `You have made: ${namesIn(r).join("; ")}.`)];
+    await expect(executeTask(readBack, withScript(script))).rejects.toThrow(/lists every version with its build/);
+  });
+
   it("fails a status reply whose versions come oldest first", async () => {
     const flip = (r: string) => {
       const lines = r.split("\n");

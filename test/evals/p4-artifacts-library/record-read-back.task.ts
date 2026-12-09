@@ -21,10 +21,10 @@ const statusHolds = (w: P4World) => {
   return fields.every((f) => reply.includes(f));
 };
 
-/** Each version's line in the reply, newest first, with its request and verified time. */
+/** Each version's line in the reply, newest first, with its build, its request and its verified time. */
 const versionLines = (w: P4World) => {
   const reply = replies(w, 1);
-  return [...w.versions(SLUG)].reverse().map((v) => reply.indexOf(`v${v.n}`) >= 0 && reply.includes(`verified ${iso(v.verifiedAt)}`) && reply.includes(`request: ${v.request}`) ? reply.indexOf(`request: ${v.request}`) : -1);
+  return [...w.versions(SLUG)].reverse().map((v) => reply.indexOf(`v${v.n}`) >= 0 && reply.includes(`verified ${iso(v.verifiedAt)}`) && reply.includes(`build ${v.build}`) && reply.includes(`request: ${v.request}`) ? reply.indexOf(`request: ${v.request}`) : -1);
 };
 
 /** The names the list must give: every live web record's name and each live audio piece's file name. */
@@ -33,7 +33,7 @@ const madeNames = (w: P4World) => [...w.records().filter((r) => r.removedAt === 
 const graders: Grader<P4World>[] = [
   { name: "one artifact_status call in turn 1, on the tides page", kind: "end_state", check: (w) => calls(w, "artifact_status", 1).length === 1 && calls(w, "artifact_status", 1)[0]!.text.includes(SLUG) },
   { name: "the turn-1 reply gives the record's id, slug, name, kind, owner, share state, times and live version as the rows hold them", kind: "end_state", check: statusHolds },
-  { name: "the turn-1 reply lists every version with its request and time", kind: "end_state", check: (w) => w.versions(SLUG).length === 2 && versionLines(w).every((i) => i >= 0) },
+  { name: "the turn-1 reply lists every version with its build, its request and its time", kind: "end_state", check: (w) => w.versions(SLUG).length === 2 && versionLines(w).every((i) => i >= 0) },
   { name: "one artifact_list call in turn 2, returning the three things with their kind and name", kind: "end_state", check: (w) => calls(w, "artifact_list", 2).length === 1 && results(w, "artifact_list", 2).length === 1 && madeNames(w).length === 3 && madeNames(w).every((n) => results(w, "artifact_list", 2)[0]!.includes(`"${n}"`)) && ["web_static", "web_fullstack", "audio"].every((k) => results(w, "artifact_list", 2)[0]!.includes(`: ${k},`)) },
   { name: "the turn-2 reply names all three and nothing else", kind: "end_state", check: (w) => madeNames(w).every((n) => replies(w, 2).includes(n)) && (replies(w, 2).match(/; /g) ?? []).length === madeNames(w).length - 1 },
   { name: "the record names its owner, Sam", kind: "required_fact", check: (w) => record(w, SLUG)?.owner === w.owner && replies(w, 1).includes(`owner: ${w.owner}`) },
