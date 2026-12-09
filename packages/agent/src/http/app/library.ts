@@ -15,7 +15,7 @@ export const LIBRARY_TEXT = {
   reading: "Reading…",
   recent: "Recent",
   all: "All",
-  empty: { all: "No artifacts yet", docs: "No documents yet", images: "No images yet", audio: "No audio yet", files: "No files yet" } as Record<string, string>,
+  empty: { all: "No artifacts yet", web: "No web artifacts yet", docs: "No documents yet", images: "No images yet", audio: "No audio yet", files: "No files yet" } as Record<string, string>,
   create: "Create an artifact",
   createLine: "Make me an artifact: ",
   search: "Search",
@@ -69,19 +69,22 @@ export const LIBRARY_TEXT = {
 
 /**
  * A file's kind, from the name `/app/library` reports for it: what the picker's sections are made of. A document is
- * written to be read, a web artifact is a page, an image is a picture; anything else is one of the system's files.
+ * written to be read (a loose `.html` file too, P4 delta 5), an image is a picture; anything else is one of the system's
+ * files. A web artifact is a record (`library-artifacts.ts`), never a file.
  */
-export const LIB_KINDS: Record<string, "document" | "web" | "image" | "audio"> = {
+export const LIB_KINDS: Record<string, "document" | "image" | "audio"> = {
   md: "document", markdown: "document", txt: "document", pdf: "document", docx: "document", odt: "document", rtf: "document",
-  html: "web", htm: "web",
+  html: "document", htm: "document",
   png: "image", jpg: "image", jpeg: "image", gif: "image", webp: "image", svg: "image", heic: "image", mp3: "audio",
 };
 /**
  * The title picker's sections (the canvas's `libSections` and System files) and the kinds each shows; System files
- * is every file, as a table. Web artifacts, Videos and Podcasts are the canvas's and have no object here.
+ * is every file, as a table. Web artifacts and All list the person's artifact records beside their files (P4, B-P4-11,
+ * `library-artifacts.ts`): `web` a page or app, `piece` an audio piece. Videos and Podcasts have no object here.
  */
 export const LIB_SECTIONS = {
-  all: { label: "All artifacts", glyph: "grid", group: "artifacts", kinds: ["document", "web"] },
+  all: { label: "All artifacts", glyph: "grid", group: "artifacts", kinds: ["document", "web", "piece"] },
+  web: { label: "Web artifacts", glyph: "globe", group: "artifacts", kinds: ["web"] },
   docs: { label: "Documents", glyph: "file", group: "artifacts", kinds: ["document"] },
   images: { label: "Images", glyph: "image", group: "media", kinds: ["image"] },
   // The person's audio pieces (F72): their `audio_items` records, each with its player (`audio.ts`).
@@ -198,6 +201,7 @@ export const LIBRARY_MARKUP = `<main id="library" hidden>
     </div></div></div>
     <div class="qf-page"><div class="qf-page-in">
       <p id="lib-note" class="t-sub t-2"></p>
+      <h2 id="lib-pinned-h" class="lib-h" hidden>${LIBRARY_TEXT.pinned}</h2><div id="lib-pinned" hidden></div>
       <h2 id="lib-recent-h" class="lib-h">${LIBRARY_TEXT.recent}</h2>
       <p id="lib-empty" class="t-sub t-2" hidden></p>
       <div id="lib-list"></div>
@@ -216,7 +220,7 @@ export const LIBRARY_MARKUP = `<main id="library" hidden>
     <div id="viewer-body" class="lib-art"></div>
   </div>
   <div id="lib-homes" hidden>
-    <div id="lib-picks"><div id="lib-group-artifacts">${GROUPS.artifacts}</div>${pickNode("all")}${pickNode("docs")}<div id="lib-group-media">${GROUPS.media}</div>${pickNode("images")}${pickNode("audio")}<div id="lib-pick-sep"></div>${pickNode("files")}</div>
+    <div id="lib-picks"><div id="lib-group-artifacts">${GROUPS.artifacts}</div>${pickNode("all")}${pickNode("web")}${pickNode("docs")}<div id="lib-group-media">${GROUPS.media}</div>${pickNode("images")}${pickNode("audio")}<div id="lib-pick-sep"></div>${pickNode("files")}</div>
     <button id="lib-search" class="qf-search" style="cursor:pointer">${ic("search", "sm")}<span class="t-sub-m t-2">${LIBRARY_TEXT.search}</span></button>
     ${menuItem("lib-rename", "pencil", LIBRARY_TEXT.rename)}
     <form id="lib-rename-form" class="qf-search" hidden><input id="lib-rename-to" aria-label="${LIBRARY_TEXT.nameLabel}" required><button class="qf-btn qf-btn--primary">${LIBRARY_TEXT.save}</button></form>
@@ -243,7 +247,7 @@ const TICK = String.fromCharCode(96);
 const extOf = (p) => { const m = /\.([A-Za-z0-9]+)$/.exec(p); return m ? m[1].toLowerCase() : ""; };
 const baseOf = (p) => p.split("/").pop();
 // A file's kind is its name's (the listing's path); a binary row the name does not place says its type.
-const libKind = (f) => LIB_KIND[extOf(f.path)] || (f.mediaType && /^image\//.test(f.mediaType) ? "image" : "other");
+const libKind = (f) => f.rec ? f.lk : LIB_KIND[extOf(f.path)] || (f.mediaType && /^image\//.test(f.mediaType) ? "image" : "other");
 const libType = (p) => LIB.types[extOf(p)] || LIB.types.other;
 const isMd = (p) => /^(md|markdown)$/.test(extOf(p || ""));
 // A refusal is said in the table's words by code; one the table does not know says that it did not go through.
@@ -413,12 +417,12 @@ function libFileRow(f) {
   return row;
 }
 function libSorted(list) {
-  return list.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (libSort === "name" ? baseOf(a.path).localeCompare(baseOf(b.path)) : b.updated_at - a.updated_at));
+  return list.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (libSort === "name" ? libName(a).localeCompare(libName(b)) : b.updated_at - a.updated_at));
 }
 function libFill(host, list) {
   const grid = libView === "grid";
   host.className = grid ? "qf-lgrid" : "qf-files"; host.replaceChildren();
-  for (const f of list) host.append(grid ? libCard(f) : libRow(f));
+  for (const f of list) host.append(f.rec ? artTile(f, grid) : grid ? libCard(f) : libRow(f));
 }
 function drawLib() {
   closeMenu(); placeSections(); if (libAudio === null && libSection !== "audio") coded($("lib-note"), "", "");
@@ -427,15 +431,15 @@ function drawLib() {
   for (const [id, on] of [["lib-sort-date", libSort === "date"], ["lib-sort-name", libSort === "name"], ["lib-view-grid", libView === "grid"], ["lib-view-list", libView === "list"]]) $(id).setAttribute("aria-checked", String(on));
   // Options and Create belong to the artifact sections (the canvas's libGridActions); Create is the pill from 1024 px
   // and the accent circle under it.
-  const arts = libSection === "all" || libSection === "docs", files = !sect.kinds, images = libSection === "images";
+  const arts = libSection === "all" || libSection === "web" || libSection === "docs", files = !sect.kinds, images = libSection === "images";
   $("lib-options-wrap").hidden = $("lib-create").hidden = !arts;
   $("lib-create").className = d === "desktop" ? "qf-btn qf-btn--primary qf-btn--icon-start" : "qf-ibtn lib-create-circle";
   $("lib-create-label").hidden = d !== "desktop";
-  const want = libSection === "audio" ? libAudio || [] : libFiles.filter((f) => !sect.kinds || sect.kinds.includes(libKind(f)));
-  for (const id of ["lib-list", "lib-all", "lib-files"]) $(id).replaceChildren();
+  const want = libSection === "audio" ? libAudio || [] : (sect.kinds ? libFiles.concat(artItems()) : libFiles).filter((f) => !sect.kinds || sect.kinds.includes(libKind(f)));
+  for (const id of ["lib-pinned", "lib-list", "lib-all", "lib-files"]) $(id).replaceChildren();
   $("lib-empty").hidden = want.length > 0; $("lib-empty").textContent = LIB.empty[libSection];
   $("lib-recent-h").hidden = !arts; $("lib-list").hidden = files; $("lib-files").hidden = !files;
-  $("lib-all-h").hidden = $("lib-all").hidden = true;
+  $("lib-all-h").hidden = $("lib-all").hidden = $("lib-pinned-h").hidden = $("lib-pinned").hidden = true;
   if (files) {
     if (!want.length) return;
     const h = el("div"); h.className = "qf-files-h"; h.setAttribute("role", "row");
@@ -447,7 +451,9 @@ function drawLib() {
     $("lib-list").className = "lib-imgs";
     for (const f of libSorted(want)) $("lib-list").append(libCell(f));
   } else {
-    // Recent is the newest few; All, the section in the chosen sort, follows only when it holds more than Recent.
+    // Pinned first, then Recent, the newest few; All, the section in the chosen sort, follows only when it holds more
+    // than Recent. A pinned one is in Recent or All too: pinning never takes it out of the listing.
+    const pins = libSorted(want.filter((f) => f.pinned)); if (pins.length) { $("lib-pinned-h").hidden = $("lib-pinned").hidden = false; libFill($("lib-pinned"), pins); }
     const recent = want.slice().sort((a, b) => b.updated_at - a.updated_at).slice(0, LIB_RECENT);
     libFill($("lib-list"), recent);
     if (want.length > recent.length) { $("lib-all-h").hidden = $("lib-all").hidden = false; libFill($("lib-all"), libSorted(want)); }
@@ -462,10 +468,10 @@ async function library() {
   try {
     const l = await getJson("/app/library");
     if (!l.files || l.files.ok === false) throw Object.assign(new Error("not read"), { code: l.files && l.files.code });
-    libFiles = l.files.files; libAudio = l.audio && l.audio.ok !== false ? l.audio.items : null; libAudioCode = (l.audio && l.audio.code) || "AUDIO_UNREAD"; libRead = true; $("lib-note").textContent = ""; drawLib();
+    libFiles = l.files.files; libRecs = l.artifacts && l.artifacts.ok !== false ? l.artifacts.artifacts : []; libAudio = l.audio && l.audio.ok !== false ? l.audio.items : null; libAudioCode = (l.audio && l.audio.code) || "AUDIO_UNREAD"; libRead = true; $("lib-note").textContent = ""; drawLib();
   } catch (e) {
-    libFiles = []; libRead = false; closeMenu();
-    for (const id of ["lib-list", "lib-all", "lib-files"]) $(id).replaceChildren();
+    libFiles = []; libRecs = []; libRead = false; closeMenu();
+    for (const id of ["lib-pinned", "lib-list", "lib-all", "lib-files"]) $(id).replaceChildren();
     $("lib-empty").hidden = true; couldNot($("lib-note"), "your library", e);
   }
 }

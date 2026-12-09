@@ -244,8 +244,10 @@ export async function appRoutes(request: Request, url: URL, person: string, dir:
 
   if (url.pathname === "/app/library" && request.method === "GET") {
     // The person's own files alone (M23.4): memory is the sheet's Profile and skills are the workshop's.
-    // Their audio pieces beside them (F72): the Audio section lists the records, never a loose file.
-    return json({ ok: true, files: await part(() => dir.files(person)), ...(dir.audio ? { audio: await part(() => (dir.audio as NonNullable<AppDirectory["audio"]>)(person)) } : {}) });
+    // Their audio pieces beside them (F72): the Audio section lists the records, never a loose file. Their artifact
+    // records (P4, B-P4-11): the record's own listing, pages, apps and audio pieces alike.
+    const artifacts = dir.artifacts ? { artifacts: await part(() => (dir.artifacts as NonNullable<AppDirectory["artifacts"]>)(person, { op: "list" })) } : {};
+    return json({ ok: true, files: await part(() => dir.files(person)), ...(dir.audio ? { audio: await part(() => (dir.audio as NonNullable<AppDirectory["audio"]>)(person)) } : {}), ...artifacts });
   }
   // The usage display (G-02): read when the page loads, set by the composer's /usage on|off.
   if (url.pathname === "/app/usage" && (request.method === "GET" || request.method === "POST")) {
