@@ -1,14 +1,17 @@
 ---
 id: D-0036
 title: A built artifact is a record and its versions in the owner's Person object, its files in R2, an app's data in a store of its own, and a generated audio piece the same record through P13's row
-status: proposed
+status: accepted
 door: one-way
 decided: 2026-12-09
 decider: agent
-confirmation: review
+confirmation: test/workers/p4-artifact-record.test.ts
 review-by: 2027-03-09
-revisit-when: the first artifact migration lands (accept or replace this record in that PR), or an artifact needs a field the record cannot hold without a second migration
+revisit-when: an artifact needs a field the record cannot hold without a second migration
 ---
+Accepted 2026-12-09 by the agent under D-0034 (no `kyle:` field), in the PR that adds the migration `person.artifacts`
+(`packages/agent/src/artifacts/store.ts`): two new tables and an R2 prefix with no owner's artifact in them yet.
+
 Ruling: a web artifact is one `artifacts` row (id, owner, slug, name, kind `web_static` or `web_fullstack`, pinned,
 live version, created_at, updated_at, removed_at) and one `artifact_versions` row per version (artifact, n, request,
 build, verified_at, bytes key) in the owner's Person Durable Object, under one named migration; a version's files sit

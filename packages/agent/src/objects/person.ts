@@ -16,6 +16,7 @@ import { type AttachmentCall, PersonAttachments } from "../attachments/store.ts"
 import { type AttachmentLinkCall, runAttachmentCall } from "../attachments/links.ts";
 import { attachmentDeps } from "../attachments/wiring.ts";
 import { type AudioCall, PersonAudio, settingsVoiceSet } from "../speech/audio.ts";
+import { type ArtifactActor, type ArtifactCall, PersonArtifacts } from "../artifacts/store.ts";
 import { type DocumentCall, documentCall, PersonLinks } from "../files/links.ts";
 import { type Actor as FileActor, type HistoryCall, historyCall, type JournalSink, journaledDelete } from "../files/journaled.ts";
 import { forgetConfirmed } from "../vault/browser-state.ts";
@@ -263,7 +264,7 @@ export class Person extends Agent<Env> {
       mem: this.personMemory,
       bucket: this.env.AGENT_BUCKET,
       files: { dump: () => this.files.dump(), purgeAll: () => this.files.purgeAll() },
-      work: { purge: () => purgeWork(treeOf(this.ctx.storage, this.name), this.attachments, this.links) },
+      work: { purge: () => purgeWork(treeOf(this.ctx.storage, this.name), this.attachments, this.links, this.artifacts) },
       company: { propose: (p, i) => company.promotionPropose(p, i), offboardingPolicy: (p) => company.offboardingPolicy(p), mayDepart: (p) => company.mayDepart(p), depart: (p) => company.depart(p) },
       // The host's provisioning (M11.2): a standalone tenant for the departing person, where the host offers one.
       converter: hostOf(this.env).provisioning,
@@ -405,6 +406,14 @@ export class Person extends Agent<Env> {
   async attachmentCall(by: string, call: AttachmentCall | AttachmentLinkCall) { return runAttachmentCall(this.attachments, this.links, by, call); }
   /** The person's audio pieces and voice (F71), beside their files: the chat's `speech` namespace reaches them here. */
   async audioCall(requester: string, call: AudioCall) { this.audioInstance ??= new PersonAudio(this.ctx.storage, this.files, this.env.AGENT_BUCKET as never, this.name); return this.audioInstance.call(call, requester); }
+  private artifactsInstance?: PersonArtifacts;
+  /** The person's artifact record (P4, D-0036): records and versions here, bytes in R2, each change a journal row the history reads back. */
+  private get artifacts(): PersonArtifacts {
+    const ledger = () => this.env.LEDGER.get(this.env.LEDGER.idFromName(this.env.TENANT_ID)) as unknown as { journal(r: JournalRow): Promise<unknown>; journalRows(f: { principal: string }): Promise<JournalRow[]> };
+    this.artifactsInstance ??= new PersonArtifacts(this.ctx.storage.sql, this.env.AGENT_BUCKET as never, this.name, () => Date.now(), { write: (row) => ledger().journal(row), rows: () => ledger().journalRows({ principal: this.name }) });
+    return this.artifactsInstance;
+  }
+  async artifactCall(requester: string, call: ArtifactCall, by: ArtifactActor = "person") { return this.artifacts.call(call, requester, by); }
   /** Settings > Voice (F72): the person's pick, writer `settings`, journaled in the tenant's Ledger. */
   async voiceFromSettings(requester: string, speaker: string) {
     const ledger = this.env.LEDGER.get(this.env.LEDGER.idFromName(this.env.TENANT_ID)) as unknown as { journal(row: JournalRow): Promise<unknown> };
