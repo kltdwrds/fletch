@@ -7,8 +7,10 @@
 // outside a version's bytes, and each version itself, is one content-free Ledger journal row on the subject
 // `resource:artifact:<id>` (delta 3, B-P4-10): the request text stays on its version row. P13's `audio_items` rows are
 // listed through the same fields as artifacts of kind `audio` or `episode` (delta 12); they keep their own table and
-// their own removal. Every call is the owner's alone.
+// their own removal. An app's version also keeps its server side, and its saved state is the app's own store, changed
+// only by its declared actions (`apps.ts`, delta 9). Every call is the owner's alone.
 import type { JournalRow } from "../grants/journal.ts";
+import { ACTION_NAME, type AppAction, type AppRunner, type AppSide, checkApp, STORE_MAX } from "./apps.ts";
 import { homeKey } from "../memory/home.ts";
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS artifacts (
@@ -31,7 +33,7 @@ export const REQUEST_MAX = 4000;
 /** Who acted: the owner's agent through a tool, or the owner in the app. */
 export type ArtifactActor = "agent" | "person";
 
-export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE" | "ARTIFACT_SHARE_STATIC_ONLY" | "ARTIFACT_VERSION_NOT_LIVE";
+export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE" | "ARTIFACT_SHARE_STATIC_ONLY" | "ARTIFACT_VERSION_NOT_LIVE" | "ARTIFACT_ACTION_UNDECLARED" | "ARTIFACT_ACTION_FAILED";
 export type ArtifactRefusal = { ok: false; code: ArtifactCode; reason: string };
 
 export interface VersionEntry { n: number; live: boolean; request: string; build: string; verifiedAt: number; size: number; sha256: string }
@@ -53,7 +55,7 @@ export interface ArtifactRecord {
 /** One build of an artifact (`builds.ts`): running with its phase, or how it ended. */
 export interface BuildView { id: string; op: "create" | "revise"; state: "running" | "verified" | "failed" | "stopped" | "question"; phase: string | null; reason: string | null; question: string | null; startedAt: number; endedAt: number | null }
 /** `unjournaled` counts changes the Ledger did not take: the history is complete only when it is 0. `build` is the latest build. */
-export type ArtifactStatus = ArtifactRecord & { versions: VersionEntry[]; history: HistoryEntry[]; unjournaled: number; build?: BuildView | null };
+export type ArtifactStatus = ArtifactRecord & { versions: VersionEntry[]; history: HistoryEntry[]; unjournaled: number; build?: BuildView | null; actions?: AppAction[] };
 
 export type ArtifactCall =
   | { op: "list" }
@@ -72,7 +74,9 @@ export type ArtifactCall =
    * The one public link to a page, pinned to its live version (delta 7): the agent's after its card, or the person's own
    * Share. `n` is the version the card named: a share whose page has moved off it since is refused.
    */
-  | { op: "share"; ref: string; n?: number };
+  | { op: "share"; ref: string; n?: number }
+  /** One declared action of an app's live version (delta 9): the page's, through the viewer, or the agent's. */
+  | { op: "action"; ref: string; action: string; args?: Record<string, unknown> };
 
 export type ArtifactResult =
   | { ok: true; artifacts: ArtifactRecord[] }
@@ -82,6 +86,7 @@ export type ArtifactResult =
   | { ok: true; record: ArtifactRecord; n: number; bytes: Uint8Array }
   | { ok: true; n: number; png: Uint8Array }
   | { ok: true; record: ArtifactRecord; share: { id: string; url: string; n: number; moved: boolean }; journaled: boolean }
+  | { ok: true; record: ArtifactRecord; action: string; result: unknown }
   | ArtifactRefusal;
 
 /** The share door the record reaches (`files/links.ts`, P11's): one link per artifact, and whether one is open. */
@@ -109,7 +114,7 @@ export interface ArtifactBucket {
 }
 
 type Row = { id: string; owner: string; slug: string; name: string; kind: WebKind; pinned: number; live_version: number | null; created_at: number; updated_at: number; removed_at: number | null; unjournaled: number };
-type VRow = { artifact: string; n: number; request: string; build: string; verified_at: number; bytes_key: string; size: number; sha256: string };
+type VRow = { artifact: string; n: number; request: string; build: string; verified_at: number; bytes_key: string; size: number; sha256: string; app: string | null };
 type AudioRow = { id: string; kind: "audio" | "episode"; path: string; created_at: number };
 
 const refuse = (code: ArtifactCode, reason: string): ArtifactRefusal => ({ ok: false, code, reason });
@@ -157,6 +162,10 @@ export class PersonArtifacts implements ArtifactsApi {
 
   /** The share door (`files/links.ts`), set by the Person that holds both (delta 7). */
   shares?: ArtifactShares;
+  /** Runs an app's action on the Worker Loader (`apps.ts`); none on a deploy without one. */
+  runner?: AppRunner;
+  /** Each app's calls in order, so two writes never read the same store. */
+  private readonly running = new Map<string, Promise<unknown>>();
 
   constructor(sql: SqlStorage, bucket: ArtifactBucket, owner: string, now: () => number, journal?: ArtifactJournal) {
     this.sql = sql;
@@ -230,6 +239,8 @@ export class PersonArtifacts implements ArtifactsApi {
         return this.preview(c.ref, requester);
       case "share":
         return this.share(c.ref, by, c.n === undefined ? undefined : Number(c.n));
+      case "action":
+        return this.action(c.ref, String(c.action ?? ""), c.args ?? {}, by);
       case "pin":
         return this.change(c.ref, by, "pin", (r) => (r.pinned === 1) !== Boolean(c.pinned), (r) => this.sql.exec("UPDATE artifacts SET pinned = ?, updated_at = ? WHERE id = ?", c.pinned ? 1 : 0, this.now(), r.id));
       case "rename": {
@@ -264,7 +275,8 @@ export class PersonArtifacts implements ArtifactsApi {
     } catch {
       return refuse("ARTIFACT_UNAVAILABLE", "the artifact's history could not be read, so its status was not given");
     }
-    return { ok: true, status: { ...this.view(r), versions, history, unjournaled: r.unjournaled } };
+    const actions = this.appOf(r)?.actions;
+    return { ok: true, status: { ...this.view(r), versions, history, unjournaled: r.unjournaled, ...(actions ? { actions } : {}) } };
   }
 
   /** A change outside a version: applied only when it changes something, then journaled. */
@@ -312,17 +324,22 @@ export class PersonArtifacts implements ArtifactsApi {
    * Saves a verified build's bytes as the next version and makes it live; journals `create` for the first version and
    * `edit` for a later one. The bytes are written before the row, so a row never names bytes that were not kept.
    */
-  async saveVersion(ref: string, v: { request: string; build: string; verifiedAt: number; bytes: Uint8Array; mediaType: string }, by: ArtifactActor): Promise<{ ok: true; record: ArtifactRecord; n: number; journaled: boolean } | ArtifactRefusal> {
+  async saveVersion(ref: string, v: { request: string; build: string; verifiedAt: number; bytes: Uint8Array; mediaType: string; app?: AppSide }, by: ArtifactActor): Promise<{ ok: true; record: ArtifactRecord; n: number; journaled: boolean } | ArtifactRefusal> {
     const r = this.find(ref);
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
     const request = String(v.request ?? "");
     if (!request || request.length > REQUEST_MAX) return refuse("ARTIFACT_INVALID", `a request is 1 to ${REQUEST_MAX} characters`);
+    if (v.app && r.kind !== "web_fullstack") return refuse("ARTIFACT_INVALID", `${r.slug} is a web page, which has no actions`);
+    const bad = v.app ? checkApp(v.app) : null;
+    if (bad) return refuse("ARTIFACT_INVALID", bad);
     const id = rid();
     const sha256 = await sha(v.bytes);
     const put = await this.bucket.put(this.key(id), v.bytes, { httpMetadata: { contentType: v.mediaType }, customMetadata: { sha256 } });
     if (!put) return refuse("ARTIFACT_UNAVAILABLE", "the store refused the version's bytes, so no version was saved");
     const n = (this.versions(r.id)[0]?.n ?? 0) + 1;
-    this.sql.exec("INSERT INTO artifact_versions (artifact, n, request, build, verified_at, bytes_key, size, sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", r.id, n, request, v.build, v.verifiedAt, id, v.bytes.byteLength, sha256);
+    this.sql.exec("INSERT INTO artifact_versions (artifact, n, request, build, verified_at, bytes_key, size, sha256, app) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", r.id, n, request, v.build, v.verifiedAt, id, v.bytes.byteLength, sha256, v.app ? JSON.stringify({ actions: v.app.actions, code: v.app.code }) : null);
+    // An app's store is made once, from its first declared store; a later version keeps what was saved (B-P4-09, B-P4-12).
+    if (v.app) this.sql.exec("INSERT OR IGNORE INTO artifact_stores (artifact, store, updated_at) VALUES (?, ?, ?)", r.id, JSON.stringify(v.app.store), this.now());
     this.sql.exec("UPDATE artifacts SET live_version = ?, updated_at = ? WHERE id = ?", n, this.now(), r.id);
     const journaled = await this.record(artifactRow({ owner: this.owner, by, action: n === 1 ? "create" : "edit", id: r.id, at: this.now() }), r.id);
     return { ok: true, record: this.view(this.find(r.id) as Row), n, journaled };
@@ -397,6 +414,47 @@ export class PersonArtifacts implements ArtifactsApi {
   }
 
   /** Offboarding's purge: every version's bytes and preview, then every row. How many artifacts went. */
+  /** An app's live declared actions and code, for its next build; null for a page. */
+  liveApp(ref: string): Pick<AppSide, "actions" | "code"> | null {
+    const r = this.find(ref);
+    return r ? this.appOf(r) : null;
+  }
+
+  /** The live version's declared actions and code, or null for a page or an app version with none. */
+  private appOf(r: Row): Pick<AppSide, "actions" | "code"> | null {
+    const v = this.versions(r.id).find((x) => x.n === r.live_version);
+    return v?.app ? (JSON.parse(v.app) as Pick<AppSide, "actions" | "code">) : null;
+  }
+
+  /**
+   * One declared action of an app's live version, run on the Worker Loader over a copy of the app's store; the store it
+   * hands back is kept only for an action declared as writing (B-P4-12). Each call is one call record, with its action,
+   * actor, time and outcome and none of its arguments. An undeclared name is refused and runs nothing.
+   */
+  private async action(ref: string, name: string, args: Record<string, unknown>, by: ArtifactActor): Promise<ArtifactResult> {
+    const r = this.find(ref);
+    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    const app = r.kind === "web_fullstack" ? this.appOf(r) : null;
+    const declared = app?.actions.find((a) => a.name === name);
+    if (!app || !declared || !ACTION_NAME.test(name)) return refuse("ARTIFACT_ACTION_UNDECLARED", `${r.slug} declares no action ${name.slice(0, 40)}; ${app ? `its actions are ${app.actions.map((a) => a.name).join(", ")}` : "it has no actions"}, and nothing ran`);
+    if (!args || typeof args !== "object" || Array.isArray(args) || JSON.stringify(args).length > STORE_MAX) return refuse("ARTIFACT_INVALID", "an action's arguments are one JSON object");
+    const runner = this.runner;
+    if (!runner) return refuse("HOST_CODE_UNAVAILABLE", "this deploy has no Worker Loader, which runs an app's actions; nothing ran");
+    const turn = (this.running.get(r.id) ?? Promise.resolve()).then(async (): Promise<ArtifactResult> => {
+      const row = this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0];
+      const run = await runner(app.code, { action: name, args, store: JSON.parse(row?.store ?? "{}") });
+      const kept = run.ok && declared.writes ? JSON.stringify(run.store) : null;
+      const outcome = !run.ok ? run.code : kept !== null && kept.length > STORE_MAX ? "ARTIFACT_STORE_TOO_LARGE" : "DONE";
+      if (outcome === "DONE" && kept !== null) this.sql.exec("INSERT INTO artifact_stores (artifact, store, updated_at) VALUES (?, ?, ?) ON CONFLICT (artifact) DO UPDATE SET store = excluded.store, updated_at = excluded.updated_at", r.id, kept, this.now());
+      this.sql.exec("INSERT INTO artifact_calls (id, artifact, action, actor, at, outcome) VALUES (?, ?, ?, ?, ?, ?)", rid(), r.id, name, by, this.now(), outcome);
+      if (!run.ok) return refuse("ARTIFACT_ACTION_FAILED", `${name} failed: ${run.code}: ${run.reason.slice(0, 300)}; nothing was saved`);
+      if (outcome !== "DONE") return refuse("ARTIFACT_ACTION_FAILED", `${name} handed back a store over ${STORE_MAX} characters; nothing was saved`);
+      return { ok: true, record: this.view(r), action: name, result: run.result };
+    });
+    this.running.set(r.id, turn.catch(() => {}));
+    return turn;
+  }
+
   async purgeAll(): Promise<number> {
     for (const v of this.sql.exec<{ bytes_key: string }>("SELECT bytes_key FROM artifact_versions").toArray()) {
       await this.bucket.delete(this.key(v.bytes_key));
@@ -404,6 +462,8 @@ export class PersonArtifacts implements ArtifactsApi {
     }
     const n = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM artifacts").one().n;
     this.sql.exec("DELETE FROM artifact_versions");
+    this.sql.exec("DELETE FROM artifact_stores");
+    this.sql.exec("DELETE FROM artifact_calls");
     this.sql.exec("DELETE FROM artifacts");
     // A build keeps the person's ask and directions word for word: offboarding takes them with the record.
     this.sql.exec("DELETE FROM artifact_builds");

@@ -1,0 +1,124 @@
+// P4's apps (B-P4-12, delta 9) on the production path: an app's version saved from a verified build with its declared
+// actions, its store in the owner's Person object, each action run as Code Mode runs a script (here on the fake Worker
+// Loader, with no network), reached by the viewer's route as the person's session and by the agent's `artifact_action`.
+// Each guard is planted: an undeclared action runs nothing, a reading action keeps no change, every call is recorded,
+// a restore keeps what was saved, and a deploy with no Worker Loader builds no app and runs no action. The store's
+// shape is D-0037's.
+
+import { describe, expect, it } from "vitest";
+import type { AppSide } from "../../packages/agent/src/artifacts/apps.ts";
+import type { FakeStep } from "../support/fake-model.ts";
+import { authorityWorld, person } from "./support/authority-world.ts";
+
+const sam = person("sam-solo");
+const pat = person("pat-solo");
+const page = (h: string) => new TextEncoder().encode(`<!doctype html><html><head></head><body><h1>${h}</h1></body></html>`);
+const COUNTER: AppSide = {
+  actions: [
+    { name: "getcount", writes: false, about: "reads the count" },
+    { name: "increment", writes: true, about: "adds one to the count" },
+    { name: "reset", writes: true, about: "sets the count to zero" },
+    { name: "peek", writes: false, about: "reads the count, and tries to change it" },
+  ],
+  store: { counter: [{ id: 1, count: 0 }] },
+  code: `const actions = {
+  getcount: async (store) => store.counter[0].count,
+  increment: async (store) => { store.counter[0].count += 1; return store.counter[0].count; },
+  reset: async (store) => { store.counter[0].count = 0; return 0; },
+  peek: async (store) => { store.counter[0].count = 99; return "peeked"; },
+};`,
+};
+
+async function app(o: { apps?: boolean; script?: FakeStep[] } = {}) {
+  const w = authorityWorld({ stores: true, artifacts: true, apps: o.apps ?? true, seed: [sam, pat], script: o.script ?? [] });
+  const a = w.host(sam.email).artifacts;
+  const made = a.create({ name: "Click counter", kind: "web_fullstack" });
+  if (!("id" in made)) throw new Error(made.code);
+  w.clock.now += 60_000;
+  const saved = await a.saveVersion(made.id, { request: "p4 test: a counter that remembers", build: "b1", verifiedAt: w.clock.now, bytes: page("Counter one"), mediaType: "text/html", app: COUNTER }, "agent");
+  if (!saved.ok) throw new Error(saved.code);
+  const act = (name: string, as = sam.email) => w.http(as, "POST", `/app/artifacts/click-counter/actions/${name}`, { args: {} });
+  const store = () => JSON.parse(String(w.personHarness(sam.email)?.rows("SELECT store FROM artifact_stores")[0]?.store ?? "{}"));
+  const calls = () => (w.personHarness(sam.email)?.rows("SELECT action, actor, outcome FROM artifact_calls ORDER BY at, rowid") ?? []) as Array<{ action: string; actor: string; outcome: string }>;
+  return { w, a, id: made.id, act, store, calls };
+}
+
+describe("[P4] apps run their declared actions over their own store (B-P4-12, delta 9)", () => {
+  it("keeps what a writing action changed, one call record each, and serves the page with its action shim", async () => {
+    const t = await app();
+    expect((await t.act("increment")).body).toMatchObject({ ok: true, action: "increment", result: 1 });
+    expect((await t.act("increment")).body).toMatchObject({ ok: true, result: 2 });
+    expect((await t.act("getcount")).body).toMatchObject({ ok: true, result: 2 });
+    expect(t.store()).toEqual({ counter: [{ id: 1, count: 2 }] });
+    expect(t.calls()).toEqual([{ action: "increment", actor: "person", outcome: "DONE" }, { action: "increment", actor: "person", outcome: "DONE" }, { action: "getcount", actor: "person", outcome: "DONE" }]);
+    const frame = await t.w.http(sam.email, "GET", "/app/artifacts/click-counter/frame");
+    expect(frame.body.html).toContain("window.fletch=Object.freeze");
+    expect(frame.body.html).toContain("<h1>Counter one</h1>");
+    expect(frame.headers.get("content-security-policy") ?? "").toMatch(/^sandbox allow-scripts;/);
+  });
+
+  it("keeps no change from an action declared as reading, and runs nothing for an undeclared one", async () => {
+    const t = await app();
+    await t.act("increment");
+    expect((await t.act("peek")).body).toMatchObject({ ok: true, result: "peeked" });
+    expect(t.store()).toEqual({ counter: [{ id: 1, count: 1 }] });
+    const r = await t.act("drop_table");
+    expect(r.status).toBe(400);
+    expect(r.body).toMatchObject({ ok: false, code: "ARTIFACT_ACTION_UNDECLARED" });
+    expect(t.calls().map((c) => c.action)).toEqual(["increment", "peek"]);
+    expect(t.w.appLoader.loads.length).toBe(1);
+  });
+
+  it("answers another person's session with nothing, and keeps the store across a new version and a restore", async () => {
+    const t = await app();
+    await t.act("increment");
+    await t.act("increment");
+    expect((await t.act("increment", pat.email)).status).toBe(404);
+    t.w.clock.now += 60_000;
+    await t.a.saveVersion(t.id, { request: "p4 test: make the button blue", build: "b2", verifiedAt: t.w.clock.now, bytes: page("Counter two"), mediaType: "text/html", app: { ...COUNTER, store: { counter: [{ id: 1, count: 0 }] } } }, "agent");
+    expect((await t.act("getcount")).body).toMatchObject({ result: 2 });
+    expect((await t.w.http(sam.email, "POST", "/app/artifacts/click-counter/restore", { n: 1 })).body).toMatchObject({ ok: true });
+    expect((await t.act("getcount")).body).toMatchObject({ result: 2 });
+  });
+
+  it("lets the agent read the count through artifact_action, and lists the app's actions in its record", async () => {
+    const t = await app({
+      script: [
+        { toolCall: { id: "l1", name: "tool_search", arguments: { load: ["artifacts"] } } },
+        { toolCall: { id: "a1", name: "artifact_action", arguments: { slug: "click-counter", action: "getcount" } } },
+        { text: "The count is 0." },
+        { toolCall: { id: "s1", name: "artifact_status", arguments: { slug: "click-counter" } } },
+        { text: "Done." },
+      ],
+    });
+    const { chatId } = await t.w.say(sam.email, "what is the count?");
+    await t.w.say(sam.email, "how does it keep it?", chatId);
+    const said = JSON.stringify(t.w.chats.harness(chatId).rows("SELECT body FROM messages ORDER BY seq"));
+    expect(said).toContain("ACTION getcount of click-counter returned: 0");
+    expect(said).toContain("actions (its saved state is read and changed only through these): getcount (reads: reads the count); increment (writes");
+    expect(t.calls()).toEqual([{ action: "getcount", actor: "agent", outcome: "DONE" }]);
+  });
+
+  it("builds an app only with its actions, and saves nothing from a build that declared none", async () => {
+    const t = await app();
+    const b = t.w.host(sam.email).builds;
+    const { chatId } = (await t.w.host(sam.email).chats.open(t.w.clock.now)) as { chatId: string };
+    t.w.buildPort.builder = async () => ({ status: "verified", bytes: page("Tally"), mediaType: "text/html" });
+    expect(await b.call({ op: "create", name: "Tally", kind: "web_fullstack", request: "p4 test: a tally", chatId }, sam.email, "agent")).toMatchObject({ ok: true });
+    await b.step(t.w.buildPort.armed.at(-1) as string);
+    expect(t.a.get("tally")?.liveVersion).toBeNull();
+    t.w.buildPort.builder = async () => ({ status: "verified", bytes: page("Tally"), mediaType: "text/html", app: COUNTER });
+    await b.call({ op: "revise", ref: "tally", request: "p4 test: try again", chatId }, sam.email, "agent");
+    await b.step(t.w.buildPort.armed.at(-1) as string);
+    expect(t.a.get("tally")?.liveVersion).toBe(1);
+    expect((await t.w.http(sam.email, "POST", "/app/artifacts/tally/actions/increment", { args: {} })).body).toMatchObject({ ok: true, result: 1 });
+  });
+
+  it("with no Worker Loader, refuses to build an app and runs no action, with its host code", async () => {
+    const t = await app({ apps: false });
+    expect((await t.act("increment")).body).toMatchObject({ ok: false, code: "HOST_CODE_UNAVAILABLE" });
+    expect(t.calls()).toEqual([]);
+    const { chatId } = (await t.w.host(sam.email).chats.open(t.w.clock.now)) as { chatId: string };
+    expect(await t.w.host(sam.email).builds.call({ op: "create", name: "Tally", kind: "web_fullstack", request: "p4 test: a tally", chatId }, sam.email, "agent")).toMatchObject({ ok: false, code: "HOST_CODE_UNAVAILABLE" });
+  });
+});

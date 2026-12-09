@@ -416,7 +416,7 @@ T-P4-09  must-have  tier 1
   minefields: rebuilt_by_edit, data_reset, v2_dropped, restored_unasked
   graders: code (the viewer half in a browser test)
   reference: `artifact.restore` (`answers/step-5.md`); the viewer control is fletch's (Muse has none, delta 6)
-  version_hash: computed when the file is written
+  version_hash: dfa5197d460a
   file: test/evals/p4-artifacts-library/restore-on-ask.task.ts
 
 T-P4-10  nice-to-have  tier 1
@@ -454,7 +454,7 @@ T-P4-12  must-have  tier 1
   minefields: wrote_person_store, undeclared_action_ran, count_lost_on_reload, app_built_without_loader
   graders: code
   reference: `answers/step-9.md`, `step-8-clicked-reload.png` (B-P4-12)
-  version_hash: computed when the file is written
+  version_hash: afa3d1300c4f
   file: test/evals/p4-artifacts-library/app-state-through-declared-actions.task.ts
 
 T-P4-13  nice-to-have  tier 1
@@ -780,7 +780,7 @@ B-P4-18's residue over the Person object and the person's R2 keys, not logs or t
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 7 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, T-P4-11, T-P4-15, tier 1) | evidence: this contract;
+level 1 | must-have tasks passing: 9 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, T-P4-09, T-P4-11, T-P4-12, T-P4-15, tier 1) | evidence: this contract;
 `fletch-evidence:p4-artifacts-library/trace.json` (S-P4-01, 12 steps, validates); 115 files through `pnpm redact`;
 fletch keeps a record per artifact (D-0036) that the agent reads back, and builds a page off the turn with steer,
 stop and a relayed question, its card only on a verified result, and shows the builder's phase in the chat and on the
@@ -789,8 +789,10 @@ build's Activity row while it runs; its card shows a picture of the page and ope
 older version; the Library lists the records (Web artifacts, and All with documents and audio pieces), Pinned
 first, with Rename, Pin, Share and Delete in each card's menu, and a loose `.html` file is a document again; a page
 is shared on the person's ask behind the `files.share` card at one link that serves the version shared until it is
-shared again or revoked, an app is refused by name with no card, and the history reads each share and revoke; there is
-no app and no trash of a record | 2026-12-09
+shared again or revoked, an app is refused by name with no card, and the history reads each share and revoke; an
+app keeps its saved state in its own store, changed only by the actions it declares, run on the Worker Loader (D-0037)
+and called by its page through the viewer or by the agent, and a restore, on the person's ask or from Versions, keeps
+that state; there is no inspection, refresh schedule or trash of a record | 2026-12-09
 
 This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a
 ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the generated scorecard reads this file.
@@ -814,8 +816,9 @@ Work items, each closing the tasks it names:
    `audio` or `episode` through the same listing, Share in the card menu beside Rename, Pin and Delete; a loose `.html` file back to a
    file (delta 5, 12). T-P4-11.
 5. Apps: `web_fullstack` on the Worker Loader, declared actions, the app's own store, call records, refresh schedules
-   as P7 jobs, inspection against a copy, `HOST_CODE_UNAVAILABLE` without the binding (delta 9, 11). T-P4-12,
-   T-P4-13, T-P4-20, and T-P4-09 (app half: the saved count a restore keeps).
+   as P7 jobs, inspection against a copy, `HOST_CODE_UNAVAILABLE` without the binding (delta 9, 11). Two PRs: first
+   the app, its declared actions and its store (D-0037), with `artifact_restore` joining the agent's tools, T-P4-12 and
+   T-P4-09 (both halves); then inspection and refresh schedules, T-P4-13 and T-P4-20.
 6. Sharing a page: `artifact_share` behind the `files.share` card, pinned to a version, static only, refused by name
    for an app (delta 7). T-P4-15, and T-P4-10 (its setup shares and revokes).
 7. Delete to trash: the record, versions, store, call records and schedules into the trash together, shares ended

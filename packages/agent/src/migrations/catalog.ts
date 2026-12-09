@@ -11,6 +11,7 @@ import { SCHEMA as FILE_VERSIONS } from "../files/versions.ts";
 import { SCHEMA as ARTIFACTS } from "../artifacts/store.ts";
 import { SCHEMA as GOALS } from "../goals/store.ts";
 import { BUILDS_SCHEMA as ARTIFACT_BUILDS } from "../artifacts/builds.ts";
+import { APP_SCHEMA as ARTIFACT_APPS, APP_VERSION_COLUMNS } from "../artifacts/apps.ts";
 import { SCHEMA as CARDS } from "../chat/cards.ts";
 import { SCHEMA as CHAT } from "../chat/schema.ts";
 import { SCHEMA as MAILBOX } from "../chat/mailbox.ts";
@@ -97,6 +98,10 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   schema("person.goals", "p17", GOALS),
   // An artifact's builds (P4 delta 2): one row per build, run off the turn by the Person alarm (`artifacts/builds.ts`).
   schema("person.artifact-builds", "p4", ARTIFACT_BUILDS),
+  // An app's own store and its call records, and a version's server side (P4 delta 9, D-0037): two new tables and one
+  // nullable column, so a static page's rows are unchanged.
+  schema("person.artifact-apps", "p4", ARTIFACT_APPS),
+  addColumns("person.artifact-version-app", "p4", "artifact_versions", APP_VERSION_COLUMNS),
 ];
 
 export const COMPANY_MIGRATIONS: readonly Migration[] = [

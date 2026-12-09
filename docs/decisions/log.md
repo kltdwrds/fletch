@@ -145,3 +145,6 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   and could carry the model's text into a line B-P2-04 keeps the runtime's.
 - 2026-12-10 A bare URL in a reply is now an anchor to itself (P2 delta 5, P2's UAT step 1b), where it was plain text;
   Muse unfurls it into a card, which fletch does not adopt.
+- 2026-12-09 P4 work item 5 is split in two PRs: apps with declared actions and their store first (T-P4-12, T-P4-09),
+  then inspection against a copy and refresh schedules as P7 jobs (T-P4-13, T-P4-20). The store's shape is D-0037.
+  Rejected: one PR for all four (each half needs its own harness).

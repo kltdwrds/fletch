@@ -50,8 +50,8 @@ The ruling lands in parts, each with the P4 work item that first needs it (the c
 
 - **Now, with the acceptance (work item 1):** the migration `person.artifacts` (`artifacts` and `artifact_versions`),
   the R2 prefix `artifacts/` under each home key, and offboarding's purge of both.
-- **With apps (work item 5):** the per-app SQLite store and its call records, reached only through declared actions.
-  Until then no `web_fullstack` artifact has data to keep.
+- **With apps (work item 5):** the per-app SQLite store and its call records, reached only through declared actions,
+  in the shape D-0037 gives them.
 - **With delete (work item 7):** an artifact, its versions, its store and its call records move to D-0028's trash
   together. Until then nothing deletes an artifact.
 - **With P13's removal moved under D-0028:** an audio piece's removal follows the same trash. Until then it is P13's
