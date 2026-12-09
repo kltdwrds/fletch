@@ -46,6 +46,13 @@ Rulings the orchestrator took for Kyle under Kyle's one-hour ruling of 2026-11-0
 
 ## Open
 
+- [ ] 2026-12-09 record: **D-0032, the parity loop in the cloud on Amp orbs** (proposed,
+  `docs/decisions/0032-parity-loop-runs-on-amp-orbs.md`; the runbook `docs/runbooks/amp-cloud-loop.md`). The
+  orchestrator becomes a cloud Fable session and every interrogation, build, verifier and UAT packet its own Amp
+  orb, so nothing waits on the Mac. Before the first full run it needs your four once-only steps in the runbook: Amp's
+  GitHub connection (or a write token on the project), the Amp project with Push to Branch, your Muse sign-in in an
+  orb's Chrome profile, and a daily spend cap. Recommended: accept after the readiness probe passes on three fresh orbs.
+
 - [ ] 2026-11-09 do: **one click for artifacts on staging: add Account › Workers Containers › Write to the token
   `fletch-staging-deploy`, then re-run deploy-staging.** Main deploys staging with `pnpm preview staging deploy --render`
   (D-0031, proposed: the renderer's pandoc container on its own flag, not `--paid`). The token holds Individual Workers

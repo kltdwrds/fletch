@@ -83,4 +83,5 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0029](0029-search-places-images-are-owner-connected.md) | Web search, places and image generation are capabilities the owner connects, each refused by a HostFeature code until it is | proposed | one-way | 2026-11-08 | 2026-12-31 |
 | [D-0030](0030-paid-deploy-adds-the-renderer-container.md) | A paid deploy (--paid) also binds the document renderer, a pandoc container, beside Code Mode and Images | superseded | one-way | 2026-11-08 | 2026-12-31 |
 | [D-0031](0031-renderer-container-on-its-own-flag.md) | The document renderer's container rides on its own flag, --render, which the staging deploy carries; a paid deploy does not add it | proposed | one-way | 2026-11-09 | 2026-12-31 |
+| [D-0032](0032-parity-loop-runs-on-amp-orbs.md) | The parity loop runs in the cloud, one Amp orb per job, with the orchestrator a cloud Fable session | proposed | one-way | 2026-12-09 | 2027-01-09 |
 <!-- index:end -->
