@@ -77,16 +77,19 @@ async function artRestore(slug, n) {
   const b = await r.json().catch(() => ({}));
   if (artOpened !== slug) return;
   if (!r.ok || b.ok === false) return void coded($("viewer-note"), ART.notRestored, b.code || "HTTP_" + r.status);
-  artOpened = null; artShow(slug);
+  artShow(slug);
 }
-// The viewer on an artifact's address: the record first, then its live version in the sandboxed frame.
+// The viewer on an artifact's address: the record first, then its live version in the sandboxed frame. The record is
+// read again on every visit, so a page opened again after a later build (or a restore) shows the version now live; a
+// frame already on that version is kept as it is.
 async function artShow(slug) {
-  if (artOpened === slug) return;
-  closeViewer(); closeLibPop(); artOpened = slug;
+  const kept = artOpened === slug ? $("viewer-body").querySelector("iframe") : null;
+  if (!kept) closeViewer();
+  closeLibPop(); artOpened = slug;
   $("lib-list-view").hidden = true; $("viewer").hidden = false; $("viewer").dataset.artifact = slug;
   $("viewer").toggleAttribute("data-doc", false); $("doc-tools").hidden = true;
-  $("viewer-title").textContent = slug; coded($("viewer-note"), ART.reading, "");
-  const body = $("viewer-body"); body.className = "lib-art"; body.replaceChildren();
+  const body = $("viewer-body"); body.className = "lib-art";
+  if (!kept) { $("viewer-title").textContent = slug; coded($("viewer-note"), ART.reading, ""); body.replaceChildren(); }
   let s;
   try { s = (await getJson("/app/artifacts/" + encodeURIComponent(slug))).status; }
   catch (e) { if (artOpened === slug) coded($("viewer-note"), artWords(e && e.code), (e && e.code) || ""); return; }
@@ -94,6 +97,8 @@ async function artShow(slug) {
   $("viewer-title").textContent = s.name;
   if (s.liveVersion === null) { coded($("viewer-note"), ART.noVersion, "ARTIFACT_VERSION_NOT_FOUND"); return; }
   coded($("viewer-note"), "", "");
+  if (kept && kept.isConnected && kept.dataset.version === String(s.liveVersion)) return;
+  body.replaceChildren();
   const fr = el("iframe"); fr.setAttribute("sandbox", "allow-scripts"); fr.setAttribute("title", s.name); fr.setAttribute("referrerpolicy", "no-referrer");
   fr.dataset.version = String(s.liveVersion);
   fr.src = "/app/artifacts/" + encodeURIComponent(slug) + "/frame?v=" + s.liveVersion;

@@ -110,8 +110,11 @@ export function modelBuilder(deps: BuilderDeps): Builder {
   };
 }
 
-/** What a page may load when it is drawn (delta 4): its own inline script, style and data, and nothing from the network. */
-export const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:";
+/**
+ * What a page may load when it is drawn (delta 4): its own inline script, style and data, and nothing from the network.
+ * `form-action` and `base-uri` do not fall back to `default-src`, so a form the page submits is held by its own rule.
+ */
+export const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
 
 /** The page with `PAGE_CSP` as its first rule, for a browser that draws it outside the viewer's frame. */
 export function underCsp(page: Uint8Array): string {

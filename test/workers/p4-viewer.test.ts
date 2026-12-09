@@ -38,6 +38,8 @@ describe("[P4] the viewer's routes (delta 4, 6, 10)", () => {
     expect(csp).toMatch(/^sandbox allow-scripts;/);
     expect(csp).not.toContain("allow-same-origin");
     expect(csp).toContain("default-src 'none'");
+    // form-action does not fall back to default-src: a form the page submits is held by its own rule.
+    expect(csp).toContain("form-action 'none'");
     expect(r.headers.get("x-content-type-options")).toBe("nosniff");
     expect((await w.http(sam.email, "GET", "/app/artifacts/how-tides-work")).body).toMatchObject({ ok: true, status: { slug: "how-tides-work", liveVersion: 1 } });
   });

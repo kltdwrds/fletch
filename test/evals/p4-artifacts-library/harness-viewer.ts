@@ -197,6 +197,14 @@ export class P4Viewer extends P4Build implements P4ViewerWorld {
     }
   }
 
+  /** A page at `width` opened at `path` with Sam's session, for a test that walks the app itself; close its context. */
+  async openAt(width: number, path: string): Promise<{ pg: Page; ctx: BrowserContext }> {
+    const ctx = await this.context(width, [], new Map());
+    const pg = await ctx.newPage();
+    await pg.goto(`${PAGE_ORIGIN}${path}`);
+    return { pg, ctx };
+  }
+
   /** P4's build snapshot with a version's preview named as its version's, `<slug>@v<n>-preview`. */
   override async snapshot(): Promise<Snapshot> {
     const slugOf = new Map(this.records().map((r) => [r.id, r.slug]));
