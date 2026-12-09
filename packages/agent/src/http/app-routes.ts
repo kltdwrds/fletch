@@ -207,8 +207,10 @@ export async function appRoutes(request: Request, url: URL, person: string, dir:
       if (cards === null || failed(cards)) unread.push({ chatId: c.id, code: cards === null ? "CHAT_NOT_FOUND" : (cards as Refusal).code });
       else for (const card of cards as CardView[]) (card.state === "pending" || card.state === "deciding" ? out : decided).push({ ...card, chatId: c.id, chatTitle: c.title });
     }
-    // A decided card stays on the page with its outcome in words (M20.1, QYVR-173): the latest few.
-    return json({ ok: true, cards: out, decided: decided.slice(-DECIDED_SHOWN).reverse(), unread });
+    // A decided card stays on the page with its outcome in words (M20.1, QYVR-173): the latest few. `now` is the
+    // server's clock, so the page says whether a grant has expired, and how long ago a card was decided, by the
+    // clock the grant was signed on, never the browser's.
+    return json({ ok: true, cards: out, decided: decided.slice(-DECIDED_SHOWN).reverse(), unread, now: dir.now() });
   }
 
   if (url.pathname === "/app/library" && request.method === "GET") {
