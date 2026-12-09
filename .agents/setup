@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // Amp orb setup (docs/loop/README.md, "In an orb" in AGENTS.md): runs once per snapshot, before any thread. It installs
-// the .tool-versions Node through pnpm when the orb's own differs, the dependencies (and, through `prepare`, the git
-// hooks), playwright-core's own Chromium, and fetches origin/main for the file-size ratchet (AGENTS.md, gotcha 2).
+// the pinned pnpm, the dependencies (and, through `prepare`, the git hooks), playwright-core's own Chromium, and fetches
+// origin/main for the file-size ratchet (AGENTS.md, gotcha 2). It keeps the orb's own Node when that meets
+// package.json `engines`, because a second Node never reaches the tool shell's PATH (probe 1, 2026-12-09: the orb's
+// ~/.bash_profile shadows ~/.profile and the tool shell is not a login shell); CI's .tool-versions Node is the arbiter.
 // It starts no server: .amp/services.yaml owns those. Node, not Bash, so the repository keeps no shell script for
 // `scripts/check-shell.mjs` to need shellcheck for. Every step is safe to run twice; the log is
-// ~/.cache/amp/logs/setup.log. A local dry run on 2026-12-09 found the pnpm 11 bin folder below; still untested in a real Amp orb.
+// ~/.cache/amp/logs/setup.log. Probe 1 (Amp thread T-01a25bb3, 2026-12-09) ran it in a real orb: exit 0 in 34 s.
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,30 +21,28 @@ const say = (line) => {
   console.error(`setup: ${line}`);
 };
 
-const node = readFileSync(join(root, ".tool-versions"), "utf8").match(/^nodejs\s+(\S+)/m)?.[1];
-const pnpm = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).packageManager?.replace(/^pnpm@/, "");
-if (!node || !pnpm) throw new Error("setup: .tool-versions names no nodejs, or package.json no packageManager");
-
-// `pnpm env use --global` installs Node under PNPM_HOME, and pnpm 11 links global bins into PNPM_HOME/bin and refuses to
-// run unless that folder is on PATH; both go first on PATH here and in later login shells.
-const pnpmHome = process.env.PNPM_HOME ?? join(homedir(), ".local/share/pnpm");
-const env = { ...process.env, PNPM_HOME: pnpmHome, PATH: `${pnpmHome}/bin:${pnpmHome}:${process.env.PATH}` };
-const profile = join(homedir(), ".profile");
-const line = `export PNPM_HOME="${pnpmHome}"; export PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH" # fletch .agents/setup`;
-if (!(existsSync(profile) && readFileSync(profile, "utf8").includes(line))) appendFileSync(profile, `${line}\n`);
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const pnpm = pkg.packageManager?.replace(/^pnpm@/, "");
+const floor = pkg.engines?.node?.match(/>=\s*(\d+)\.(\d+)\.(\d+)/)?.slice(1).map(Number);
+if (!pnpm || !floor) throw new Error("setup: package.json names no packageManager, or no `engines.node` floor");
+const have = process.versions.node.split(".").map(Number);
+const meets = have[0] !== floor[0] ? have[0] > floor[0] : have[1] !== floor[1] ? have[1] > floor[1] : have[2] >= floor[2];
+if (!meets) {
+  say(`node ${process.versions.node} is below engines ${pkg.engines.node}; install a newer Node in the orb image`);
+  process.exit(1);
+}
+say(`node ${process.versions.node} meets engines ${pkg.engines.node}`);
 
 function run(cmd, args, what) {
   say(`${what}…`);
-  const res = spawnSync(cmd, args, { cwd: root, env, stdio: ["ignore", 2, 2] });
+  const res = spawnSync(cmd, args, { cwd: root, stdio: ["ignore", 2, 2] });
   if (res.status !== 0) {
     say(`${what} failed (exit ${res.status})`);
     process.exit(1);
   }
 }
 
-// pnpm itself, then the pinned Node beside it when the orb's differs (`pnpm env use` puts it first on the global bin).
 run("npm", ["install", "-g", `pnpm@${pnpm}`], `npm install -g pnpm@${pnpm}`);
-if (process.versions.node !== node) run("pnpm", ["env", "use", "--global", node], `pnpm env use --global ${node}`);
 run("pnpm", ["install", "--frozen-lockfile"], "pnpm install");
 // The browser tests launch the Chromium playwright-core pins (AGENTS.md, gotcha 5).
 run("pnpm", ["exec", "playwright-core", "install", "--with-deps", "chromium"], "playwright-core install chromium");

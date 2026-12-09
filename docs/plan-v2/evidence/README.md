@@ -8,9 +8,11 @@ cluster read (`dump/`), and Muse's answers per `INTERROGATE.md` (`answers/step-<
 ## Where it lives
 
 The repository is public (D-0014). Everything in this folder but this README and `results/` is git-ignored
-(`.gitignore`) and lives on Kyle's Mac, where the orchestrator runs. A clone elsewhere sees the citations and not the
-files; that is the design, not a gap. Never force-add a capture, and never copy one into a contract, a question or a
-PR body.
+(`.gitignore`); the captures themselves are stored in the private repository `kltdwrds/fletch-evidence`, in folders
+with the same names (D-0035). A Claude session attaches that repository; an Amp orb reaches it through Amp's GitHub
+app. Cite a file as `fletch-evidence:p1-reactions/step-3.png`. A clone of this repository sees the citations and not
+the files; that is the design, not a gap. Never force-add a capture here, and never copy one into a contract, a
+question or a PR body.
 
 `results/` is the one tracked folder: the tier-2 runner's verdicts (F19), one `<versionHash>.json` per task
 definition holding the task hash, each trial's outcome, timestamps and the slot's id, and never a line of agent or

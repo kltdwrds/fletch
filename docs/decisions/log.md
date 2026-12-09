@@ -83,3 +83,7 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   Images are unmeasured on that account. One `lite` instance, `max_instances: 1`, a five-minute inactivity timeout set
   by the object, a `render` boolean on `/health`. Rejected: flipping `RENDERER_ON_PAID` (Kyle's acceptance of D-0030,
   not the agent's) and deploying staging with `--paid`.
+- 2026-12-09 Evidence moves to the private repository `kltdwrds/fletch-evidence` (D-0035, Kyle's "you choose" of the
+  same day); D-0014 keeps what it says about this repository and is superseded by the next PR that may touch the frozen
+  tier-2 runner, which cites it. Interrogation uses Kyle's own Muse account with one throwaway thread per interview
+  (his ruling the same day). Rejected: an R2 bucket, a private Artifact store.

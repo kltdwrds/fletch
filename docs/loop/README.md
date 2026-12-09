@@ -16,8 +16,8 @@ whole method. It replaced the plan-v2 ledgers and prompts on 2026-12-09, after a
 3. **Done means proven.** The builder prompt (`BUILDER.md`) names the tasks to make pass, the commands, and the proof
    to attach.
 4. **Proof rides with the PR.** CI green, the tier-2 results file, and fletch captures at 1280 and 390 px. The Muse
-   side of a comparison stays in the private evidence store and is linked, never pasted, because the repo is public
-   (D-0014).
+   side of a comparison stays in the private evidence store (`kltdwrds/fletch-evidence`, D-0035) and is linked, never
+   pasted, because the repo is public (D-0014).
 5. **No human review of ordinary PRs.** A reviewer agent comments (`REVIEWER.md`). Only deterministic checks block:
    CI and `scripts/gate-guard.mjs`, which holds any PR that touches a gate, a grader, a workflow or the scans, or
    lowers the test count, until Kyle labels it `gate-change`.
