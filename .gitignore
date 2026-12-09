@@ -17,7 +17,7 @@ worker-configuration.d.ts
 packages/agent/wrangler.preview.jsonc
 # the config `pnpm self-host` deploys from (scripts/self-host.mjs); it holds the account id and the owner's email
 packages/agent/wrangler.self-host.jsonc
-# parity evidence from Kyle's Muse account stays on his Mac (D-0014); only its README and the content-free tier-2 results are tracked
+# parity evidence from Kyle's Muse account is stored in the private kltdwrds/fletch-evidence (D-0035); only its README and the content-free tier-2 results are tracked here (D-0014)
 docs/plan-v2/evidence/*
 !docs/plan-v2/evidence/README.md
 !docs/plan-v2/evidence/results/

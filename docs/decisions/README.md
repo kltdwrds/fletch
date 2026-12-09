@@ -87,4 +87,5 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0032](0032-parity-loop-runs-on-amp-orbs.md) | The parity loop runs in the cloud, one Amp orb per job, with the orchestrator a cloud Fable session | proposed | one-way | 2026-12-09 | 2027-01-09 |
 | [D-0033](0033-the-loop-in-docs-loop.md) | Work runs as one loop in docs/loop/, one thread per gap, merged on green CI with the proof in the PR; only Kyle's list waits on him | accepted | two-way | 2026-12-09 |  |
 | [D-0034](0034-the-agent-decides-off-kyles-list.md) | Decision records stay, but the agent accepts any record not on Kyle's list, one-way doors included; the kyle field marks his | accepted | two-way | 2026-12-09 | 2027-03-09 |
+| [D-0035](0035-evidence-in-a-private-sibling-repository.md) | Muse captures are stored in the private repository kltdwrds/fletch-evidence, laid out like docs/plan-v2/evidence/; this repository stays public and keeps the folder git-ignored | accepted | two-way | 2026-12-09 | 2027-03-09 |
 <!-- index:end -->

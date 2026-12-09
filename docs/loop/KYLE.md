@@ -8,7 +8,7 @@ one message; nothing waits for that.
 1. **Money:** the Amp spend limit, the Workers AI spend cap, container spend, any purchase or booking made on a
    user's behalf.
 2. **Credentials, accounts and repository settings:** GitHub access for Amp, repository secrets, Cloudflare token
-   scopes, the throwaway Muse account and its sign-in in an orb browser profile, the main branch ruleset, auto-merge,
+   scopes, Kyle's Muse sign-in in an orb browser profile, the main branch ruleset, auto-merge,
    `NPM_TOKEN`.
 3. **Published contracts:** the first npm publish of `@qyvr/host` or `@qyvr/host-cloudflare`, and any new or changed
    `HostFeature` or public API in them.
@@ -23,14 +23,13 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
-- **Main ruleset and auto-merge** (repository settings): require a PR, the `ci` and `gate-guard` checks, up-to-date
-  branches, no direct or force pushes; turn on auto-merge. Unblocks merging without anyone watching.
+- **Main ruleset and auto-merge** (repository settings): require a PR and the `ci` and `gate-guard` checks, no
+  direct or force pushes, squash only (`main-ruleset.json`, sent 2026-12-09); turn on auto-merge. Unblocks merging without anyone
+  watching.
 - **Amp access** (account, money): GitHub access in Amp, ideally through an Amp service account rather than Kyle's
   identity, and a daily spend limit. Unblocks orbs that push branches.
-- **Throwaway Muse account** (account): signed in to a Chrome profile in an orb. Unblocks interrogation in the cloud,
-  starting with P4.
-- **Private evidence store** (credential): a bucket or private repo the orbs can read and write. Unblocks Muse
-  comparisons without the Mac.
+- **Muse sign-in for orbs** (credential): your own Muse account (your ruling of 2026-12-09: one throwaway thread per
+  interview) signed in to a browser profile an orb can use. Unblocks interrogation in the cloud, starting with P4.
 - **Tier-2 evals in CI** (D-0015; credential, money): the slot token and a Workers AI spend cap as secrets in a
   GitHub Environment limited to protected branches.
 - **Containers Write on the deploy token** (credential, money): staging has failed to deploy since 2026-11-09 without
