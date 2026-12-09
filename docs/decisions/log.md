@@ -148,3 +148,6 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
 - 2026-12-09 P4 work item 5 is split in two PRs: apps with declared actions and their store first (T-P4-12, T-P4-09),
   then inspection against a copy and refresh schedules as P7 jobs (T-P4-13, T-P4-20). The store's shape is D-0037.
   Rejected: one PR for all four (each half needs its own harness).
+- 2026-12-09 Inspection (T-P4-13) and refresh schedules (T-P4-20) land as separate PRs after apps: a refresh schedule
+  needs a job step that calls an app's action, which inspection does not. A refresh job is registered off and turned on
+  from its `jobs_enable` card, as every job the agent registers is (P7).

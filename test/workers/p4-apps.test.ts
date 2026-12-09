@@ -179,6 +179,21 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     expect(await workerId("t", sam.email, "m", "app:app_action")).not.toBe(await workerId("t", sam.email, "m", "app:none"));
   });
 
+  it("inspects an app against a copy of its store, recording no call, and a page as text with no actions", async () => {
+    const t = await app();
+    await t.act("increment");
+    const r = (await t.a.call({ op: "inspect", ref: "click-counter" }, sam.email, "agent")) as { inspection: { tables: unknown; reads: unknown; text: string } };
+    expect(r.inspection.tables).toEqual([{ name: "counter", rows: 1, fields: ["id", "count"] }]);
+    expect(r.inspection.reads).toEqual([{ action: "getcount", result: "1" }, { action: "peek", result: '"peeked"' }]);
+    expect(r.inspection.text).toBe("Counter one");
+    expect(t.store()).toEqual({ counter: [{ id: 1, count: 1 }] });
+    expect(t.calls().map((c) => c.action)).toEqual(["increment"]);
+    const made = t.a.create({ name: "Tide times", kind: "web_static" });
+    if (!("id" in made)) throw new Error(made.code);
+    await t.a.saveVersion(made.id, { request: "p4 test: tides", build: "b1", verifiedAt: t.w.clock.now, bytes: page("High tide 6:12"), mediaType: "text/html" }, "agent");
+    expect(await t.a.call({ op: "inspect", ref: "tide-times" }, sam.email, "agent")).toMatchObject({ ok: true, inspection: { text: "High tide 6:12", actions: [], tables: [] } });
+  });
+
   it("lets the agent read the count through artifact_action, and lists the app's actions in its record", async () => {
     const t = await app({
       script: [

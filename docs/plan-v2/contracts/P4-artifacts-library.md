@@ -467,7 +467,7 @@ T-P4-13  nice-to-have  tier 1
   graders: code
   reference: `artifact.inspect` (`answers/step-9.md`); Muse's render recorded two `getcount` calls, which delta 11
   does not copy
-  version_hash: computed when the file is written
+  version_hash: 846eac07cda4
   file: test/evals/p4-artifacts-library/inspect-changes-nothing.task.ts
 
 T-P4-14  nice-to-have  tier 1
@@ -795,7 +795,8 @@ is shared on the person's ask behind the `files.share` card at one link that ser
 shared again or revoked, an app is refused by name with no card, and the history reads each share and revoke; an
 app keeps its saved state in its own store, changed only by the actions it declares, run on the Worker Loader (D-0037)
 and called by its page through the viewer or by the agent, and a restore, on the person's ask or from Versions, keeps
-that state; there is no inspection, refresh schedule or trash of a record | 2026-12-09
+that state; an inspection reads the live version against a copy of the app's store and records no call; there is no
+refresh schedule and no trash of a record | 2026-12-09
 
 This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a
 ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the generated scorecard reads this file.
@@ -821,7 +822,7 @@ Work items, each closing the tasks it names:
 5. Apps: `web_fullstack` on the Worker Loader, declared actions, the app's own store, call records, refresh schedules
    as P7 jobs, inspection against a copy, `HOST_CODE_UNAVAILABLE` without the binding (delta 9, 11). Two PRs: first
    the app, its declared actions and its store (D-0037), with `artifact_restore` joining the agent's tools, T-P4-12 and
-   T-P4-09 (both halves); then inspection and refresh schedules, T-P4-13 and T-P4-20.
+   T-P4-09 (both halves); then inspection, T-P4-13; then refresh schedules, T-P4-20.
 6. Sharing a page: `artifact_share` behind the `files.share` card, pinned to a version, static only, refused by name
    for an app (delta 7). T-P4-15, and T-P4-10 (its setup shares and revokes).
 7. Delete to trash: the record, versions, store, call records and schedules into the trash together, shares ended
