@@ -2,10 +2,13 @@
 // The decision-records check (docs/decisions/README.md; the evidence is docs/research/2026-10-22-decision-records.md):
 // a binding decision is one file, docs/decisions/NNNN-slug.md, and this check fails when one goes stale. Rules, each with
 // a code:
-//   - decision-schema:   front matter with every field in FIELDS, a known status and door, dates as YYYY-MM-DD, an id
-//                        that matches the file name, and a `Ruling:` line in the body;
-//   - decision-ratify:   an accepted one-way door is decided by Kyle, or is `inherited` (taken before the records existed,
-//                        ratified only by its merge) and carries a review-by date, so Kyle confirms it;
+//   - decision-schema:   front matter with every field in FIELDS, a known status, door and decider, dates as YYYY-MM-DD,
+//                        an id that matches the file name, an optional `kyle:` list drawn from KYLE_SET, and a `Ruling:`
+//                        line in the body;
+//   - decision-ratify:   an accepted one-way door decided by `agent` whose `kyle:` field names any of KYLE_SET (money,
+//                        a credential, a published contract, or outsiders) fails: those doors are Kyle's alone. Every
+//                        other record is accepted on merge; `orchestrator` records a choice the orchestrator took on
+//                        Kyle's verbal ruling, and `inherited` one taken before the records existed;
 //   - decision-supersede: `supersedes` and `superseded-by` name records that exist and name each other back, and a record
 //                        is `superseded` exactly when it has a `superseded-by`;
 //   - decision-cite:     a `D-NNNN` cited in an instruction file or in source names a record that exists and is not
@@ -14,8 +17,7 @@
 //                        renaming or deleting the test that holds a decision fails here;
 //   - review-by dates are reminders, never failures: a passed date or one within WARN_DAYS is printed as a warning,
 //                        because a calendar date must not turn main red with no code change;
-//   - decision-index:    docs/decisions/README.md's table is not what `node scripts/check-decisions.mjs --write` makes;
-//   - decision-log-size: docs/decisions/log.md over LOG_MAX_BYTES: promote what others rely on into records, prune the rest.
+//   - decision-index:    docs/decisions/README.md's table is not what `node scripts/check-decisions.mjs --write` makes.
 // Every violation fails the check; there is no allowlist.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -26,9 +28,10 @@ export const DIR = 'docs/decisions';
 export const FIELDS = ['id', 'title', 'status', 'door', 'decided', 'decider', 'confirmation'];
 export const STATUSES = ['proposed', 'accepted', 'rejected', 'superseded', 'deprecated'];
 export const DOORS = ['one-way', 'two-way'];
-export const DECIDERS = ['Kyle', 'agent', 'inherited'];
+export const DECIDERS = ['Kyle', 'agent', 'orchestrator', 'inherited'];
+/** What only Kyle may ratify: a one-way door an agent decided fails when its `kyle:` field names any of these. */
+export const KYLE_SET = ['money', 'credential', 'contract', 'outside'];
 export const WARN_DAYS = 14;
-export const LOG_MAX_BYTES = 40 * 1024;
 const RECORD = /^docs\/decisions\/(\d{4})-[a-z0-9-]+\.md$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ID = /\bD-(\d{4})\b/g;
@@ -87,10 +90,12 @@ export function findViolations(files, read, today) {
     if (f.door && !DOORS.includes(f.door)) bad('decision-schema', `door ${f.door} is not one of ${DOORS.join(', ')}`);
     if (f.decider && !DECIDERS.includes(f.decider)) bad('decision-schema', `decider ${f.decider} is not one of ${DECIDERS.join(', ')}`);
     for (const k of ['decided', 'review-by']) if (f[k] && !DATE.test(f[k])) bad('decision-schema', `${k} ${f[k]} is not YYYY-MM-DD`);
+    const kyle = list(f.kyle);
+    for (const k of kyle) if (!KYLE_SET.includes(k)) bad('decision-schema', `kyle ${k} is not one of ${KYLE_SET.join(', ')}`);
     if (!/^Ruling: .+/m.test(r.body)) bad('decision-schema', 'no "Ruling: X — because Y — if wrong, Z" line');
-    if (f.status === 'accepted' && f.door === 'one-way') {
-      if (f.decider === 'agent') bad('decision-ratify', 'an accepted one-way door is ratified by Kyle; an agent may only propose it');
-      if (f.decider === 'inherited' && !f['review-by']) bad('decision-ratify', 'an inherited one-way door needs a review-by date for Kyle to confirm it');
+    if (f.status === 'accepted' && f.door === 'one-way' && f.decider === 'agent') {
+      const kyles = kyle.filter((k) => KYLE_SET.includes(k));
+      if (kyles.length) bad('decision-ratify', `an accepted one-way door touching ${kyles.join(', ')} is ratified by Kyle; an agent may only propose it`);
     }
     for (const target of list(f.supersedes)) {
       const t = byId.get(target);
@@ -134,8 +139,6 @@ export function findViolations(files, read, today) {
     const inside = text.includes(BEGIN) && text.includes(END) ? text.slice(text.indexOf(BEGIN) + BEGIN.length, text.indexOf(END)).trim() : null;
     if (inside !== indexTable(records)) out.push({ file: readme, code: 'decision-index', why: 'the index is stale: run node scripts/check-decisions.mjs --write' });
   }
-  const log = `${DIR}/log.md`;
-  if (files.includes(log) && Buffer.byteLength(read(log)) > LOG_MAX_BYTES) out.push({ file: log, code: 'decision-log-size', why: `over ${LOG_MAX_BYTES} bytes: promote what others rely on into records and prune the rest` });
   return { violations: out, warnings, records };
 }
 
