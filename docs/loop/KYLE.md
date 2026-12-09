@@ -23,10 +23,6 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
-- **Muse sign-in for orbs** (credential): your own Muse account (your ruling of 2026-12-09: one throwaway thread per
-  interview). Muse signs in only by a code sent to your phone or email, so sign in once in the orb's browser from its
-  Amp thread; Amp Profiles (off on your account) would keep that sign-in for later orbs. Unblocks interrogation in the
-  cloud, starting with P4.
 - **Tier-2 evals in CI** (D-0015; credential, money): the slot token and a Workers AI spend cap as secrets in a
   GitHub Environment limited to protected branches.
 - **Containers Write on the deploy token** (credential, money): staging has failed to deploy since 2026-11-09 without
