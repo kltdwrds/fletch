@@ -31,7 +31,7 @@ export const REQUEST_MAX = 4000;
 /** Who acted: the owner's agent through a tool, or the owner in the app. */
 export type ArtifactActor = "agent" | "person";
 
-export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE";
+export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE" | "ARTIFACT_SHARE_STATIC_ONLY";
 export type ArtifactRefusal = { ok: false; code: ArtifactCode; reason: string };
 
 export interface VersionEntry { n: number; live: boolean; request: string; build: string; verifiedAt: number; size: number; sha256: string }
@@ -67,7 +67,9 @@ export type ArtifactCall =
   | { op: "stop"; ref: string; build?: string }
   /** The viewer's reads (delta 4, 10): a version's page (the live one unless `n` names another) and the live preview. */
   | { op: "page"; ref: string; n?: number }
-  | { op: "preview"; ref: string };
+  | { op: "preview"; ref: string }
+  /** The one public link to a page, pinned to its live version (delta 7): the agent's after its card, or the person's own Share. */
+  | { op: "share"; ref: string };
 
 export type ArtifactResult =
   | { ok: true; artifacts: ArtifactRecord[] }
@@ -76,7 +78,14 @@ export type ArtifactResult =
   | { ok: true; record: ArtifactRecord; build: BuildView | null }
   | { ok: true; record: ArtifactRecord; n: number; bytes: Uint8Array }
   | { ok: true; n: number; png: Uint8Array }
+  | { ok: true; record: ArtifactRecord; share: { id: string; url: string; n: number; moved: boolean }; journaled: boolean }
   | ArtifactRefusal;
+
+/** The share door the record reaches (`files/links.ts`, P11's): one link per artifact, and whether one is open. */
+export interface ArtifactShares {
+  shareArtifact(artifact: string, sha256: string, requester: string): Promise<{ ok: true; id: string; url: string; moved: boolean } | { ok: false; code: string; reason: string }>;
+  artifactShared(artifact: string): boolean;
+}
 
 /** What the chat reaches on the owner's Person object, over RPC in production. */
 export interface ArtifactsApi {
@@ -143,6 +152,9 @@ export class PersonArtifacts implements ArtifactsApi {
   private readonly now: () => number;
   private readonly journal?: ArtifactJournal;
 
+  /** The share door (`files/links.ts`), set by the Person that holds both (delta 7). */
+  shares?: ArtifactShares;
+
   constructor(sql: SqlStorage, bucket: ArtifactBucket, owner: string, now: () => number, journal?: ArtifactJournal) {
     this.sql = sql;
     this.bucket = bucket;
@@ -186,7 +198,7 @@ export class PersonArtifacts implements ArtifactsApi {
   }
 
   private view(r: Row): ArtifactRecord {
-    return { id: r.id, slug: r.slug, name: r.name, kind: r.kind, owner: r.owner, pinned: r.pinned === 1, shared: false, liveVersion: r.live_version, createdAt: r.created_at, updatedAt: r.updated_at };
+    return { id: r.id, slug: r.slug, name: r.name, kind: r.kind, owner: r.owner, pinned: r.pinned === 1, shared: this.shares?.artifactShared(r.id) ?? false, liveVersion: r.live_version, createdAt: r.created_at, updatedAt: r.updated_at };
   }
 
   /** A P13 audio piece read through the shared fields (delta 12): its file's name, the object's owner, no slug or versions. */
@@ -213,6 +225,8 @@ export class PersonArtifacts implements ArtifactsApi {
         return this.bytes(c.ref, requester, c.n === undefined ? undefined : Number(c.n));
       case "preview":
         return this.preview(c.ref, requester);
+      case "share":
+        return this.share(c.ref, by);
       case "pin":
         return this.change(c.ref, by, "pin", (r) => (r.pinned === 1) !== Boolean(c.pinned), (r) => this.sql.exec("UPDATE artifacts SET pinned = ?, updated_at = ? WHERE id = ?", c.pinned ? 1 : 0, this.now(), r.id));
       case "rename": {
@@ -323,6 +337,38 @@ export class PersonArtifacts implements ArtifactsApi {
     const bytes = obj ? new Uint8Array(await obj.arrayBuffer()) : null;
     if (bytes === null || (await sha(bytes)) !== v.sha256) return refuse("ARTIFACT_UNAVAILABLE", `the stored bytes of ${r.slug} version ${v.n} are missing or differ from their record`);
     return { ok: true, record: this.view(r), n: v.n, bytes };
+  }
+
+  /**
+   * The page's one public link, pinned to its live version (B-P4-15, delta 7): made the first time, moved to the live
+   * version when shared again. An app has no public link and is refused by name; a page with no version has nothing
+   * to show. Journaled `share` as the actor's.
+   */
+  private async share(ref: string, by: ArtifactActor): Promise<ArtifactResult> {
+    const r = this.find(ref);
+    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    if (r.kind !== "web_static") return refuse("ARTIFACT_SHARE_STATIC_ONLY", `${r.slug} is an app, which saves what its visitors enter, so it has no public link; only a web page can be shared`);
+    const v = this.versions(r.id).find((x) => x.n === r.live_version);
+    if (!v) return refuse("ARTIFACT_VERSION_NOT_FOUND", `${r.slug} has no finished version to share yet`);
+    if (!this.shares) return refuse("ARTIFACT_UNAVAILABLE", "this deploy has no share links, so nothing was shared");
+    const s = await this.shares.shareArtifact(r.id, v.sha256, this.owner);
+    if (!s.ok) return refuse("ARTIFACT_UNAVAILABLE", `the link was not made: ${s.reason}`);
+    const journaled = await this.record(artifactRow({ owner: this.owner, by, action: "share", id: r.id, at: this.now() }), r.id);
+    return { ok: true, record: this.view(r), share: { id: s.id, url: s.url, n: v.n, moved: s.moved }, journaled };
+  }
+
+  /** A shared version's page for the share door: the version whose bytes hash to `sha256`, as kept, and the slug. */
+  async sharedPage(artifact: string, sha256: string): Promise<{ bytes: Uint8Array; slug: string } | null> {
+    const r = this.find(artifact);
+    const v = r ? this.versions(r.id).find((x) => x.sha256 === sha256) : undefined;
+    if (!r || !v) return null;
+    const got = await this.bytes(r.id, this.owner, v.n);
+    return got.ok ? { bytes: got.bytes, slug: r.slug } : null;
+  }
+
+  /** An artifact's slug, for naming its share. */
+  slugOf(artifact: string): string | null {
+    return this.find(artifact)?.slug ?? null;
   }
 
   /** A version's card preview (delta 10): one PNG beside its bytes, under the same key. Whether the store took it. */

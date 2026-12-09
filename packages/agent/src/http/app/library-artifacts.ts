@@ -4,8 +4,8 @@
 // Pinned, Recent and All take them as they take files. A page or app is a Card with its picture, opening the viewer at
 // its address; an audio piece opens the Audio section, where its player and its removal are. A record's menu holds
 // Rename, Pin, Share and Delete: Rename and Pin are the record's own changes, journaled as the person's; Share on an
-// app is refused by name and raises no card (delta 7); Share on a page and Delete arrive with P4's work items 6 and 7
-// and are said not available until then.
+// app is refused by name and raises no card (delta 7); Share on a page sends the person to ask in chat, where the
+// `files.share` card names what goes public; Delete arrives with P4's work item 7 and is said not available until then.
 //
 // The script runs inside the page's one script after the Library's and the viewer's, so it shares that scope (`$`,
 // `el`, `icon`, `go`, `post`, `coded`, `openMenu`, `closeMenu`, `libAgo`, `libSection`, `drawLib`, `library`,
@@ -17,7 +17,8 @@ export const LIBRARY_ARTIFACTS_TEXT = {
   audio: "Audio",
   share: "Share",
   shareApp: "An app has no public link: only a web page can be shared.",
-  shareSoon: "Sharing a page isn't available yet.",
+  // Share on a page; the key keeps its name because T-P4-11's planted test swaps the expression that reads it.
+  shareSoon: "To share this page publicly, ask in chat. You'll see what goes public on a card before anything is shared.",
   deleteSoon: "Deleting an artifact isn't available yet.",
   notDone: "That did not go through. Try again.",
   records: "your web artifacts and audio",
@@ -71,7 +72,7 @@ function artShareItem() {
   if (!artLibShare) {
     artLibShare = el("button"); artLibShare.className = "qf-menu-item"; artLibShare.setAttribute("role", "menuitem"); artLibShare.id = "lib-share";
     artLibShare.append($("viewer-share").querySelector("svg").cloneNode(true), el("span", LART.share));
-    artLibShare.onclick = () => { if (!artPicked) return; const app = artPicked.kind === "web_fullstack"; coded($("lib-menu-note"), app ? LART.shareApp : LART.shareSoon, app ? "ARTIFACT_SHARE_STATIC_ONLY" : "ARTIFACT_SHARE_UNAVAILABLE"); };
+    artLibShare.onclick = () => { if (!artPicked) return; const app = artPicked.kind === "web_fullstack"; coded($("lib-menu-note"), app ? LART.shareApp : LART.shareSoon, app ? "ARTIFACT_SHARE_STATIC_ONLY" : ""); };
     $("lib-homes").append(artLibShare);
   }
   return artLibShare;

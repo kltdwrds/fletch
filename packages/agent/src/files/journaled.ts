@@ -19,7 +19,7 @@ export type JournaledDelete = { ok: true; path: string; sharesEnded: number; jou
 export type JournaledRevoke = Extract<RevokeResult, { ok: true }> & { journaled: boolean } | Exclude<RevokeResult, { ok: true }>;
 
 /** One content-free row for a file action of the owner's: identifiers and codes only. */
-export function fileRow(o: { owner: string; by: Actor; actionKind: "files.delete" | "files.unshare"; subjectRef: string; at: number }): JournalRow {
+export function fileRow(o: { owner: string; by: Actor; actionKind: "files.delete" | "files.unshare" | "artifacts.revoke"; subjectRef: string; at: number }): JournalRow {
   return {
     id: `${o.actionKind}.${crypto.randomUUID()}`,
     at: o.at,
@@ -61,11 +61,13 @@ export async function journaledDelete(d: { files: PersonFiles; links: PersonLink
   return { ok: true, path: r.path, sharesEnded: ended.length, journaled, ...(r.trashed ? { trashed: true } : {}) };
 }
 
-/** Revokes one share by id, then journals `files.unshare`. */
+/** Revokes one share by id, then journals `files.unshare`, or `artifacts.revoke` on the artifact for an artifact's share (P4 delta 3). */
 export async function journaledRevoke(d: { links: PersonLinks; journal?: JournalSink }, id: string, requester: string, by: Actor): Promise<JournaledRevoke> {
+  const artifact = d.links.artifactOfShare(id);
   const r = await d.links.revoke(id, requester);
   if (!r.ok) return r;
-  const journaled = await writeJournal(d.journal, fileRow({ owner: requester, by, actionKind: "files.unshare", subjectRef: `personal;connector:files;resource:file:${r.path}`, at: d.links.at() }));
+  const row = artifact ? fileRow({ owner: requester, by, actionKind: "artifacts.revoke", subjectRef: `personal;resource:artifact:${artifact}`, at: d.links.at() }) : fileRow({ owner: requester, by, actionKind: "files.unshare", subjectRef: `personal;connector:files;resource:file:${r.path}`, at: d.links.at() });
+  const journaled = await writeJournal(d.journal, row);
   return { ...r, journaled };
 }
 
