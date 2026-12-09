@@ -212,6 +212,8 @@ export function authorityWorld(o: WorldOptions = {}) {
             // As `objects/person.ts` wires it: each run's outbound the `AppEgress` entrypoint, here over a Vault that keeps
             // what reached it and answers each with 200.
             const appHost = { env: { LOADER: appLoader, TENANT_ID: TENANT, VAULT: { get: () => null, idFromName: () => null as never } }, exports: { AppEgress: ({ props }: { props: AppEgressProps }) => ({ fetch: (req: Request) => appEgress(req, props, { tenant: TENANT, vault: appVault }) }) as unknown as Fetcher } };
+            // As `objects/person.ts` reaches them: a delete turns this person's refresh jobs off (P4 delta 8).
+            artifacts.jobs = { disable: (id) => jobOf(email, id).instance.disable(email) };
             if (o.apps) artifacts.runner = codeRunner(appCodeFor(appHost, email));
             links.artifactPages = { page: (a, s) => artifacts.sharedPage(a, s), slug: (a) => artifacts.slugOf(a) };
             const builds = new PersonBuilds({ sql: storage.sql, artifacts, owner: email, now: () => clock.now, builder: (i) => buildPort.builder(i), arm: async (id, ms = 0) => { buildPort.armed.push(id); buildPort.waits.push(ms); }, notify: buildNotify, snapshot: async (page) => (buildPort.snapshot ? buildPort.snapshot(page) : null), phase: async (chatId, line) => chats.harness(chatId).instance.builds.phase(email, line), apps: () => buildPort.apps });

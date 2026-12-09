@@ -10,8 +10,10 @@
 // their own removal. An app's version also keeps its server side, and its saved state is the app's own store, changed
 // only by its declared actions (`apps.ts`, delta 9). Every call is the owner's alone.
 import type { JournalRow } from "../grants/journal.ts";
-import { ACTION_NAME, APP_PURPOSE, type AppAction, type AppRunner, type AppSide, checkApp, REFRESH_ACTION, STORE_MAX } from "./apps.ts";
+import { ACTION_NAME, APP_PURPOSE, type AppRunner, type AppSide, checkApp, REFRESH_ACTION, STORE_MAX } from "./apps.ts";
 import { homeKey } from "../memory/home.ts";
+import { TRASH_MS } from "../files/versions.ts";
+import type { ArtifactActor, ArtifactCall, ArtifactCode, ArtifactRecord, ArtifactRefusal, ArtifactResult, ArtifactShares, ArtifactsApi, HistoryEntry, Inspection, TrashedRecord } from "./calls.ts";
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS artifacts (
   id TEXT PRIMARY KEY, owner TEXT NOT NULL, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, kind TEXT NOT NULL,
@@ -30,97 +32,8 @@ export type ArtifactKind = WebKind | "audio" | "episode";
 export const NAME_MAX = 80;
 export const REQUEST_MAX = 4000;
 
-/** Who acted: the owner's agent through a tool, or the owner in the app. */
-/** Who changed an artifact: the agent, the person in the app, or a refresh schedule's job (B-P4-20). */
-export type ArtifactActor = "agent" | "person" | "job";
-
-export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE" | "ARTIFACT_SHARE_STATIC_ONLY" | "ARTIFACT_VERSION_NOT_LIVE" | "ARTIFACT_ACTION_UNDECLARED" | "ARTIFACT_ACTION_FAILED" | "ARTIFACT_NOT_BUILT" | "ARTIFACT_REFRESH_DROPPED";
-export type ArtifactRefusal = { ok: false; code: ArtifactCode; reason: string };
-
-export interface VersionEntry { n: number; live: boolean; request: string; build: string; verifiedAt: number; size: number; sha256: string }
-/** One history entry: a journal row's action, actor and time, and no content. */
-export interface HistoryEntry { action: string; actor: string; at: number; outcome: string }
-/** One artifact as the agent and the Library read it. An audio piece has no slug, no versions and no pin. */
-export interface ArtifactRecord {
-  id: string;
-  slug: string | null;
-  name: string;
-  kind: ArtifactKind;
-  owner: string;
-  pinned: boolean;
-  shared: boolean;
-  liveVersion: number | null;
-  createdAt: number;
-  updatedAt: number;
-}
-/** One build of an artifact (`builds.ts`): running with its phase, or how it ended. */
-export interface BuildView { id: string; op: "create" | "revise"; state: "running" | "verified" | "failed" | "stopped" | "question"; phase: string | null; reason: string | null; question: string | null; startedAt: number; endedAt: number | null }
-/** `unjournaled` counts changes the Ledger did not take: the history is complete only when it is 0. `build` is the latest build. */
-/** An inspection's findings (delta 11): read against a copy, so nothing in them was written. */
-export interface Inspection {
-  version: number;
-  /** The words in the page's source with its scripts and styles taken out: not a render, so text a script adds is missing. */
-  text: string;
-  /** Whether the page has a script, which may show more than `text` holds once it runs. */
-  scripted: boolean;
-  actions: AppAction[];
-  tables: Array<{ name: string; rows: number; fields: string[] }>;
-  /** Each reading action and what it returned, or `failed` with the code it failed with and no result. */
-  reads: Array<{ action: string; result: string; failed?: string }>;
-}
 /** Text cut to `n` characters says so, with how long it was, so a reader never takes the part for the whole. */
 const capped = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n)} …[cut: ${n} of ${s.length} characters]` : s);
-export type ArtifactStatus = ArtifactRecord & { versions: VersionEntry[]; history: HistoryEntry[]; unjournaled: number; build?: BuildView | null; actions?: AppAction[]; schedules?: string[] };
-
-export type ArtifactCall =
-  | { op: "list" }
-  | { op: "status"; ref: string }
-  | { op: "restore"; ref: string; n: number }
-  | { op: "pin"; ref: string; pinned: boolean }
-  | { op: "rename"; ref: string; name: string }
-  | { op: "create"; name: string; kind: string; request: string; chatId: string; refresh?: boolean }
-  | { op: "revise"; ref: string; request: string; kind?: string; chatId: string }
-  | { op: "steer"; ref: string; direction: string }
-  | { op: "stop"; ref: string; build?: string }
-  /** The viewer's reads (delta 4, 10): a version's page (the live one unless `n` names another) and the live preview. */
-  | { op: "page"; ref: string; n?: number }
-  | { op: "preview"; ref: string }
-  /**
-   * The one public link to a page, pinned to its live version (delta 7): the agent's after its card, or the person's own
-   * Share. `n` is the version the card named: a share whose page has moved off it since is refused.
-   */
-  | { op: "share"; ref: string; n?: number }
-  /** What the live version shows and how its data is kept, read against a copy of the store (delta 11): nothing is written. */
-  | { op: "inspect"; ref: string }
-  /** One declared action of an app's live version (delta 9): the page's, through the viewer, or the agent's. */
-  | { op: "action"; ref: string; action: string; args?: Record<string, unknown> }
-  /** Records that P7 job `job` refreshes the app (B-P4-20): `artifact_create` registers the job, then this. */
-  | { op: "schedule"; ref: string; job: string }
-  /** A refresh schedule's run: the `refresh` action of the app job `job` was recorded for, as actor `job`, once per `run` key. */
-  | { op: "refresh"; job: string; run: string };
-
-export type ArtifactResult =
-  | { ok: true; artifacts: ArtifactRecord[] }
-  | { ok: true; status: ArtifactStatus }
-  | { ok: true; record: ArtifactRecord; journaled: boolean; changed: boolean }
-  | { ok: true; record: ArtifactRecord; build: BuildView | null }
-  | { ok: true; record: ArtifactRecord; n: number; bytes: Uint8Array }
-  | { ok: true; n: number; png: Uint8Array }
-  | { ok: true; record: ArtifactRecord; share: { id: string; url: string; n: number; moved: boolean }; journaled: boolean }
-  | { ok: true; record: ArtifactRecord; action: string; result: unknown }
-  | { ok: true; record: ArtifactRecord; inspection: Inspection }
-  | ArtifactRefusal;
-
-/** The share door the record reaches (`files/links.ts`, P11's): one link per artifact, and whether one is open. */
-export interface ArtifactShares {
-  shareArtifact(artifact: string, sha256: string, requester: string): Promise<{ ok: true; id: string; url: string; moved: boolean } | { ok: false; code: string; reason: string }>;
-  artifactShared(artifact: string): boolean;
-}
-
-/** What the chat reaches on the owner's Person object, over RPC in production. */
-export interface ArtifactsApi {
-  call(c: ArtifactCall, requester: string, by: ArtifactActor): Promise<ArtifactResult>;
-}
 
 /** The owner's Ledger: one row written per change, and one artifact's rows read back as its history. */
 export interface ArtifactJournal {
@@ -186,6 +99,8 @@ export class PersonArtifacts implements ArtifactsApi {
   shares?: ArtifactShares;
   /** Runs an app's action on the Worker Loader (`apps.ts`); none on a deploy without one. */
   runner?: AppRunner;
+  /** The owner's P7 jobs, so a delete stops an app's refresh schedules (delta 8); set by the Person. */
+  jobs?: { disable(id: string): Promise<unknown> };
   /** Each app's calls in order, so two writes never read the same store. */
   private readonly running = new Map<string, Promise<unknown>>();
 
@@ -249,8 +164,14 @@ export class PersonArtifacts implements ArtifactsApi {
   async call(c: ArtifactCall, requester: string, by: ArtifactActor): Promise<ArtifactResult> {
     if (requester !== this.owner) return refuse("ARTIFACT_NOT_OWNER", "artifacts are their own person's");
     switch (c?.op) {
-      case "list":
-        return { ok: true, artifacts: this.list() };
+      case "list": {
+        const trash = this.trashed();
+        return { ok: true, artifacts: this.list(), ...(trash.length ? { trash } : {}) };
+      }
+      case "delete":
+        return this.trash(c.ref, by);
+      case "untrash":
+        return this.untrash(c.ref, by);
       case "status":
         return this.status(c.ref);
       case "restore":
@@ -293,6 +214,44 @@ export class PersonArtifacts implements ArtifactsApi {
   list(): ArtifactRecord[] {
     const web = this.sql.exec<Row>("SELECT * FROM artifacts WHERE removed_at IS NULL").toArray().map((r) => this.view(r));
     return [...web, ...this.audio().map((a) => this.audioView(a))].sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+  }
+
+  /** The artifacts in the trash, most recently deleted first, each with the time it leaves the trash for good. */
+  trashed(): TrashedRecord[] {
+    return this.sql.exec<Row>("SELECT * FROM artifacts WHERE removed_at IS NOT NULL AND removed_at > ? ORDER BY removed_at DESC, id", this.now() - TRASH_MS).toArray().map((r) => ({ ...this.view(r), until: (r.removed_at as number) + TRASH_MS }));
+  }
+
+  private schedulesOf(id: string): string[] {
+    return this.sql.exec<{ job: string }>("SELECT job FROM artifact_schedules WHERE artifact = ? ORDER BY created_at, job", id).toArray().map((x) => x.job);
+  }
+
+  /**
+   * Moves an artifact to D-0028's trash (delta 8, B-P4-16): the record leaves every listing and lookup, so its address,
+   * its actions and a revision find nothing; its versions, store, call records and schedules stay with it, untouched.
+   * Its public links end and its refresh jobs are turned off. The person's ask is the confirmation; journaled `delete`.
+   * A running build refuses it first (`builds.ts`).
+   */
+  private async trash(ref: string, by: ArtifactActor): Promise<ArtifactResult> {
+    const r = this.find(ref);
+    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    const at = this.now();
+    this.sql.exec("UPDATE artifacts SET removed_at = ? WHERE id = ?", at, r.id);
+    const ended = (await this.shares?.endArtifactShares(r.id)) ?? [];
+    const schedules = this.schedulesOf(r.id);
+    // A job that could not be turned off still runs nothing: its refresh finds no live app and changes nothing.
+    for (const job of schedules) await this.jobs?.disable(job).catch(() => undefined);
+    await this.record(artifactRow({ owner: this.owner, by, action: "delete", id: r.id, at }), r.id);
+    return { ok: true, record: this.view(r), trash: { until: at + TRASH_MS, sharesEnded: ended.length, schedules } };
+  }
+
+  /** Brings an artifact back from the trash while it lasts (delta 8): unshared, and its refresh jobs stay off until turned on. */
+  private async untrash(ref: string, by: ArtifactActor): Promise<ArtifactResult> {
+    const key = String(ref ?? "");
+    const r = this.sql.exec<Row>("SELECT * FROM artifacts WHERE (id = ? OR slug = ?) AND removed_at IS NOT NULL AND removed_at > ?", key, key, this.now() - TRASH_MS).toArray()[0];
+    if (!r) return refuse("ARTIFACT_NOT_FOUND", `nothing of the person's in the trash is called ${key.slice(0, 80)}`);
+    this.sql.exec("UPDATE artifacts SET removed_at = NULL WHERE id = ?", r.id);
+    await this.record(artifactRow({ owner: this.owner, by, action: "untrash", id: r.id, at: this.now() }), r.id);
+    return { ok: true, record: this.view(this.find(r.id) as Row), trash: { until: null, sharesEnded: 0, schedules: this.schedulesOf(r.id) } };
   }
 
   /** One artifact's record, its versions newest first, and its history from the owner's journal, oldest first. */

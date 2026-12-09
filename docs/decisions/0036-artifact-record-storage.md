@@ -52,8 +52,10 @@ The ruling lands in parts, each with the P4 work item that first needs it (the c
   the R2 prefix `artifacts/` under each home key, and offboarding's purge of both.
 - **With apps (work item 5):** the per-app SQLite store and its call records, reached only through declared actions,
   in the shape D-0037 gives them.
-- **With delete (work item 7):** an artifact, its versions, its store and its call records move to D-0028's trash
-  together. Until then nothing deletes an artifact.
+- **With delete (work item 7):** an artifact, its versions, its store, its call records and its refresh schedules
+  move to D-0028's trash together: the record's `removed_at` marks it, and the rest stays keyed to it, untouched, for
+  `TRASH_DAYS`. Its first PR deletes and restores; the purge when the trash is emptied or its 30 days end lands with
+  the second (T-P4-17).
 - **With P13's removal moved under D-0028:** an audio piece's removal follows the same trash. Until then it is P13's
   own (no expiry).
 

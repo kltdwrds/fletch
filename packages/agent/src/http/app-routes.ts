@@ -17,7 +17,7 @@ import type { JobStatus } from "../jobs/store.ts";
 import type { GoalCall, GoalRecord, GoalResult } from "../goals/store.ts";
 import type { ChatEntry, ChatsCall } from "../person/chats.ts";
 import { SPEAKERS } from "../speech/speech.ts";
-import type { ArtifactCall, ArtifactResult } from "../artifacts/store.ts";
+import type { ArtifactCall, ArtifactResult } from "../artifacts/calls.ts";
 import { artifactRoutes } from "./artifact-routes.ts";
 import { type AttachmentDirectory, attachmentRoutes } from "./attachment-routes.ts";
 import { type ConnectorReads, connectorRoutes } from "./connector-routes.ts";

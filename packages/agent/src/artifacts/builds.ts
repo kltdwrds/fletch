@@ -9,7 +9,8 @@
 import { type AppSide, REFRESH_ACTION } from "./apps.ts";
 import { fence } from "../context/fence.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
-import { type ArtifactActor, type ArtifactCall, type ArtifactRecord, type ArtifactRefusal, type ArtifactResult, type ArtifactsApi, type BuildView, type PersonArtifacts, REQUEST_MAX, slugOf, WEB_KINDS, type WebKind } from "./store.ts";
+import type { ArtifactActor, ArtifactCall, ArtifactRecord, ArtifactRefusal, ArtifactResult, ArtifactsApi, BuildView } from "./calls.ts";
+import { type PersonArtifacts, REQUEST_MAX, slugOf, WEB_KINDS, type WebKind } from "./store.ts";
 
 export const BUILDS_SCHEMA = `CREATE TABLE IF NOT EXISTS artifact_builds (
   id TEXT PRIMARY KEY, artifact TEXT NOT NULL, op TEXT NOT NULL, request TEXT NOT NULL, chat_id TEXT NOT NULL,
@@ -142,6 +143,13 @@ export class PersonBuilds implements ArtifactsApi {
         // A restore under a running build would be undone without a word when the build saves its next version.
         const r = this.d.artifacts.get(c.ref);
         if (r && this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running and would replace the restored version when it ends; stop it first, or restore once it ends`);
+        return this.d.artifacts.call(c, requester, by);
+      }
+      case "delete": {
+        // Never while its build runs (B-P4-16): the build would end on a record that is gone.
+        const r = this.d.artifacts.get(c.ref);
+        const b = r ? this.running(r.id) : undefined;
+        if (r && b) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running, so it was not deleted; stop the build first, or delete it once the build ends`);
         return this.d.artifacts.call(c, requester, by);
       }
       case "status": {

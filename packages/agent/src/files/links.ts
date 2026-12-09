@@ -222,6 +222,11 @@ export class PersonLinks {
     return `${ARTIFACT_SHARE}${this.artifactPages?.slug(id) ?? id}`;
   }
 
+  /** Ends every public link to an artifact (P4 delta 8: a delete ends its shares); the ids it ended. */
+  endArtifactShares(artifact: string): Promise<string[]> {
+    return this.endSharesOf(`${ARTIFACT_SHARE}${artifact}`);
+  }
+
   /** Whether an artifact has a public link now. */
   artifactShared(artifact: string): boolean {
     return this.sql.exec("SELECT 1 FROM shares WHERE path = ?", `${ARTIFACT_SHARE}${artifact}`).toArray().length > 0;

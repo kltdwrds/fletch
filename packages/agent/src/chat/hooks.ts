@@ -65,7 +65,7 @@ export interface EngineHooks {
   /** The owner's audio pieces and voice on their `Person` object (F71); with speech on, `speak` saves through it. */
   audio?: (person: string) => import("../speech/audio.ts").AudioApi;
   /** The owner's artifact record on their `Person` object (P4, D-0036); without it there is no `artifacts` namespace. */
-  artifacts?: (person: string) => import("../artifacts/store.ts").ArtifactsApi;
+  artifacts?: (person: string) => import("../artifacts/calls.ts").ArtifactsApi;
   /** The owner's goals and tracked items on their `Person` object (P17, D-0039); without it there is no `goals` or `tracking` namespace. */
   goals?: (person: string) => import("../goals/store.ts").GoalsApi;
   /** Further namespaces: fixtures in tests; a function receives the chat's view (its pending simulated calls). */

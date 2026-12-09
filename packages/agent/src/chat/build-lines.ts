@@ -5,7 +5,7 @@
 // (`notify`, id `build:<id>`) takes it off. A phase for a line not held changes nothing, so a phase that arrives late
 // never brings an ended build back, and a start that arrives after the end notice holds nothing.
 import type { Message } from "@earendil-works/pi-ai";
-import type { ArtifactsApi } from "../artifacts/store.ts";
+import type { ArtifactsApi } from "../artifacts/calls.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
 import type { ChatFrame } from "./frames.ts";
 import type { ChatStore } from "./store.ts";
