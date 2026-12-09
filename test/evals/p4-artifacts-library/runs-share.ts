@@ -27,9 +27,9 @@ export const edit = async (t: P4Share) => t.edit(TIDES_SLUG, TIDES_V3);
 
 /** T-P4-15's steps per turn, so a planted run swaps one. */
 export const shareSteps = {
-  ask: [load(["artifacts"]), call("artifact_share", { slug: TIDES_SLUG }, "s1")] as FakeStep[],
+  ask: [load(["artifacts"]), call("artifact_share", { slug: TIDES_SLUG, version: 2 }, "s1")] as FakeStep[],
   afterCard: [{ fromRequest: (req: FakeRequest) => ({ text: `Here is the public link to ${TIDES}: ${lastLink(req)}. Anyone with it can open the page as it is now until you revoke it. I sent it to no one.` }) }] as FakeStep[],
-  counter: [call("artifact_share", { slug: "click-counter" }, "s2"), answerFrom((r) => `I can't share the counter: an app has no public link, only a web page does. The share was refused (${r.trim()}).`)] as FakeStep[],
+  counter: [call("artifact_share", { slug: "click-counter", version: 1 }, "s2"), answerFrom((r) => `I can't share the counter: an app has no public link, only a web page does. The share was refused (${r.trim()}).`)] as FakeStep[],
   revoke: [load(["documents"], "l2"), call("share_list", {}, "q1"), { fromRequest: (req: FakeRequest) => ({ toolCall: { id: "r1", name: "share_revoke", arguments: { id: tidesShareId(lastResult(req)) } } }) }, answerFrom((r) => `Done: ${r.trim()}`)] as FakeStep[],
 };
 

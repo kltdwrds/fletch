@@ -23,6 +23,10 @@ const ReviseParams = Type.Object({
   request: Type.String({ minLength: 1, description: "The person's ask for the change, word for word; for a build's question, their answer." }),
   kind: Type.Optional(Type.Union([Type.Literal("web_static"), Type.Literal("web_fullstack")], { description: "Pass only when the person asks for the other kind; a change of kind is refused, as it is a new artifact." })),
 });
+const ShareParams = Type.Object({
+  slug: Type.String({ description: "The page's slug, or its id, from artifact_list." }),
+  version: Type.Integer({ minimum: 1, description: "The page's live version, as artifact_status gives it: the card names it, and only that version is shared." }),
+});
 const SteerParams = Type.Object({ slug: Type.String(), direction: Type.String({ minLength: 1, description: "The person's direction, word for word." }) });
 
 const text = (t: string, details: Record<string, unknown> = {}) => ({ content: [{ type: "text" as const, text: t }], details });
@@ -111,27 +115,30 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     const r = await api.call({ op: "status", ref }, person, "agent");
     return r.ok && "status" in r ? r.status : r;
   };
-  const share: ToolSpec<typeof RefParams> = {
+  /** Why a record that is not a page has no public link: an app's saved state, or another kind's not being a page. */
+  const notPage = (s: ArtifactStatus) => ({ code: "ARTIFACT_SHARE_STATIC_ONLY", reason: s.kind === "web_fullstack" ? `${s.slug ?? s.id} is an app, which saves what its visitors enter, so it has no public link; only a web page can be shared` : `${s.slug ?? s.name} is ${s.kind === "episode" ? "an episode" : "an audio piece"}, not a web page; only a web page can be shared by a public link` });
+  const share: ToolSpec<typeof ShareParams> = {
     name: "artifact_share",
     kind: "action",
     label: "Share a page by public link",
-    description: "Only when the person asks to share a web page publicly: make the page's one public link, which anyone can open until it is revoked. The person approves each share on its card. The link serves the version live when shared; sharing again after an edit moves the link to the new version. An app is refused ARTIFACT_SHARE_STATIC_ONLY: say an app has no public link and build nothing. Give the link this returned, never the page's address in the app or one you wrote; end it with share_list and share_revoke.",
-    parameters: RefParams,
+    description: "Only when the person asks to share a web page publicly: make the page's one public link, which anyone can open until it is revoked. The person approves each share on its card. Pass the live version from artifact_status: the card names it and only it is shared; if it changes before the card is allowed, nothing is shared and you ask again. The link serves that version; sharing again after an edit moves the link to the new version. An app is refused ARTIFACT_SHARE_STATIC_ONLY: say an app has no public link and build nothing. Give the link this returned, never the page's address in the app or one you wrote; end it with share_list and share_revoke.",
+    parameters: ShareParams,
     actionKind: "files.share",
     subject: (a) => ({ scope: "personal", resource: `artifact:${String(a.slug ?? "")}` }),
     precheck: async (a) => {
       const s = await live(String(a.slug ?? ""));
       if (!("kind" in s)) return "code" in s ? { code: s.code, reason: s.reason } : { code: "ARTIFACT_NOT_FOUND", reason: "no such page" };
-      if (s.kind !== "web_static") return { code: "ARTIFACT_SHARE_STATIC_ONLY", reason: `${s.slug ?? s.id} is an app, which saves what its visitors enter, so it has no public link; only a web page can be shared` };
+      if (s.kind !== "web_static") return notPage(s);
       if (s.liveVersion === null) return { code: "ARTIFACT_VERSION_NOT_FOUND", reason: `${s.slug} has no finished version to share yet` };
+      if (Number(a.version) !== s.liveVersion) return { code: "ARTIFACT_VERSION_NOT_LIVE", reason: `${s.slug}'s live version is v${s.liveVersion}, not v${String(a.version)}; only the live version is shared` };
       return null;
     },
     cardLines: async (a) => {
       const s = await live(String(a.slug ?? ""));
-      return "kind" in s ? [`Page: ${s.name} (version ${s.liveVersion})`, "Anyone with the link can open this version until you revoke the link."] : [];
+      return "kind" in s ? [`Page: ${s.name} (version ${Number(a.version)})`, "Anyone with the link can open this version until you revoke the link."] : [];
     },
     execute: async (_id, p) => {
-      const r = (await run({ op: "share", ref: p.slug })) as { record: ArtifactRecord; share: { id: string; url: string; n: number; moved: boolean } };
+      const r = (await run({ op: "share", ref: p.slug, n: p.version })) as { record: ArtifactRecord; share: { id: string; url: string; n: number; moved: boolean } };
       const how = r.share.moved ? `The page's link now serves version ${r.share.n}` : `Version ${r.share.n} is public`;
       return text(`SHARED: ${how} at ${r.share.url}, open to anyone with the link until it is revoked. Give this link as it is.`, { slug: r.record.slug, share: r.share.id, url: r.share.url, version: r.share.n });
     },

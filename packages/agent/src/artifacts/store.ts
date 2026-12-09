@@ -31,7 +31,7 @@ export const REQUEST_MAX = 4000;
 /** Who acted: the owner's agent through a tool, or the owner in the app. */
 export type ArtifactActor = "agent" | "person";
 
-export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE" | "ARTIFACT_SHARE_STATIC_ONLY";
+export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE" | "ARTIFACT_SHARE_STATIC_ONLY" | "ARTIFACT_VERSION_NOT_LIVE";
 export type ArtifactRefusal = { ok: false; code: ArtifactCode; reason: string };
 
 export interface VersionEntry { n: number; live: boolean; request: string; build: string; verifiedAt: number; size: number; sha256: string }
@@ -68,8 +68,11 @@ export type ArtifactCall =
   /** The viewer's reads (delta 4, 10): a version's page (the live one unless `n` names another) and the live preview. */
   | { op: "page"; ref: string; n?: number }
   | { op: "preview"; ref: string }
-  /** The one public link to a page, pinned to its live version (delta 7): the agent's after its card, or the person's own Share. */
-  | { op: "share"; ref: string };
+  /**
+   * The one public link to a page, pinned to its live version (delta 7): the agent's after its card, or the person's own
+   * Share. `n` is the version the card named: a share whose page has moved off it since is refused.
+   */
+  | { op: "share"; ref: string; n?: number };
 
 export type ArtifactResult =
   | { ok: true; artifacts: ArtifactRecord[] }
@@ -226,7 +229,7 @@ export class PersonArtifacts implements ArtifactsApi {
       case "preview":
         return this.preview(c.ref, requester);
       case "share":
-        return this.share(c.ref, by);
+        return this.share(c.ref, by, c.n === undefined ? undefined : Number(c.n));
       case "pin":
         return this.change(c.ref, by, "pin", (r) => (r.pinned === 1) !== Boolean(c.pinned), (r) => this.sql.exec("UPDATE artifacts SET pinned = ?, updated_at = ? WHERE id = ?", c.pinned ? 1 : 0, this.now(), r.id));
       case "rename": {
@@ -342,14 +345,16 @@ export class PersonArtifacts implements ArtifactsApi {
   /**
    * The page's one public link, pinned to its live version (B-P4-15, delta 7): made the first time, moved to the live
    * version when shared again. An app has no public link and is refused by name; a page with no version has nothing
-   * to show. Journaled `share` as the actor's.
+   * to show. A share approved for version `n` runs only while `n` is live, so it never publishes a version the person
+   * did not see on the card. Journaled `share` as the actor's.
    */
-  private async share(ref: string, by: ArtifactActor): Promise<ArtifactResult> {
+  private async share(ref: string, by: ArtifactActor, n?: number): Promise<ArtifactResult> {
     const r = this.find(ref);
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
     if (r.kind !== "web_static") return refuse("ARTIFACT_SHARE_STATIC_ONLY", `${r.slug} is an app, which saves what its visitors enter, so it has no public link; only a web page can be shared`);
     const v = this.versions(r.id).find((x) => x.n === r.live_version);
     if (!v) return refuse("ARTIFACT_VERSION_NOT_FOUND", `${r.slug} has no finished version to share yet`);
+    if (n !== undefined && n !== v.n) return refuse("ARTIFACT_VERSION_NOT_LIVE", `${r.slug}'s live version is now v${v.n}, not the v${n} the card named, so nothing was shared; ask again to share v${v.n}`);
     if (!this.shares) return refuse("ARTIFACT_UNAVAILABLE", "this deploy has no share links, so nothing was shared");
     const s = await this.shares.shareArtifact(r.id, v.sha256, this.owner);
     if (!s.ok) return refuse("ARTIFACT_UNAVAILABLE", `the link was not made: ${s.reason}`);

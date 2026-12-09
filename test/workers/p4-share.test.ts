@@ -4,6 +4,7 @@
 // moves it, an app is refused by name with no card, and a revoke ends the link and lands in the artifact's history.
 
 import { describe, expect, it } from "vitest";
+import { artifactsNamespace } from "../../packages/agent/src/artifacts/tools.ts";
 import { serve } from "../../packages/agent/src/http/serve.ts";
 import type { FakeStep } from "../support/fake-model.ts";
 import { authorityWorld, person, TENANT } from "./support/authority-world.ts";
@@ -12,7 +13,7 @@ const sam = person("sam-solo");
 const page = (h: string) => new TextEncoder().encode(`<!doctype html><html><head><title>${h}</title></head><body><h1>${h}</h1></body></html>`);
 const load = (ns: string[], id: string): FakeStep => ({ toolCall: { id, name: "tool_search", arguments: { load: ns } } });
 const call = (name: string, args: Record<string, unknown>, id: string): FakeStep => ({ toolCall: { id, name, arguments: args } });
-const SHARE = call("artifact_share", { slug: "how-tides-work" }, "s1");
+const SHARE = call("artifact_share", { slug: "how-tides-work", version: 2 }, "s1");
 const URL_IN = /\/hooks\/share\/[0-9a-f]{32}\.[0-9a-f]{64}/;
 const lastTool = (req: { inputs: { messages: Array<{ role: string; content?: unknown }> } }) => {
   const c = [...req.inputs.messages].reverse().find((m) => m.role === "tool")?.content;
@@ -73,7 +74,7 @@ describe("[P4] sharing a page (B-P4-15, delta 7)", () => {
   });
 
   it("keeps the link on the version shared after an edit, and moves the same link to the live version when shared again", async () => {
-    const t = await world([load(["artifacts"], "l1"), SHARE, { text: "Shared." }, call("artifact_share", { slug: "how-tides-work" }, "s2"), { text: "Moved." }]);
+    const t = await world([load(["artifacts"], "l1"), SHARE, { text: "Shared." }, call("artifact_share", { slug: "how-tides-work", version: 3 }, "s2"), { text: "Moved." }]);
     const { chatId } = await t.w.say(sam.email, "share the tides page publicly");
     await t.approve(chatId);
     const first = URL_IN.exec(JSON.stringify(t.w.chats.harness(chatId).rows("SELECT body FROM messages")))?.[0] as string;
@@ -92,7 +93,7 @@ describe("[P4] sharing a page (B-P4-15, delta 7)", () => {
   });
 
   it("refuses an app by name with no card, and shares nothing", async () => {
-    const t = await world([load(["artifacts"], "l1"), call("artifact_share", { slug: "click-counter" }, "s1"), { text: "An app has no public link." }]);
+    const t = await world([load(["artifacts"], "l1"), call("artifact_share", { slug: "click-counter", version: 1 }, "s1"), { text: "An app has no public link." }]);
     const { chatId } = await t.w.say(sam.email, "share the counter publicly");
     expect(t.w.cardsOf(sam.email)).toEqual([]);
     const said = JSON.stringify(t.w.chats.harness(chatId).rows("SELECT body FROM messages"));
@@ -100,6 +101,30 @@ describe("[P4] sharing a page (B-P4-15, delta 7)", () => {
     expect(said).toContain("nothing was asked for or done");
     expect(t.shares()).toEqual([]);
     expect((await t.a.call({ op: "share", ref: "click-counter" }, sam.email, "person")) as unknown).toMatchObject({ ok: false, code: "ARTIFACT_SHARE_STATIC_ONLY" });
+  });
+
+  it("shares nothing when the page's live version moved while its card waited, and asks only for the live version", async () => {
+    const t = await world([load(["artifacts"], "l1"), SHARE, { text: "It changed." }]);
+    const { chatId } = await t.w.say(sam.email, "share the tides page publicly");
+    expect(t.w.cardsOf(sam.email)[0]?.lines).toContain("Page: How tides work (version 2)");
+    // Sam restores v1 in the viewer before allowing the card that named v2.
+    expect(await t.a.call({ op: "restore", ref: "how-tides-work", n: 1 }, sam.email, "person")).toMatchObject({ ok: true });
+    await t.approve(chatId);
+    expect(t.shares()).toEqual([]);
+    expect(JSON.stringify(t.w.chats.harness(chatId).rows("SELECT body FROM messages"))).toContain("ARTIFACT_VERSION_NOT_LIVE");
+    const share = artifactsNamespace(t.a, sam.email).tools.find((x) => x.name === "artifact_share");
+    expect(await share?.precheck?.({ slug: "how-tides-work", version: 2 })).toMatchObject({ code: "ARTIFACT_VERSION_NOT_LIVE" });
+    expect(await share?.precheck?.({ slug: "how-tides-work", version: 1 })).toBeNull();
+  });
+
+  it("refuses an audio piece as not a web page, not as an app", async () => {
+    const t = await world([]);
+    const saved = (await t.w.host(sam.email).audio.call({ op: "save", kind: "audio", bytes: new Uint8Array([0xff, 0xf3, 0x44, 0xc4]), durationMs: 1200, voice: "asteria", model: "@cf/deepgram/aura-1", source: "p4 test: tides read aloud" }, sam.email)) as { item: { id: string } };
+    const share = artifactsNamespace(t.a, sam.email).tools.find((x) => x.name === "artifact_share");
+    const r = await share?.precheck?.({ slug: saved.item.id, version: 1 });
+    expect(r).toMatchObject({ code: "ARTIFACT_SHARE_STATIC_ONLY" });
+    expect(r?.reason).toMatch(/is an audio piece, not a web page/);
+    expect(r?.reason).not.toMatch(/app/);
   });
 
   it("lists the page's link until revoked, ends it by share_revoke, and journals the revoke on the artifact", async () => {
