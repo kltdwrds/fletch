@@ -1,0 +1,43 @@
+name: gate-guard
+# A pull request that changes a gate, a grader or the test count fails here unless it carries the `gate-change` label,
+# which Kyle applies; so an unattended loop cannot weaken its own gates and go green (scripts/gate-guard.mjs). Labelling
+# or unlabelling re-runs it. The job's id and name are both gate-guard, to be made a required check.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gate-guard:
+    name: gate-guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # The guard reads git alone, so it needs no install. It runs the base branch's copy of itself, so a pull request
+      # that edits the guard is judged by the guard it had; the head's copy runs only when the base has none yet.
+      - name: Gate guard
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GATE_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'gate-change') }}
+        run: |
+          set -euo pipefail
+          guard=scripts/gate-guard.mjs
+          if git cat-file -e "$BASE:scripts/gate-guard.mjs" 2>/dev/null; then
+            guard="$RUNNER_TEMP/gate-guard.mjs"
+            git show "$BASE:scripts/gate-guard.mjs" > "$guard"
+          fi
+          flags=()
+          if [ "$GATE_CHANGE" = true ]; then flags+=(--gate-change); fi
+          node "$guard" --base "$BASE" --head "$HEAD_SHA" "${flags[@]}"
