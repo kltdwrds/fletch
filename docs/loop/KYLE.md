@@ -5,7 +5,7 @@ one message; nothing waits for that.
 
 ## The list
 
-1. **Money:** the Amp spend limit, the Workers AI spend cap, container spend, any purchase or booking made on a
+1. **Money:** the Amp plan (orb runs inside it are not a spend, Kyle's ruling of 2026-12-09), the Workers AI spend cap, container spend, any purchase or booking made on a
    user's behalf.
 2. **Credentials, accounts and repository settings:** GitHub access for Amp, repository secrets, Cloudflare token
    scopes, Kyle's Muse sign-in in an orb browser profile, the main branch ruleset, auto-merge,
@@ -23,11 +23,10 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
-- **Main ruleset and auto-merge** (repository settings): require a PR and the `ci` and `gate-guard` checks, no
-  direct or force pushes, squash only (`main-ruleset.json`, sent 2026-12-09); turn on auto-merge. Unblocks merging without anyone
-  watching.
 - **Muse sign-in for orbs** (credential): your own Muse account (your ruling of 2026-12-09: one throwaway thread per
-  interview) signed in to a browser profile an orb can use. Unblocks interrogation in the cloud, starting with P4.
+  interview). Muse signs in only by a code sent to your phone or email, so sign in once in the orb's browser from its
+  Amp thread; Amp Profiles (off on your account) would keep that sign-in for later orbs. Unblocks interrogation in the
+  cloud, starting with P4.
 - **Tier-2 evals in CI** (D-0015; credential, money): the slot token and a Workers AI spend cap as secrets in a
   GitHub Environment limited to protected branches.
 - **Containers Write on the deploy token** (credential, money): staging has failed to deploy since 2026-11-09 without
