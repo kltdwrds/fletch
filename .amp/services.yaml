@@ -3,5 +3,5 @@
 services:
   agent:
     command: pnpm dev --port "$PORT"
-    health: /
+    health: /health
     portal: true

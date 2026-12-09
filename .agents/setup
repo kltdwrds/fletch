@@ -4,7 +4,7 @@
 // hooks), playwright-core's own Chromium, and fetches origin/main for the file-size ratchet (AGENTS.md, gotcha 2).
 // It starts no server: .amp/services.yaml owns those. Node, not Bash, so the repository keeps no shell script for
 // `scripts/check-shell.mjs` to need shellcheck for. Every step is safe to run twice; the log is
-// ~/.cache/amp/logs/setup.log. Untested in a real orb until the first probe; the probe runs it in three fresh orbs.
+// ~/.cache/amp/logs/setup.log. A local dry run on 2026-12-09 found the pnpm 11 bin folder below; still untested in a real Amp orb.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -23,11 +23,12 @@ const node = readFileSync(join(root, ".tool-versions"), "utf8").match(/^nodejs\s
 const pnpm = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).packageManager?.replace(/^pnpm@/, "");
 if (!node || !pnpm) throw new Error("setup: .tool-versions names no nodejs, or package.json no packageManager");
 
-// `pnpm env use --global` installs Node under PNPM_HOME; that folder goes first on PATH here and in later login shells.
+// `pnpm env use --global` installs Node under PNPM_HOME, and pnpm 11 links global bins into PNPM_HOME/bin and refuses to
+// run unless that folder is on PATH; both go first on PATH here and in later login shells.
 const pnpmHome = process.env.PNPM_HOME ?? join(homedir(), ".local/share/pnpm");
-const env = { ...process.env, PNPM_HOME: pnpmHome, PATH: `${pnpmHome}:${process.env.PATH}` };
+const env = { ...process.env, PNPM_HOME: pnpmHome, PATH: `${pnpmHome}/bin:${pnpmHome}:${process.env.PATH}` };
 const profile = join(homedir(), ".profile");
-const line = `export PNPM_HOME="${pnpmHome}"; export PATH="$PNPM_HOME:$PATH" # fletch .agents/setup`;
+const line = `export PNPM_HOME="${pnpmHome}"; export PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH" # fletch .agents/setup`;
 if (!(existsSync(profile) && readFileSync(profile, "utf8").includes(line))) appendFileSync(profile, `${line}\n`);
 
 function run(cmd, args, what) {
