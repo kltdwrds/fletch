@@ -12,7 +12,8 @@
 //                        rejected, superseded or deprecated; a superseded one names its replacement;
 //   - decision-confirmation: an accepted record's `confirmation` is `review`, or files that exist and mention its id, so
 //                        renaming or deleting the test that holds a decision fails here;
-//   - decision-due:      a `review-by` date in the past; one within WARN_DAYS is printed, not failed;
+//   - review-by dates are reminders, never failures: a passed date or one within WARN_DAYS is printed as a warning,
+//                        because a calendar date must not turn main red with no code change;
 //   - decision-index:    docs/decisions/README.md's table is not what `node scripts/check-decisions.mjs --write` makes;
 //   - decision-log-size: docs/decisions/log.md over LOG_MAX_BYTES: promote what others rely on into records, prune the rest.
 // Every violation fails the check; there is no allowlist.
@@ -112,7 +113,7 @@ export function findViolations(files, read, today) {
     if (f.status === 'accepted' && f.confirmation === 'review' && !f['review-by']) bad('decision-confirmation', 'a decision held only by review needs a review-by date');
     if (f.status === 'accepted' && f['review-by'] && DATE.test(f['review-by'])) {
       const left = days(f['review-by'], today);
-      if (left < 0) bad('decision-due', `review-by ${f['review-by']} has passed: renew it, or propose a record that supersedes it`);
+      if (left < 0) warnings.push(`${r.file}: review-by ${f['review-by']} has passed (${-left} days ago)`);
       else if (left <= WARN_DAYS) warnings.push(`${r.file}: review by ${f['review-by']} (${left} days)`);
     }
   }

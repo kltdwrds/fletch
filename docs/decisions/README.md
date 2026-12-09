@@ -17,8 +17,8 @@ Why it is shaped this way: D-0007 and `docs/research/2026-10-22-decision-records
   supersedes them.
 - **A record names what holds it.** `confirmation` is a test, a check or a hook that mentions the record's id, so
   renaming or deleting it fails the check; or `review` with a `review-by` date when nothing executable can.
-- **A record says when to look again**: `revisit-when` in words, `review-by` as a date. A passed date fails
-  `pnpm check` until Kyle renews it or a new record supersedes it.
+- **A record says when to look again**: `revisit-when` in words, `review-by` as a date. A passed date is printed
+  as a warning by `pnpm check`; it never fails the check, because a calendar date alone must not turn main red.
 - **Cite, never copy.** AGENTS.md, a runbook or a code comment points at a record by id (D-0001); the check fails a
   citation of a record that was replaced, naming the replacement.
 - **Never edit an accepted record's ruling.** Supersede it: a new record with `supersedes: D-NNNN`, and the old one

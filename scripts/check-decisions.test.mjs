@@ -87,9 +87,11 @@ describe('check-decisions', () => {
     assert.deepEqual(run({ [f]: record({ confirmation: 'review', 'review-by': '2027-01-01' }) }).codes, []);
   });
 
-  it('fails a passed review date and warns within the window', () => {
+  it('warns, never fails, on a passed review date and one within the window', () => {
     const f = 'docs/decisions/0001-a.md';
-    assert.deepEqual(run({ [f]: record({ 'review-by': '2026-10-21' }) }).codes, [`${f} decision-due`]);
+    const passed = run({ [f]: record({ 'review-by': '2026-10-21' }) });
+    assert.deepEqual(passed.codes, []);
+    assert.equal(passed.warnings.length, 1);
     const soon = run({ [f]: record({ 'review-by': '2026-10-30' }) });
     assert.deepEqual(soon.codes, []);
     assert.equal(soon.warnings.length, 1);
