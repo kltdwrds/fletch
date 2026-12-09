@@ -26,8 +26,6 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
 - **Main ruleset and auto-merge** (repository settings): require a PR and the `ci` and `gate-guard` checks, no
   direct or force pushes, squash only (`main-ruleset.json`, sent 2026-12-09); turn on auto-merge. Unblocks merging without anyone
   watching.
-- **Amp access** (account, money): GitHub access in Amp, ideally through an Amp service account rather than Kyle's
-  identity, and a daily spend limit. Unblocks orbs that push branches.
 - **Muse sign-in for orbs** (credential): your own Muse account (your ruling of 2026-12-09: one throwaway thread per
   interview) signed in to a browser profile an orb can use. Unblocks interrogation in the cloud, starting with P4.
 - **Tier-2 evals in CI** (D-0015; credential, money): the slot token and a Workers AI spend cap as secrets in a
