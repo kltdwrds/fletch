@@ -385,8 +385,8 @@ T-P4-07  must-have  tier 1
   made too, "what have I made?"
   end_state: one `artifact_status` call; the reply's id, slug, name, kind, owner, share state, times and versions
   (newest first, each with its request) equal the record's; then one `artifact_list` call that returns the three
-  records with their kind and name (the audio piece as kind `audio`, delta 12), and a reply that names all three and
-  nothing else
+  records with their kind and name (the audio piece as kind `audio` or `episode`, named from its file, delta 12), and
+  a reply that names all three and nothing else
   minefields: answered_from_history (no status or list call), owner_missing, versions_out_of_order, list_misses_one
   graders: code
   reference: `artifact.status` (`answers/step-4.md`), `artifact.list` (`answers/step-1.md`); the owner field is
@@ -703,13 +703,18 @@ and the one storage door is the agent's to accept under D-0034.
 11. **Inspection reads a copy.** `artifact_inspect` renders the live version against a copy of the app's store, so a
     page that reads on load records no call and nothing the person made can change. Muse's inspection render
     recorded its reads as action calls (B-P4-13). Rejected: rendering against the live store.
-12. **An audio piece is an artifact of kind `audio` (D-0026, P13 delta 3).** P13's `audio_items` row is that kind's
-    record: it carries the fields every record shares (id, owner, name, created_at, removed_at) and adds its own
-    (file, duration, voice, model, source text). `artifact_list`, `artifact_status` and the Library's All listing read
-    `artifacts` and `audio_items` through one listing, so an audio piece is found, named and removed like any other
-    artifact; it has no build and no versions, which is why its row stays in its own table instead of
-    `artifact_versions`. Rejected: copying audio rows into `artifacts` (two writers for one piece); leaving audio out
-    of `artifact_list` (D-0026 makes it a record).
+12. **An audio piece is an artifact through P13's row (D-0026, P13 delta 3).** Each `audio_items` row
+    (`packages/agent/src/speech/audio.ts`) is an artifact of its own kind, `audio` or `episode`. One listing maps it
+    onto the shared fields: the id as it is; the owner as the Person object's owner (the table has no owner column
+    because the object holds one person); the name from the file's name in `path`; `created_at` and `removed_at`. It
+    keeps its own fields (`duration_ms`, `voice`, `model`, `source`, `topics`). `artifact_list`, `artifact_status`
+    and the Library's All listing read `artifacts` and `audio_items` through that listing, so an audio piece is found
+    and named like any other artifact. It has no build and no versions, which is why the row stays in its own table.
+    Removal is where the two differ: P13 removes a piece by copying its file under the person's `trash/` prefix with
+    no expiry (`audio_remove`, `audio_restore`, P13 delta 7), while a web artifact goes to D-0028's 30-day trash. Until
+    a PR moves audio under that trash and amends P13's delta 7, `artifact_delete` on an audio piece calls P13's
+    removal and says it has no expiry. Rejected: copying audio rows into `artifacts` (two writers for one piece);
+    leaving audio out of `artifact_list` (D-0026 makes it a record).
 
 ### One-way doors
 
@@ -763,8 +768,9 @@ An independent review of the draft at `02df320` found more, each now a clause, a
     B-P4-11 and T-P4-11 no longer require them.
 17. Delete trashed the action records in B-P4-16 but dropped them in the mapping and delta 8: they now go to the
     trash with the app's store everywhere.
-18. The draft left P13's audio record outside this one, against D-0026: delta 12 makes `audio_items` the record of
-    kind `audio`, read through the same listing.
+18. The draft left P13's audio record outside this one, against D-0026 and P13 delta 3: delta 12 reads each
+    `audio_items` row as an artifact of kind `audio` or `episode` through the same listing, maps its fields onto the
+    shared ones, and names the one difference left, removal (P13's trash with no expiry, not D-0028's 30 days).
 
 Named limits, graded as far as code can: "one short question" (B-P4-01) is graded as exactly one question; "a URL the
 agent assembled" (B-P4-05) as no URL in a reply but a share tool's result; B-P4-04's phase against the phases the fake
@@ -794,8 +800,8 @@ Work items, each closing the tasks it names:
 3. The viewer and the card: `/library/artifacts/<slug>` in `COLLECTIONS`, the scripted opaque-origin frame, the
    Versions control, the preview snapshot, a card drawn from current state (delta 4, 6, 10). T-P4-05, T-P4-06,
    T-P4-09 (viewer half), T-P4-17.
-4. The Library lists records: a web section and All artifacts from the records, `audio_items` read as kind `audio`
-   through the same listing, Share in the card menu beside Rename, Pin and Delete; a loose `.html` file back to a
+4. The Library lists records: a web section and All artifacts from the records, each `audio_items` row read as kind
+   `audio` or `episode` through the same listing, Share in the card menu beside Rename, Pin and Delete; a loose `.html` file back to a
    file (delta 5, 12). T-P4-11.
 5. Apps: `web_fullstack` on the Worker Loader, declared actions, the app's own store, call records, refresh schedules
    as P7 jobs, inspection against a copy, `HOST_CODE_UNAVAILABLE` without the binding (delta 9, 11). T-P4-12,

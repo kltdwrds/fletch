@@ -14,8 +14,9 @@ live version, created_at, updated_at, removed_at) and one `artifact_versions` ro
 build, verified_at, bytes key) in the owner's Person Durable Object, under one named migration; a version's files sit
 in R2 under the person's key; a `web_fullstack` app's data is a SQLite store of its own, reached only through the
 actions it declares, with one call record per action call in that store; a deleted artifact moves to D-0028's trash
-with its versions, store and call records, for the same 30 days; and a generated audio piece is the same kind of
-record, kind `audio`, through P13's `audio_items` row read by the same listing (D-0026) — because P4's contract
+with its versions, store and call records, for the same 30 days; and a generated audio piece is an artifact through
+P13's `audio_items` row, of kind `audio` or `episode`, read by the same listing and removed by P13's own removal until a
+PR moves it under D-0028's trash (D-0026) — because P4's contract
 (`docs/plan-v2/contracts/P4-artifacts-library.md`, delta 1, 8 and 12) needs versions the person and the agent can
 read, which Muse keeps only inside its runtime, and a table, an R2 prefix and a per-artifact store are a storage
 schema that is costly to change once owners have artifacts in it — if wrong, the tables, the prefix and the store are
