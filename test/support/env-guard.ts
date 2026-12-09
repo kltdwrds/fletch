@@ -17,6 +17,6 @@ export function credentialVariables(env: NodeJS.ProcessEnv): string[] {
 export function assertHermeticEnv(env: NodeJS.ProcessEnv): void {
   const names = credentialVariables(env);
   if (names.length) {
-    throw new Error(`HERMETIC_CREDENTIAL_PRESENT: ${names.join(", ")}. The hermetic lane sees no credential; run it through \`pnpm accept\` or unset these.`);
+    throw new Error(`HERMETIC_CREDENTIAL_PRESENT: ${names.join(", ")}. The hermetic lane sees no credential; run it under \`env -i\` (AGENTS.md, gotcha 1) or unset these.`);
   }
 }
