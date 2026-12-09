@@ -158,8 +158,18 @@ export function authorityWorld(o: WorldOptions = {}) {
     get: (i, r) => company().memoryGet(i, r),
     append: (by, i) => company().memoryAppend(by, i),
   };
-  /** The builder every Person's builds use (P4), the builds armed so far in order, and what an app ask is refused with. */
-  const buildPort: { builder: Builder; armed: string[]; apps: { code: string; reason: string } | null } = { builder: async () => ({ status: "failed", reason: "no builder in this world" }), armed: [], apps: { code: "HOST_CODE_UNAVAILABLE", reason: "this world has no Worker Loader" } };
+  /**
+   * The builder every Person's builds use (P4), the builds armed so far in order with each one's wait, what an app ask is
+   * refused with, and how many of the next build notices the chat is too far to take.
+   */
+  const buildPort: { builder: Builder; armed: string[]; waits: number[]; apps: { code: string; reason: string } | null; unreachable: number } = { builder: async () => ({ status: "failed", reason: "no builder in this world" }), armed: [], waits: [], apps: { code: "HOST_CODE_UNAVAILABLE", reason: "this world has no Worker Loader" }, unreachable: 0 };
+  const buildNotify = async (chatId: string, n: Parameters<ChatEngine["notify"]>[0]) => {
+    if (buildPort.unreachable > 0) {
+      buildPort.unreachable--;
+      throw new Error("the chat could not be reached");
+    }
+    return chats.harness(chatId).instance.notify(n);
+  };
   const persons = new Map<string, ObjectHarness<{ authority: PersonAuthority; chats: PersonChats; memory: MemoryService; files: PersonFiles; links: PersonLinks; audio: PersonAudio; artifacts: PersonArtifacts; builds: PersonBuilds; goals: PersonGoals; tree: PersonTree; jobs: PersonJobIndex }>>();
   const host = (email: string) => {
     let h = persons.get(email);
@@ -184,7 +194,7 @@ export function authorityWorld(o: WorldOptions = {}) {
           // builder the world's (`builds.use`), each armed build kept for the test to step, its end a notice in the chat.
           ...(() => {
             const artifacts = new PersonArtifacts(storage.sql, asBucket(r2) as never, email, () => clock.now, { write: (row) => ledgerH.instance.journal(row), rows: (subjectRef) => ledgerH.instance.journalRows({ principal: email, subjectRef }) });
-            const builds = new PersonBuilds({ sql: storage.sql, artifacts, owner: email, now: () => clock.now, builder: (i) => buildPort.builder(i), arm: async (id) => void buildPort.armed.push(id), notify: async (chatId, n) => chats.harness(chatId).instance.notify(n), apps: () => buildPort.apps });
+            const builds = new PersonBuilds({ sql: storage.sql, artifacts, owner: email, now: () => clock.now, builder: (i) => buildPort.builder(i), arm: async (id, ms = 0) => { buildPort.armed.push(id); buildPort.waits.push(ms); }, notify: buildNotify, apps: () => buildPort.apps });
             return { artifacts, builds };
           })(),
           // The goal record (P17), as `objects/person.ts` builds it.

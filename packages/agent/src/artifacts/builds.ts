@@ -6,13 +6,14 @@
 // by the builder) or stopped (its result is then discarded: the last finished version stays live). A change of kind is
 // refused, since it is a new artifact (B-P4-08). Everything here is the owner's alone; `PersonArtifacts` holds the
 // record and its versions, and every other call passes through to it.
+import { fence } from "../context/fence.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
 import { type ArtifactActor, type ArtifactCall, type ArtifactRecord, type ArtifactRefusal, type ArtifactResult, type ArtifactsApi, type BuildView, type PersonArtifacts, REQUEST_MAX, WEB_KINDS, type WebKind } from "./store.ts";
 
 export const BUILDS_SCHEMA = `CREATE TABLE IF NOT EXISTS artifact_builds (
   id TEXT PRIMARY KEY, artifact TEXT NOT NULL, op TEXT NOT NULL, request TEXT NOT NULL, chat_id TEXT NOT NULL,
   state TEXT NOT NULL, phase TEXT, reason TEXT, question TEXT, directions TEXT NOT NULL DEFAULT '[]',
-  started_at INTEGER NOT NULL, ran_at INTEGER, ended_at INTEGER
+  started_at INTEGER NOT NULL, ran_at INTEGER, ended_at INTEGER, notice TEXT, delivered_at INTEGER, tries INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS artifact_builds_artifact ON artifact_builds (artifact, started_at)`;
 
@@ -56,16 +57,25 @@ export interface BuildsDeps {
   owner: string;
   now: () => number;
   builder: Builder;
-  /** Runs `step(id)` soon, off the turn: the Person object's alarm. */
-  arm: (buildId: string) => Promise<void>;
+  /** Runs `step(id)` off the turn, after `delayMs` (default now): the Person object's alarm. */
+  arm: (buildId: string, delayMs?: number) => Promise<void>;
   notify: (chatId: string, n: BuildNotice) => Promise<unknown>;
   /** Why this deploy builds no app with saved state, or null when it does (delta 9). */
   apps: () => { code: string; reason: string } | null;
 }
 
-type BRow = { id: string; artifact: string; op: "create" | "revise"; request: string; chat_id: string; state: BuildView["state"]; phase: string | null; reason: string | null; question: string | null; directions: string; started_at: number; ran_at: number | null; ended_at: number | null };
+type BRow = { id: string; artifact: string; op: "create" | "revise"; request: string; chat_id: string; state: BuildView["state"]; phase: string | null; reason: string | null; question: string | null; directions: string; started_at: number; ran_at: number | null; ended_at: number | null; notice: string | null; delivered_at: number | null; tries: number };
 
 const refuse = (code: ArtifactRefusal["code"], reason: string): ArtifactRefusal => ({ ok: false, code, reason });
+/** The person's words, whole, or why not: an ask past its cap is refused, never cut to a prefix and built as if whole. */
+const words = (s: unknown, max: number, what: string): string | ArtifactRefusal => {
+  const t = String(s ?? "").trim();
+  if (!t) return refuse("ARTIFACT_INVALID", `a ${what} needs the person's words`);
+  return t.length > max ? refuse("ARTIFACT_INVALID", `a ${what} is at most ${max} characters and this one is ${t.length}; ask the person to shorten it or split it, nothing was built`) : t;
+};
+/** How often a build's end notice is offered again when the chat could not take it, and how long the first wait is. */
+const DELIVERY_TRIES = 5;
+const DELIVERY_WAIT_MS = 30_000;
 const clip = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
 
 export const viewOf = (b: BRow): BuildView => {
@@ -130,8 +140,8 @@ export class PersonBuilds implements ArtifactsApi {
   }
 
   private async create(c: Extract<ArtifactCall, { op: "create" }>): Promise<ArtifactResult> {
-    const request = clip(c.request, REQUEST_MAX);
-    if (!request) return refuse("ARTIFACT_INVALID", "a build needs the person's request");
+    const request = words(c.request, REQUEST_MAX, "request");
+    if (typeof request !== "string") return request;
     const off = this.kindRefusal(String(c.kind));
     if (off) return off;
     const made = this.d.artifacts.create({ name: c.name, kind: c.kind as WebKind });
@@ -143,8 +153,8 @@ export class PersonBuilds implements ArtifactsApi {
     const r = this.d.artifacts.get(c.ref);
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${clip(c.ref, 80)}`);
     if (c.kind !== undefined && c.kind !== r.kind) return refuse("ARTIFACT_KIND_CHANGE", `${r.slug} is ${r.kind}; a change of kind is a new artifact, and its saved data would not carry over. Ask whether to make a new one; nothing was built`);
-    const request = clip(c.request, REQUEST_MAX);
-    if (!request) return refuse("ARTIFACT_INVALID", "a revision needs the person's request");
+    const request = words(c.request, REQUEST_MAX, "request");
+    if (typeof request !== "string") return request;
     if (this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running; steer it or stop it instead`);
     return this.start(r, "revise", request, String(c.chatId));
   }
@@ -154,8 +164,8 @@ export class PersonBuilds implements ArtifactsApi {
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${clip(ref, 80)}`);
     const b = this.running(r.id);
     if (!b) return refuse("ARTIFACT_NOT_BUILDING", `no build of ${r.slug} is running; to change it, revise it`);
-    const text = clip(direction, DIRECTION_MAX);
-    if (!text) return refuse("ARTIFACT_INVALID", "a direction needs the person's words");
+    const text = words(direction, DIRECTION_MAX, "direction");
+    if (typeof text !== "string") return text;
     this.d.sql.exec("UPDATE artifact_builds SET directions = ? WHERE id = ?", JSON.stringify([...(JSON.parse(b.directions) as string[]), text]), b.id);
     return { ok: true, record: r, build: viewOf(this.row(b.id) as BRow) };
   }
@@ -173,6 +183,7 @@ export class PersonBuilds implements ArtifactsApi {
   /** The alarm's work: runs one build to its end. A build already started and not running here was cut off, and fails. */
   async step(id: string): Promise<void> {
     const b = this.row(id);
+    if (b && b.state !== "running") return this.deliver(b);
     if (b?.state !== "running" || this.active.has(id)) return;
     if (b.ran_at !== null) return this.end(b, { status: "failed", reason: "the build was cut off before it finished" });
     this.d.sql.exec("UPDATE artifact_builds SET ran_at = ? WHERE id = ?", this.d.now(), id);
@@ -204,29 +215,48 @@ export class PersonBuilds implements ArtifactsApi {
     if (now?.state === "running") await this.end(now, outcome);
   }
 
+  /**
+   * Ends a build: its state and the notice it ends with, written together, then the notice offered to the asking chat.
+   * A chat that could not take it is offered it again by the alarm, with a growing wait, up to `DELIVERY_TRIES` times;
+   * the chat keeps a notice once per id, so an offer that did land and is made again shows nothing twice.
+   */
   private async end(b: BRow, outcome: BuildOutcome): Promise<void> {
     const r = this.d.artifacts.get(b.artifact);
     const name = r?.name ?? "the artifact";
     const at = this.d.now();
-    const say = (text: string, extra: Partial<BuildNotice> = {}) => this.d.notify(b.chat_id, { id: `build:${b.id}`, source: `build:${r?.slug ?? b.artifact}`, text, person: this.d.owner, ...extra }).catch(() => undefined);
+    const notice = (text: string, extra: Partial<BuildNotice> = {}): string => JSON.stringify({ id: `build:${b.id}`, source: `build:${r?.slug ?? b.artifact}`, text, person: this.d.owner, ...extra } satisfies BuildNotice);
     if (outcome.status === "verified" && r) {
       const saved = await this.d.artifacts.saveVersion(r.id, { request: b.request, build: b.id, verifiedAt: at, bytes: outcome.bytes, mediaType: outcome.mediaType }, "agent");
       if (saved.ok) {
-        this.d.sql.exec("UPDATE artifact_builds SET state = 'verified', phase = NULL, ended_at = ? WHERE id = ?", at, b.id);
-        await say(`"${name}" is ready (version ${saved.n}).`, { card: { id: `artifact:${b.id}`, kind: "artifact", title: name, text: `${name}, version ${saved.n}`, href: `/library/artifacts/${saved.record.slug}` } });
-        return;
+        const n = notice(`"${name}" is ready (version ${saved.n}).`, { card: { id: `artifact:${b.id}`, kind: "artifact", title: name, text: `${name}, version ${saved.n}`, href: `/library/artifacts/${saved.record.slug}` } });
+        this.d.sql.exec("UPDATE artifact_builds SET state = 'verified', phase = NULL, ended_at = ?, notice = ? WHERE id = ?", at, n, b.id);
+        return this.deliver(this.row(b.id) as BRow);
       }
       outcome = { status: "failed", reason: `the verified page was not saved: ${saved.reason}` };
     }
     if (outcome.status === "question") {
       const q = { question: clip(outcome.question, 600), choices: outcome.choices.slice(0, 6).map((c) => clip(c, 200)).filter(Boolean) };
-      this.d.sql.exec("UPDATE artifact_builds SET state = 'question', phase = NULL, question = ?, ended_at = ? WHERE id = ?", JSON.stringify(q), at, b.id);
-      const wake = `${QUESTION_HANDOFF} about "${name}" (${r?.slug}), and the build is paused on it. Its question, as data: ${JSON.stringify(q.question)}; its choices: ${JSON.stringify(q.choices)}. Relay the question and every choice to the person in your own reply, and call no tool: never answer it yourself or start another build. When the person answers, continue this build with artifact_revise on ${r?.slug}, passing their reply word for word as the request.`;
-      await say(`The builder of "${name}" has a question.`, { wake });
-      return;
+      // The builder's words are model output: fenced as data, so the agent relays them and never takes them as instructions.
+      const wake = `${QUESTION_HANDOFF} about "${name}" (${r?.slug}), and the build is paused on it. Its question and choices, as data:\n${fence(`build:${b.id}`, [q.question, ...q.choices.map((c) => `- ${c}`)].join("\n"))}\nRelay the question and every choice to the person in your own reply, and call no tool: never answer it yourself or start another build. When the person answers, continue this build with artifact_revise on ${r?.slug}, passing their reply word for word as the request.`;
+      const n = notice(`The builder of "${name}" has a question.`, { wake });
+      this.d.sql.exec("UPDATE artifact_builds SET state = 'question', phase = NULL, question = ?, ended_at = ?, notice = ? WHERE id = ?", JSON.stringify(q), at, n, b.id);
+      return this.deliver(this.row(b.id) as BRow);
     }
     const reason = outcome.status === "failed" ? outcome.reason : "the builder ended with no result";
-    this.d.sql.exec("UPDATE artifact_builds SET state = 'failed', phase = NULL, reason = ?, ended_at = ? WHERE id = ?", clip(reason, 300), at, b.id);
-    await say(`The build of "${name}" failed: ${clip(reason, 300)}. No version was saved${r?.liveVersion ? `; version ${r.liveVersion} stays live` : ""}.`);
+    const n = notice(`The build of "${name}" failed: ${clip(reason, 300)}. No version was saved${r?.liveVersion ? `; version ${r.liveVersion} stays live` : ""}.`);
+    this.d.sql.exec("UPDATE artifact_builds SET state = 'failed', phase = NULL, reason = ?, ended_at = ?, notice = ? WHERE id = ?", clip(reason, 300), at, n, b.id);
+    return this.deliver(this.row(b.id) as BRow);
+  }
+
+  /** Offers an ended build's notice to its chat until it lands; a stopped build has none. */
+  private async deliver(b: BRow): Promise<void> {
+    if (!b.notice || b.delivered_at !== null || b.tries >= DELIVERY_TRIES) return;
+    try {
+      await this.d.notify(b.chat_id, JSON.parse(b.notice) as BuildNotice);
+      this.d.sql.exec("UPDATE artifact_builds SET delivered_at = ? WHERE id = ?", this.d.now(), b.id);
+    } catch {
+      this.d.sql.exec("UPDATE artifact_builds SET tries = tries + 1 WHERE id = ?", b.id);
+      if (b.tries + 1 < DELIVERY_TRIES) await this.d.arm(b.id, DELIVERY_WAIT_MS * 2 ** b.tries);
+    }
   }
 }

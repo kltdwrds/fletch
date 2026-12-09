@@ -75,6 +75,8 @@ export function modelBuilder(deps: BuilderDeps): Builder {
     let seen = 0;
     let check: string | null = null;
     let page: string | null = null;
+    /** How many of the person's directions the verified page took in. */
+    let pageSeen = 0;
     for (let pass = 0; pass < MAX_PASSES; pass++) {
       const directions = i.directions();
       seen = directions.length;
@@ -91,9 +93,12 @@ export function modelBuilder(deps: BuilderDeps): Builder {
         continue;
       }
       page = answer.html;
+      pageSeen = seen;
       if (i.directions().length === seen) break;
     }
     if (page === null) return { status: "failed", reason: `the page failed its check: ${check ?? "no page"}` };
+    // A page from before the person's latest direction is not the build they steered: never saved as if it were.
+    if (pageSeen < i.directions().length) return { status: "failed", reason: `the page could not take in your latest direction${check ? `: it failed its check (${check})` : " in the passes the builder has"}` };
     return { status: "verified", bytes: new TextEncoder().encode(page), mediaType: "text/html; charset=utf-8" };
   };
 }
