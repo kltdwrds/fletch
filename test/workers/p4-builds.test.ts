@@ -8,6 +8,7 @@ import type { Ai } from "@cloudflare/workers-types";
 import { describe, expect, it } from "vitest";
 import { modelBuilder, parseBuilderAnswer, verifyPage } from "../../packages/agent/src/artifacts/builder.ts";
 import type { BuildInput, BuildOutcome } from "../../packages/agent/src/artifacts/builds.ts";
+import { BUILD_STARTING } from "../../packages/agent/src/chat/build-lines.ts";
 import { FakeModel } from "../support/fake-model.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
 
@@ -402,6 +403,27 @@ describe("[P4] a build's line in the asking chat (B-P4-04)", () => {
     expect(task()?.building).toBeUndefined();
     h.seen[0]?.phase("checking the page");
     expect(chat.history().builds).toEqual([]);
+  });
+
+  it("keeps the builder's first phase when it reaches the chat before the tool's hold", async () => {
+    const { w, b, chatId, create, chat, armed } = await world();
+    const h = heldBuilder();
+    w.buildPort.builder = h.builder;
+    await create();
+    void b.step(armed()[0] as string);
+    // The tool's hold after the Person's phase, as when the alarm ran before the tool's result reached the chat.
+    w.chats.harness(chatId).instance.builds.change({ id: armed()[0] as string, name: "How tides work", slug: "how-tides-work", phase: BUILD_STARTING }, true);
+    expect(chat().history().builds?.map((l) => l.phase)).toEqual(["writing the page"]);
+  });
+
+  it("ends the line in the chat that started the build when another chat stops it", async () => {
+    const { w, chat, task } = await asked();
+    w.buildPort.builder = heldBuilder().builder;
+    void w.host(sam.email).builds.step(w.buildPort.armed[0] as string);
+    expect(chat.history().builds).toHaveLength(1);
+    await w.host(sam.email).builds.call({ op: "stop", ref: "how-tides-work" }, sam.email, "agent");
+    expect(chat.history().builds).toEqual([]);
+    expect(task()?.status).toBe("done");
   });
 
   it("stops the build on the Person when its task is stopped from Activity, and tells the agent so", async () => {

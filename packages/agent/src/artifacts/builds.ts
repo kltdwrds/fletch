@@ -63,7 +63,7 @@ export interface BuildsDeps {
   arm: (buildId: string, delayMs?: number) => Promise<void>;
   notify: (chatId: string, n: BuildNotice) => Promise<unknown>;
   /** Says the builder's phase to the asking chat, which shows it while the build runs (B-P4-04). */
-  phase: (chatId: string, line: { id: string; name: string; slug: string; phase: string }) => Promise<unknown>;
+  phase: (chatId: string, change: { id: string; name: string; slug: string; phase: string } | { id: string; phase: null }) => Promise<unknown>;
   /** Why this deploy builds no app with saved state, or null when it does (delta 9). */
   apps: () => { code: string; reason: string } | null;
 }
@@ -211,6 +211,8 @@ export class PersonBuilds implements ArtifactsApi {
     if (!b) return { ok: true, record: r, build: null };
     if (this.ending.has(b.id)) return refuse("ARTIFACT_NOT_BUILDING", `the build of ${r.slug} has already finished and is ending, so it could not be stopped; its result comes as a message`);
     this.d.sql.exec("UPDATE artifact_builds SET state = 'stopped', phase = NULL, ended_at = ? WHERE id = ?", this.d.now(), b.id);
+    // A stop asked from any chat ends the line in the chat that started the build, which a stop sends no notice to.
+    void this.d.phase(b.chat_id, { id: b.id, phase: null }).catch(() => undefined);
     return { ok: true, record: r, build: viewOf(this.row(b.id) as BRow) };
   }
 
@@ -267,7 +269,8 @@ export class PersonBuilds implements ArtifactsApi {
         stopped: () => this.row(id)?.state !== "running",
         phase: (p) => {
           this.d.sql.exec("UPDATE artifact_builds SET phase = ? WHERE id = ? AND state = 'running'", clip(p, 80), id);
-          void this.d.phase(b.chat_id, { id, name: r.name, slug: r.slug ?? "", phase: clip(p, 80) }).catch(() => undefined);
+          // A stopped build's builder may still say a phase: only a running one's reaches the chat.
+          if (this.row(id)?.state === "running") void this.d.phase(b.chat_id, { id, name: r.name, slug: r.slug ?? "", phase: clip(p, 80) }).catch(() => undefined);
         },
       });
     } catch (err) {

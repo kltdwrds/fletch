@@ -9,7 +9,7 @@ import type { Message } from "@earendil-works/pi-ai";
 import { Agent, type Connection, type ConnectionContext, type WSMessage } from "agents";
 import { getAgentByName } from "agents";
 import type { Choice } from "../chat/cards.ts";
-import type { BuildLine } from "../chat/build-lines.ts";
+import type { BuildChange } from "../chat/build-lines.ts";
 import { type ChatFrame, ChatEngine, type ClaimResult, type RequestInput } from "../chat/engine.ts";
 import type { StopResult } from "../chat/frames.ts";
 import { displayNames } from "../company/members.ts";
@@ -325,8 +325,8 @@ export class Chat extends Agent<Env> {
     return this.engine.notify(n);
   }
 
-  /** A build's phase from its owner's Person (P4, B-P4-04). */
-  async buildPhase(person: string, line: BuildLine): Promise<{ ok: boolean }> {
+  /** A build's phase, or its stop from another chat, from its owner's Person (P4, B-P4-04). */
+  async buildPhase(person: string, line: BuildChange): Promise<{ ok: boolean }> {
     return this.engine.builds.phase(person, line);
   }
 

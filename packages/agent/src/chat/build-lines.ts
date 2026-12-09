@@ -35,7 +35,11 @@ export function buildLine(store: ChatStore, id: string): BuildLine | undefined {
   return v ? { id, ...(JSON.parse(v) as Omit<BuildLine, "id">) } : undefined;
 }
 
-/** Applies a change: `start` holds a new line, otherwise only a held one moves. The change as applied, or null for none. */
+/**
+ * Applies a change: `start` holds a line not held yet, otherwise only a held one moves. A line that ended (taken off, or
+ * its end notice kept) is never held again, and the tool's `starting` never moves a line the builder already moved,
+ * whichever of the two reached the chat first. The change as applied, or null for none.
+ */
 export function changeBuild(store: ChatStore, c: BuildChange, start: boolean): BuildChange | null {
   const held = buildLine(store, c.id);
   if (c.phase === null) {
@@ -43,7 +47,7 @@ export function changeBuild(store: ChatStore, c: BuildChange, start: boolean): B
     store.setMeta(KEY + c.id, "");
     return c;
   }
-  if (!held && (!start || store.hasNotice(KEY + c.id))) return null;
+  if (held ? c.phase === BUILD_STARTING : !start || store.meta(KEY + c.id) === "" || store.hasNotice(KEY + c.id)) return null;
   const line = { name: c.name, slug: c.slug, phase: c.phase.trim().slice(0, PHASE_MAX) || BUILD_STARTING };
   store.setMeta(KEY + c.id, JSON.stringify(line));
   return { id: c.id, ...line };
@@ -89,10 +93,10 @@ export class ChatBuilds {
     if (f) this.d.broadcast({ type: "build", ...f });
   }
 
-  /** A phase from the owner's Person: moves a held line and never holds a new one. */
-  phase(person: string, line: BuildLine): { ok: boolean } {
+  /** A phase, or a stop made from another chat, from the owner's Person: holds the line if the tool's hold has not come yet. */
+  phase(person: string, c: BuildChange): { ok: boolean } {
     if (this.d.owner() !== person) return { ok: false };
-    this.change(line, false);
+    this.change(c, true);
     return { ok: true };
   }
 
