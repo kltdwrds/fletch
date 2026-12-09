@@ -78,7 +78,7 @@ export class P4Viewer extends P4Build implements P4ViewerWorld {
   }
 
   /** A browser at `width` with Sam's session, its socket bridged to the chat and its requests to the routes. */
-  private async context(width: number, appCalls: Array<{ path: string; session: boolean }>, served: Map<string, string>): Promise<BrowserContext> {
+  protected async context(width: number, appCalls: Array<{ path: string; session: boolean }>, served: Map<string, string>, writes: string[] = []): Promise<BrowserContext> {
     if (!this.browser) throw new Error("P4_PAGE_NOT_READY");
     const ctx = await this.browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, serviceWorkers: "block", reducedMotion: "reduce", hasTouch: width < 768 });
     await ctx.addCookies([{ name: SESSION, value: CANARY, url: PAGE_ORIGIN, sameSite: "Lax" }]);
@@ -109,6 +109,7 @@ export class P4Viewer extends P4Build implements P4ViewerWorld {
       if (url.origin !== PAGE_ORIGIN) return r.abort();
       const session = ((await req.allHeaders()).cookie ?? "").split(/;\s*/).includes(`${SESSION}=${CANARY}`);
       if (url.pathname.startsWith("/app/") && !req.isNavigationRequest() && req.frame().parentFrame() !== null) appCalls.push({ path: url.pathname, session });
+      if (req.method() !== "GET") writes.push(`${req.method()} ${url.pathname}`);
       if (!session) return r.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "UNAUTHENTICATED" }) });
       if (req.method() === "GET" && pageOf(url.pathname)) return r.fulfill({ status: 200, contentType: "text/html", body: html });
       const body = req.postData();
@@ -121,7 +122,7 @@ export class P4Viewer extends P4Build implements P4ViewerWorld {
     return ctx;
   }
 
-  private async shot(pg: Page, name: string): Promise<void> {
+  protected async shot(pg: Page, name: string): Promise<void> {
     if (this.shots) await pg.screenshot({ path: `${this.shots}/${name}.png` });
   }
 
