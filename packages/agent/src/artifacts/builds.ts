@@ -6,7 +6,7 @@
 // by the builder) or stopped (its result is then discarded: the last finished version stays live). A change of kind is
 // refused, since it is a new artifact (B-P4-08). Everything here is the owner's alone; `PersonArtifacts` holds the
 // record and its versions, and every other call passes through to it.
-import type { AppSide } from "./apps.ts";
+import { type AppSide, REFRESH_ACTION } from "./apps.ts";
 import { fence } from "../context/fence.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
 import { type ArtifactActor, type ArtifactCall, type ArtifactRecord, type ArtifactRefusal, type ArtifactResult, type ArtifactsApi, type BuildView, type PersonArtifacts, REQUEST_MAX, slugOf, WEB_KINDS, type WebKind } from "./store.ts";
@@ -34,6 +34,8 @@ export interface BuildInput {
   previous: Uint8Array | null;
   /** An app's live declared actions and their code, or null (delta 9). */
   previousApp?: Pick<AppSide, "actions" | "code"> | null;
+  /** Whether the app has a refresh schedule, so it must declare a writing `refresh` action (B-P4-20). */
+  refresh?: boolean;
   /** The directions the person gave while this build runs, so far. */
   directions: () => string[];
   /** Whether the person stopped this build: a builder takes no further pass once it is. */
@@ -286,6 +288,7 @@ export class PersonBuilds implements ArtifactsApi {
         earlier,
         previous: live?.ok ? live.bytes : null,
         previousApp: this.d.artifacts.liveApp(r.id),
+        refresh: this.d.artifacts.scheduled(r.id),
         directions: () => JSON.parse(this.row(id)?.directions ?? "[]") as string[],
         stopped: () => this.row(id)?.state !== "running",
         phase: (p) => {
@@ -339,6 +342,8 @@ export class PersonBuilds implements ArtifactsApi {
     const notice = (text: string, extra: Partial<BuildNotice> = {}): string => JSON.stringify({ id: `build:${b.id}`, source: `build:${r?.slug ?? b.artifact}`, text, person: this.d.owner, ...extra } satisfies BuildNotice);
     // An app's version is its page and its declared actions together (delta 9): a build that gave no actions saves nothing.
     if (outcome.status === "verified" && r?.kind === "web_fullstack" && !outcome.app) outcome = { status: "failed", reason: "the app's build declared no actions" };
+    // An app with a refresh schedule is refreshed through its `refresh` action (B-P4-20): a build without one saves nothing.
+    if (outcome.status === "verified" && r && outcome.app && this.d.artifacts.scheduled(r.id) && !outcome.app.actions.some((a) => a.name === REFRESH_ACTION && a.writes)) outcome = { status: "failed", reason: `the app has a refresh schedule but its build declared no writing ${REFRESH_ACTION} action` };
     // `savedN`: a build cut off after its version was saved ends on that version, saving nothing again.
     let version = r ? savedN : undefined;
     if (version === undefined && outcome.status === "verified" && r) {

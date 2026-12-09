@@ -247,6 +247,11 @@ export function authorityWorld(o: WorldOptions = {}) {
     // As `objects/job.ts` builds them: the owner's memory, read as the owner alone (M25.2).
     tools: (owner, jobId) => jobToolSpecs({ owner, jobId, get: jobDeps.get(owner, `job:${jobId}`), memory: host(owner).memory }),
     ...(o.jobSteps ? { steps: o.jobSteps } : {}),
+    // As `objects/job.ts` reaches it: the owner's `Person` runs the app's refresh action for this job (P4 B-P4-20).
+    refresh: async (owner, id) => {
+      const r = await host(owner).builds.call({ op: "refresh", job: id }, owner, "job");
+      return r.ok ? { ok: true } : { ok: false, code: r.code, reason: r.reason };
+    },
   };
   const jobObjects = new Map<string, ObjectHarness<JobEngine>>();
   const jobOf = (owner: string, id: string) => {

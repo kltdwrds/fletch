@@ -23,6 +23,8 @@ export interface StepContext {
   mark?: string;
   /** The model step's calls through the adapter on the `job` route, each admitted by the Ledger first, with the job's read tools. */
   complete: (input: { instructions: string; input: string; maxTokens?: number; gateObserved: boolean }) => Promise<CompleteResult>;
+  /** Calls the `refresh` action of the app this job refreshes, on its owner's `Person`; absent where no app can be reached. */
+  refresh?: () => Promise<{ ok: true } | { ok: false; code: string; reason: string }>;
 }
 
 export type StepOutcome =
@@ -78,6 +80,13 @@ export const BUILTIN_STEPS: Record<string, StepHandler> = {
   async approval(spec, ctx) {
     const s = spec as Extract<StepSpec, { kind: "approval" }>;
     return { kind: "wait", timeoutAt: ctx.now + s.timeoutMinutes * 60_000 };
+  },
+
+  /** A refresh writes only the app's own store, through its declared action; it says nothing in the chat. */
+  async artifact_refresh(_spec, ctx) {
+    if (!ctx.refresh) return { kind: "failed", code: "ARTIFACT_UNAVAILABLE", reason: "this deploy reaches no app from a job", retry: false };
+    const r = await ctx.refresh();
+    return r.ok ? { kind: "done", output: `${ctx.def.title}: refreshed.` } : { kind: "failed", code: r.code, reason: r.reason, retry: false };
   },
 
   async notify(_spec, ctx) {

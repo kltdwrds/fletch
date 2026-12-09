@@ -62,6 +62,8 @@ export interface JobDeps {
   chat: (chatId: string) => ChatNotices;
   /** Fixture steps in tests. */
   steps?: Record<string, StepHandler>;
+  /** Calls the `refresh` action of the app job `id` of `owner` refreshes (P4 B-P4-20), on the owner's `Person`. */
+  refresh?: (owner: string, id: string) => Promise<{ ok: true } | { ok: false; code: string; reason: string }>;
   /** Tells the owner's `Person` this job is theirs, for the app's job list (M14.2); a failure is logged, not fatal. */
   index?: (owner: string, id: string) => Promise<unknown>;
   /** Tells the owner's `Person` a removed job is no longer theirs to list (M25.6); a failure is logged, not fatal. */
@@ -417,7 +419,7 @@ export class JobEngine {
     }
     const outputs = this.store.steps(run.runId).filter((s) => s.state === "done" && s.step < run.step && s.kind !== "approval").map((s) => s.output ?? "");
     const outcome = await handler(spec, {
-      def: job.def, runId: run.runId, scheduledFor: run.scheduledFor, manual: run.manual, observed: run.observed, outputs, now,
+      def: job.def, runId: run.runId, scheduledFor: run.scheduledFor, manual: run.manual, observed: run.observed, outputs, now, ...(this.deps.refresh ? { refresh: () => (this.deps.refresh as NonNullable<JobDeps["refresh"]>)(job.owner, job.id) } : {}),
       ...(job.gateState.mark ? { mark: job.gateState.mark } : {}),
       complete: (input) => this.deps.complete({ person: job.owner, runId: run.runId, ceiling: job.def.ceilingTokens, tools: this.deps.tools?.(job.owner, job.id) ?? [], ...input }),
     });

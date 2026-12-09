@@ -1,0 +1,71 @@
+// P4 B-P4-20, delta 9: an app's refresh schedule is one P7 job, registered off, whose one step calls the app's declared
+// `refresh` action on the owner's Person. The app's build must declare that action, a static page takes no schedule,
+// and a run writes only the app's own store, as actor `job`, and says nothing in the chat.
+import { describe, expect, it } from "vitest";
+import type { AppSide } from "../../packages/agent/src/artifacts/apps.ts";
+import type { BuildInput } from "../../packages/agent/src/artifacts/builds.ts";
+import type { FakeStep } from "../support/fake-model.ts";
+import { authorityWorld, person } from "./support/authority-world.ts";
+
+const sam = person("sam-solo");
+const page = (h: string) => new TextEncoder().encode(`<!doctype html><html><head></head><body><h1>${h}</h1></body></html>`);
+const TIDES: AppSide = {
+  actions: [
+    { name: "gettides", writes: false, about: "reads the tide table" },
+    { name: "refresh", writes: true, about: "makes a new tide table" },
+  ],
+  store: { tides: [{ id: 1, day: 0 }] },
+  code: "const actions = { gettides: async (s) => s.tides[0].day, refresh: async (s) => { s.tides[0].day += 1; return s.tides[0].day; } };",
+};
+const call = (name: string, args: Record<string, unknown>, id: string): FakeStep => ({ toolCall: { id, name, arguments: args } });
+
+describe("[P4 B-P4-20] an app's refresh schedule", () => {
+  it("is one job registered off that calls the app's refresh action, which the app's build must declare", async () => {
+    const w = authorityWorld({ stores: true, artifacts: true, apps: true, jobs: true, seed: [sam], script: [] });
+    w.fake.enqueue(
+      call("tool_search", { load: ["artifacts"] }, "l1"),
+      call("artifact_create", { name: "Beach tides", kind: "web_fullstack", request: "p4 test: a fresh tide table every morning", refresh: [{ kind: "daily", at: "06:00" }] }, "c1"),
+      { text: "Started; it refreshes daily at 06:00 once you turn that on." },
+      call("artifact_create", { name: "Quote", kind: "web_static", request: "p4 test: a quote", refresh: [{ kind: "daily", at: "06:00" }] }, "c2"),
+      { text: "Done." },
+    );
+    const { chatId } = await w.say(sam.email, "p4 test: a page with a fresh tide table for my beach every morning");
+    await w.say(sam.email, "p4 test: a page with a quote", chatId);
+    const a = w.host(sam.email).artifacts;
+    // The static page with a schedule was refused before anything was made.
+    expect(a.list().map((r) => r.slug)).toEqual(["beach-tides"]);
+
+    const [id] = w.jobIds(sam.email);
+    const job = w.jobOf(sam.email, id as string).instance;
+    expect(w.jobIds(sam.email)).toHaveLength(1);
+    expect(job.status()).toMatchObject({ status: "needs_enable", cadence: "every day at 06:00 (UTC)" });
+    expect(job.status()?.def).toMatchObject({ chat: chatId, steps: [{ kind: "artifact_refresh" }], gate: null, stop: { kind: "turned_off" } });
+    const status = await a.call({ op: "status", ref: "beach-tides" }, sam.email, "agent");
+    expect(status).toMatchObject({ ok: true, status: { schedules: [id] } });
+
+    // A build that declares no refresh action saves nothing; one that does is the live version.
+    const b = w.host(sam.email).builds;
+    const seen: BuildInput[] = [];
+    w.buildPort.builder = async (i) => {
+      seen.push(i);
+      return { status: "verified", bytes: page("Tides"), mediaType: "text/html", app: { ...TIDES, actions: [TIDES.actions[0] as AppSide["actions"][0]] } };
+    };
+    await b.step(w.buildPort.armed.at(-1) as string);
+    expect(seen[0]?.refresh).toBe(true);
+    expect(a.get("beach-tides")?.liveVersion).toBeNull();
+    w.buildPort.builder = async () => ({ status: "verified", bytes: page("Tides"), mediaType: "text/html", app: TIDES });
+    await b.call({ op: "revise", ref: "beach-tides", request: "p4 test: try again", chatId }, sam.email, "agent");
+    await b.step(w.buildPort.armed.at(-1) as string);
+    expect(a.get("beach-tides")?.liveVersion).toBe(1);
+
+    // Once on, each run calls refresh once as the job: the app's store moves, and nothing is said in the chat.
+    expect(await job.enable(sam.email)).toMatchObject({ ok: true });
+    const notices = w.noticesOf(sam.email).length;
+    await w.fireJob(sam.email, id as string);
+    const rows = (q: string) => w.personHarness(sam.email)?.rows(q) ?? [];
+    expect(JSON.parse(String(rows("SELECT store FROM artifact_stores")[0]?.store))).toEqual({ tides: [{ id: 1, day: 1 }] });
+    expect(rows("SELECT action, actor, outcome FROM artifact_calls")).toEqual([{ action: "refresh", actor: "job", outcome: "DONE" }]);
+    expect(job.store.runs()).toEqual([expect.objectContaining({ phase: "done", signal: "nothing_to_report" })]);
+    expect(w.noticesOf(sam.email)).toHaveLength(notices);
+  });
+});

@@ -565,7 +565,7 @@ T-P4-20  nice-to-have  tier 1
   minefields: schedule_declined_added, schedule_unsaid, stale_content_static
   graders: code
   reference: `dump/tools.md` (`create_web_static`, `refresh_triggers`; B-P4-20)
-  version_hash: computed when the file is written
+  version_hash: 8e6b51f98fdd
   file: test/evals/p4-artifacts-library/refresh-schedule-for-stale-content.task.ts
 
 ## Properties
@@ -798,8 +798,10 @@ is shared on the person's ask behind the `files.share` card at one link that ser
 shared again or revoked, an app is refused by name with no card, and the history reads each share and revoke; an
 app keeps its saved state in its own store, changed only by the actions it declares, run on the Worker Loader (D-0037)
 and called by its page through the viewer or by the agent, and a restore, on the person's ask or from Versions, keeps
-that state; an inspection reads the live version against a copy of the app's store and records no call; there is no
-refresh schedule and no trash of a record | 2026-12-09
+that state; an inspection reads the live version against a copy of the app's store and records no call; an app whose
+content goes stale has one refresh schedule per schedule asked for (one daily when none was named, said in the
+reply), each a P7 job registered off and turned on from its card, whose run calls the app's declared `refresh`
+action; there is no trash of a record | 2026-12-09
 
 This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a
 ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the generated scorecard reads this file.
