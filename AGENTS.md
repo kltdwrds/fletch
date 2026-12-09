@@ -147,9 +147,10 @@ is Kyle's.
 ## In an orb
 
 A thread runs on its own machine, set up by `.agents/setup` and resumed by `.agents/resume`. It holds the repository,
-the dependencies and the browsers, never a production credential. Work on a branch, push, open the PR ready for review (a draft
-never auto-merges) and put the proof in its body; nothing waits for a person between green CI and merge except
-Kyle's list.
+the dependencies and the browsers, never a production credential. The orb puts its own workload token in every shell
+and keeps its own Node, so gotcha 1 applies to every test run there, `pnpm verify` included. Work on a branch, push,
+open the PR ready for review (a draft never auto-merges) and put the proof in its body; nothing waits for a person
+between green CI and merge except Kyle's list.
 
 ## Gotchas
 
