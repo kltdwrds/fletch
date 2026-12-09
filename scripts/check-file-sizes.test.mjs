@@ -97,16 +97,37 @@ describe('check-file-sizes', () => {
     assert.throws(() => findViolations(r.dir, 'no-such-ref', policy), /is not a commit here/);
   });
 
-  it('fails when there is no origin/main to find a merge base with', () => {
+  it('takes the merge base with origin/main first', () => {
     const r = repo({});
-    assert.throws(() => resolveBase(r.dir, {}), /no merge base with origin\/main/);
+    const first = r.git('rev-parse', 'HEAD').toString().trim();
+    r.git('update-ref', 'refs/remotes/origin/main', first);
+    r.git('commit', '-q', '--allow-empty', '-m', 'second');
+    r.git('commit', '-q', '--allow-empty', '-m', 'third');
+    assert.deepEqual(resolveBase(r.dir, {}), { base: first, from: 'origin/main' });
+  });
+
+  it('falls back to HEAD~1 without origin/main, and to no base without a parent commit', () => {
+    const r = repo({});
+    assert.deepEqual(resolveBase(r.dir, {}), { base: null, from: 'none' });
+    const first = r.git('rev-parse', 'HEAD').toString().trim();
+    r.git('commit', '-q', '--allow-empty', '-m', 'second');
+    assert.deepEqual(resolveBase(r.dir, {}), { base: first, from: 'HEAD~1' });
+  });
+
+  it('with no base, holds every governed file to the cap, tracked or not', () => {
+    const r = repo({ 'packages/p/src/old.ts': lines(8), 'packages/p/src/ok.ts': lines(5) });
+    r.write({ 'packages/p/src/new.ts': lines(6) });
+    assert.deepEqual(
+      findViolations(r.dir, null, policy).map((v) => `${v.file} ${v.limit} ${v.baseLines}`),
+      ['packages/p/src/new.ts 5 null', 'packages/p/src/old.ts 5 null'],
+    );
   });
 
   it('takes an explicit base', () => {
-    assert.equal(resolveBase('.', { CHECK_FILE_SIZES_BASE: 'abc' }), 'abc');
+    assert.deepEqual(resolveBase('.', { CHECK_FILE_SIZES_BASE: 'abc' }), { base: 'abc', from: 'CHECK_FILE_SIZES_BASE' });
   });
 
-  it('as a script, fails a planted 601-line file against the base, passes 600, and fails with no base', () => {
+  it('as a script, fails a planted 601-line file against the base, passes 600, and falls back to HEAD~1 or no base', () => {
     const r = repo({});
     r.write({ 'packages/agent/src/big.ts': lines(601), 'packages/agent/src/ok.ts': lines(600) });
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_') && k !== 'CHECK_FILE_SIZES_BASE'));
@@ -115,8 +136,18 @@ describe('check-file-sizes', () => {
     assert.equal(bad.status, 1);
     assert.match(bad.stderr, /packages\/agent\/src\/big\.ts: 601 lines; the cap is 600/);
     assert.doesNotMatch(bad.stderr, /ok\.ts/);
-    const blind = run({});
-    assert.equal(blind.status, 1);
-    assert.match(blind.stderr, /no merge base with origin\/main/);
+    const none = run({});
+    assert.equal(none.status, 1);
+    assert.match(none.stdout, /no origin\/main and no parent commit/);
+    assert.match(none.stderr, /big\.ts: 601 lines/);
+    r.git('add', '-A');
+    r.git('commit', '-q', '-m', 'second');
+    const parent = run({});
+    assert.equal(parent.status, 1);
+    assert.match(parent.stdout, /comparing with HEAD~1/);
+    assert.match(parent.stderr, /big\.ts: 601 lines/);
+    const unknown = run({ CHECK_FILE_SIZES_BASE: 'no-such-ref' });
+    assert.equal(unknown.status, 1);
+    assert.match(unknown.stderr, /is not a commit here/);
   });
 });
