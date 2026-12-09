@@ -69,6 +69,19 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     expect(t.w.appLoader.loads.length).toBe(1);
   });
 
+  it("runs an action over a store near its cap, and saves nothing from one that grows it past", async () => {
+    const t = await app();
+    const big = "x".repeat(40 * 1024);
+    const fill: AppSide = { ...COUNTER, actions: [...COUNTER.actions, { name: "grow", writes: true, about: "adds a note" }], code: COUNTER.code.replace("};", "  grow: async (store, args) => { store.notes = (store.notes || []).concat(args.note); return store.notes.length; },\n};") };
+    t.w.clock.now += 60_000;
+    await t.a.saveVersion(t.id, { request: "p4 test: keep notes", build: "b2", verifiedAt: t.w.clock.now, bytes: page("Counter two"), mediaType: "text/html", app: fill }, "agent");
+    expect((await t.w.http(sam.email, "POST", "/app/artifacts/click-counter/actions/grow", { args: { note: big } })).body).toMatchObject({ ok: true, result: 1 });
+    expect((await t.act("increment")).body).toMatchObject({ ok: true, result: 1 });
+    const over = await t.w.http(sam.email, "POST", "/app/artifacts/click-counter/actions/grow", { args: { note: "y".repeat(10 * 1024) } });
+    expect(over.body).toMatchObject({ ok: false, code: "ARTIFACT_ACTION_FAILED" });
+    expect(t.store().notes).toHaveLength(1);
+  });
+
   it("answers another person's session with nothing, and keeps the store across a new version and a restore", async () => {
     const t = await app();
     await t.act("increment");

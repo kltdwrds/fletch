@@ -6,7 +6,7 @@
 // the action is declared as writing. The app's code never holds SQL, so it reaches nothing of the person's but its own
 // store. The page calls an action through `fletch.action(name, args)`, a shim the frame is served with, which the
 // viewer relays to `POST /app/artifacts/<slug>/actions/<name>` under the person's session.
-import { type CodeApi, SCRIPT_MAX } from "../code/run.ts";
+import { type CodeApi, RESULT_MAX, SCRIPT_MAX } from "../code/run.ts";
 
 export const APP_SCHEMA = `CREATE TABLE IF NOT EXISTS artifact_stores (
   artifact TEXT PRIMARY KEY, store TEXT NOT NULL, updated_at INTEGER NOT NULL
@@ -19,8 +19,11 @@ export const APP_VERSION_COLUMNS = { app: "TEXT" };
 
 export const ACTION_NAME = /^[a-z][a-z0-9_]{0,39}$/;
 export const ACTIONS_MAX = 20;
-/** The largest store an app keeps, as JSON. */
-export const STORE_MAX = 128 * 1024;
+/**
+ * The largest store an app keeps, as JSON: an action hands its whole store back with its result, and Code Mode refuses a
+ * result over `RESULT_MAX`, so the store leaves 16 KB of that for the action's own result.
+ */
+export const STORE_MAX = RESULT_MAX - 16 * 1024;
 
 /** One declared action: its name, whether it may change the store, and what it does in words. */
 export interface AppAction {

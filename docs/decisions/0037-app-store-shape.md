@@ -7,14 +7,15 @@ decided: 2026-12-09
 decider: agent
 confirmation: test/workers/p4-apps.test.ts
 review-by: 2027-03-09
-revisit-when: an app needs a query over its store larger than one JSON document holds, or a store over 128 KB
+revisit-when: an app needs a query over its store larger than one JSON document holds, or a store over 48 KB
 ---
 Accepted 2026-12-09 by the agent under D-0034 (no `kyle:` field), in the PR that adds the migrations
 `person.artifact-apps` and `person.artifact-version-app` (`packages/agent/src/migrations/catalog.ts`): two new tables and
 one nullable column, with no owner's app in them yet.
 
 Ruling: D-0036's "SQLite store of its own" for a `web_fullstack` app is one `artifact_stores` row per app in the owner's
-Person SQLite holding a JSON object of named tables (at most 128 KB), and one `artifact_calls` row per action call
+Person SQLite holding a JSON object of named tables (at most 48 KB, so an action's store and result fit Code Mode's
+64 KB result), and one `artifact_calls` row per action call
 (action, actor, time and outcome, no arguments); an app version's declared actions and their code sit on its
 `artifact_versions` row; an action runs as a Code Mode Dynamic Worker on the Worker Loader (`code/run.ts`), handed the
 action's arguments and a copy of the store, and the store it hands back is kept only for an action declared as
