@@ -23,6 +23,10 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **Allow `pull_request_target` for gate-guard** (repository settings): since 2026-12-02 GitHub blocks that event on public
+  repositories unless an Actions policy allows it, so `gate-guard` fails to start on every PR. In Settings > Actions >
+  Policies, add a policy scoped to `.github/workflows/gate-guard.yml` that permits `pull_request_target`. Do this before
+  making `gate-guard` a required check.
 - **Main ruleset and auto-merge** (repository settings): require a PR, the `ci` and `gate-guard` checks, up-to-date
   branches, no direct or force pushes; turn on auto-merge. Unblocks merging without anyone watching.
 - **Amp access** (account, money): GitHub access in Amp, ideally through an Amp service account rather than Kyle's
