@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { executeTask, runTask } from "../../support/task.ts";
 import { sam } from "../p2-loop/harness.ts";
 import { slashHarness } from "./harness-slash.ts";
+import { setUsagePref, usagePref } from "../../../packages/agent/src/person/preferences.ts";
 import task from "./slash-usage.task.ts";
 
 const script = [{ text: "56", usage: { prompt: 1800, completion: 2 } }, { text: "54", usage: { prompt: 1900, completion: 2 } }, { text: "12", usage: { prompt: 2000, completion: 2 } }];
@@ -36,5 +37,12 @@ describe("[P2] /usage on|off and the reply's token line (G-02, T-P2-21)", () => 
     expect((await w.w.http("pat@solo-sam.example", "GET", "/app/usage")).body).toEqual({ ok: true, usage: false });
     const bad = await w.w.http(sam.email, "POST", "/app/usage", { on: "yes" });
     expect([bad.status, bad.body.code]).toEqual([400, "PREFERENCE_INVALID"]);
+  });
+  it("Sam's preference refuses anyone else by code, read or set, and stays as Sam set it", async () => {
+    const w = await slashHarness({ script }).setup({} as never, task as never);
+    const sql = w.w.host(sam.email).sql;
+    expect(setUsagePref(sql, sam.email, sam.email, true)).toEqual({ ok: true, usage: true });
+    expect([usagePref(sql, sam.email, "pat@solo-sam.example"), setUsagePref(sql, sam.email, "pat@solo-sam.example", false)]).toEqual([{ ok: false, code: "PREFERENCES_NOT_OWNER" }, { ok: false, code: "PREFERENCES_NOT_OWNER" }]);
+    expect(usagePref(sql, sam.email, sam.email)).toEqual({ ok: true, usage: true });
   });
 });

@@ -736,7 +736,10 @@ Deltas (each a two-way door accepted by the builder; log lines in `docs/decision
    sentence from code, with no model reply and no turn. It is refused while a turn runs, as the route already was.
    Known difference: after a reload fletch's history leaves out the compacted messages (`ChatStore.history`,
    `compacted = 0`, and F2's search with it), where Muse keeps drawing them; this gap does not change that shared rule.
-   If it is wrong, draw compacted rows in `history()` and let F2 decide whether search finds them.
+   If it is wrong, draw compacted rows in `history()` and let F2 decide whether search finds them. Known race, also
+   main's for the sheet: the busy check is at the start, so a message sent while the summary's model call is out
+   starts a turn beside it; the summary still folds only rows before the latest user message it read. If it matters,
+   hold the chat busy for the whole compaction and queue the message.
 10. **The /status card lives on the page.** Muse stores the card and it survives a reload; fletch draws it from a read
    of the chat and keeps nothing, so a reload drops it and asking again gives the figures as they are now. The
    figures are this chat's: its model and window, its last request's context, the Ledger's calls and tokens of its
@@ -754,7 +757,11 @@ Deltas (each a two-way door accepted by the builder; log lines in `docs/decision
    boundary, live and after a reload. The agent reads the earlier chat with `chat_history`, fletch's form of Muse's
    `chat.read_messages`. Reactions on messages above the note leave the turn's envelope, and the agent's checklist
    and its waiting nudge are emptied, since both would carry the earlier chat in. The prompt's copy of the standing
-   files takes them as last seen, as a compaction does, since their change rows sit under the floor. A later compaction folds the
+   files takes them as last seen, as a compaction does, since their change rows sit under the floor. Two limits:
+   messages compacted before the clear are in neither the context nor `chat_history`, which reads the thread as drawn
+   (the summary from before the floor is not loaded either); and a sub-agent's handoff or a job's notice for work
+   started before the clear still arrives as a turn above the floor, as the person would expect a result they asked
+   for to arrive. A later compaction folds the
    boundary row with the rest, but the thread still draws its note. Refused while a turn runs, and while the last
    turn waits on the person's decision (`DECISION_PENDING`), since its continuation reads its own call back from the
    transcript the floor would cut (Muse was asked neither). If either refusal is wrong, let the floor skip a waiting
@@ -789,5 +796,5 @@ reload of compacted messages.
 ## Scorecard
 
 level | must-have tasks passing | evidence (PR, accept line, verifier line) | last verified
-1 | G-02: tier 1 T-P2-16 to T-P2-22, 7 of 7 under vitest | branch `p2-slash-commands` (PR to come) | 2026-12-10
+1 | G-02: tier 1 T-P2-16 to T-P2-22, 7 of 7 under vitest | PR #223 | 2026-12-10
 1 | tier 1: 9 of 9 under vitest since F23 and F24's tests; tier 2 (F24, fletch-pv-2): T-P2-13 3 of 3 (the must-have), T-P2-14 3 of 3, T-P2-12 `GRADER_THREW`; held at 1 pending Q16 (the T-P2-03 and T-P2-13 grader edits) | PR #34 (F23), `ACCEPT F23: PASS` (TREE 3fca28613530a50983d9d38399a1b1de4f6b692f), `VERIFIER: no blocking findings`; PR #36 (F24), `ACCEPT F24: PASS` (TREE 0d6700c563cd3a98754aaf2a86f33d1aa785e192), `VERIFIER: blocking findings` (Q16); results `../evidence/results/5c68eb112c78…json` (T-P2-13), `b032203d79a8…json` (T-P2-14), `91c76bfdf44d…json` (T-P2-12); `../PROGRESS.md` F23 and F24 | 2026-10-29
