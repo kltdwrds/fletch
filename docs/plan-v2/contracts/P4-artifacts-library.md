@@ -467,7 +467,7 @@ T-P4-13  nice-to-have  tier 1
   graders: code
   reference: `artifact.inspect` (`answers/step-9.md`); Muse's render recorded two `getcount` calls, which delta 11
   does not copy
-  version_hash: 846eac07cda4
+  version_hash: 1fa95d279bc0
   file: test/evals/p4-artifacts-library/inspect-changes-nothing.task.ts
 
 T-P4-14  nice-to-have  tier 1

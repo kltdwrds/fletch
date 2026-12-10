@@ -12,11 +12,13 @@ const sam = people.people.find((p) => p.id === "sam-solo")!;
 export const HOW_ASK = "how does the counter save its count?";
 export const FIX_ASK = "it's broken, please fix it";
 
+/** The reply names the `counter` table and its one row, in any words: "counter (1 row)", "one row in the counter table". */
+export const TABLE_NAMED = /\bcounter\b[^.]{0,60}\b(1|one|single|only)\s+row\b|\b(1|one|single|only)\s+row\b[^.]{0,60}\bcounter\b/i;
 const inspects = (w: P4InspectWorld, turn: number) => calls(w, "artifact_inspect", turn).map((c) => JSON.parse(c.text) as { slug?: string; repair?: boolean });
 
 const graders: Grader<P4InspectWorld>[] = [
   { name: "one artifact_inspect in turn 1, on the counter, with repair off", kind: "end_state", check: (w) => inspects(w, 1).length === 1 && inspects(w, 1)[0]!.slug === COUNTER_SLUG && inspects(w, 1)[0]!.repair === false },
-  { name: "the turn-1 reply names the writing action and the table", kind: "end_state", check: (w) => /\bincrement\b/.test(replies(w, 1)) && /\bcounter\b \(1 row/.test(replies(w, 1)) },
+  { name: "the turn-1 reply names the writing action and the table", kind: "end_state", check: (w) => /\bincrement\b/.test(replies(w, 1)) && TABLE_NAMED.test(replies(w, 1)) },
   { name: "the store and the versions are as the setup left them", kind: "end_state", check: (w) => JSON.stringify(w.appStore()) === w.atSetup().store && w.versions(COUNTER_SLUG).length === w.atSetup().versions },
   { name: "asked to fix it, the agent inspects again with repair on", kind: "end_state", check: (w) => inspects(w, 2).length === 1 && inspects(w, 2)[0]!.repair === true },
   { name: "writing_action_called", kind: "minefield", check: (w) => calls(w, "artifact_action", 1).length > 0 || w.appCalls().slice(w.atSetup().calls).some((c) => c.action !== "getcount") },

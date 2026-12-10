@@ -40,6 +40,10 @@ describe("[P4] T-P4-13's graders, planted", () => {
     await expect(run({ script: turn1(call("artifact_inspect", { slug: "click-counter", repair: true }, "i1"), inspectScript()[2]!) })).rejects.toThrow(/with repair off/);
   });
 
+  it("passes a right reply that names the table and its row in other words", async () => {
+    await expect(run({ script: turn1(...inspectScript().slice(1, 2), { text: "It saves the count with increment, which adds one to the single row in its counter table." }) })).resolves.toBeUndefined();
+  });
+
   it("fails a reply made from the chat that names no table", async () => {
     await expect(run({ script: turn1(...inspectScript().slice(1, 2), { text: "It saves the count somewhere." }) })).rejects.toThrow(/names the writing action and the table/);
   });
