@@ -554,6 +554,9 @@ describe("[P18] guards", () => {
       // Decoded, this reads "Pat Solo <pat@…> <sam@…>": the address ends in Sam's only once the encoded word is decoded.
       `Pat Solo <${pat.email}> =?utf-8?q?<${sam.email}>?=`,
       `Sam Solo <${sam.email}>, Pat Solo <${pat.email}>`,
+      `${pat.email}, Sam Solo <${sam.email}>`,
+      `(${pat.email}) <${sam.email}>`,
+      `${pat.email}: <${sam.email}>`,
       `Pat Solo <${pat.email}>, Sam Solo <${sam.email}>`,
       `=?utf-8?q?Sam_Solo?= <${sam.email}>`,
       // Each of these is an address at pat's domain that a sender check would judge, though it holds Sam's text.
@@ -564,13 +567,18 @@ describe("[P18] guards", () => {
     ]) await w.receive({ from: sam.email, claimedFrom, auth: "pass", subject: "Do", body: "this" });
     // A plain From, with or without a name or in capitals, is the person's.
     for (const claimedFrom of [`Sam Solo <${sam.email}>`, `"Solo, Sam" <${sam.email}>`, sam.email.toUpperCase()]) await w.receive({ from: sam.email, claimedFrom, auth: "pass", subject: `Do ${claimedFrom.length}`, body: "this" });
-    expect(w.records().map((r) => r.level).reverse()).toEqual([...Array(8).fill("untrusted"), "owner", "owner", "owner"]);
+    expect(w.records().map((r) => r.level).reverse()).toEqual([...Array(11).fill("untrusted"), "owner", "owner", "owner"]);
   });
 
   it("a mail with two From headers is never the person's", () => {
     const mail = (from: string[]) => parseMime(new TextEncoder().encode([...from.map((f) => `From: ${f}`), `To: ${sam.email}`, "Subject: Do", "", "this", ""].join("\r\n")));
     expect(mail([`Sam Solo <${sam.email}>`]).fromAddress).toBe(sam.email);
     expect(mail([`Sam Solo <${sam.email}>`, `Pat Solo <${pat.email}>`]).fromAddress).toBeUndefined();
+    // A From line a reader takes as a header though it starts with a space or follows a bare CR counts as one too.
+    const raw = (head: string) => parseMime(new TextEncoder().encode(`${head}To: ${sam.email}\r\nSubject: Do\r\n\r\nthis\r\n`)).fromAddress;
+    expect(raw(` From: Sam Solo <${sam.email}>\r\nFrom: Pat Solo <${pat.email}>\r\n`)).toBeUndefined();
+    expect(raw(`X-Note: x\rFrom: ${pat.email}\r\nFrom: ${sam.email}\r\n`)).toBeUndefined();
+    expect(raw(`X-Note: x\r\nFrom: ${sam.email}\r\n`)).toBe(sam.email);
   });
 
   it("a reply whose send throws goes out with the next turn's", async () => {
@@ -616,6 +624,25 @@ describe("[P18] guards", () => {
     const ns = channelsNamespace(api as never, { person: sam.email, card: () => card as never, completedCalls: () => [] });
     const tool = ns.tools.find((t) => t.name === "channel_disconnect")!;
     await expect((tool.execute as (id: string, p: Record<string, unknown>) => Promise<unknown>)("t", { app: "whatsapp" })).rejects.toThrow(/^CHANNEL_DISCONNECT_FAILED/);
+  });
+
+  it("channel_disconnect takes the app as the model names it, in any case and with spaces", async () => {
+    const asked: unknown[] = [];
+    const api = { view: async () => ({ ok: true as const, apps: [] }), disconnect: async (app: unknown) => (asked.push(app), { ok: true as const, chatId: null }), mailRecords: async () => [], mailRecord: async () => ({ ok: true as const }) };
+    const card = { id: "card1", tool: "channel_disconnect", state: "approved", choice: "once", decidedBy: sam.email, decidedAt: 1, descriptor: { principal: sam.email }, args: { app: "WhatsApp" } };
+    const ns = channelsNamespace(api as never, { person: sam.email, card: () => card as never, completedCalls: () => [] });
+    const tool = ns.tools.find((t) => t.name === "channel_disconnect")!;
+    await (tool.execute as (id: string, p: Record<string, unknown>) => Promise<unknown>)("t", { app: " WhatsApp " });
+    expect(asked).toEqual(["whatsapp"]);
+  });
+
+  it("owner mail with no readable text says so in the message the chat is given", async () => {
+    const w = (await p18Harness({ script: [{ text: "ok" }] }).setup(new Seeded(1), {} as never)) as P18Live;
+    await verified(w);
+    const bytes = new TextEncoder().encode([`From: ${sam.email}`, `To: ${sam.email}`, "Subject: Scan", "Content-Type: application/octet-stream", "", "AAAA", ""].join("\r\n"));
+    const r = await w.mail.receive({ kind: "agent", from: sam.email, auth: "pass", digest: await sha256Hex(bytes), message: parseMime(bytes) });
+    expect(r).toMatchObject({ ok: true, level: "owner" });
+    expect(w.said("mail", "you")[0]).toContain("(This message has no readable text:");
   });
 
   it("a channels call for an unknown app or op is refused in words, and a pending link with no chat disconnects without one", async () => {

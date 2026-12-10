@@ -214,8 +214,9 @@ export function parseMime(raw: Uint8Array): ParsedMail {
   const files = { attachments: [] as MailAttachment[], dropped: [] as DroppedPart[] };
   attachmentsOf(h, body, 0, false, files);
   const text = (got?.text ?? "").replace(/\r\n/g, "\n").trim();
-  // A mail with two From headers has no one address: readers differ on which one counts.
-  const fromLines = head.split(/\r?\n/).filter((l) => /^from\s*:/i.test(l)).length;
+  // A mail with two From headers has no one address: readers differ on which one counts. Any line some reader could
+  // take as a From header counts, whatever ends it (a bare CR too) and with any space before its name.
+  const fromLines = head.split(/\r\n|\r|\n/).filter((l) => /^\s*from\s*:/i.test(l)).length;
   const fromAddress = fromLines === 1 ? soleAddress(h.get("from") ?? "") : null;
   return {
     from: decodeWords(h.get("from") ?? ""),
