@@ -108,6 +108,75 @@ describe("[P4] builds run off the turn (delta 2)", () => {
     expect([new TextDecoder().decode(seen[1]?.previous ?? new Uint8Array()), seen[1]?.earlier]).toEqual([new TextDecoder().decode(PAGE), ["p4 test: a page on tides"]]);
   });
 
+  it("refuses a stop and a direction that land while a finished build's version is saved, and the result stands", async () => {
+    const { w, b, create, chat, armed } = await world();
+    w.buildPort.builder = async () => verified;
+    await create();
+    const a = w.host(sam.email).artifacts;
+    const save = a.saveVersion.bind(a);
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    let saving: () => void = () => {};
+    const entered = new Promise<void>((r) => {
+      saving = r;
+    });
+    a.saveVersion = async (...args: Parameters<typeof save>) => {
+      saving();
+      await held;
+      return save(...args);
+    };
+    const ran = b.step(armed()[0] as string);
+    await entered;
+    const stop = await b.call({ op: "stop", ref: "how-tides-work" }, sam.email, "agent");
+    expect(stop).toMatchObject({ ok: false, code: "ARTIFACT_NOT_BUILDING" });
+    expect(!stop.ok && stop.reason).toMatch(/finished and its result is being saved, so it could not be stopped/);
+    expect(await b.call({ op: "steer", ref: "how-tides-work", direction: "make it green" }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_NOT_BUILDING" });
+    release();
+    await ran;
+    expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ status: { liveVersion: 1, build: { state: "verified" } } });
+    expect(chat().linksFor(sam.email)).toHaveLength(1);
+  });
+
+  it("gives a builder only the earlier requests that were applied, not a failed or stopped build's", async () => {
+    const { w, b, create, chatId, armed } = await world();
+    const seen: BuildInput[] = [];
+    const outcomes: BuildOutcome[] = [verified, { status: "failed", reason: "no" }, verified];
+    w.buildPort.builder = async (i) => {
+      seen.push(i);
+      return outcomes.shift() as BuildOutcome;
+    };
+    await create();
+    await b.step(armed()[0] as string);
+    await b.call({ op: "revise", ref: "how-tides-work", request: "make it red", chatId }, sam.email, "agent");
+    await b.step(armed()[1] as string);
+    await b.call({ op: "revise", ref: "how-tides-work", request: "make it purple", chatId }, sam.email, "agent");
+    await b.call({ op: "stop", ref: "how-tides-work" }, sam.email, "agent");
+    await b.call({ op: "revise", ref: "how-tides-work", request: "make it blue", chatId }, sam.email, "agent");
+    await b.step(armed()[3] as string);
+    expect(seen.at(-1)?.earlier).toEqual(["p4 test: a page on tides"]);
+  });
+
+  it("starts a build from the alarm without holding it, and ends one the object was evicted from when it starts again", async () => {
+    const { w, b, create, chat, armed } = await world();
+    const h = heldBuilder();
+    w.buildPort.builder = h.builder;
+    await create();
+    const deferred: Array<Promise<unknown>> = [];
+    b.launch(armed()[0] as string, (p) => void deferred.push(p));
+    expect(deferred).toHaveLength(1);
+    await Promise.resolve();
+    expect(h.seen).toHaveLength(1);
+    w.personHarness(sam.email)?.evict();
+    const fresh = w.host(sam.email).builds;
+    await fresh.recover();
+    expect(armed()).toEqual([armed()[0], armed()[0]]);
+    await fresh.step(armed()[1] as string);
+    expect(await fresh.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ status: { build: { state: "failed", reason: "the build was cut off before it finished" } } });
+    expect(chat().linksFor(sam.email)).toEqual([]);
+  });
+
   it("refuses an app by the host's code, with no record made", async () => {
     const { w, create } = await world();
     expect(await create("Click counter", "web_fullstack")).toMatchObject({ ok: false, code: "HOST_CODE_UNAVAILABLE" });
@@ -198,9 +267,22 @@ describe("[P4] the production builder's parse and check", () => {
     const fake = new FakeModel([page("<!doctype html><html><body>blue</body></html>"), page("<div>green</div>"), page("<div>green</div>")]);
     const directions: string[] = [];
     const build = modelBuilder({ ai: fake.binding as unknown as Ai, ledger: { record: async () => {} }, tenant: "solo-sam", person: sam.email, now: () => 0, wait: async () => {} });
-    const outcome = await build({ buildId: "b1", name: "How tides work", kind: "web_static", request: "a tides page with a blue diagram", earlier: [], previous: null, directions: () => directions, phase: (p) => void (p === "checking the page" && directions.length === 0 && directions.push("make the diagram green")) });
+    const outcome = await build({ buildId: "b1", name: "How tides work", kind: "web_static", request: "a tides page with a blue diagram", earlier: [], previous: null, directions: () => directions, stopped: () => false, phase: (p) => void (p === "checking the page" && directions.length === 0 && directions.push("make the diagram green")) });
     expect(outcome).toEqual({ status: "failed", reason: "the page could not take in your latest direction: it failed its check (the page does not start as an HTML document)" });
     expect(fake.requests).toHaveLength(3);
+  });
+
+  it("takes no further model pass once the build is stopped", async () => {
+    const page = (body: string) => ({ text: `\`\`\`html\n${body}\n\`\`\`` });
+    const fake = new FakeModel([page("<div>no document</div>"), page("<!doctype html><html><body>ok</body></html>")]);
+    let stopped = false;
+    const build = modelBuilder({ ai: fake.binding as unknown as Ai, ledger: { record: async () => {} }, tenant: "solo-sam", person: sam.email, now: () => 0, wait: async () => {} });
+    const outcome = await build({ buildId: "b1", name: "How tides work", kind: "web_static", request: "a tides page", earlier: [], previous: null, directions: () => [], stopped: () => stopped, phase: (p) => {
+        if (p === "checking the page") stopped = true;
+      },
+    });
+    expect(outcome).toEqual({ status: "failed", reason: "the build was stopped" });
+    expect(fake.requests).toHaveLength(1);
   });
 
   it("verifies a whole document with a body under the cap, and names what fails", () => {

@@ -78,6 +78,8 @@ export function modelBuilder(deps: BuilderDeps): Builder {
     /** How many of the person's directions the verified page took in. */
     let pageSeen = 0;
     for (let pass = 0; pass < MAX_PASSES; pass++) {
+      // A stopped build's result is discarded, so it spends no further model call.
+      if (i.stopped()) return { status: "failed", reason: "the build was stopped" };
       const directions = i.directions();
       seen = directions.length;
       i.phase(pass === 0 ? "writing the page" : check ? "fixing what the check found" : "taking in your directions");
