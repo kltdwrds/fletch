@@ -120,7 +120,8 @@ export function visibleHistory(
       const id = typed.get(turnId);
       if (id !== undefined && text) entries.push({ kind: "you", text, at, ...(id !== TYPED_WITHOUT_ID ? { id } : {}), mid: `m${seq}`, order: seq });
     } else if (message.role === "system" && turnId.startsWith(CLEAR_TURN_PREFIX)) {
-      // A /clear's boundary (G-02): the thread says the context was cleared here; every message above stays drawn.
+      // A /clear's boundary (G-02): the thread says the context was cleared here; every message above that no
+      // compaction folded stays drawn.
       entries.push({ kind: "note", text: CLEARED_TEXT, at, order: seq });
     } else if (message.role === "assistant") {
       const parts = message.content as unknown as Part[];

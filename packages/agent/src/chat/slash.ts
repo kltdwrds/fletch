@@ -26,7 +26,7 @@ export const FLOOR_KEY = "floor";
 export const CLEAR_TURN_PREFIX = "clear:";
 /** What the agent reads at the floor: the boundary, and where the earlier messages still are. */
 export const CLEAR_BOUNDARY =
-  "The person cleared this chat's context here. Nothing said before this point is loaded for you. The earlier messages are still stored and drawn in the thread; read them with chat_history only if the person asks about them.";
+  "The person cleared this chat's context here. Nothing said before this point is loaded for you. The earlier messages are still stored; read them with chat_history only if the person asks about them. Messages an earlier compaction folded are not in it.";
 /** What the thread says at the floor, live and after a reload. */
 export const CLEARED_TEXT = "Context cleared. Your agent starts fresh from here; the messages above stay stored in this chat.";
 
