@@ -103,6 +103,18 @@ describe("[P4] the viewer's routes (delta 4, 6, 10)", () => {
     expect(w.chats.harness(chatId).instance.linksFor(sam.email)?.map((c) => c.href)).toEqual(["/library/artifacts/how-tides-work"]);
   });
 
+  it("lists the records in the Library's read, and pins and renames one from its card menu as the person's change", async () => {
+    const { w } = await built();
+    const lib = (await w.http(sam.email, "GET", "/app/library")).body as { artifacts: { artifacts: Array<{ slug: string; name: string; kind: string; pinned: boolean }> } };
+    expect(lib.artifacts.artifacts).toMatchObject([{ slug: "how-tides-work", name: "How tides work", kind: "web_static", pinned: false }]);
+    expect((await w.http(sam.email, "POST", "/app/artifacts/how-tides-work/pin", { pinned: true })).body).toMatchObject({ ok: true, changed: true, record: { pinned: true } });
+    expect((await w.http(sam.email, "POST", "/app/artifacts/how-tides-work/rename", { name: "Why the sea moves" })).body).toMatchObject({ ok: true, record: { name: "Why the sea moves", slug: "how-tides-work" } });
+    const s = (await w.http(sam.email, "GET", "/app/artifacts/how-tides-work")).body as { status: { history: Array<{ action: string; actor: string }> } };
+    expect(s.status.history.slice(-2)).toMatchObject([{ action: "pin", actor: "person" }, { action: "rename", actor: "person" }]);
+    expect((await w.http(pat.email, "POST", "/app/artifacts/how-tides-work/pin", { pinned: false })).status).toBe(404);
+    expect(((await w.http(pat.email, "GET", "/app/library")).body as typeof lib).artifacts.artifacts).toEqual([]);
+  });
+
   it("restores an older version from the viewer: the frame shows it and no version is added", async () => {
     const { w, b, chatId } = await built();
     w.buildPort.builder = async () => page("Tides two");
