@@ -158,8 +158,8 @@ ${PANEL_TABS.map((k) => `      <button id="panel-tab-${k}" class="tab" role="tab
       <div id="panel-activity" class="panel-body"></div>
       <div id="panel-approvals" class="panel-body" hidden>
         <p id="approvals-note" class="panel-note"></p>
-        <div id="approvals-waiting" hidden><h3 class="panel-h">${PANEL_TEXT.waitingTitle}</h3><div id="approval-list"></div></div>
-        <h3 class="panel-h">${PANEL_TEXT.historyTitle}</h3><div id="approval-history" class="panel-body"></div>
+        <div id="approvals-waiting" hidden><h3 class="panel-h">${PANEL_TEXT.waitingTitle}</h3><div id="approval-list" role="region" aria-label="${PANEL_TEXT.waitingTitle}"></div></div>
+        <h3 class="panel-h">${PANEL_TEXT.historyTitle}</h3><div id="approval-history" class="panel-body" role="region" aria-label="${PANEL_TEXT.historyTitle}"></div>
       </div>
       <div id="panel-upcoming" class="panel-body" hidden><p id="jobs-note" class="panel-note"></p><div id="job-list" class="panel-body"></div></div>
       <div id="panel-identity" hidden>

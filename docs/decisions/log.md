@@ -108,6 +108,14 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   fletch's `REACTING` line and `react` tool description no longer ask for a 👍 (P1's UAT, steps 2, 2b, 2d and 9; graded
   by T-P1-13). Rejected: keeping the ack as a fletch choice, which would draw a reaction Muse no longer draws on every
   tool-work ask, beside the status line that already shows the work.
+- 2026-12-10 P15's UAT sent one POST from Kyle's Muse account (the Allow once, body "uat-p15 check", to the public
+  echo service httpbin.org), an exception to the UAT README's "send nothing": B-P15-15 is what follows an allow, and an
+  echo service reaches no person. Rejected: leaving B-P15-15 attested, as it had been since October.
+- 2026-12-10 P15 keeps a decline final in its chat when the person asks again (P15 contract, delta 9): Muse raised a new
+  card for the same POST after a Deny (P15's UAT, steps 2 and 3); fletch's gate refuses the identical call
+  `ACTION_DENIED` with no new card, so the model cannot raise the identical declined share again by saying the person
+  asked. Rejected: a new card on the person's own ask, which would need the gate to tell the person's words from the
+  model's.
 - 2026-12-10 G-02 runs the composer's slash commands on the page, never as a message: /stop sends the Stop frame,
   /compact the agent sheet's compaction (no turn, a sentence from code), /clear a boundary row and the chat's context
   floor (`chat/slash.ts`), /status a card read from the chat and kept by nothing, /usage the person's one-row
