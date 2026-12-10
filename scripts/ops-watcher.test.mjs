@@ -227,10 +227,21 @@ describe('fletch-ops watcher over its database', () => {
     assert.deepEqual(fresh.alerts.map((a) => a.code), ['tail_silent']);
     assert.equal(twin.deepRuns, 2);
 
+    // A twin that cannot say which commit it serves (gone, or not yet proven) speaks for nobody: a failure only
+    // warns, the status page does not call it staging's code, and the clock on the twin runs.
+    twin.commit = null;
+    twin.ok = false;
+    const unknown = await check(w.env, 'cron', at(T + 1800 + TWIN_BEHIND_SECONDS));
+    assert.deepEqual([unknown.ok, unknown.state, unknown.alerts.map((a) => a.code)], [true, 'green', ['tail_silent', 'signed_in']]);
+    assert.equal((await status(w.env, { now: T + 1800 + TWIN_BEHIND_SECONDS })).signed_in.same_code_as_staging, false);
+    const lost = await check(w.env, 'cron', at(T + 1801 + 2 * TWIN_BEHIND_SECONDS));
+    assert.deepEqual([lost.ok, lost.alerts.map((a) => a.code)], [true, ['tail_silent', 'signed_in', 'twin_behind']]);
+    assert.equal(twin.deepRuns, 2);
+
     // Unbound again, the watcher stops publishing the old run and forgets how long the twin trailed.
     w.env.UAT = undefined;
-    await check(w.env, 'cron', w.at(T + 1800 + TWIN_BEHIND_SECONDS));
-    assert.equal((await status(w.env, { now: T + 1800 + TWIN_BEHIND_SECONDS })).signed_in, null);
+    await check(w.env, 'cron', w.at(T + 2100 + 2 * TWIN_BEHIND_SECONDS));
+    assert.equal((await status(w.env, { now: T + 2100 + 2 * TWIN_BEHIND_SECONDS })).signed_in, null);
   });
 
   it('opens a chat once per commit also when a later step of that run failed', async () => {

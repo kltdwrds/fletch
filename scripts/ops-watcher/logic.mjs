@@ -40,7 +40,7 @@ export function readFrontDoor(root, login) {
  * something other than main's head (null while they agree), so a run of merges cannot keep resetting the clock.
  * `tailSince` is the last tail event, or the watcher's first check when none has come yet. `signedIn` is the
  * signed-in run on the UAT twin (`{ ok, stale, behindSince }`), or null when the watcher has no twin. A failed run is
- * red when the twin serves the commit staging serves; on other code (`stale`) it may already be fixed, so it warns.
+ * red when the twin serves the commit staging serves; on other or unknown code (`stale`) it only warns.
  * Alerts are codes a reader can act on; `ok` is true when none of them is red.
  */
 export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable, signedIn = null }) {

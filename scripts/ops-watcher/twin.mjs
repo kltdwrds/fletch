@@ -1,13 +1,16 @@
 // The UAT twin: a Worker that holds the code staging runs and a tenant of its own, with no public address, so the
 // watcher can sign in to it (uat.mjs). It is made and refreshed over the Cloudflare API: read staging's uploaded
-// module and its latest version, then upload the same module under the twin's name with the twin's own bucket,
+// module and the version it serves, then upload the same module under the twin's name with the twin's own bucket,
 // index, objects and secrets. `syncTwin` takes the API as one function, so a connector, a script or a test drives
 // it. It reads no secret of staging's and returns none: the twin's are minted here on its first upload, and the
-// two the watcher needs go straight into the watcher's own secrets. Every refusal comes before the first write, and
-// the run ends by proving the twin holds staging's code and has no public address.
+// two the watcher needs go straight into the watcher's own secrets. Every refusal comes before the first write. The
+// twin says which commit it holds only after a read-back proves it serves staging's code and has no workers.dev
+// address and no custom domain; a zone route is the one way in this does not look for.
 export const TWIN = 'fletch-uat';
 export const TWIN_BUCKET = 'fletch-uat-agent';
 export const TWIN_INDEX = 'fletch-uat-memory';
+/** What the twin answers for its commit until its code is proven to be staging's; no check takes it for a commit. */
+export const UNPROVEN = 'unproven';
 const TEXT_MODULE = /^(application\/javascript(\+module)?|text\/(javascript|plain))\b/i;
 
 /** The parts of a `content/v2` answer (multipart text): each module's name, content type and source. */
@@ -85,6 +88,19 @@ const mint = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8A
 
 const NOT_FOUND = 404;
 
+/** The `resources` of the one version a Worker serves. */
+async function served(api, name) {
+  const { deployments } = await api({ method: 'GET', path: `/workers/scripts/${name}/deployments` });
+  const serving = deployments?.[0]?.versions ?? [];
+  if (serving.length !== 1) throw new Error(`twin: ${name} is not serving exactly one version`);
+  return (await api({ method: 'GET', path: `/workers/scripts/${name}/versions/${serving[0].version_id}` })).resources;
+}
+
+async function assertNoDomain(api) {
+  const domains = await api({ method: 'GET', path: `/workers/domains?service=${TWIN}` });
+  if (domains.length > 0) throw new Error('twin: the twin has a custom domain');
+}
+
 /**
  * Make the twin, or bring it level with staging. `api({ method, path, body, raw })` calls the Cloudflare API under
  * `/accounts/{id}` and returns `result` (the whole answer with `raw`, which the script content needs, as text); a
@@ -94,10 +110,9 @@ const NOT_FOUND = 404;
 export async function syncTwin(api, { staging, watcher, mainModule }) {
   if (new Set([staging, watcher, TWIN]).size !== 3) throw new Error('twin: staging, the watcher and the twin must be three Workers');
   // Code and bindings come from the one version that serves all of staging's traffic.
-  const { deployments } = await api({ method: 'GET', path: `/workers/scripts/${staging}/deployments` });
-  const serving = deployments?.[0]?.versions ?? [];
-  if (serving.length !== 1) throw new Error('twin: staging is not serving exactly one version');
-  const { resources } = await api({ method: 'GET', path: `/workers/scripts/${staging}/versions/${serving[0].version_id}` });
+  const resources = await served(api, staging);
+  const etag = resources.script?.etag;
+  if (!etag) throw new Error("twin: staging's version has no code etag to prove the copy against");
   const modules = modulesOf(await api({ method: 'GET', path: `/workers/scripts/${staging}/content/v2`, raw: true }));
   const main = mainModule ?? (modules.length === 1 ? modules[0].name : null);
   if (!modules.some((m) => m.name === main)) throw new Error('twin: staging has several modules; name the main one');
@@ -115,8 +130,9 @@ export async function syncTwin(api, { staging, watcher, mainModule }) {
   const minted = {};
   if (!existing) for (const b of resources.bindings) if (b.type === 'secret_text') minted[b.name] = mint();
   if (!existing && !minted.SETUP_TOKEN) throw new Error('twin: staging has no setup token secret, so the watcher could not register');
-  // Every refusal comes before the first write.
+  // Every refusal comes before the first write, a custom domain on a twin that stands among them.
   const metadata = twinMetadata(resources, main, existing, minted);
+  if (existing) await assertNoDomain(api);
   if (!existing) {
     const buckets = await api({ method: 'GET', path: '/r2/buckets' });
     if (!buckets.buckets.some((b) => b.name === TWIN_BUCKET)) await api({ method: 'POST', path: '/r2/buckets', body: { name: TWIN_BUCKET } });
@@ -129,19 +145,31 @@ export async function syncTwin(api, { staging, watcher, mainModule }) {
     await api({ method: 'PUT', path: `/workers/scripts/${watcher}/secrets`, body: { name: 'UAT_SETUP', text: minted.SETUP_TOKEN, type: 'secret_text' } });
     await api({ method: 'PUT', path: `/workers/scripts/${watcher}/secrets`, body: { name: 'UAT_PASSKEY', text: pkcs8, type: 'secret_text' } });
   }
-  const form = new FormData();
-  form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-  for (const m of modules) form.append(m.name, new Blob([m.source], { type: m.type }), m.name);
-  await api({ method: 'PUT', path: `/workers/scripts/${TWIN}`, body: form });
+  const upload = async (meta) => {
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+    for (const m of modules) form.append(m.name, new Blob([m.source], { type: m.type }), m.name);
+    await api({ method: 'PUT', path: `/workers/scripts/${TWIN}`, body: form });
+  };
+  const sameCode = async () => {
+    if ((await served(api, TWIN)).script?.etag !== etag) throw new Error("twin: the twin's code is not the code staging serves");
+  };
+  // The first upload wears no commit, so a twin that fails a proof below never passes for staging's commit.
+  const commit = resources.bindings.find((b) => b.type === 'plain_text' && b.name === 'DEPLOY_COMMIT')?.text ?? null;
+  const unlabelled = metadata.bindings.map((b) => (b.name === 'DEPLOY_COMMIT' ? { ...b, text: UNPROVEN } : b));
+  await upload({ ...metadata, bindings: unlabelled });
   await api({ method: 'POST', path: `/workers/scripts/${TWIN}/subdomain`, body: { enabled: false, previews_enabled: false } });
 
   // Proof, read back: no public address, and the same code as the version staging serves.
   const address = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/subdomain` });
   if (address.enabled !== false || address.previews_enabled !== false) throw new Error('twin: the twin still has a workers.dev address');
-  const domains = await api({ method: 'GET', path: `/workers/domains?service=${TWIN}` });
-  if (domains.length > 0) throw new Error('twin: the twin has a custom domain');
-  const uploaded = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/versions` });
-  const made = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/versions/${uploaded.items[0].id}` });
-  if (!resources.script?.etag || made.resources.script?.etag !== resources.script.etag) throw new Error("twin: the twin's code is not the code staging serves");
-  return { twin: TWIN, first: !existing, commit: resources.bindings.find((b) => b.name === 'DEPLOY_COMMIT')?.text ?? null, modules: modules.map((m) => m.name), migration: metadata.migrations?.new_tag ?? null, sameCode: true };
+  await assertNoDomain(api);
+  await sameCode();
+  if (commit) {
+    // Proven: the same modules again, now with the commit, the secrets kept and nothing left to migrate.
+    const { migrations: _done, ...rest } = metadata;
+    await upload({ ...rest, bindings: metadata.bindings.filter((b) => b.type !== 'secret_text'), keep_bindings: ['secret_text'] });
+    await sameCode();
+  }
+  return { twin: TWIN, first: !existing, commit, modules: modules.map((m) => m.name), migration: metadata.migrations?.new_tag ?? null, sameCode: true };
 }

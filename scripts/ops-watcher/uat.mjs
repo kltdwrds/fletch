@@ -35,7 +35,7 @@ const wrote = (steps) => steps.some((s) => s.name === 'opens_a_chat' && s.ok);
 
 /**
  * One signed-in run. `deep(commit)` says whether to add the step that writes (opening a chat), which the watcher
- * asks for once per commit the twin serves.
+ * asks for once per commit the twin serves; a run that registers the twin's first passkey adds it unasked.
  * Returns `{ ok, commit, failed, steps, deep }`; the first step that fails ends the run and names itself in
  * `failed`, and `deep` says whether the step that writes ran and passed.
  */
@@ -43,6 +43,8 @@ export async function signedInRun(env, { deep = () => false } = {}) {
   const steps = [];
   let commit = null;
   let session = null;
+  // A twin this run registered on is new: the step that writes runs on it whatever ran on that commit before.
+  let fresh = false;
   const step = (name, ok, r) => {
     steps.push({ name, ok, status: r?.status ?? null, code: r ? codeOf(r) : null });
     if (!ok) throw new Error(name);
@@ -70,8 +72,10 @@ export async function signedInRun(env, { deep = () => false } = {}) {
         if (codeOf(made) !== TAKEN) {
           session = made.cookie;
           step('register', made.status === 200 && !!made.cookie, made);
-          await call(env, 'POST', '/logout', { cookie: session });
-          session = null;
+          const left = await call(env, 'POST', '/logout', { cookie: session });
+          if (left.status === 204) session = null;
+          step('register_sign_out', left.status === 204, left);
+          fresh = true;
         }
       }
       options = await call(env, 'POST', '/login/options');
@@ -92,7 +96,7 @@ export async function signedInRun(env, { deep = () => false } = {}) {
     const ledger = await call(env, 'GET', '/ledger/calls', { cookie });
     step('ledger_reads', ledger.status === 200 && Array.isArray(ledger.json?.calls), ledger);
 
-    if (deep(commit)) {
+    if (fresh || deep(commit)) {
       const chat = await call(env, 'POST', '/chats', { cookie });
       step('opens_a_chat', chat.status === 201 && typeof chat.json?.chatId === 'string', chat);
     }

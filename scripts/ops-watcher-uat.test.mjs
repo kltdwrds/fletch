@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 import { authenticate, b64u, derSignature, loadPasskey, register } from './ops-watcher/passkey.mjs';
-import { modulesOf, syncTwin } from './ops-watcher/twin.mjs';
+import { modulesOf, syncTwin, UNPROVEN } from './ops-watcher/twin.mjs';
 import { ORIGIN, signedInRun } from './ops-watcher/uat.mjs';
 
 // The verifier fletch's own login routes use, so a pass here is a pass there.
@@ -107,7 +107,7 @@ describe('the signed-in run on a twin', () => {
     const env = { UAT: twin, UAT_PASSKEY: await newKey(), UAT_SETUP: 'setup-1' };
     const first = await signedInRun(env, { deep: () => true });
     assert.deepEqual([first.ok, first.failed, first.commit, first.deep], [true, null, 'a'.repeat(40), true]);
-    assert.deepEqual(first.steps.map((s) => s.name), ['health', 'signed_out_is_refused', 'register_options', 'register', 'sign_in_options', 'sign_in', 'who_am_i', 'home_page', 'ledger_reads', 'opens_a_chat', 'sign_out', 'old_session_is_refused']);
+    assert.deepEqual(first.steps.map((s) => s.name), ['health', 'signed_out_is_refused', 'register_options', 'register', 'register_sign_out', 'sign_in_options', 'sign_in', 'who_am_i', 'home_page', 'ledger_reads', 'opens_a_chat', 'sign_out', 'old_session_is_refused']);
     assert.equal(twin.sessions.size, 0);
     assert.equal(JSON.stringify(first).includes('never-keep-this'), false);
 
@@ -115,6 +115,26 @@ describe('the signed-in run on a twin', () => {
     assert.equal(second.ok, true);
     assert.equal(second.steps.some((s) => s.name === 'register' || s.name === 'opens_a_chat'), false);
     assert.equal(twin.chats, 1);
+  });
+
+  it('opens a chat on a twin it has just registered on, whatever ran on that commit before', async () => {
+    const twin = fakeTwin({ setup: 's' });
+    const run = await signedInRun({ UAT: twin, UAT_PASSKEY: await newKey(), UAT_SETUP: 's' }, { deep: () => false });
+    assert.deepEqual([run.ok, run.deep, twin.chats], [true, true, 1]);
+  });
+
+  it('signs out again when the sign-out after registering failed, and says which step that was', async () => {
+    const twin = fakeTwin({ setup: 's' });
+    let outs = 0;
+    const stuck = {
+      fetch: async (url, init) => {
+        if (new URL(url).pathname !== '/logout') return twin.fetch(url, init);
+        outs += 1;
+        return outs === 1 ? Response.json({ code: 'BROKEN' }, { status: 500 }) : twin.fetch(url, init);
+      },
+    };
+    const run = await signedInRun({ UAT: stuck, UAT_PASSKEY: await newKey(), UAT_SETUP: 's' });
+    assert.deepEqual([run.ok, run.failed, outs, twin.sessions.size], [false, 'register_sign_out', 2, 0]);
   });
 
   it('names the step that failed and stops there', async () => {
@@ -194,18 +214,20 @@ describe('the twin of staging', () => {
   });
   const content = (source) => ['--b', 'Content-Disposition: form-data; name="app.js"; filename="app.js"', 'Content-Type: application/javascript+module', '', source, '--b--', ''].join('\r\n');
 
-  const etagOf = (source) => `etag:${source.length}:${source}`;
+  // An etag over every module, in order, and nothing else: what the proof relies on.
+  const etagOf = (modules) => `etag:${JSON.stringify(modules.map((m) => [m.name, m.source]))}`;
   const gone = () => Object.assign(new Error('HTTP 404'), { status: 404 });
 
   /** A Cloudflare account small enough to read: scripts, their uploads and secrets, buckets and indexes. */
   function account() {
-    const a = { scripts: new Map(), buckets: ['fletch-pv-1-agent'], indexes: ['fletch-pv-1-memory'], secrets: new Map(), calls: [], staging: resources(), source: 'export default {};\n// é', serving: [{ version_id: 'v1', percentage: 100 }], parts: null, domains: [], subdomain: { enabled: true, previews_enabled: true }, settingsError: null };
+    const a = { scripts: new Map(), puts: [], buckets: ['fletch-pv-1-agent'], indexes: ['fletch-pv-1-memory'], secrets: new Map(), calls: [], staging: resources(), source: 'export default {};\n// é', serving: [{ version_id: 'v1', percentage: 100 }], parts: null, domains: [], subdomain: { enabled: true, previews_enabled: true }, settingsError: null };
+    a.label = () => a.scripts.get('fletch-uat').bindings.find((b) => b.name === 'DEPLOY_COMMIT').text;
     a.writes = () => a.calls.filter((c) => !c.startsWith('GET '));
     a.api = async ({ method, path, body }) => {
       a.calls.push(`${method} ${path}`);
       if (path === '/workers/scripts') return [...a.scripts.keys()].map((id) => ({ id, migration_tag: a.scripts.get(id).tag }));
       if (path === '/workers/scripts/staging/deployments') return { deployments: [{ versions: a.serving }] };
-      if (path === '/workers/scripts/staging/versions/v1') return { resources: { ...a.staging, script: { etag: etagOf(a.source) } } };
+      if (path === '/workers/scripts/staging/versions/v1') return { resources: { ...a.staging, script: { etag: etagOf(modulesOf(a.parts ?? content(a.source))) } } };
       if (path === '/workers/scripts/staging/content/v2') return a.parts ?? content(a.source);
       if (path === '/workers/scripts/fletch-uat/settings') {
         if (a.settingsError) throw a.settingsError;
@@ -218,7 +240,10 @@ describe('the twin of staging', () => {
         const metadata = JSON.parse(await body.get('metadata').text());
         const before = a.scripts.get('fletch-uat');
         const kept = metadata.keep_bindings?.includes('secret_text') ? (before?.bindings ?? []).filter((b) => b.type === 'secret_text') : [];
-        a.scripts.set('fletch-uat', { metadata, tag: metadata.migrations?.new_tag ?? before?.tag, bindings: [...metadata.bindings, ...kept], source: await body.get(metadata.main_module).text() });
+        const modules = [];
+        for (const [name, file] of body.entries()) if (name !== 'metadata') modules.push({ name, source: await file.text() });
+        a.puts.push(metadata);
+        a.scripts.set('fletch-uat', { metadata, version: `t${a.puts.length}`, tag: metadata.migrations?.new_tag ?? before?.tag, bindings: [...metadata.bindings, ...kept], modules, source: await body.get(metadata.main_module).text() });
         return {};
       }
       if (path === '/workers/scripts/fletch-uat/subdomain') {
@@ -226,8 +251,8 @@ describe('the twin of staging', () => {
         return a.subdomain;
       }
       if (path === '/workers/domains?service=fletch-uat') return a.domains;
-      if (path === '/workers/scripts/fletch-uat/versions') return { items: [{ id: 't1' }] };
-      if (path === '/workers/scripts/fletch-uat/versions/t1') return { resources: { script: { etag: etagOf(a.scripts.get('fletch-uat').source) } } };
+      if (path === '/workers/scripts/fletch-uat/deployments') return { deployments: [{ versions: [{ version_id: a.scripts.get('fletch-uat').version, percentage: 100 }] }] };
+      if (path === `/workers/scripts/fletch-uat/versions/${a.scripts.get('fletch-uat')?.version}`) return { resources: { script: { etag: etagOf(a.scripts.get('fletch-uat').modules) } } };
       if (method === 'PUT' && path === '/workers/scripts/fletch-ops/secrets') return a.secrets.set(body.name, body.text);
       throw new Error(`unexpected ${method} ${path}`);
     };
@@ -241,10 +266,16 @@ describe('the twin of staging', () => {
     assert.deepEqual(a.subdomain, { enabled: false, previews_enabled: false });
     const twin = a.scripts.get('fletch-uat');
     assert.equal(twin.source, a.source);
-    const by = Object.fromEntries(twin.metadata.bindings.map((b) => [b.name, b]));
-    assert.deepEqual([by.AGENT_BUCKET.bucket_name, by.MEMORY_INDEX.index_name, by.TENANT_ID.text, by.DEPLOY_COMMIT.text], ['fletch-uat-agent', 'fletch-uat-memory', 'fletch-uat', 'a'.repeat(40)]);
+    // Two uploads: the first wears no commit and carries the secrets and the migration; the second, after the
+    // proof, adds the commit and keeps the rest.
+    const [first, proven] = a.puts;
+    assert.equal(a.puts.length, 2);
+    const by = Object.fromEntries(first.bindings.map((b) => [b.name, b]));
+    assert.deepEqual([by.AGENT_BUCKET.bucket_name, by.MEMORY_INDEX.index_name, by.TENANT_ID.text, by.DEPLOY_COMMIT.text], ['fletch-uat-agent', 'fletch-uat-memory', 'fletch-uat', UNPROVEN]);
     assert.deepEqual(by.CHAT, { type: 'durable_object_namespace', name: 'CHAT', class_name: 'Chat' });
-    assert.deepEqual(twin.metadata.migrations, { new_tag: 'v1', new_sqlite_classes: ['Chat'] });
+    assert.deepEqual(first.migrations, { new_tag: 'v1', new_sqlite_classes: ['Chat'] });
+    assert.deepEqual([proven.migrations, proven.keep_bindings, proven.bindings.some((b) => b.type === 'secret_text')], [undefined, ['secret_text'], false]);
+    assert.deepEqual([a.label(), twin.tag, twin.bindings.find((b) => b.name === 'SETUP_TOKEN').text], ['a'.repeat(40), 'v1', by.SETUP_TOKEN.text]);
     assert.deepEqual([a.buckets.includes('fletch-uat-agent'), a.indexes.includes('fletch-uat-memory')], [true, true]);
     assert.match(by.MASTER_KEY.text, /^[\w-]{43}$/);
     assert.notEqual(by.MASTER_KEY.text, by.SETUP_TOKEN.text);
@@ -266,16 +297,16 @@ describe('the twin of staging', () => {
     assert.deepEqual([again.first, again.commit, again.migration], [false, 'b'.repeat(40), 'v2']);
     const twin = a.scripts.get('fletch-uat');
     assert.equal(twin.source, a.source);
-    assert.deepEqual(twin.metadata.migrations, { old_tag: 'v1', new_tag: 'v2', new_sqlite_classes: ['Job'] });
-    assert.deepEqual(twin.metadata.keep_bindings, ['secret_text']);
-    assert.equal(twin.metadata.bindings.some((b) => b.type === 'secret_text'), false);
+    assert.deepEqual(a.puts.at(-2).migrations, { old_tag: 'v1', new_tag: 'v2', new_sqlite_classes: ['Job'] });
+    assert.deepEqual([twin.metadata.migrations, a.label()], [undefined, 'b'.repeat(40)]);
+    for (const put of a.puts.slice(-2)) assert.deepEqual([put.keep_bindings, put.bindings.some((b) => b.type === 'secret_text')], [['secret_text'], false]);
     assert.equal(twin.bindings.find((b) => b.name === 'SETUP_TOKEN').text, setup);
     assert.equal(a.calls.some((c) => c.includes('/secrets') || c.startsWith('POST /r2') || c.startsWith('POST /vectorize')), false);
 
     // A class staging exports and binds nowhere gets no namespace, so a refresh has nothing to migrate for it.
     a.staging.script_runtime.exports.Renderer = { type: 'durable-object', storage: 'sqlite' };
     await syncTwin(a.api, { staging: 'staging', watcher: 'fletch-ops' });
-    assert.equal(a.scripts.get('fletch-uat').metadata.migrations, undefined);
+    assert.deepEqual(a.puts.slice(-2).map((put) => put.migrations), [undefined, undefined]);
     assert.equal(a.scripts.get('fletch-uat').tag, 'v2');
 
     // Every refusal comes before the first write.
@@ -310,24 +341,45 @@ describe('the twin of staging', () => {
     a.settingsError = Object.assign(new Error('HTTP 500'), { status: 500 });
     await refuses(/HTTP 500/);
     a.settingsError = null;
+    // A custom domain on a twin that stands is found before staging's code goes anywhere near it.
+    a.domains = [{ hostname: 'uat.example' }];
+    await refuses(/custom domain/);
+    a.domains = [];
     assert.equal(a.scripts.get('fletch-uat').source, 'export default { next: true };');
     assert.equal(a.secrets.get('UAT_SETUP'), setup);
   });
 
-  it('copies several modules when told which is the main one, and says so when the twin is not what it should be', async () => {
+  it('copies several modules when told which is the main one, and leaves an unproven twin without a commit', async () => {
     const a = account();
-    a.parts = ['--b', 'Content-Disposition: form-data; name="a.js"; filename="a.js"', 'Content-Type: application/javascript+module', '', a.source, '--b', 'Content-Disposition: form-data; name="b.js"; filename="b.js"', 'Content-Type: application/javascript+module', '', 'y', '--b--', ''].join('\r\n');
+    const two = (second) => ['--b', 'Content-Disposition: form-data; name="a.js"; filename="a.js"', 'Content-Type: application/javascript+module', '', a.source, '--b', 'Content-Disposition: form-data; name="b.js"; filename="b.js"', 'Content-Type: application/javascript+module', '', second, '--b--', ''].join('\r\n');
+    a.parts = two('y');
     const made = await syncTwin(a.api, { staging: 'staging', watcher: 'fletch-ops', mainModule: 'a.js' });
-    assert.deepEqual([made.modules, a.scripts.get('fletch-uat').metadata.main_module], [['a.js', 'b.js'], 'a.js']);
+    assert.deepEqual([made.modules, a.scripts.get('fletch-uat').metadata.main_module, a.label()], [['a.js', 'b.js'], 'a.js', 'a'.repeat(40)]);
+    assert.deepEqual(a.scripts.get('fletch-uat').modules.map((m) => m.source), [a.source, 'y']);
 
-    a.domains = [{ hostname: 'uat.example' }];
-    await assert.rejects(syncTwin(a.api, { staging: 'staging', watcher: 'fletch-ops', mainModule: 'a.js' }), /custom domain/);
-    a.domains = [];
     const api = a.api;
-    const open = { api: async (call) => (call.method === 'GET' && call.path.endsWith('/subdomain') ? { enabled: true, previews_enabled: false } : api(call)) };
-    await assert.rejects(syncTwin(open.api, { staging: 'staging', watcher: 'fletch-ops', mainModule: 'a.js' }), /still has a workers.dev address/);
-    const other = { api: async (call) => (call.path.endsWith('/fletch-uat/versions/t1') ? { resources: { script: { etag: 'another' } } } : api(call)) };
-    await assert.rejects(syncTwin(other.api, { staging: 'staging', watcher: 'fletch-ops', mainModule: 'a.js' }), /not the code staging serves/);
+    const sync = (through) => syncTwin(through, { staging: 'staging', watcher: 'fletch-ops', mainModule: 'a.js' });
+    // The content read and the serving version disagree (an upload landed between them): the twin holds code that
+    // is not what staging serves, and must not answer with staging's commit.
+    const drifted = async (call) => (call.path === '/workers/scripts/staging/content/v2' ? two('z') : api(call));
+    await assert.rejects(sync(drifted), /not the code staging serves/);
+    assert.deepEqual([a.label(), a.scripts.get('fletch-uat').modules[1].source], [UNPROVEN, 'z']);
+    await sync(api);
+    assert.equal(a.label(), 'a'.repeat(40));
+
+    const open = async (call) => (call.method === 'GET' && call.path.endsWith('/subdomain') ? { enabled: true, previews_enabled: false } : api(call));
+    await assert.rejects(sync(open), /still has a workers.dev address/);
+    assert.equal(a.label(), UNPROVEN);
+    // A domain that appears during the run is caught by the read-back, again before the twin gets its commit.
+    await sync(api);
+    let reads = 0;
+    const late = async (call) => {
+      if (!call.path.startsWith('/workers/domains')) return api(call);
+      reads += 1;
+      return reads > 1 ? [{ hostname: 'uat.example' }] : api(call);
+    };
+    await assert.rejects(sync(late), /custom domain/);
+    assert.equal(a.label(), UNPROVEN);
   });
 
   it('reads the modules out of the multipart content the API returns', () => {

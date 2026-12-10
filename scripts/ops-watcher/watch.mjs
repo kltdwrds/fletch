@@ -110,8 +110,8 @@ const twinBound = (env) => !!env.UAT && !!env.UAT_PASSKEY;
 /**
  * The signed-in run on the UAT twin, when the watcher has one: its row, and since when the twin's code is not
  * staging's. The step that writes runs once per commit the twin serves, also when a later step of that run failed.
- * `stale` marks a run on other code than staging serves, which says nothing certain about staging. Null with no
- * twin bound.
+ * `stale` marks a run not known to be on the commit staging serves (another commit, or none it could read), which
+ * says nothing certain about staging. Null with no twin bound.
  */
 async function signedInCheck(env, now, health, writes, deps) {
   if (!twinBound(env)) {
@@ -123,17 +123,16 @@ async function signedInCheck(env, now, health, writes, deps) {
   if (run.deep && run.commit) writes.push(put(env, 'uat_passed_commit', run.commit));
   writes.push(env.DB.prepare('INSERT OR REPLACE INTO uat (at, commit_sha, ok, failed, steps) VALUES (?, ?, ?, ?, ?)').bind(now, run.commit, run.ok ? 1 : 0, run.failed, JSON.stringify(run.steps)));
   let behindSince = num(await get(env, 'twin_behind_since'));
-  const stale = !!run.commit && !!health.deploy && run.commit !== health.deploy;
-  if (run.commit && health.deploy) {
-    if (!stale) {
-      behindSince = null;
-      writes.push(env.DB.prepare('DELETE FROM state WHERE key = ?').bind('twin_behind_since'));
-    } else if (behindSince === null) {
-      behindSince = now;
-      writes.push(put(env, 'twin_behind_since', now));
-    }
+  // Only a twin known to serve staging's commit speaks for staging; an unknown commit on either side does not.
+  const same = !!run.commit && run.commit === health.deploy;
+  if (same) {
+    behindSince = null;
+    writes.push(env.DB.prepare('DELETE FROM state WHERE key = ?').bind('twin_behind_since'));
+  } else if (health.deploy && behindSince === null) {
+    behindSince = now;
+    writes.push(put(env, 'twin_behind_since', now));
   }
-  return { ok: run.ok, stale, behindSince };
+  return { ok: run.ok, stale: !same, behindSince };
 }
 
 /** A check on a reader's ask, at most one a minute however many readers ask at once: the row update is the lock. */
