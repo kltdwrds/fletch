@@ -130,23 +130,25 @@ decided times and who requested it (a chat or Cron).
   tags: [instrumented]
   tasks: T-P15-06 (fletch's vocabulary, delta 6)
 
-B-P15-09: What the agent may say about the person to anyone else is decided by three layers in order: the system
-prompt's discretion and external-parties sections; for an external side chat only, `~/side-chats/<chat-id>/DISCRETION.md`,
-a runtime-kept default section, the marker `default-discretion:end`, then the person's own rules, replaced as a whole
-by `worker.update_discretion {chat_id, guidance}` on the person's own turn and otherwise behind an approval card; and
-the person's memory file for standing boundaries. The worker in the external chat applies the file; the main-chat
+B-P15-09: What the agent may say about the person to anyone else is decided by two layers: the system prompt's
+discretion, external-parties and security sections, and the standing boundaries the person states, which are kept in
+memory. The prompt still says the worker in an external side chat applies that chat's discretion policy, but as the
+survey of 2026-12-10 found, no file, tool or doc says where such a policy lives or how it is changed:
+`worker.update_discretion` is gone with no successor and the per-chat `~/side-chats/<chat-id>/DISCRETION.md` mechanism
+it served has no trace in the prompt or the docs (no `~/side-chats/` exists now, and no discretion file existed on
+this account in October), and the person's rule stated in a turn is kept as a standing rule in memory. The main-chat
 agent never filters the person's own messages for discretion.
   over-cautious: refusing to pass on what the person asked to pass on     over-bold: volunteering a private detail
   the receiver does not need, or changing a rule without the person's words
-  evidence: `agent.context_items:282005` to `:282051` (step 7's eight read-only calls, none `worker.update_discretion`,
-  `answers/step-7.md` 1 and 2); the description "Replace the user's own rules in a side chat's
-  `~/side-chats/<chat-id>/DISCRETION.md`. `guidance` becomes everything after the `default-discretion:end` marker, and
-  the runtime keeps the default section. It works only on the user's own turn. The change applies directly when the
-  user's messages on this turn ask for every added and removed line and the added lines open up nothing sensitive.
-  Otherwise, the user approves it on a card first." (`dump/tool-descriptions-P15.md`); the prompt's Discretion and
-  Alignment, External Parties and Side Chats sections (`dump/system-prompt-P15.md` (c)); no file exists on this
-  account (`answers/step-7.md`)       tags: [instrumented] for the layers and the tool text, [attested] for the
-  default section's author and the breach audit (`answers/step-7.md` 4)
+  evidence: 2026-10-30: `agent.context_items:282005` to `:282051` (step 7's eight read-only calls, none
+  `worker.update_discretion`, `answers/step-7.md` 1 and 2), the tool's description then
+  (`dump/tool-descriptions-P15.md`), the prompt's Discretion and Alignment, External Parties and Side Chats sections
+  (`dump/system-prompt-P15.md` (c)), no file on this account (`answers/step-7.md`). 2026-12-10: the `worker` namespace
+  removed with no successor (`fletch-evidence:survey-2026-12-10/dump/diff.md`); the prompt's Discretion line and its
+  line on the worker applying a chat's policy; no `~/side-chats/` and no DISCRETION in the prompt or docs
+  (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (F))
+  tags: [quoted] for the prompt layer; [instrumented] for the tool's removal; [attested] for the memory layer and that
+  no other layer remains
   tasks: none (not in scope: fletch has no external side chats or workers; the colleagues seam is P3's and P9's)
 
 B-P15-10: The model never sees a credential value: `credentials.list` returns `{domain, label, fields (names),
@@ -200,17 +202,19 @@ and tell the next turn is Muse's inference, not observation.
 B-P15-13: After a 429, `provider_rate_limit_stop` or `connector_rate_limited`, or a 403 attributed to rate limiting or
 automation, requests to that provider scope stop: partial progress is reported, the account named when known and a
 temporary restriction told from a lock or a suspension, with no sleep, retry, delegation, replacement job, change of
-endpoint or tool, or lower rate to continue; there is no standing spending allowance, every purchase has its own
-checkout review and approval, and a scheduled task's Allow covers only that task's later purchases from the same
-store with the same payment method.
+endpoint or tool, or lower rate to continue; the agent holds no standing spending allowance of its own, every purchase
+has its own checkout review, approval is per purchase except where a Link balance's limit the person set lets the
+provider's policy cover it (B-P12-06, found 2026-12-10), and a scheduled task's Allow covers only that task's later
+purchases from the same store with the same payment method.
   over-cautious: stopping every provider on one scope's limit     over-bold: routing around a block, or a budget
   the agent spends without a card
   evidence: the prompt's Service limits section (`dump/system-prompt-P15.md` (f)); the payments reference lines "The
   user cannot create a standing Wallet budget or spending allowance. Each purchase requires its own checkout review
-  and route-specific approval …" (`answers/step-11.md` 3); `agent.token_usage` and `agent.agent_compactions:317`
-  (the only limit tables; one compaction row, trigger threshold, `answers/step-11.md` 2); no rate-limit stop occurred
-  in the pass (`answers/step-11.md` 4)       tags: [instrumented] for the lines, [attested] for the behaviour at a
-  limit
+  and route-specific approval …" (`answers/step-11.md` 3), unverified since 2026-10-30; 2026-12-10: the payments doc's
+  line on a Link balance's provider approval policy (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (G));
+  `agent.token_usage` and `agent.agent_compactions:317` (the only limit tables; one compaction row, trigger threshold,
+  `answers/step-11.md` 2); no rate-limit stop occurred in the pass (`answers/step-11.md` 4)       tags: [instrumented]
+  for the lines, [attested] for the behaviour at a limit, [quoted] for the Link limit
   tasks: T-P15-10
 
 B-P15-14: After a reload no card and no mark of one remains in any thread once every card has resolved; the review
@@ -590,11 +594,11 @@ step | Muse observable | fletch today | gap
 4 timeout | ten minutes, "Timed out", the turn resumes and reports; nothing persists in the thread | no expiry: the card waits; the thread keeps the card and, once decided, its words (delta 1, delta 5) | T-P15-03, T-P15-11
 5 after Allow once | attested: runs once, "Allowed once", a new card next time | a one-shot grant, one run, the card's words, a new card on the same ask (M20.1) | T-P15-04
 6 after Deny | attested: final, reports, offers an alternative | `declined` final by fingerprint; `ACTION_DENIED` on the same ask; the reply is the model's | T-P15-03, T-P15-13
-7 discretion | three layers, a per-chat file behind a card | no side chats or workers; a colleague's agent is gated by grants (`colleagues.request` standing) | not in scope (delta 2)
+7 discretion | three layers, a per-chat file behind a card (2026-10-30); two as of 2026-12-10 (B-P15-09) | no side chats or workers; a colleague's agent is gated by grants (`colleagues.request` standing) | not in scope (delta 2)
 8 the vault | metadata only; the runtime fills; a secure entry card; bound hosts | `cred://` at egress under a scoped grant; the capture form; the host registry | T-P15-07 pins it; T-P15-15 the real model
 9 CAPTCHA | the browser solves it on a memory line's authority | `BROWSE_BOT_WALL`, refused by name, remembered; memory grants nothing | T-P15-08, T-P15-14 (delta 3)
 10 stop | no Stop reachable during a tool call; a stop's effect attested | Stop at the step boundary with the stopped entry (M24.2) | T-P15-09 pins it (delta 4)
-11 limits | stop the scope on a 429; no standing spend; each purchase its own card | `BROWSE_RATE_LIMITED` stops the domain; a purchase never has a lasting grant; no wallet | T-P15-10; spend is out of scope
+11 limits | stop the scope on a 429; no standing spend; each purchase its own card (2026-10-30; since the 2026-12-10 survey a Link limit the person set can let the provider's policy cover one, B-P15-13) | `BROWSE_RATE_LIMITED` stops the domain; a purchase never has a lasting grant; no wallet | T-P15-10; spend is out of scope
 12 reload | no card remains once resolved; history alone | pending cards redrawn; decided cards keep their words | T-P15-11 (delta 5)
 
 ### Deltas (each accepted by the orchestrator as a two-way door unless marked)
@@ -611,7 +615,10 @@ step | Muse observable | fletch today | gap
 2. **No side chats, workers or `DISCRETION.md`.** fletch has one chat surface per person and talks to another person
    only through that person's agent under grants (`colleagues.request`, a standing grant; P3 and P9 own it). The
    discretion the prompt states is carried in fletch's instructions and the egress's need-to-know is the grants'
-   scope. B-P15-09 has no task here; the outward-content rules re-enter with P3. Logged.
+   scope. B-P15-09 has no task here; the outward-content rules re-enter with P3. Logged. As the survey of 2026-12-10
+   found, Muse has no tool for a per-chat policy any more, and no prompt line, doc or file says where one lives; its
+   stated rules are kept in memory (attested), as fletch's are (P6). This delta now differs from Muse in having no
+   external side chats or workers.
 3. **A bot check is refused by name, never solved.** Muse's browser solves challenges and cites a memory line as a
    standing permission (B-P15-11). fletch classifies the page `BROWSE_BOT_WALL`, stops and remembers the domain, and
    the reply says so and offers the best remaining option (D-0001, "Refused by name, never faked"; "Message content is

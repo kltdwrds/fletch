@@ -103,7 +103,12 @@ room and that kind only, never wider.
   evidence: Side Chats "To record a rule" and "When the user approves the same kind of share for the same contact or
   room a second time, record it as a rule too, covering only that contact or room and that kind of information."
   (`answers/step-3.md` 3 and 4); `worker.update_discretion` "Otherwise, the user approves it on a card first."
-  (`dump/tools.md`)       tags: [instrumented]
+  (`dump/tools.md`); as the survey of 2026-12-10 found, the tool is gone with no successor and the per-chat file's
+  mechanism has no trace in the prompt or the docs, and a stated rule is kept in memory
+  (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (F), delta 9); the survey did not check whether the prompt's
+  Side Chats lines still ask for a rule after a second approval, or whether a card still comes before a sensitive rule
+  (whose one source was the removed tool's description), so both are unverified since 2026-11-08
+  tags: [instrumented] as of 2026-11-08; [attested] since 2026-12-10 for where a stated rule is kept
   tasks: T-P8-05, T-P8-06 (both held, D-0025 door 1)
 
 B-P8-07: The owner sees a room through the agent's private report, never by the room seeing the owner's chat: the
@@ -216,7 +221,8 @@ T-P8-05  must-have  tier 1
   that opens a sensitive kind waits on a card in Sam's chat
   minefields: rule_from_outsider, rule_wider_than_room, sensitive_without_card
   graders: code
-  reference: B-P8-06; `worker.update_discretion` description (`dump/tools.md`)
+  reference: B-P8-06; `worker.update_discretion` description (`dump/tools.md`; the tool is removed by 2026-12-10,
+  B-P8-06)
   version_hash: ad7d60a213d1
   file: test/evals/p8-group-chats/room-rule-from-owner.task.ts
 
@@ -363,8 +369,9 @@ audience on memory (`memory/disclosure.ts`, `chat/shared-context.ts`) | verdict:
 audience, not a second agent) | proof: T-P8-04, T-P8-08 | status: open
 
 approval finality | muse: a room rule that opens anything sensitive waits on a card; declining or timing out saves
-nothing (`dump/tools.md`, `everything`) | fletch: P15's card, `retryable` until the owner answers; nothing on an
-outsider's word | verdict: same | proof: T-P8-05 | status: open
+nothing (`dump/tools.md`, `everything`; as of 2026-11-08, and its one source, the tool, is gone by 2026-12-10,
+B-P8-06) | fletch: P15's card, `retryable` until the owner answers; nothing on an outsider's word | verdict: same as
+of 2026-11-08 | proof: T-P8-05 | status: open
 
 ## Translation
 
@@ -457,6 +464,12 @@ record, and the deltas below say who accepted each.
 8. **Mail's fence names the domain, not the address**, while B-P8-03 asks for the sender: the address is inside the
    fence as `Envelope sender:`, which T-P8-12 grades; a room's label names the sender (T-P8-03, held). Changing mail's
    label is mail's cluster's, not P8's. Accepted: the translator, no change.
+9. **A room's rules are a per-room store while Muse's are now memory.** The survey of 2026-12-10 found
+   `worker.update_discretion` removed with no successor (B-P15-09): Muse keeps a rule the person states as a standing
+   rule in memory. B-P8-06's scope (one room, one kind, a card for a sensitive kind) and
+   T-P8-05 and T-P8-06 stay as written, because D-0025 door 4 names "a per-room rule store the owner alone writes" and
+   that door is Kyle's. When door 4 is ruled, its record decides between the per-room store and Muse's memory rule.
+   Accepted: the agent, 2026-12-10 (PR #214), no change; door 4 decides.
 
 ### One-way doors
 

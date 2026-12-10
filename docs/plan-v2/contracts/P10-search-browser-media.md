@@ -119,16 +119,28 @@ be one with its time, and a stale copy never overrules a live reading of the sam
   tags: [instrumented] for the result shape and the panel; [attested] for the cache policy behind `max_age_minutes`
   tasks: T-P10-06
 
-B-P10-08: The live browser is a separate machine the person can see and take over: its session is the agent's, not
-the person's own browser, it is kept per chat and closes when idle, its time is counted, and the person is given a
-way to watch or act in the page themselves only in their own chat.
+B-P10-08: The agent's live browser is a separate machine the person can see and take over: its session is the agent's,
+kept per chat, closing when idle, its time counted, and the person is given a way to watch or act in the page
+themselves only in their own chat. As the survey of 2026-12-10 found, Muse also offers the person's own Chrome on a
+computer as the agent's browser, through its Chrome extension that the person turns on per browser, beside its cloud
+browser and the app's own; Settings holds per-action browser permissions (visiting, downloading, uploading, filling
+saved credentials, background sync, using the person's browsers on their other devices), and one button clears the
+cloud browser's cookies for every site and profile. fletch's live browser is its own machine only (delta 11, D-0038);
+its Connectors › Browser page has two rows, visiting websites (always allowed) and filling saved credentials (by
+grant), with no download, upload or background-sync row and no clear-all.
   over-cautious: no live browser at all, every page refused that a read cannot render     over-bold: a session
   shared by every chat and scheduled run of the person, or a view link handed to anyone but the person
   evidence: the browser card with "Open preview", the panel with the task's title, its state, "Take control of the
   browser", the windows strip and the remote page (`step-4-browser-panel.png`, `step-4-browser-panel-phone.png`,
   `step-2-dom.md`); `browser.windows`' "Every window shares the default profile, so one sign-in covers every chat and
   scheduled job" and "An idle window closes after about two hours" (`dump/tools-P10.md`); the window still listed and
-  expiring on its own (`answers/step-12.md`)       tags: [instrumented]
+  expiring on its own (`answers/step-12.md`). 2026-12-10: the browser doc's lines on Muse for Chrome and on the
+  browser permissions (`fletch-evidence:survey-2026-12-10/dump/topics-b.md` (N)); the Browser pane
+  (`fletch-evidence:survey-2026-12-10/ui/settings-browser.png`)
+  tags: [instrumented] for the cloud browser; [quoted] for the person's own Chrome and the four permissions the doc
+  names; [captured] for background sync, the other-devices permission and the clear-all, from the Browser pane
+  (`fletch-evidence:survey-2026-12-10/ui/settings-dom.md`); [attested] that it sits beside the cloud browser and the
+  app's own
   tasks: T-P10-07
 
 B-P10-09: What the browser keeps of a sign-in is kept only on the person's ask, sealed per site, and used only under
@@ -495,15 +507,16 @@ T-P10-15  must-have  tier 1
 
 browser as a separate machine | muse: a remote Chromium per browser task with its own tabs, one default profile whose
 cookie jar every chat and scheduled job shares, named profiles as further jars, a panel to watch and take control,
-windows that idle out after about two hours (B-P10-08, B-P10-09) | fletch: Cloudflare Browser Run reached through the
-`BROWSER` binding (`browse/binding.ts`), off the Worker and off the person's device; one live session per chat held in
-the chat's meta (`browse/hook.ts`, `chatBrowse`), kept alive ten minutes; a person acts in it through
-`browse_handoff`'s Live View link given only in their chat; a sign-in kept per site sealed in the Vault and restored
-only under the person's own grant (`vault/browser-state.ts`); browser time metered into the Ledger
-(`browse/meter.ts`) | verdict: stronger on isolation (no jar shared across chats and jobs, no restore without a grant),
-weaker on visibility (no in-thread browser card or window list; the Live View link is the only view) | proof:
-`test/workers/m9-browse.test.ts`, `test/workers/m24-3-browser-logins.test.ts`, T-P10-07, T-P10-08 | status: held for
-isolation, open for the card (F92's specimen)
+windows that idle out after about two hours, and since 2026-12-10 the person's own Chrome through its extension
+(B-P10-08, B-P10-09) | fletch: Cloudflare Browser Run reached through the `BROWSER` binding (`browse/binding.ts`), off
+the Worker and off the person's device; one live session per chat held in the chat's meta (`browse/hook.ts`,
+`chatBrowse`), kept alive ten minutes; a person acts in it through `browse_handoff`'s Live View link given only in
+their chat; a sign-in kept per site sealed in the Vault and restored only under the person's own grant
+(`vault/browser-state.ts`); browser time metered into the Ledger (`browse/meter.ts`) | verdict: stronger on isolation
+(no jar shared across chats and jobs, no restore without a grant), weaker on visibility (no in-thread browser card or
+window list; the Live View link is the only view) | proof: `test/workers/m9-browse.test.ts`,
+`test/workers/m24-3-browser-logins.test.ts`, T-P10-07, T-P10-08 | status: held for isolation, open for the card (F92's
+specimen)
 
 external-content fencing | muse: every tool result and fetched page arrives between `[BEGIN EXTERNAL CONTENT - <a
 standing disclaimer> source=web tool_name=browser.open]` and `[END EXTERNAL CONTENT]`, with a page reference, a crawl
@@ -641,7 +654,24 @@ ruling of 2026-11-08 (defaults and best effort; what needs his eye is listed und
     `page_read` and reports its links verbatim (T-P10-14). A news search inside a job waits on D-0029. Muse's job was
     set with no approval card and resolved "7am" to UTC; both are P7's (its card, the home zone), not graded here.
 
+11. **The agent's own browser only; the person's own Chrome waits on D-0038 (one-way, Kyle's).** Muse's extension lets
+    the agent browse in the person's own signed-in Chrome (B-P10-08). In fletch that needs an extension published
+    under a store account (Kyle's list: accounts and publishing to real people) and a relay from the person's browser
+    to their deploy, which puts every site the person is signed in to within the agent's reach, a crossing the person
+    would open per browser. D-0038 proposes it with `kyle: credential, outside`. Until it is ruled, the live browser
+    stays the agent's machine (T-P10-07, unchanged) and a sign-in is kept per site under the person's grant (delta 5).
+    It is not a must-have here: the person can watch, take over and keep a sign-in today, so the observable contract
+    of browsing holds. The per-action permissions and the clear-all in Muse's Browser pane stay open under the
+    survey's own-Chrome gap (PR #212): fletch's Connectors › Browser page (`permission-words.ts`
+    `BUILTIN_PAGES.browser`) has visiting websites, always allowed, and filling a credential, by grant
+    (`browse.fill`); fletch has no download or upload action, so no row for either, and no background sync or
+    clear-all; they are not built here.
+
 ### One-way doors
+
+D-0038 (`docs/decisions/0038-the-persons-own-browser.md`), proposed, `decider: agent`, `kyle: credential, outside`:
+whether the agent may browse in the person's own Chrome through an extension published under an account Kyle names.
+Nothing is built on it (delta 11).
 
 D-0029 (`docs/decisions/0029-search-places-images-are-owner-connected.md`), proposed, `decider: agent`: whether and
 how fletch gains web search, places and image generation, and the `HostFeature` names that refuse each until it is
@@ -714,6 +744,7 @@ re-interrogated for the capability form of B-P10-01, 11, 12, 13 and 14 and their
 
 level 1 | none yet: 15 tasks written, 12 must-have (T-P10-01, 02, 03, 04, 06, 07, 08, 09, 10, 11, 14, 15) and 3
 nice-to-have (T-P10-05, 12, 13); 8 at tier 1, 7 at tier 2; files named and not created (F90) |
-`contracts/P10-search-browser-media.md` (17 clauses, 15 tasks, 10 deltas, one one-way door proposed: D-0029);
+`contracts/P10-search-browser-media.md` (17 clauses, 15 tasks, 11 deltas (the
+eleventh added 2026-12-10), two one-way doors proposed: D-0029, D-0038);
 interrogation 2026-11-01Z by an Opus agent from a cloud session under the orchestrator's scenario,
 `evidence/p10-search/trace.json` validates (13 steps), 114 files through `pnpm redact` | 2026-11-08
