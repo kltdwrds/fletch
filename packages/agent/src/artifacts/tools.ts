@@ -2,7 +2,9 @@
 // from the chat (B-P4-07), lists everything the person has made, P13's audio pieces included (delta 12), and starts,
 // revises, steers and stops a build that runs off the turn (`builds.ts`, B-P4-03, B-P4-08, B-P4-14, B-P4-19). A revision
 // is `artifact_revise`: one file vocabulary holds every `*_edit` tool (`file-vocabulary` in `scripts/check-boundaries.mjs`).
-// The record is the owner's `Person` object's (`store.ts`). The record's restore (B-P4-09) is not offered to the agent until T-P4-09
+// `artifact_share` publishes a page at one public link behind the `files.share` card (delta 7, B-P4-15); an app is refused
+// by name before any card. The link is ended by `share_revoke`, as a file's is. The record is the owner's `Person`
+// object's (`store.ts`). The record's restore (B-P4-09) is not offered to the agent until T-P4-09
 // grades a restore made unasked or rebuilt by an edit, which needs the viewer (item 3) and an app's saved count (item 5).
 import { BUILD_STARTING, type BuildChange } from "../chat/build-lines.ts";
 import { Type } from "@earendil-works/pi-ai";
@@ -20,6 +22,10 @@ const ReviseParams = Type.Object({
   slug: Type.String({ description: "The artifact's slug, from artifact_list." }),
   request: Type.String({ minLength: 1, description: "The person's ask for the change, word for word; for a build's question, their answer." }),
   kind: Type.Optional(Type.Union([Type.Literal("web_static"), Type.Literal("web_fullstack")], { description: "Pass only when the person asks for the other kind; a change of kind is refused, as it is a new artifact." })),
+});
+const ShareParams = Type.Object({
+  slug: Type.String({ description: "The page's slug, or its id, from artifact_list." }),
+  version: Type.Integer({ minimum: 1, description: "The page's live version, as artifact_status gives it: the card names it, and only that version is shared." }),
 });
 const SteerParams = Type.Object({ slug: Type.String(), direction: Type.String({ minLength: 1, description: "The person's direction, word for word." }) });
 
@@ -104,6 +110,45 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
       return text(statusText(s), { id: s.id, slug: s.slug, liveVersion: s.liveVersion, versions: s.versions.map((v) => v.n) });
     },
   };
+  // A share's precheck reads the record once: what goes public is the live version. The card's lines are drawn from that
+  // same read, so a card never goes out without the page and version it shares; a read that fails refuses the call.
+  const live = async (ref: string) => {
+    const r = await api.call({ op: "status", ref }, person, "agent").catch((e: unknown) => ({ ok: false as const, code: "ARTIFACT_UNAVAILABLE" as const, reason: `the page's record could not be read (${e instanceof Error ? e.message.slice(0, 120) : "no reason"})` }));
+    return r.ok && "status" in r ? r.status : r;
+  };
+  const checked = new Map<string, ArtifactStatus>();
+  /** Why a record that is not a page has no public link: an app's saved state, or another kind's not being a page. */
+  const notPage = (s: ArtifactStatus) => ({ code: "ARTIFACT_SHARE_STATIC_ONLY", reason: s.kind === "web_fullstack" ? `${s.slug ?? s.id} is an app, which saves what its visitors enter, so it has no public link; only a web page can be shared` : `${s.slug ?? s.name} is ${s.kind === "episode" ? "an episode" : "an audio piece"}, not a web page; only a web page can be shared by a public link` });
+  const share: ToolSpec<typeof ShareParams> = {
+    name: "artifact_share",
+    kind: "action",
+    label: "Share a page by public link",
+    description: "Only when the person asks to share a web page publicly: make the page's one public link, which anyone can open until it is revoked. The person approves each share on its card. Pass the live version from artifact_status: the card names it and only it is shared; if it changes before the card is allowed, nothing is shared and you ask again. The link serves that version; sharing again after an edit moves the link to the new version. An app is refused ARTIFACT_SHARE_STATIC_ONLY: say an app has no public link and build nothing. Give the link this returned, never the page's address in the app or one you wrote; end it with share_list and share_revoke.",
+    parameters: ShareParams,
+    actionKind: "files.share",
+    subject: (a) => ({ scope: "personal", resource: `artifact:${String(a.slug ?? "")}` }),
+    precheck: async (a) => {
+      const s = await live(String(a.slug ?? ""));
+      if (!("kind" in s)) return "code" in s ? { code: s.code, reason: s.reason } : { code: "ARTIFACT_NOT_FOUND", reason: "no such page" };
+      if (s.kind !== "web_static") return notPage(s);
+      if (s.liveVersion === null) return { code: "ARTIFACT_VERSION_NOT_FOUND", reason: `${s.slug} has no finished version to share yet` };
+      if (Number(a.version) !== s.liveVersion) return { code: "ARTIFACT_VERSION_NOT_LIVE", reason: `${s.slug}'s live version is v${s.liveVersion}, not v${String(a.version)}; only the live version is shared` };
+      checked.set(String(a.slug ?? ""), s);
+      return null;
+    },
+    cardLines: async (a) => {
+      const s = checked.get(String(a.slug ?? ""));
+      if (!s) return [];
+      // A page shared already keeps its one link: approving moves what that link serves.
+      const moves = s.shared ? [`Its existing link will serve version ${Number(a.version)} instead of the version it serves now.`] : [];
+      return [`Page: ${s.name} (version ${Number(a.version)})`, ...moves, "Anyone with the link can open this version until you revoke the link."];
+    },
+    execute: async (_id, p) => {
+      const r = (await run({ op: "share", ref: p.slug, n: p.version })) as { record: ArtifactRecord; share: { id: string; url: string; n: number; moved: boolean } };
+      const how = r.share.moved ? `The page's link now serves version ${r.share.n}` : `Version ${r.share.n} is public`;
+      return text(`SHARED: ${how} at ${r.share.url}, open to anyone with the link until it is revoked. Give this link as it is.`, { slug: r.record.slug, share: r.share.id, url: r.share.url, version: r.share.n });
+    },
+  };
   const built = (r: unknown) => r as { record: ArtifactRecord; build: BuildView | null };
   const create: ToolSpec<typeof CreateParams> = {
     name: "artifact_create",
@@ -155,5 +200,5 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
       return text(r.build ? `STOPPED: the build of ${r.record.slug} was stopped; ${left}.` : `NOTHING TO STOP: no build of ${r.record.slug} is running; ${left}.`, { slug: r.record.slug, stopped: r.build !== null });
     },
   };
-  return { name: "artifacts", description: "the web pages, apps and audio pieces the person has made: build, change, steer or stop a page or app; list them; read one's record, versions and history", deferral: "names", tools: [create, revise, steer, stop, list, status] as ToolSpec[] };
+  return { name: "artifacts", description: "the web pages, apps and audio pieces the person has made: build, change, steer or stop a page or app; list them; read one's record, versions and history; share a page by public link", deferral: "names", tools: [create, revise, steer, stop, list, status, share] as ToolSpec[] };
 }

@@ -5,8 +5,8 @@
 // sandboxed by its own header too (`artifact-routes.ts`). The frame names the version the record said was live, so a
 // reload shows that version. More holds Versions and Share. Versions lists each version newest first with its time and
 // the request that made it; choosing an older one restores it, which moves the live pointer and adds no version
-// (B-P4-09, delta 6), and the frame then shows it. Sharing a page arrives with P4's work item 6 and is refused by name
-// until then. The card a verified build leaves (`artifactCard`) is drawn from the record now: its name and the live version's
+// (B-P4-09, delta 6), and the frame then shows it. Share on a page sends the person to ask in chat, where the
+// `files.share` card names what goes public (delta 7); on an app it says an app has no public link. The card a verified build leaves (`artifactCard`) is drawn from the record now: its name and the live version's
 // picture, opening this address in the app.
 //
 // The script runs inside the page's one script after the Library's, so it shares that scope (`$`, `el`, `icon`, `go`,
@@ -23,7 +23,8 @@ export const ARTIFACT_TEXT = {
   notFound: "This artifact isn't in your Library.",
   noVersion: "This page has no finished version yet.",
   unreadable: "This page couldn't be opened. Try again in a moment.",
-  shareSoon: "Sharing a page isn't available yet.",
+  shareAsk: "To share this page publicly, ask in chat. You'll see what goes public on a card before anything is shared.",
+  shareApp: "An app has no public link: only a web page can be shared.",
 };
 
 /** A version in Versions: what choosing it does on its first line, its time and request on up to two more. */
@@ -42,14 +43,13 @@ let artOpened = null;
 const artPath = (slug) => ART_PATH + encodeURIComponent(slug);
 const isArt = (path) => { const p = pageAt(path.split(/[?#]/)[0]); return !!p && p.row.name === "artifacts"; };
 const artWords = (code) => code === "ARTIFACT_NOT_FOUND" ? ART.notFound : code === "ARTIFACT_VERSION_NOT_FOUND" ? ART.noVersion : ART.unreadable;
-// More's items for an artifact: Versions, and Share, said not available by name until sharing a page lands. Share is
-// made on first use, once the shell's script has run, with the link glyph the file viewer's Copy link carries.
+// More's items for an artifact: Versions, and Share, which raises no card here (delta 7). Share is made on first use, once the shell's script has run, with the link glyph the file viewer's Copy link carries.
 let artShare = null;
 function artMenu() {
   if (!artShare) {
     artShare = el("button"); artShare.className = "qf-menu-item"; artShare.setAttribute("role", "menuitem"); artShare.id = "art-share";
     artShare.append($("viewer-share").querySelector("svg").cloneNode(true), el("span", ART.share));
-    artShare.onclick = () => { closeMenu(); coded($("viewer-note"), ART.shareSoon, "ARTIFACT_SHARE_UNAVAILABLE"); };
+    artShare.onclick = () => { closeMenu(); const app = $("viewer").dataset.kind === "web_fullstack"; coded($("viewer-note"), app ? ART.shareApp : ART.shareAsk, app ? "ARTIFACT_SHARE_STATIC_ONLY" : ""); };
     $("viewer-share").parentNode.append(artShare);
   }
   return [{ label: ART.versions, glyph: "clock", run: artVersions }, artShare];
@@ -94,7 +94,7 @@ async function artShow(slug) {
   try { s = (await getJson("/app/artifacts/" + encodeURIComponent(slug))).status; }
   catch (e) { if (artOpened === slug) coded($("viewer-note"), artWords(e && e.code), (e && e.code) || ""); return; }
   if (artOpened !== slug) return;
-  $("viewer-title").textContent = s.name;
+  $("viewer-title").textContent = s.name; $("viewer").dataset.kind = s.kind;
   if (s.liveVersion === null) { coded($("viewer-note"), ART.noVersion, "ARTIFACT_VERSION_NOT_FOUND"); return; }
   coded($("viewer-note"), "", "");
   if (kept && kept.isConnected && kept.dataset.version === String(s.liveVersion)) return;
@@ -104,7 +104,7 @@ async function artShow(slug) {
   fr.src = "/app/artifacts/" + encodeURIComponent(slug) + "/frame?v=" + s.liveVersion;
   body.append(fr);
 }
-{ const base = closeViewer; closeViewer = function () { artOpened = null; delete $("viewer").dataset.artifact; base(); }; }
+{ const base = closeViewer; closeViewer = function () { artOpened = null; delete $("viewer").dataset.artifact; delete $("viewer").dataset.kind; base(); }; }
 { const base = $("viewer-back").onclick; $("viewer-back").onclick = () => { if (artOpened && isArt(here())) hist(() => history.back()); else if (artOpened) closeViewer(); else base(); }; }
 { const base = $("viewer-more").onclick; $("viewer-more").onclick = () => { if (artOpened) openMenu($("viewer-more"), artMenu()); else base(); }; }
 // A verified build's card (delta 10): the name and the live version's picture, or the name alone where there is none.

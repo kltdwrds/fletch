@@ -214,7 +214,10 @@ export class Person extends Agent<Env> {
   private linksInstance?: PersonLinks;
   /** The person's signing key and share links (M24.3, `files/links.ts`), made once per instance. */
   private get links(): PersonLinks {
-    this.linksInstance ??= new PersonLinks(this.ctx.storage, this.files, this.env.AGENT_BUCKET, () => Date.now());
+    if (this.linksInstance) return this.linksInstance;
+    this.linksInstance = new PersonLinks(this.ctx.storage, this.files, this.env.AGENT_BUCKET, () => Date.now());
+    // An artifact's share is served from its record (P4 delta 7).
+    this.linksInstance.artifactPages = { page: (a, s) => this.artifacts.sharedPage(a, s), slug: (a) => this.artifacts.slugOf(a) };
     return this.linksInstance;
   }
 
@@ -418,7 +421,9 @@ export class Person extends Agent<Env> {
   /** The person's artifact record (P4, D-0036): records and versions here, bytes in R2, each change a journal row the history reads back. */
   private get artifacts(): PersonArtifacts {
     const ledger = () => this.env.LEDGER.get(this.env.LEDGER.idFromName(this.env.TENANT_ID)) as unknown as { journal(r: JournalRow): Promise<unknown>; journalRows(f: { principal: string; subjectRef: string }): Promise<JournalRow[]> };
-    this.artifactsInstance ??= new PersonArtifacts(this.ctx.storage.sql, this.env.AGENT_BUCKET as never, this.name, () => Date.now(), { write: (row) => ledger().journal(row), rows: (subjectRef) => ledger().journalRows({ principal: this.name, subjectRef }) });
+    if (this.artifactsInstance) return this.artifactsInstance;
+    this.artifactsInstance = new PersonArtifacts(this.ctx.storage.sql, this.env.AGENT_BUCKET as never, this.name, () => Date.now(), { write: (row) => ledger().journal(row), rows: (subjectRef) => ledger().journalRows({ principal: this.name, subjectRef }) });
+    this.artifactsInstance.shares = this.links;
     return this.artifactsInstance;
   }
   private buildsInstance?: PersonBuilds;

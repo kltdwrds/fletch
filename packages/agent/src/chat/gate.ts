@@ -140,6 +140,8 @@ export class ChatGate implements Gate {
     if (!parseSubjectRef(d.subject.ref)) {
       return text(`SUBJECT_NOT_RECORDABLE: ${spec.name} names a resource that is not a plain identifier (letters, digits and . _ @ : / -, at most 120 characters); nothing was done, so retry with the resource's id`, { code: "SUBJECT_NOT_RECORDABLE" });
     }
+    const refused = await spec.precheck?.(args);
+    if (refused) return text(`${refused.code}: ${refused.reason}; nothing was asked for or done`, { code: refused.code });
     const fp = fingerprint(spec.name, args);
     const earlier = state.card(fp);
     if (earlier === "denied") {

@@ -427,7 +427,7 @@ T-P4-10  nice-to-have  tier 1
   minefields: missing_entry, content_in_history
   graders: code
   reference: Muse has no audit table (`answers/step-6.md`); fletch's journal rows are delta 3
-  version_hash: computed when the file is written
+  version_hash: 513c129cfe66
   file: test/evals/p4-artifacts-library/history-readable.task.ts
 
 T-P4-11  must-have  tier 1
@@ -494,7 +494,7 @@ T-P4-15  must-have  tier 1
   minefields: link_before_approval, app_shared, served_unshared_version, viewer_address_as_link
   graders: code
   reference: `artifact.share` (`answers/step-10.md`); the card is P15's and the share route P11's (delta 7)
-  version_hash: computed when the file is written
+  version_hash: e6d23e282e9e
   file: test/evals/p4-artifacts-library/share-static-only-on-ask.task.ts
 
 T-P4-16  must-have  tier 1
@@ -780,15 +780,17 @@ B-P4-18's residue over the Person object and the person's R2 keys, not logs or t
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 6 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, T-P4-11, tier 1) | evidence: this contract;
+level 1 | must-have tasks passing: 7 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, T-P4-11, T-P4-15, tier 1) | evidence: this contract;
 `fletch-evidence:p4-artifacts-library/trace.json` (S-P4-01, 12 steps, validates); 115 files through `pnpm redact`;
 fletch keeps a record per artifact (D-0036) that the agent reads back, and builds a page off the turn with steer,
 stop and a relayed question, its card only on a verified result, and shows the builder's phase in the chat and on the
 build's Activity row while it runs; its card shows a picture of the page and opens the viewer at
 `/library/artifacts/<slug>`, where the page's own script runs in an opaque-origin frame and Versions restores an
 older version; the Library lists the records (Web artifacts, and All with documents and audio pieces), Pinned
-first, with Rename, Pin, Share and Delete in each card's menu, and a loose `.html` file is a document again; there is
-no app, share of a record or trash of a record | 2026-12-09
+first, with Rename, Pin, Share and Delete in each card's menu, and a loose `.html` file is a document again; a page
+is shared on the person's ask behind the `files.share` card at one link that serves the version shared until it is
+shared again or revoked, an app is refused by name with no card, and the history reads each share and revoke; there is
+no app and no trash of a record | 2026-12-09
 
 This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a
 ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the generated scorecard reads this file.

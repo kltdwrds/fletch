@@ -7,7 +7,7 @@ import type { InviteResult, Member } from "../company/members.ts";
 import type { OpenResult } from "../person/chats.ts";
 import type { Profile } from "../person/profile.ts";
 import type { ModelCallRow } from "../ledger/types.ts";
-import type { ServedResult } from "../files/links.ts";
+import type { SharedResult } from "../files/links.ts";
 import { type AuthorityDirectory, authorityRoutes } from "./authority-routes.ts";
 import { type AdminDirectory, adminRoutes } from "./admin-routes.ts";
 import { type LifecycleDirectory, lifecycleRoutes } from "./lifecycle-routes.ts";
@@ -70,7 +70,7 @@ export interface Directory {
   /** M15.3: the sweeper's daily rollup, reached only through the dispatcher's platform call. */
   rollup?(day: unknown): Promise<unknown>;
   /** M24.3: a public share link's file, from the person who shared it; answered with no session (`serve.ts`). */
-  share?(token: string): Promise<ServedResult>;
+  share?(token: string): Promise<SharedResult>;
   /** M15.6: the render sidecar, reached only through the dispatcher's platform call. */
   render?(input: unknown): Promise<{ ok: boolean; code?: string }>;
 }

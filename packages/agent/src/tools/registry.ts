@@ -53,6 +53,11 @@ export interface ToolSpec<P extends TSchema = TSchema> {
    * (B-P10-09, F93). The crossing it stops: a page's say-so writing into the person's Vault.
    */
   asksAfterExternal?: true;
+  /**
+   * A gated call's own refusal before anything is decided or asked: a call its tool can see will fail (an app's share,
+   * P4 delta 7) is refused by its code with its reason and raises no card. It only ever refuses, never lets a call run.
+   */
+  precheck?: (args: Record<string, unknown>) => Promise<{ code: string; reason: string } | null>;
   /** A decision the agent never makes: every call is journaled as refused with this code (M16.3), and `execute` only shows where the person decides. */
   refuses?: string;
 }

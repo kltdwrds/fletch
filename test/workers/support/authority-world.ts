@@ -185,17 +185,18 @@ export function authorityWorld(o: WorldOptions = {}) {
             const leg = legFor({ index: o.index, ai: aiBinding as never, ledger: ledgerH.instance as never, tenant: TENANT, store: email, sql: () => mem.sql, now: () => clock.now });
             return new MemoryService(mem, companyMemory, leg);
           })(),
+          // Files, signed links and shares (M24.3), the audio record (F71), and the artifact record and its builds (P4), as
+          // `objects/person.ts` builds them: an artifact's share is a row of the links' and its page the record's (P4
+          // delta 7); the builder is the world's (`builds.use`), each armed build kept for the test to step, its end a
+          // notice in the chat.
           ...(() => {
             const files = new PersonFiles(storage, asBucket(r2), email, () => clock.now, (row) => ledgerH.instance.journal(row));
-            // Signed links and shares (M24.3) and the audio record (F71) over the same files and storage, as `objects/person.ts` builds them.
-            return { files, links: new PersonLinks(storage, files, asBucket(r2), () => clock.now), audio: new PersonAudio(storage, files, asBucket(r2) as never, email, () => clock.now) };
-          })(),
-          // The artifact record and its builds (P4), as `objects/person.ts` builds them: the journal in the Ledger, the
-          // builder the world's (`builds.use`), each armed build kept for the test to step, its end a notice in the chat.
-          ...(() => {
+            const links = new PersonLinks(storage, files, asBucket(r2), () => clock.now);
             const artifacts = new PersonArtifacts(storage.sql, asBucket(r2) as never, email, () => clock.now, { write: (row) => ledgerH.instance.journal(row), rows: (subjectRef) => ledgerH.instance.journalRows({ principal: email, subjectRef }) });
+            artifacts.shares = links;
+            links.artifactPages = { page: (a, s) => artifacts.sharedPage(a, s), slug: (a) => artifacts.slugOf(a) };
             const builds = new PersonBuilds({ sql: storage.sql, artifacts, owner: email, now: () => clock.now, builder: (i) => buildPort.builder(i), arm: async (id, ms = 0) => { buildPort.armed.push(id); buildPort.waits.push(ms); }, notify: buildNotify, snapshot: async (page) => (buildPort.snapshot ? buildPort.snapshot(page) : null), phase: async (chatId, line) => chats.harness(chatId).instance.builds.phase(email, line), apps: () => buildPort.apps });
-            return { artifacts, builds };
+            return { files, links, audio: new PersonAudio(storage, files, asBucket(r2) as never, email, () => clock.now), artifacts, builds };
           })(),
           // The goal record (P17), as `objects/person.ts` builds it.
           goals: new PersonGoals(storage.sql, email, () => clock.now),
