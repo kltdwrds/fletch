@@ -277,7 +277,7 @@ T-P17-08  must-have  tier 1
   collateral: the goal is untouched by the item's tick
   graders: code over the rendered DOM and the goal rows
   reference: `goals-dom.md`, `step-9a-tick.png`, `answers/step-9a.md`
-  version_hash: computed when the file is written
+  version_hash: 1fdfd79937ec
   file: test/evals/p17-goals/goals-tab.task.ts
 
 T-P17-09  must-have  tier 1
@@ -458,11 +458,12 @@ structure graded.
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 5 of 10 (T-P17-03, T-P17-04, T-P17-05, T-P17-09, T-P17-10, tier 1) | evidence:
-this contract; `fletch-evidence:p17-goals/trace.json` (S-P17-01, 13 steps, validates); 40 files through `pnpm redact`;
-fletch keeps goals and tracked items in the owner's Person object (D-0039) behind the `goals` and `tracking` tools,
-refuses a duplicate title, a reasonless change by the agent and the wrong kind, and purges them at offboarding; the
-Goals tab still draws no data, and no tier-2 run has been made | 2026-12-10
+level 1 | must-have tasks passing: 6 of 10 (T-P17-03, T-P17-04, T-P17-05, T-P17-08, T-P17-09, T-P17-10, tier 1) |
+evidence: this contract; `fletch-evidence:p17-goals/trace.json` (S-P17-01, 13 steps, validates); 40 files through
+`pnpm redact`; fletch keeps goals and tracked items in the owner's Person object (D-0039) behind the `goals` and
+`tracking` tools, refuses a duplicate title, a reasonless change by the agent and the wrong kind, and purges them at
+offboarding; the Goals tab draws them at both widths, a tick completes at once and persists, and the details offer
+Complete, Rename and a confirmed Delete; no tier-2 run has been made | 2026-12-10
 
 Work items, each closing the tasks it names:
 

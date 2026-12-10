@@ -149,6 +149,8 @@ function directory(env: Env): Directory {
       chatSlash: async (person, chatId, op) => (await getAgentByName(env.CHAT, chatId)).slash(person, op),
       usagePref: async (person) => (await getAgentByName(env.PERSON, person)).usagePref(person),
       usagePrefSet: async (person, on) => (await getAgentByName(env.PERSON, person)).setUsagePref(person, on),
+      // The Goals tab (P17): the person's own goals and tracked items, every call made as the person.
+      goals: async (person, call) => (await getAgentByName(env.PERSON, person)).goalCall(person, call, "person") as never,
       setLoop: async (person, loop, patch) => (await getAgentByName(env.PERSON, person)).setLoop(person, loop, patch),
       homeFile: async (person, path) => (await getAgentByName(env.PERSON, person)).memoryGet({ path, limit: 200 }, person),
       credentials: (person) => env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID)).list(person),

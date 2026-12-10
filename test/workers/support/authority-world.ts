@@ -497,6 +497,8 @@ export function authorityWorld(o: WorldOptions = {}) {
     chatSlash: async (p, chatId, op) => chats.harness(chatId).instance.slash(p, op),
     usagePref: async (p) => usagePref(host(p).sql, p, p),
     usagePrefSet: async (p, on) => setUsagePref(host(p).sql, p, p, on),
+    // The Goals tab (P17), as `index.ts` wires it: every call made as the person.
+    ...(o.goals ? { goals: async (p: string, c: import("../../../packages/agent/src/goals/store.ts").GoalCall) => host(p).goals.call(c, p, "person") } : {}),
     voiceSet: async (p, speaker) => settingsVoiceSet(host(p).audio, p, speaker, (row) => ledgerH.instance.journal(row), clock.now) as never,
     // The Connectors, Permissions and Search pages (M23.5): the Vault's listing, the Company's entitled connectors,
     // each person's own grants and memory, decided in the objects that own them.
