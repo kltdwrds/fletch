@@ -67,10 +67,12 @@ the model (`docs/runbooks/evals.md`).
    or a secret it does not know, a module that is not text, a staging that serves more than one version, and a
    custom domain on the twin. It uploads twice. The first upload answers `unproven` for its commit; then it reads
    back that the twin has no workers.dev address and no custom domain and that the version the twin serves has the
-   code etag of the version staging serves; only then does a second upload give the twin staging's commit. A run
-   that throws after its first write leaves a twin with no commit: `/status` shows `same_code_as_staging` false and
-   a failed run only warns. Run it again; if it throws the same way, the message says which proof failed (a deploy
-   of staging in the middle of a run is the usual cause of "not the code staging serves"). It does not look for a
+   code etag of the version staging serves; only then does a second upload give the twin staging's commit, and the
+   code is proved once more. A run that throws before that second upload leaves a twin with no commit: `/status`
+   shows `same_code_as_staging` false and a failed run only warns. A run that throws at or after the second upload
+   may leave the twin naming staging's commit; its modules are the ones that passed the first proof. Either way run
+   it again; if it throws the same way, the message says which proof failed (a deploy of staging in the middle of a
+   run is the usual cause of "not the code staging serves"). It does not look for a
    zone route to the twin: only someone with the account's zones could add one. The etag proof was checked live for
    one module under different bindings; a staging with several modules has not been through it. Nothing refreshes
    the twin by itself: no token lives in the watcher.
