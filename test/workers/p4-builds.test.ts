@@ -131,7 +131,7 @@ describe("[P4] builds run off the turn (delta 2)", () => {
     await entered;
     const stop = await b.call({ op: "stop", ref: "how-tides-work" }, sam.email, "agent");
     expect(stop).toMatchObject({ ok: false, code: "ARTIFACT_NOT_BUILDING" });
-    expect(!stop.ok && stop.reason).toMatch(/finished and its result is being saved, so it could not be stopped/);
+    expect(!stop.ok && stop.reason).toMatch(/already finished and is ending, so it could not be stopped; its result comes as a message/);
     expect(await b.call({ op: "steer", ref: "how-tides-work", direction: "make it green" }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_NOT_BUILDING" });
     release();
     await ran;
@@ -214,6 +214,41 @@ describe("[P4] builds run off the turn (delta 2)", () => {
     expect(await create("Moon phases")).toMatchObject({ ok: true, record: { slug: "moon-phases-2" } });
   });
 
+  it("finishes a failed first build's record by a new create, and fails a build whose alarm could not be set", async () => {
+    const { w, b, create, armed } = await world();
+    w.buildPort.builder = async () => ({ status: "failed", reason: "the model was down" });
+    await create("Moon phases");
+    await b.step(armed()[0] as string);
+    w.buildPort.builder = async () => verified;
+    expect(await create("Moon phases")).toMatchObject({ ok: true, record: { slug: "moon-phases" } });
+    await b.step(armed()[1] as string);
+    expect(w.host(sam.email).artifacts.list().map((r) => [r.slug, r.liveVersion])).toEqual([["moon-phases", 1]]);
+    // An alarm that cannot be set leaves no build running: it ends failed, and the next ask is not refused as mid-build.
+    const deps = (b as unknown as { d: { arm: (id: string) => Promise<void> } }).d;
+    const arm = deps.arm;
+    deps.arm = async () => {
+      throw new Error("storage is busy");
+    };
+    expect(await create("Tides")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    expect(await b.call({ op: "status", ref: "tides" }, sam.email, "agent")).toMatchObject({ status: { build: { state: "failed", reason: "storage is busy" } } });
+    deps.arm = arm;
+    expect(await create("Tides")).toMatchObject({ ok: true, record: { slug: "tides" } });
+  });
+
+  it("refuses a restore while a build runs, since the build's version would replace it unasked", async () => {
+    const { w, b, create, chatId, armed } = await world();
+    w.buildPort.builder = async () => verified;
+    await create();
+    await b.step(armed()[0] as string);
+    await b.call({ op: "revise", ref: "how-tides-work", request: "make it blue", chatId }, sam.email, "agent");
+    await b.step(armed()[1] as string);
+    w.buildPort.builder = heldBuilder().builder;
+    await b.call({ op: "revise", ref: "how-tides-work", request: "make it green", chatId }, sam.email, "person");
+    expect(await b.call({ op: "restore", ref: "how-tides-work", n: 1 }, sam.email, "person")).toMatchObject({ ok: false, code: "ARTIFACT_BUILDING" });
+    await b.call({ op: "stop", ref: "how-tides-work" }, sam.email, "person");
+    expect(await b.call({ op: "restore", ref: "how-tides-work", n: 1 }, sam.email, "person")).toMatchObject({ ok: true, record: { liveVersion: 1 } });
+  });
+
   it("fails a build whose save threw, rather than leaving it running, and ends it once when its alarm comes twice", async () => {
     const { w, b, create, chat, armed, chatId } = await world();
     w.buildPort.builder = async () => ({ status: "verified", bytes: new TextEncoder().encode("<h1>Tides</h1>"), mediaType: "text/html" });
@@ -275,8 +310,15 @@ describe("[P4] builds run off the turn (delta 2)", () => {
     expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ status: { build: { state: "question", question: "Which beach?\n- Bondi\n- Manly" } } });
     w.buildPort.builder = async () => verified;
     await b.call({ op: "revise", ref: "how-tides-work", request: "Manly, with a tide table", chatId }, sam.email, "agent");
+    const seen: BuildInput[] = [];
+    w.buildPort.builder = async (i) => {
+      seen.push(i);
+      return verified;
+    };
     await b.step(armed()[1] as string);
     expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ status: { liveVersion: 1, versions: [{ request: "Manly, with a tide table" }] } });
+    // The answer goes to the builder with the question it answers, so "Manly" reads as the beach.
+    expect(seen[0]?.earlier).toEqual(["p4 test: a page on tides\nThe builder asked: Which beach?\n- Bondi\n- Manly"]);
   });
 });
 

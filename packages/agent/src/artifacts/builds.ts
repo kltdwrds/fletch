@@ -127,6 +127,12 @@ export class PersonBuilds implements ArtifactsApi {
         return this.steer(c.ref, c.direction);
       case "stop":
         return this.stop(c.ref);
+      case "restore": {
+        // A restore under a running build would be undone without a word when the build saves its next version.
+        const r = this.d.artifacts.get(c.ref);
+        if (r && this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running and would replace the restored version when it ends; stop it first, or restore once it ends`);
+        return this.d.artifacts.call(c, requester, by);
+      }
       case "status": {
         const r = await this.d.artifacts.call(c, requester, by);
         if (!r.ok || !("status" in r) || !r.status.slug) return r;
@@ -141,7 +147,15 @@ export class PersonBuilds implements ArtifactsApi {
   private start(record: ArtifactRecord, op: BRow["op"], request: string, chatId: string): Promise<ArtifactResult> {
     const id = crypto.randomUUID();
     this.d.sql.exec("INSERT INTO artifact_builds (id, artifact, op, request, chat_id, state, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?)", id, record.id, op, request, chatId, this.d.now());
-    return this.d.arm(id).then(() => ({ ok: true as const, record, build: viewOf(this.row(id) as BRow) }));
+    // A build whose alarm could not be set would never run and would block every later build: it ends failed here.
+    return this.d.arm(id).then(
+      () => ({ ok: true as const, record, build: viewOf(this.row(id) as BRow) }),
+      (err: unknown) => {
+        const reason = clip(err instanceof Error ? err.message : err, 300) || "its start could not be scheduled";
+        this.d.sql.exec("UPDATE artifact_builds SET state = 'failed', reason = ?, ended_at = ? WHERE id = ? AND state = 'running'", reason, this.d.now(), id);
+        return refuse("ARTIFACT_UNAVAILABLE", `the build of ${record.slug} could not start (${reason}); nothing is building, so try again`);
+      },
+    );
   }
 
   private kindRefusal(kind: string): ArtifactRefusal | null {
@@ -155,10 +169,11 @@ export class PersonBuilds implements ArtifactsApi {
     if (typeof request !== "string") return request;
     const off = this.kindRefusal(String(c.kind));
     if (off) return off;
-    // A stopped first build left its record with no version (B-P4-14): a new create of the same name and kind finishes
-    // that record rather than making a second beside it.
+    // A stopped or failed first build left its record with no version (B-P4-14): a new create of the same name and kind
+    // finishes that record rather than making a second beside it.
     const left = this.d.artifacts.get(slugOf(String(c.name ?? "")));
-    if (left && left.liveVersion === null && left.kind === c.kind && this.latest(left.id)?.state === "stopped") return this.start(left, "create", request, String(c.chatId));
+    const last = left ? this.latest(left.id)?.state : undefined;
+    if (left && left.liveVersion === null && left.kind === c.kind && (last === "stopped" || last === "failed")) return this.start(left, "create", request, String(c.chatId));
     const made = this.d.artifacts.create({ name: c.name, kind: c.kind as WebKind });
     if (!("id" in made)) return made;
     return this.start(made, "create", request, String(c.chatId));
@@ -192,7 +207,7 @@ export class PersonBuilds implements ArtifactsApi {
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${clip(ref, 80)}`);
     const b = this.running(r.id);
     if (!b) return { ok: true, record: r, build: null };
-    if (this.ending.has(b.id)) return refuse("ARTIFACT_NOT_BUILDING", `the build of ${r.slug} has finished and its result is being saved, so it could not be stopped; restore the earlier version to go back`);
+    if (this.ending.has(b.id)) return refuse("ARTIFACT_NOT_BUILDING", `the build of ${r.slug} has already finished and is ending, so it could not be stopped; its result comes as a message`);
     this.d.sql.exec("UPDATE artifact_builds SET state = 'stopped', phase = NULL, ended_at = ? WHERE id = ?", this.d.now(), b.id);
     return { ok: true, record: r, build: viewOf(this.row(b.id) as BRow) };
   }
@@ -230,8 +245,15 @@ export class PersonBuilds implements ArtifactsApi {
       if (!r) throw new Error("the artifact is gone");
       const live = r.liveVersion === null ? null : await this.d.artifacts.bytes(r.id, this.d.owner);
       if (live && !live.ok) throw new Error(live.reason);
-      // What the artifact is now came from builds that made a version or asked the question this one answers; a failed or stopped build's ask was never applied.
-      const earlier = this.d.sql.exec<{ request: string }>("SELECT request FROM artifact_builds WHERE artifact = ? AND id != ? AND started_at <= ? AND state IN ('verified', 'question') ORDER BY started_at, rowid", b.artifact, id, b.started_at).toArray().map((x) => x.request);
+      // What the artifact is now came from builds that made a version or asked the question this one answers; a failed or
+      // stopped build's ask was never applied. A question goes with its ask, so an answer to it reads as one.
+      const earlier = this.d.sql
+        .exec<{ request: string; question: string | null }>("SELECT request, question FROM artifact_builds WHERE artifact = ? AND id != ? AND started_at <= ? AND state IN ('verified', 'question') ORDER BY started_at, rowid", b.artifact, id, b.started_at)
+        .toArray()
+        .map((x) => {
+          const q = x.question ? (JSON.parse(x.question) as { question: string; choices: string[] }) : null;
+          return q ? `${x.request}\nThe builder asked: ${[q.question, ...q.choices.map((c) => `- ${c}`)].join("\n")}` : x.request;
+        });
       outcome = await this.d.builder({
         buildId: id,
         name: r.name,
