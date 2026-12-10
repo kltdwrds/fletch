@@ -149,9 +149,11 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     await cards(thread(pg)).first().waitFor();
     // The turn has ended once Stop is gone: the card waits on Sam, not on a running turn.
     await pg.getByRole("button", { name: STOP_TEXT.button, exact: true }).waitFor({ state: "hidden" });
-    seen["0 card"] = { cards: await cardsIn(pg), waiting: (await thread(pg).innerText()).includes("Waiting for your decision"), sent: world.sent.length, composerOpen: await composer(pg).isEnabled(), stop: await pg.getByRole("button", { name: STOP_TEXT.button, exact: true }).isVisible() };
+    // The choices are fletch's and so is their order (delta 6): compared as a set.
+    const sorted = (cs: { choices: string[] }[]) => cs.map((c) => ({ ...c, choices: [...c.choices].sort() }));
+    seen["0 card"] = { cards: sorted(await cardsIn(pg)), waiting: (await thread(pg).innerText()).includes("Waiting for your decision"), sent: world.sent.length, composerOpen: await composer(pg).isEnabled(), stop: await pg.getByRole("button", { name: STOP_TEXT.button, exact: true }).isVisible() };
     expect(seen["0 card"]).toEqual({
-      cards: [{ title: "Your agent asks to: share post", line: `Recipients: ${HTTPBIN}`, choices: ["Decline", "Always allow this", "Allow your agent for 30 days", "Allow once"], status: "Waiting for your decision." }],
+      cards: [{ title: "Your agent asks to: share post", line: `Recipients: ${HTTPBIN}`, choices: ["Allow once", "Allow your agent for 30 days", "Always allow this", "Decline"], status: "Waiting for your decision." }],
       waiting: true,
       sent: 0,
       composerOpen: true,
