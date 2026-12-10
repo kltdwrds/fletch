@@ -1,0 +1,45 @@
+name: ops-verdict
+# The ops watcher's verdict as tracked work (docs/runbooks/ops-watcher.md, Issues): every ten minutes, read the
+# watcher's public /status and, for each cause it has listed longer than a deploy takes, open one trunk-watch issue or
+# comment once per outage on the open one; close an issue when its cause is no longer listed (scripts/ops-verdict.mjs).
+# A deploy in flight and a lagging signed-in copy are never filed. It holds no secret: /status is public and says
+# counts, commits and times only. Dispatch it by hand to read the verdict now:
+#   gh workflow run ops-verdict.yml --ref main
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+# One reader at a time, so two runs never open the same issue twice.
+concurrency:
+  group: ops-verdict
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verdict:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ops-verdict.mjs
+            scripts/trunk-watch-issue.mjs
+            .tool-versions
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      # No install: the two scripts use node's own modules and gh, which the runner has.
+      - name: File the watcher's verdict (scripts/ops-verdict.mjs)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ops-verdict.mjs

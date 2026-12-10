@@ -33,6 +33,18 @@ the model (`docs/runbooks/evals.md`).
   twin served, whether that is the commit staging serves, and the step that failed.
 - The watcher itself needs deploying or changing.
 
+## Issues
+
+The watcher holds no token, so `.github/workflows/ops-verdict.yml` files its verdict every ten minutes
+(`scripts/ops-verdict.mjs`, which also runs by hand: `GITHUB_REPOSITORY=kltdwrds/fletch node scripts/ops-verdict.mjs`,
+or `--dry-run` to see what it would file). A cause listed for ten minutes or more opens one `trunk-watch` issue
+(`ops-watcher fails at "alert <code>"`), or one comment per outage on the open issue for that cause; when the verdict
+no longer lists it, the issue gets a comment saying so and is closed. Filed: `staging_down`, `front_door`,
+`deploy_late`, `errors`, `tail_silent`, `github_unreachable`, and `signed_in` when the run failed on the commit
+staging serves. Never filed: `deploying`, `twin_behind`, and a `signed_in` failure on another commit (the signed-in
+copy lags staging after every deploy until step 7 refreshes it). The issue quotes counts, commits and times, which is
+all `/status` holds.
+
 ## Steps
 
 1. Read the verdict: `GET /status` on the watcher's host (`https://fletch-ops.qyvr.dev/status` for this
