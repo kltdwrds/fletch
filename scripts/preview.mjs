@@ -34,6 +34,7 @@ const USAGE = `usage: pnpm preview <command>
   staging prove <sha>     (CI after the deploy) read the staging slot's /health until it names <sha>, or refuse PREVIEW_STAGING_NOT_PROVEN
   staging status          the staging slot's lease, what it serves and its /health
   staging secrets         (Kyle's Mac: op and gh logins) mint or roll fletch-staging-deploy, store it in 1Password, set the workflow's secrets, dispatch it
+  tier2 secrets [--env-file path]   (Kyle's Mac: gh login) put the slot token, account and subdomain in the tier2 environment (main only) and dispatch its smoke
   down --slot n --force   (Kyle's login) unstage the staging slot and release it: its data wiped, as \`down\` does`;
 
 // Leases: through the slot Worker's /__preview/ ops, authorised by this worktree's key, kept in a git-ignored lease
@@ -462,6 +463,10 @@ async function main(argv) {
     if (mode === 'token') throw new Error("preview: `staging secrets` runs on Kyle's Mac, on his 1Password and gh logins");
     const { stagingSecrets } = await import('./preview-staging-secrets.mjs');
     await stagingSecrets({ inv: needInventory(ctx), subdomain: knownSubdomain(ctx), log: console.log });
+  } else if (command === 'tier2' && rest[0] === 'secrets') {
+    if (mode === 'token') throw new Error("preview: `tier2 secrets` runs on Kyle's Mac, on his gh login, with the slot token in qyvr's .env");
+    const { tier2Secrets } = await import('./preview-tier2-secrets.mjs');
+    await tier2Secrets({ inv: needInventory(ctx), subdomain: knownSubdomain(ctx), envFile: typeof flags['env-file'] === 'string' ? flags['env-file'] : path.join(homedir(), 'Development', 'qyvr', '.env'), log: console.log });
   } else if (command === 'staging') {
     const { stagingCommand } = await import('./preview-staging.mjs');
     await stagingCommand(ctx, rest[0], { paid: flags.paid === true, render: flags.render === true, vars: varFlags(flags.var), sha: rest[1] });

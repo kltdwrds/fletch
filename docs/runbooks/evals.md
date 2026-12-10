@@ -12,6 +12,26 @@ the chat socket).
 - A gap's definition of done names a tier-2 task set (`docs/loop/BUILDER.md`), or a scorecard level needs a results file.
 - A contract's task changed (its `versionHash` is new) and needs a first baseline.
 
+## In CI (D-0015, proposed)
+
+`.github/workflows/tier2.yml` runs the same command on main: a smoke (`pnpm evals T-P11-16`) on a leased branch slot
+after every successful staging deploy, and every cluster nightly, one at a time, with the results files each cluster
+changed opened as one PR. Each job leases with `pnpm preview up` (waiting a minute between tries while no branch slot
+is free), frees the slot with `pnpm preview down` even on failure, and opens or updates a `trunk-watch` issue when red.
+Until the `tier2` environment has its secrets, each run says so in a notice and runs nothing else. Spend: 1 task x 3
+trials per green merge and every tier-2 task x 3 trials nightly (59 today), with no automatic cap (D-0015). Its
+secrets come from one command on Kyle's Mac, with gh logged in and the slot token `pnpm preview token` wrote in qyvr's
+.env:
+
+```bash
+pnpm preview tier2 secrets
+```
+
+It tries the token (every branch slot's Worker, and not production's Workers, R2, Vectorize or D1), makes the
+environment `tier2` deployable from main alone, sets `FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
+and `FLETCH_PREVIEW_SUBDOMAIN` there on stdin, and dispatches the smoke. It prints names, ids and codes, never a value
+(`scripts/preview-tier2-secrets.mjs`).
+
 ## Steps
 
 1. Lease a slot and deploy the working tree to it (`docs/runbooks/preview.md`):

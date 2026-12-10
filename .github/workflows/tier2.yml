@@ -1,0 +1,436 @@
+name: tier2
+# Tier-2 evals on main (D-0015, extended to main; proposed until Kyle accepts it): the real model on a leased preview
+# slot, never a gate. Two runs:
+# - smoke, after every green deploy-staging: leases a branch slot (2 or 3, never staging), deploys the commit staging
+#   just took, plays T-P11-16 (a chat turn that writes a memo, graded through a read of Sam's Library), frees the slot
+#   even on failure, and opens or updates a trunk-watch issue when red. Its results are not committed.
+# - nightly (and by hand with mode=nightly): every cluster's tier-2 tasks, one job and one slot per cluster, one
+#   cluster at a time, then one PR with the results files each cluster changed under docs/plan-v2/evidence/results/.
+# Spend: the smoke is 1 task x 3 trials per green merge; the nightly is every tier-2 task x 3 trials (59 tasks today).
+# Nothing caps it automatically: D-0015's usage notification tells Kyle, and the workflow stops only when he disables it.
+# Its secrets live in the GitHub environment `tier2`, limited to main: the slot token (fletch-preview-slots, D-0008),
+# the pool's account and the workers.dev subdomain, set by `pnpm preview tier2 secrets` on Kyle's Mac. Until they
+# exist the ready job says so in a notice and the run summary, and nothing else runs: no lease, no issue.
+# Slots: the pool has two branch slots, shared with branch sessions. A job that finds none free waits (a minute
+# between tries) rather than failing, so CI holds at most two at once (a smoke and one nightly cluster).
+on:
+  workflow_run:
+    workflows: [deploy-staging]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: smoke (one task) or nightly (every cluster)
+        type: choice
+        options: [smoke, nightly]
+        default: smoke
+
+permissions:
+  contents: read
+
+jobs:
+  # Whether the tier2 environment has its secrets. Each is read here only to test that it is set.
+  ready:
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: tier2
+    outputs:
+      ok: ${{ steps.check.outputs.ok }}
+    steps:
+      - id: check
+        env:
+          TOKEN_SET: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN != '' }}
+          ACCOUNT_SET: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          SUBDOMAIN_SET: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN != '' }}
+        run: |
+          if [ "$TOKEN_SET$ACCOUNT_SET$SUBDOMAIN_SET" = truetruetrue ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+          msg="Tier 2 is not set up: the tier2 environment lacks its secrets, so nothing ran. Kyle sets them with pnpm preview tier2 secrets on his Mac (docs/runbooks/evals.md)."
+          echo "::notice title=tier2 not set up::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+
+  smoke:
+    needs: ready
+    if: >-
+      needs.ready.outputs.ok == 'true' && (github.event_name == 'workflow_run' ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'smoke'))
+    runs-on: ubuntu-latest
+    environment: tier2
+    # A backstop above the steps' own limits together (waiting for a slot up to 20 minutes, the deploy, three trials
+    # of a 4-minute turn): a hung step fails on its limit, so the quote still runs.
+    timeout-minutes: 80
+    # The newest deploy wins: a smoke waiting behind a running one is replaced, a running one is never cancelled (its
+    # slot is freed by its own last step).
+    concurrency:
+      group: tier2-smoke
+      cancel-in-progress: false
+    outputs:
+      report: ${{ steps.quote.outputs.report }}
+      # The failed step's name, a constant, so the report files under it even when GitHub withholds the quote.
+      step: ${{ steps.failed.outputs.step }}
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        timeout-minutes: 10
+      # Each step tees a log of its own, and the quote reads the failed step's alone.
+      # A lease lasts two hours, so a slot this job could not free (a runner lost mid-run) comes back to the pool.
+      - name: Lease a slot and deploy the commit (pnpm preview up)
+        id: up
+        shell: bash
+        timeout-minutes: 30
+        env:
+          FLETCH_PREVIEW_AUTH: token
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
+          TTL: 2
+          WAITS: 20
+        run: |
+          for i in $(seq 1 "$WAITS"); do
+            if pnpm preview up --ttl "$TTL" > "$RUNNER_TEMP/up.out" 2>&1; then ok=1; else ok=0; fi
+            grep -v '/login?setup=' "$RUNNER_TEMP/up.out" | tee -a "$RUNNER_TEMP/up.log"
+            if [ "$ok" = 1 ]; then exit 0; fi
+            grep -q 'no slot is free' "$RUNNER_TEMP/up.out" || exit 1
+            echo "tier2: no branch slot is free (try $i of $WAITS); trying again in a minute" | tee -a "$RUNNER_TEMP/up.log"
+            sleep 60
+          done
+          exit 1
+      - name: Smoke on the leased slot (pnpm evals T-P11-16)
+        id: evals
+        shell: bash
+        timeout-minutes: 20
+        env:
+          FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
+        run: pnpm evals T-P11-16 --results "$RUNNER_TEMP/results" 2>&1 | tee "$RUNNER_TEMP/evals.log"
+      - name: Free the slot (pnpm preview down)
+        id: down
+        if: always() && steps.up.outcome != 'skipped'
+        shell: bash
+        timeout-minutes: 10
+        env:
+          FLETCH_PREVIEW_AUTH: token
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
+        run: pnpm preview down 2>&1 | tee "$RUNNER_TEMP/down.log"
+      # Which step failed and its log file; no secret, and the name is a constant.
+      - name: Name the failed step
+        id: failed
+        if: ${{ !success() }}
+        shell: bash
+        env:
+          UP: ${{ steps.up.outcome }}
+          EVALS: ${{ steps.evals.outcome }}
+          DOWN: ${{ steps.down.outcome }}
+        run: |
+          bad() { [ "$1" = failure ] || [ "$1" = cancelled ]; }
+          if bad "$UP"; then step='Lease a slot and deploy the commit (pnpm preview up)' log=up.log
+          elif bad "$EVALS"; then step='Smoke on the leased slot (pnpm evals T-P11-16)' log=evals.log
+          elif bad "$DOWN"; then step='Free the slot (pnpm preview down)' log=down.log
+          else step='Set up (checkout, pnpm, node or install)' log=none
+          fi
+          { echo "step=$step"; echo "log=$log"; } >> "$GITHUB_OUTPUT"
+      # The lines of that step's log that say why, redacted here where the secrets are (scripts/trunk-watch-issue.mjs
+      # quote), for the report job; GitHub withholds an output it finds a secret in.
+      - name: Quote the failure, redacted
+        id: quote
+        if: ${{ !success() }}
+        env:
+          STEP: ${{ steps.failed.outputs.step }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
+        run: |
+          report="$(node scripts/trunk-watch-issue.mjs quote --step "$STEP" --log "$RUNNER_TEMP/${{ steps.failed.outputs.log }}" \
+            --redact-env CLOUDFLARE_API_TOKEN --redact-env CLOUDFLARE_ACCOUNT_ID --redact-env FLETCH_PREVIEW_SUBDOMAIN)"
+          echo "report=$report" >> "$GITHUB_OUTPUT"
+
+  # A red smoke opens or updates one trunk-watch issue. The only job whose token writes issues; it holds no secret.
+  smoke-report:
+    needs: smoke
+    if: failure() && needs.smoke.result == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/trunk-watch-issue.mjs
+          sparse-checkout-cone-mode: false
+      - name: Open or update the trunk-watch issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ needs.smoke.outputs.report }}
+          STEP: ${{ needs.smoke.outputs.step }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/trunk-watch-issue.mjs file --workflow tier2 --run "$RUN_URL" --sha "$SHA"
+
+  # The clusters with a folder under test/evals/; a cluster with no tier-2 task ends its job green.
+  clusters:
+    needs: ready
+    if: >-
+      needs.ready.outputs.ok == 'true' && (github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.mode == 'nightly'))
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: list
+        run: echo "list=$(find test/evals -mindepth 1 -maxdepth 1 -type d -name 'p*-*' -printf '%f\n' | sed -n 's/^p\([0-9]*\)-.*/P\1/p' | sort -V | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+
+  nightly:
+    needs: clusters
+    runs-on: ubuntu-latest
+    environment: tier2
+    # A backstop above the steps' own limits together (waiting for a slot up to 30 minutes, Chromium, the deploy, and
+    # at most 7 tasks x 3 trials of a 4-minute turn): a hung step fails on its limit, so the quote still runs.
+    timeout-minutes: 175
+    strategy:
+      fail-fast: false
+      # One cluster at a time: with a smoke, CI holds at most two slots, and a branch session waits at most one cluster.
+      max-parallel: 1
+      matrix:
+        cluster: ${{ fromJSON(needs.clusters.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        timeout-minutes: 10
+      - name: Tier-2 tasks of the cluster
+        id: has
+        run: |
+          echo "count=$(grep -rl 'tier: 2' --include='*.task.ts' test/evals/p"${CLUSTER#P}"-* | wc -l)" >> "$GITHUB_OUTPUT"
+        env:
+          CLUSTER: ${{ matrix.cluster }}
+      - name: Playwright version
+        if: steps.has.outputs.count != '0'
+        id: pw
+        run: echo "version=$(pnpm exec playwright-core --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        if: steps.has.outputs.count != '0'
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      # The page readers (P3, P5, P7, P9, P12, P14, P16) read the app in headless Chromium.
+      - name: Install Chromium for the page readers
+        if: steps.has.outputs.count != '0'
+        timeout-minutes: 10
+        run: pnpm exec playwright-core install --with-deps chromium
+      - name: Lease a slot and deploy main (pnpm preview up)
+        if: steps.has.outputs.count != '0'
+        id: up
+        shell: bash
+        timeout-minutes: 40
+        env:
+          FLETCH_PREVIEW_AUTH: token
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
+          TTL: 3
+          WAITS: 30
+        run: |
+          for i in $(seq 1 "$WAITS"); do
+            if pnpm preview up --ttl "$TTL" > "$RUNNER_TEMP/up.out" 2>&1; then ok=1; else ok=0; fi
+            grep -v '/login?setup=' "$RUNNER_TEMP/up.out" | tee -a "$RUNNER_TEMP/up.log"
+            if [ "$ok" = 1 ]; then exit 0; fi
+            grep -q 'no slot is free' "$RUNNER_TEMP/up.out" || exit 1
+            echo "tier2: no branch slot is free (try $i of $WAITS); trying again in a minute" | tee -a "$RUNNER_TEMP/up.log"
+            sleep 60
+          done
+          exit 1
+      - name: Run the cluster (pnpm evals)
+        if: steps.has.outputs.count != '0'
+        id: evals
+        shell: bash
+        timeout-minutes: 90
+        env:
+          CLUSTER: ${{ matrix.cluster }}
+          FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
+        run: pnpm evals "$CLUSTER" 2>&1 | tee "$RUNNER_TEMP/evals.log"
+      - name: Free the slot (pnpm preview down)
+        id: down
+        if: always() && steps.up.outcome != 'skipped'
+        shell: bash
+        timeout-minutes: 10
+        env:
+          FLETCH_PREVIEW_AUTH: token
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
+        run: pnpm preview down 2>&1 | tee "$RUNNER_TEMP/down.log"
+      # Only the results files this cluster's run wrote or changed: the folder holds every cluster's, and a copy of
+      # another cluster's file as checked out would overwrite that cluster's new result in the results job. The files
+      # are content-free (D-0014): ids, statuses, codes and times.
+      - name: Collect the results files this cluster changed
+        if: always() && steps.evals.outcome != 'skipped'
+        run: |
+          mkdir -p "$RUNNER_TEMP/changed"
+          git ls-files -z --modified --others --exclude-standard -- docs/plan-v2/evidence/results | xargs -0 -r cp -t "$RUNNER_TEMP/changed"
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.evals.outcome != 'skipped'
+        with:
+          name: tier2-results-${{ matrix.cluster }}
+          path: ${{ runner.temp }}/changed/
+          if-no-files-found: ignore
+      # Which step failed and its log file; no secret, and the name is a constant.
+      - name: Name the failed step
+        id: failed
+        if: ${{ !success() }}
+        shell: bash
+        env:
+          C: ${{ matrix.cluster }}
+          UP: ${{ steps.up.outcome }}
+          EVALS: ${{ steps.evals.outcome }}
+          DOWN: ${{ steps.down.outcome }}
+        run: |
+          bad() { [ "$1" = failure ] || [ "$1" = cancelled ]; }
+          if bad "$UP"; then step="Lease a slot and deploy main for $C (pnpm preview up)" log=up.log
+          elif bad "$EVALS"; then step="Run the cluster (pnpm evals $C)" log=evals.log
+          elif bad "$DOWN"; then step="Free the slot after $C (pnpm preview down)" log=down.log
+          else step="Set up for $C (checkout, pnpm, node, install or Chromium)" log=none
+          fi
+          { echo "step=$step"; echo "log=$log"; } >> "$GITHUB_OUTPUT"
+      - name: Quote the failure, redacted
+        if: ${{ !success() }}
+        env:
+          STEP: ${{ steps.failed.outputs.step }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/quote"
+          node scripts/trunk-watch-issue.mjs quote --step "$STEP" --log "$RUNNER_TEMP/${{ steps.failed.outputs.log }}" \
+            --redact-env CLOUDFLARE_API_TOKEN --redact-env CLOUDFLARE_ACCOUNT_ID --redact-env FLETCH_PREVIEW_SUBDOMAIN \
+            > "$RUNNER_TEMP/quote/quote.json"
+      # A matrix job's outputs overwrite each other, so each red cluster's redacted quote travels as an artifact.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !success() }}
+        with:
+          name: tier2-quote-${{ matrix.cluster }}
+          path: ${{ runner.temp }}/quote/quote.json
+          if-no-files-found: ignore
+
+  # Each red cluster opens or updates its own trunk-watch issue. Holds no secret; the only token that writes issues.
+  nightly-report:
+    needs: nightly
+    if: failure() && needs.nightly.result == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/trunk-watch-issue.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: tier2-quote-*
+          path: ${{ runner.temp }}/quotes
+      - name: Open or update a trunk-watch issue per red cluster
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          shopt -s nullglob
+          quotes=("$RUNNER_TEMP"/quotes/*/quote.json)
+          # No quote at all (every red job ended before it could quote): one issue that names no step.
+          if [ ${#quotes[@]} -eq 0 ]; then REPORT='' node scripts/trunk-watch-issue.mjs file --workflow tier2 --run "$RUN_URL" --sha "$GITHUB_SHA"; exit; fi
+          for q in "${quotes[@]}"; do REPORT="$(cat "$q")" node scripts/trunk-watch-issue.mjs file --workflow tier2 --run "$RUN_URL" --sha "$GITHUB_SHA"; done
+
+  # Every cluster's changed results files in one PR, red or green: the evidence folder is where a verdict is kept. The
+  # install (for the commit's secret and privacy scans) runs before any write credential is in reach: checkout keeps
+  # none, and the token reaches only the push and the PR. Opening the PR needs the repository setting "Allow GitHub
+  # Actions to create and approve pull requests"; without it the branch is pushed and the step says to open the PR.
+  results:
+    needs: nightly
+    if: always() && needs.nightly.result != 'skipped'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+      # The install sets the git hooks, so the commit below passes the secret and privacy scans like any other.
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: tier2-results-*
+          path: ${{ runner.temp }}/results
+      - name: Open a PR with the results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULTS: ${{ runner.temp }}/results
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          dest=docs/plan-v2/evidence/results
+          declare -A from
+          for d in "$RESULTS"/tier2-results-*; do
+            for f in "$d"/*.json; do
+              name=$(basename "$f")
+              # A results file is one task's (its versionHash), and a task is one cluster's: two clusters writing one
+              # file is a bug to see, never a silent overwrite.
+              if [ -n "${from[$name]:-}" ]; then echo "::error::$name came from both ${from[$name]} and $(basename "$d")"; exit 1; fi
+              from[$name]=$(basename "$d")
+              cp "$f" "$dest/"
+            done
+          done
+          if git diff --quiet -- "$dest" && [ -z "$(git ls-files --others --exclude-standard "$dest")" ]; then
+            echo "No results changed; no PR."
+            exit 0
+          fi
+          day=$(date -u +%F)
+          branch="tier2/nightly-$day-$GITHUB_RUN_ID"
+          git switch -c "$branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$dest"
+          git commit -q -m "docs(evals): tier-2 nightly results for $day" -m "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" push -q origin "$branch"
+          if ! gh pr create --base main --head "$branch" --title "docs(evals): tier-2 nightly results for $day" \
+            --body "The nightly tier-2 run's results files (D-0014, content-free), from run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID on \`$GITHUB_SHA\`. A red cluster also has a trunk-watch issue."; then
+            echo "::error::The results are on branch $branch, but the PR could not be opened: allow GitHub Actions to create pull requests (Settings > Actions > General), or open it by hand."
+            exit 1
+          fi
