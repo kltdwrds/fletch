@@ -123,6 +123,8 @@ export async function deployStaging(ctx, { paid = false, render = false, vars = 
 /** How many times `prove` reads the staging slot's /health before refusing, and the wait between reads: five minutes. */
 export const PROVE_READS = 30;
 export const PROVE_WAIT_MS = 10_000;
+/** How long one read waits for an answer before it counts as none, so the reads together end within ten minutes. */
+export const PROVE_READ_MS = 10_000;
 
 /**
  * Proves the staging slot serves commit `sha` (the workflow's GITHUB_SHA, after its deploy): reads /health until it
@@ -136,7 +138,7 @@ export async function proveStaging(ctx, sha) {
   const hide = (text) => String(text).replaceAll(plan.host, 'the staging host');
   let last = '';
   for (let i = 1; i <= PROVE_READS; i++) {
-    const h = await ctx.fetch(`${origin(plan)}/health`).then(
+    const h = await ctx.fetch(`${origin(plan)}/health`, { signal: AbortSignal.timeout(PROVE_READ_MS) }).then(
       async (r) => ({ status: r.status, body: await r.json().catch(() => null) }),
       (e) => ({ status: 0, body: null, error: e.message }),
     );

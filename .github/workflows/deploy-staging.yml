@@ -24,12 +24,18 @@ jobs:
     # Staging serves main alone; `pnpm preview staging deploy` refuses any other branch too.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # A backstop above the steps' own limits together: a hung step fails on its limit, so the failure steps below
+    # still run (a job that hits its own limit ends cancelled, and they would not).
+    timeout-minutes: 60
     # The job that holds the Cloudflare secrets can write nothing to the repository: its token reads, and checkout
     # leaves no credential in git config. The report job below holds the one token that writes issues.
     permissions:
       contents: read
     outputs:
       report: ${{ steps.quote.outputs.report }}
+      # The failed step's name, a constant and never a secret, so the report job files under it even when GitHub
+      # withholds the quote.
+      step: ${{ steps.failed.outputs.step }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,14 +47,17 @@ jobs:
           node-version-file: .tool-versions
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The Cloudflare secrets are this step's alone: `pnpm check` runs without them, as in ci.yml.
-      # Each step after install tees its output to one file the failure step quotes (shell: bash adds pipefail).
+        timeout-minutes: 10
+      # The Cloudflare secrets are the deploy step's alone: `pnpm check` runs without them, as in ci.yml.
+      # Each step after install tees its output to a file of its own (shell: bash adds pipefail), and the quote reads
+      # the failed step's file alone, so an earlier step's lines never stand in for the failure.
       - name: Check (pnpm check)
         id: check
         shell: bash
+        timeout-minutes: 15
         env:
           CHECK_FILE_SIZES_BASE: ${{ github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
-        run: pnpm check 2>&1 | tee -a "$RUNNER_TEMP/deploy-staging.log"
+        run: pnpm check 2>&1 | tee "$RUNNER_TEMP/check.log"
       # The scoped token deploys only the slot Workers (D-0008). The command reads the slot's public lease and deploys
       # only when it says staging; any failure fails the job, and it never falls back to another slot. --render adds the
       # Renderer's pandoc container (D-0031), which needs Account > Workers Containers > Write on fletch-staging-deploy;
@@ -57,40 +66,58 @@ jobs:
       - name: Deploy main to the staging slot (pnpm preview staging deploy --render)
         id: deploy
         shell: bash
+        timeout-minutes: 15
         env:
           FLETCH_PREVIEW_AUTH: token
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
-        run: pnpm preview staging deploy --render 2>&1 | tee -a "$RUNNER_TEMP/deploy-staging.log"
+        run: pnpm preview staging deploy --render 2>&1 | tee "$RUNNER_TEMP/deploy.log"
       # A green deploy step is not a proven deploy: staging's /health must name this run's commit, read again for up to
-      # five minutes while the deploy reaches every location, else PREVIEW_STAGING_NOT_PROVEN. It reads /health alone,
-      # so it holds no Cloudflare token; it never prints the host.
+      # five minutes while the deploy reaches every location (each read gives up after ten seconds), else
+      # PREVIEW_STAGING_NOT_PROVEN. It reads /health alone, so it holds no Cloudflare token; it never prints the host.
       - name: Prove staging serves this commit (pnpm preview staging prove)
         id: prove
         shell: bash
+        timeout-minutes: 12
         env:
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
-        run: pnpm preview staging prove "$GITHUB_SHA" 2>&1 | tee -a "$RUNNER_TEMP/deploy-staging.log"
-      # On failure, the lines of the log that say why, redacted here, where the secrets are, so no secret leaves this
-      # job: their values, any workers.dev host, setup and bearer tokens (scripts/trunk-watch-issue.mjs quote). One
+        run: pnpm preview staging prove "$GITHUB_SHA" 2>&1 | tee "$RUNNER_TEMP/prove.log"
+      # On failure: which step failed and its log file. It holds no secret and its output is a constant.
+      - name: Name the failed step
+        id: failed
+        if: failure()
+        env:
+          CHECK: ${{ steps.check.outcome }}
+          DEPLOY: ${{ steps.deploy.outcome }}
+          PROVE: ${{ steps.prove.outcome }}
+        run: |
+          if [ "$CHECK" = failure ]; then step='Check (pnpm check)' log=check.log
+          elif [ "$DEPLOY" = failure ]; then step='Deploy main to the staging slot (pnpm preview staging deploy --render)' log=deploy.log
+          elif [ "$PROVE" = failure ]; then step='Prove staging serves this commit (pnpm preview staging prove)' log=prove.log
+          else step='Set up (checkout, pnpm, node or install)' log=none
+          fi
+          { echo "step=$step"; echo "log=$log"; } >> "$GITHUB_OUTPUT"
+      # The lines of that step's log that say why, redacted here, where the secrets are, so no secret leaves this job:
+      # their values, any workers.dev host, setup tokens and credentials (scripts/trunk-watch-issue.mjs quote). One
       # line of JSON for the report job; GitHub withholds an output it finds a secret in. It needs node alone.
       - name: Quote the failure, redacted
         id: quote
         if: failure()
         env:
-          STEP: ${{ steps.check.outcome == 'failure' && 'Check (pnpm check)' || steps.deploy.outcome == 'failure' && 'Deploy main to the staging slot (pnpm preview staging deploy --render)' || steps.prove.outcome == 'failure' && 'Prove staging serves this commit (pnpm preview staging prove)' || 'Set up (checkout, pnpm, node or install)' }}
+          STEP: ${{ steps.failed.outputs.step }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
         run: |
-          report="$(node scripts/trunk-watch-issue.mjs quote --step "$STEP" --log "$RUNNER_TEMP/deploy-staging.log" \
+          report="$(node scripts/trunk-watch-issue.mjs quote --step "$STEP" --log "$RUNNER_TEMP/${{ steps.failed.outputs.log }}" \
             --redact-env CLOUDFLARE_API_TOKEN --redact-env CLOUDFLARE_ACCOUNT_ID --redact-env FLETCH_PREVIEW_SUBDOMAIN)"
           echo "report=$report" >> "$GITHUB_OUTPUT"
 
   # A failed deploy opens one trunk-watch issue, or comments on the open one tracking the same step and code
   # (scripts/trunk-watch-issue.mjs file). This job holds the only token that writes issues, and no secret: it reads
-  # the deploy job's redacted quote, and when there is none (the job failed before it) files the setup step alone.
+  # the deploy job's redacted quote, and when there is none (the job failed before it, or GitHub withheld it) files
+  # the failed step the deploy job named, with no lines.
   report:
     needs: deploy
     if: failure() && needs.deploy.result == 'failure'
@@ -108,5 +135,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPORT: ${{ needs.deploy.outputs.report }}
+          STEP: ${{ needs.deploy.outputs.step }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/trunk-watch-issue.mjs file --workflow deploy-staging --run "$RUN_URL" --sha "$GITHUB_SHA"

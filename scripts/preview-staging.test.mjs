@@ -344,9 +344,17 @@ describe('staging: the deploy proves itself', () => {
     await heldByMergedBranch();
     await convert(main());
     const host = slotPlan(1, SUB).host;
-    const down = main({ fetch: async () => Promise.reject(new Error(`getaddrinfo ENOTFOUND ${host}`)) });
+    const signals = [];
+    const down = main({
+      fetch: async (_url, init) => {
+        signals.push(init?.signal);
+        throw new Error(`getaddrinfo ENOTFOUND ${host}`);
+      },
+    });
     const err = await proveStaging(down, HEAD).catch((e) => e);
     assert.equal(err.code, 'PREVIEW_STAGING_NOT_PROVEN');
+    assert.equal(signals.length, PROVE_READS);
+    assert.ok(signals.every((s) => s instanceof AbortSignal), 'every read has a time limit, so a stalled answer cannot hold the job');
     assert.ok(!err.message.includes(host), err.message);
     await rejectsWith(proveStaging(main(), 'cfefd1a'), 'PREVIEW_STAGING_PROVE_USAGE');
     await rejectsWith(proveStaging(main(), undefined), 'PREVIEW_STAGING_PROVE_USAGE');
