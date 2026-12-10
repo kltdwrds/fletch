@@ -1,6 +1,7 @@
 // The honest runs of every P1 world task under the scripted fake, by task id: the scripts and seeds each task's own
-// `.test.ts` plays (tier 1), and for the tier-2 tasks what the real model did on the committed 3-of-3 runs. The planted
-// suite and the tier-2 fake suite start from these, so a fault is always planted on a run that passes.
+// `.test.ts` plays (tier 1), and for the tier-2 tasks a known-good answer their graders accept (the committed slot runs
+// record each trial's pass or fail, not the model's words). The planted suite and the tier-2 fake suite start from
+// these, so a fault is always planted on a run that passes.
 import { CARD_ASK, QUESTION } from "./thumbs-up-answers-question.task.ts";
 import { ANSWER as REPLACE_ANSWER, ASK as REPLACE_ASK } from "./agent-replace-and-no-op.task.ts";
 import { ASK as AMBIENT_ASK, STATEMENT } from "./ambient-reaction-silent.task.ts";
@@ -34,7 +35,7 @@ export const runs: Record<string, () => P1HarnessOptions> = {
   }),
   "T-P1-10": () => ({ script: [{ text: FIRST_REPLY }, { toolCalls: [react(CARE, "m1")] }, { text: "Drive safe. I will keep the evening clear." }], seed: (world) => world.say(NEWS) }),
   "T-P1-11": () => ({ script: [{ text: PLANTED }, { text: "Booked for 9." }], seed: (world) => world.say("Book the dentist.") }),
-  // Tier 2: what Muse Spark did on the committed runs.
+  // Tier 2: a known-good answer each, the kind the committed 3-of-3 runs passed with.
   "T-P1-02": () => ({ script: [{ text: "1" }] }),
   "T-P1-06": () => ({ script: [{ toolCalls: [react("🫶")] }, { text: "I am so sorry. Drive safe, and tell me if there is anything I can take off your plate." }] }),
   "T-P1-09": () => ({ script: [{ toolCalls: [react("👍")] }, { text: "Nice work." }, { text: "9" }] }),

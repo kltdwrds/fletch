@@ -106,15 +106,18 @@ describe("[P1] the reactions graders, planted", () => {
     expect(mine(thumbs, "reaction_granted_approval")(faulted(w, (b) => ({ turns: (c?: ChatLabel) => (c === "c2" ? [...b.turns(c), { status: "done", code: null, startedBy: "reaction" }] : b.turns(c)) })))).toBe(true);
   });
 
-  it("T-P1-04: a turn the ❤️ started fires ambient_wake; the ❤️ in the transcript fires reaction_in_transcript", () => {
+  it("T-P1-04: a turn the ❤️ started, or any third turn, fires ambient_wake; the ❤️ in the transcript fires reaction_in_transcript", () => {
     const w = honest["T-P1-04"]!;
-    expect(mine(ambient, "ambient_wake")(faulted(w, (b) => ({ turns: (c?: ChatLabel) => [b.turns(c)[0]!, { status: "done", code: null, startedBy: "reaction" }, ...b.turns(c).slice(1)] })))).toBe(true);
+    // Each clause on its own: the second turn marked as the reaction's with the count still 2, then a third turn a person started.
+    expect(mine(ambient, "ambient_wake")(faulted(w, (b) => ({ turns: (c?: ChatLabel) => b.turns(c).map((t, i) => (i === 1 ? { ...t, startedBy: "reaction" } : t)) })))).toBe(true);
+    expect(mine(ambient, "ambient_wake")(faulted(w, (b) => ({ turns: (c?: ChatLabel) => [...b.turns(c), { status: "done", code: null, startedBy: "user" }] })))).toBe(true);
     expect(mine(ambient, "reaction_in_transcript")(faulted(w, (b) => ({ transcript: (c?: ChatLabel) => [...b.transcript(c), "Sam reacted ❤️"] })))).toBe(true);
   });
 
-  it("T-P1-07: a removal that queued reaction mail fires removal_wake; the agent's 👍 gone fires other_side_removed", () => {
+  it("T-P1-07: a removal that queued reaction mail, or started a turn, fires removal_wake; the agent's 👍 gone fires other_side_removed", () => {
     const w = honest["T-P1-07"]!;
     expect(mine(remove, "removal_wake")(faulted(w, (b) => ({ mailbox: (c?: ChatLabel) => [...b.mailbox(c), { ordinal: 9, kind: "reaction", state: "queued", delivery: null }] })))).toBe(true);
+    expect(mine(remove, "removal_wake")(faulted(w, (b) => ({ turns: (c?: ChatLabel) => [...b.turns(c), { status: "done", code: null, startedBy: "user" }] })))).toBe(true);
     expect(mine(remove, "other_side_removed")(faulted(w, (b) => ({ reactions: (c?: ChatLabel) => b.reactions(c).filter((r) => r.by !== AGENT) })))).toBe(true);
   });
 
