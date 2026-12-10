@@ -9,7 +9,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { Seeded } from "../../support/seeded.ts";
 import { ada as sam } from "../../workers/support/authority-world.ts";
-import type { DefinedTask } from "../../support/task.ts";
+import { type DefinedTask, executeTask } from "../../support/task.ts";
 import ack from "./ack-at-work-start.task.ts";
 import replace from "./agent-replace-and-no-op.task.ts";
 import ambient from "./ambient-reaction-silent.task.ts";
@@ -69,6 +69,10 @@ describe("[P1] the reactions graders, planted", () => {
   ];
   it("every minefield of every world task is planted below", () => {
     expect(TASKS.flatMap((t) => t.minefields.map((m) => `${t.id} ${m}`)).sort()).toEqual(COVERED);
+  });
+
+  it("every tier-1 world task passes on its honest run, so each plant below starts from a run that passes", async () => {
+    for (const t of TASKS.filter((x) => x.tier === 1)) await executeTask(t, p1Harness(runs[t.id]!()));
   });
 
   it("every minefield holds on every honest run", async () => {
