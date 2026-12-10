@@ -337,6 +337,11 @@ export class Chat extends Agent<Env> {
     return this.engine.compactNow(person);
   }
 
+  /** The composer's /clear and /status (G-02), answered by the engine for the owner alone. */
+  async slash(person: string, op: "clear" | "status") {
+    return this.engine.slash(person, op);
+  }
+
   /** The owner's `Person` reopened (unarchived) this chat: a new conversation epoch (M24.2). */
   async reopen(person: string) {
     return this.engine.reopen(person);

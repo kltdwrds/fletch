@@ -38,6 +38,7 @@ import { costMicros, isBudgetKey } from "../ledger/budget.ts";
 import { COLUMNS as CHAT_COLUMNS, SCHEMA as PERSON_CHATS } from "../person/chats.ts";
 import { SCHEMA as JOB_INDEX } from "../person/job-index.ts";
 import { SCHEMA as MAIL } from "../person/mail.ts";
+import { SCHEMA as CHAT_PREFERENCES } from "../person/preferences.ts";
 import { SCHEMA as PROFILE } from "../person/profile.ts";
 import { SCHEMA as SKILL_SEEN } from "../skills/seen.ts";
 import { SCHEMA as SUBAGENT_STORE } from "../subagents/store.ts";
@@ -87,6 +88,8 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   // The artifact record (P4 delta 1, D-0036): two new tables, nothing else touched; the bytes sit under each home key's
   // `artifacts/` prefix (`artifacts/store.ts`).
   schema("person.artifacts", "p4", ARTIFACTS),
+  // The person's chat preferences (G-02): one row, the usage display /usage on|off sets; nothing else touched.
+  schema("person.chat-preferences", "p2", CHAT_PREFERENCES),
 ];
 
 export const COMPANY_MIGRATIONS: readonly Migration[] = [

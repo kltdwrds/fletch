@@ -105,6 +105,7 @@ export const STEP_WORDS: Record<string, { kind: StepKind; title: (a: Args) => st
       return `Updated the checklist: ${open.length} open, ${items.length - open.length} done${open[0] ? `; next: ${open[0].text}` : ""}`;
     },
   },
+  chat_history: { kind: "read", title: () => "Read this chat's earlier messages" },
   memory_write: { kind: "memory", title: () => "Saved to memory" },
   memory_search: { kind: "search", title: (a) => `Searched memory for \`${str(a.query)}\`` },
   memory_get: { kind: "read", title: (a) => `Read memory \`${str(a.path)}\`` },

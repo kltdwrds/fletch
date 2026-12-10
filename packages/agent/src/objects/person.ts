@@ -41,6 +41,7 @@ import { asNotify, type DeliveryCall, type DeliveryInput, PersonDelivery, runCal
 import { personDeliveryDeps, skillDraftOffer } from "../delivery/person-deps.ts";
 import { type InboundMail, type OutboundMail, PersonMail } from "../person/mail.ts";
 import { memberName, type Profile, PersonProfile } from "../person/profile.ts";
+import { setUsagePref, usagePref } from "../person/preferences.ts";
 import { log } from "../obs/log.ts";
 import { migrateObject } from "../migrations/catalog.ts";
 import { available, hostOf } from "../host.ts";
@@ -414,6 +415,9 @@ export class Person extends Agent<Env> {
     return this.artifactsInstance;
   }
   async artifactCall(requester: string, call: ArtifactCall, by: ArtifactActor = "person") { return this.artifacts.call(call, requester, by); }
+  /** The usage display the composer's /usage on|off sets (G-02), for the person alone. */
+  async usagePref(requester: string) { return usagePref(this.ctx.storage.sql, this.name, requester); }
+  async setUsagePref(requester: string, on: unknown) { return setUsagePref(this.ctx.storage.sql, this.name, requester, on); }
   /** Settings > Voice (F72): the person's pick, writer `settings`, journaled in the tenant's Ledger. */
   async voiceFromSettings(requester: string, speaker: string) {
     const ledger = this.env.LEDGER.get(this.env.LEDGER.idFromName(this.env.TENANT_ID)) as unknown as { journal(row: JournalRow): Promise<unknown> };

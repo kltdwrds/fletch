@@ -27,6 +27,7 @@ import type { CardView } from "./cards.ts";
 import { isCommentary } from "./commentary.ts";
 import { failureText } from "./failure-words.ts";
 import type { QuoteWho } from "./message-actions.ts";
+import { CLEAR_TURN_PREFIX, CLEARED_TEXT } from "./slash.ts";
 
 /** One reaction drawn on a message (F10): who put it there, the owner (`you`) or their agent. */
 export interface Reaction {
@@ -118,6 +119,9 @@ export function visibleHistory(
       const text = textOf(message.content);
       const id = typed.get(turnId);
       if (id !== undefined && text) entries.push({ kind: "you", text, at, ...(id !== TYPED_WITHOUT_ID ? { id } : {}), mid: `m${seq}`, order: seq });
+    } else if (message.role === "system" && turnId.startsWith(CLEAR_TURN_PREFIX)) {
+      // A /clear's boundary (G-02): the thread says the context was cleared here; every message above stays drawn.
+      entries.push({ kind: "note", text: CLEARED_TEXT, at, order: seq });
     } else if (message.role === "assistant") {
       const parts = message.content as unknown as Part[];
       // Reasoning first: it came before the words it led to, and the sort keeps equal keys in order.
