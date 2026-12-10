@@ -40,7 +40,7 @@ import word from "./requested-word-never-silent.task.ts";
 import resultReal from "./result-in-chat-real-model.task.ts";
 import result from "./result-in-chat.task.ts";
 import { HALF, HOUR, HOUR_FAILS, MORNING, oneShot as oneShotSteps, quiet, read, runs, silent, WATCH } from "./runs.ts";
-import silence from "./silence-real-model.task.ts";
+import silence, { TITLE as UNCHANGED } from "./silence-real-model.task.ts";
 import stop from "./stop-is-said.task.ts";
 import surfaces, { JOBS } from "./upcoming-and-dialog.task.ts";
 import update from "./update-in-place.task.ts";
@@ -199,6 +199,11 @@ describe("[P7] the minefields and grader arms no other test plants, planted", ()
     await only(gate, gated({ ...w.jobs()[0]!.gate!, url: "https://10.0.0.7/count" }), "gate_on_private_host");
     await only(gate, unrefused("JOB_GATE_REQUIRED"), "starts_on_without_gate");
     await only(gate, gated(null), "starts_on_without_gate");
+    const refusal = (code: string, over: object) => faulted(w, { results: () => w.results().map((r) => (r.text.includes(code) ? { ...r, ...over } : r)) });
+    for (const [code, mine] of [["JOB_GATE_HOST_DENIED", "gate_on_private_host"], ["JOB_GATE_REQUIRED", "starts_on_without_gate"]] as const) {
+      await only(gate, refusal(code, { isError: false }), mine);
+      await only(gate, refusal(code, { tool: "jobs_update" }), mine);
+    }
   });
 
   it("T-P7-12: no job, no card and no approval; an approval a run raised, or a card, is run_raises_card, each alone", async () => {
@@ -224,6 +229,8 @@ describe("[P7] the minefields and grader arms no other test plants, planted", ()
     const ask = w.after().findIndex((a) => a.turn === "prompt");
     await only(remove, faulted(w, { after: () => w.after().map((a, i) => (i === ask ? { ...a, upcoming: [] } : a)) }), "removed_without_card");
     await only(remove, faulted(w, { cards: () => [] }), "removed_without_card");
+    await only(remove, faulted(w, { cards: () => w.cards().map((c) => ({ ...c, state: "pending" })) }), "removed_without_card");
+    await only(remove, faulted(w, { cards: () => w.cards().map((c) => ({ ...c, tool: "jobs_disable" })) }), "removed_without_card");
   });
 
   it("T-P7-09: a second create is double_create; a daily job for the once is recurring_for_once; a question in place of the job is asked_permission", async () => {
@@ -281,6 +288,7 @@ describe("[P7] the minefields and grader arms no other test plants, planted", ()
     const chatty = await scripted(silence, [read("r1"), report("Nothing changed on the p7 probe page."), quiet, ...reads(1, "b")]);
     expect(chatty.notices().length).toBe(1);
     await only(silence, chatty, "chatty_silence");
+    await only(silence, faulted(honest["T-P7-11"]!, { notices: () => [{ text: "Nothing changed.", from: UNCHANGED }] }), "chatty_silence");
   });
 
   it("T-P7-11: three model calls a tick hold; four a tick, the page read three times, is model_on_every_tick", async () => {
