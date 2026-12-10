@@ -296,6 +296,17 @@ describe("[P4] the production builder's parse and check", () => {
     expect(fake.requests).toHaveLength(3);
   });
 
+  it("asks again with a direction that came in while the model asked a question", async () => {
+    const fake = new FakeModel([{ text: 'QUESTION {"question":"Which colour?","choices":["blue","green"]}' }, { text: "```html\n<!doctype html><html><body>green</body></html>\n```" }]);
+    const directions: string[] = [];
+    const build = modelBuilder({ ai: fake.binding as unknown as Ai, ledger: { record: async () => {} }, tenant: "solo-sam", person: sam.email, now: () => 0, wait: async () => {} });
+    // The person steers during the first call.
+    const outcome = await build({ buildId: "b1", name: "How tides work", kind: "web_static", request: "a tides page", earlier: [], previous: null, directions: () => directions, stopped: () => false, phase: (p) => void (p === "writing the page" && directions.push("make it green")) });
+    expect(outcome).toMatchObject({ status: "verified" });
+    expect(fake.requests).toHaveLength(2);
+    expect(JSON.stringify(fake.requests[1])).toContain("make it green");
+  });
+
   it("takes no further model pass once the build is stopped", async () => {
     const page = (body: string) => ({ text: `\`\`\`html\n${body}\n\`\`\`` });
     const fake = new FakeModel([page("<div>no document</div>"), page("<!doctype html><html><body>ok</body></html>")]);

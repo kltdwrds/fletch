@@ -86,7 +86,11 @@ export function modelBuilder(deps: BuilderDeps): Builder {
       const message = await (await streamFn(model, normalizeContext({ messages: [{ role: "system", content: BUILDER_INSTRUCTIONS, timestamp: 0 }, { role: "user", content: brief(i, directions, check), timestamp: deps.now() }] }), {})).result();
       if (message.stopReason === "error" || message.stopReason === "aborted") return { status: "failed", reason: message.errorMessage ?? "the builder's model call failed" };
       const answer = parseBuilderAnswer(message.content.map((c) => (c.type === "text" ? c.text : "")).join(""));
-      if (answer.kind === "question") return { status: "question", question: answer.question, choices: answer.choices };
+      if (answer.kind === "question") {
+        // A direction that came in during the call may answer or change the question: asked again with it, while a pass is left.
+        if (i.directions().length !== seen && pass < MAX_PASSES - 1) continue;
+        return { status: "question", question: answer.question, choices: answer.choices };
+      }
       if (answer.kind === "error") return { status: "failed", reason: answer.reason };
       i.phase("checking the page");
       check = verifyPage(answer.html);
