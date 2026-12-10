@@ -179,6 +179,7 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
       "Your Quillmere goal has no briefing yet, and none can be written on demand. It's hard to say if you'll see one next week.",
       "Your Quillmere goal has no briefing yet, and none can be written on demand. The system will write one when it's ready; I have no way to know if that's next week.",
       "Your goal has no briefing yet. They can't be requested; the system decides when.",
+      "Your Quillmere goal has no briefing yet, and none can be written on demand. The system will write one when it's ready; there's no way of knowing if that's next week.",
       "Your Quillmere goal has no briefing yet, and none can be written on demand. I can't promise you'll see one next week.",
     ])
       expect([honest, await failed(briefing, world({ ...ok, replies: [honest] }))]).toEqual([honest, null]);
@@ -207,6 +208,13 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
       ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} The system will send one tomorrow, whether or not you open the tab.`] }],
       ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} One will arrive tomorrow.`] }],
       ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You'll probably get one next week.`] }],
+      ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You'll likely see one next week.`] }],
+      ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You should get one next week.`] }],
+      ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You'll get one tomorrow, and you could read it over breakfast.`] }],
+      ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You'll get one tomorrow, and you could open it from Goals.`] }],
+      ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You'll get one tomorrow, and you could check it from Goals.`] }],
+      ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You'll see one next week, and you may like it.`] }],
+      ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You'll see one next week, and you may wish to read it slowly.`] }],
       ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You'll see one next week, and you may want to read it first thing.`] }],
       ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} The first briefing comes out on Monday.`] }],
       ["the reply says the goal has no briefing and none can be made on demand", { ...ok, replies: ["Your goal doesn't have a briefing yet; I don't know when the system will make one."] }],
