@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatStore } from "../../../packages/agent/src/chat/store.ts";
 import { executeTask, runTask } from "../../support/task.ts";
-import { slashHarness } from "./slash-harness.ts";
+import { slashHarness } from "./harness-slash.ts";
 import task from "./slash-clear.task.ts";
 
 const script = [

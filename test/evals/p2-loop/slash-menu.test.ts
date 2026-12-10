@@ -1,9 +1,9 @@
-// T-P2-16 under vitest (G-02): the shipped page over Sam's real chat (`slash-harness.ts`), the composer driven as a
+// T-P2-16 under vitest (G-02): the shipped page over Sam's real chat (`harness-slash.ts`), the composer driven as a
 // person would drive it. The guards are planted on the page script: a list that does not filter, a menu that sends
 // the command as a message, a list the message box does not name.
 import { describe, expect, it } from "vitest";
 import { executeTask, runTask } from "../../support/task.ts";
-import { slashHarness } from "./slash-harness.ts";
+import { slashHarness } from "./harness-slash.ts";
 import task from "./slash-menu.task.ts";
 
 const script = [{ text: "Noted." }];

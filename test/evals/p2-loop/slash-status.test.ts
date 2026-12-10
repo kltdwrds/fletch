@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { executeTask, runTask } from "../../support/task.ts";
 import { sam } from "./harness.ts";
-import { slashHarness } from "./slash-harness.ts";
+import { slashHarness } from "./harness-slash.ts";
 import task from "./slash-status.task.ts";
 
 const script = [{ text: "The boiler is booked.", usage: { prompt: 1800, completion: 12 } }];

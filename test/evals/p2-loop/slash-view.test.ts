@@ -2,7 +2,7 @@
 // /activity that opens the panel on the tab it was left on, and a /latest that does not scroll.
 import { describe, expect, it } from "vitest";
 import { executeTask, runTask } from "../../support/task.ts";
-import { slashHarness } from "./slash-harness.ts";
+import { slashHarness } from "./harness-slash.ts";
 import task from "./slash-view.task.ts";
 
 const script = [{ text: "Noted." }];

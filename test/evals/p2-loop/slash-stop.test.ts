@@ -2,7 +2,7 @@
 // her real chat. Planted: a /stop that sends its frame with no turn running, and one that says nothing when refused.
 import { describe, expect, it } from "vitest";
 import { executeTask, runTask } from "../../support/task.ts";
-import { slashHarness } from "./slash-harness.ts";
+import { slashHarness } from "./harness-slash.ts";
 import task from "./slash-stop.task.ts";
 
 const script = [{ checkpoint: "held", step: { toolCall: { name: "file_list", arguments: {} } } }, { text: "Stopped before reading." }];

@@ -2,7 +2,7 @@
 // fake model writes the summary. Planted: a /compact the page runs while a turn is shown working.
 import { describe, expect, it } from "vitest";
 import { executeTask, runTask } from "../../support/task.ts";
-import { slashHarness } from "./slash-harness.ts";
+import { slashHarness } from "./harness-slash.ts";
 import task from "./slash-compact.task.ts";
 
 const script = [{ text: "The boiler is booked." }, { text: "The gutters are next week." }, { text: "Sam booked the boiler and asked about the gutters." }, { checkpoint: "held", step: { text: "The third is the fence." } }];
