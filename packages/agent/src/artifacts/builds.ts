@@ -110,6 +110,8 @@ export class PersonBuilds implements ArtifactsApi {
    * instead of being accepted and then overwritten or lost.
    */
   private readonly ending = new Set<string>();
+  /** Artifacts a restore is making a version live on: a build started now would undo it unasked, so none starts. */
+  private readonly restoring = new Set<string>();
 
   constructor(deps: BuildsDeps) {
     this.d = deps;
@@ -143,7 +145,9 @@ export class PersonBuilds implements ArtifactsApi {
         // A restore under a running build would be undone without a word when the build saves its next version.
         const r = this.d.artifacts.get(c.ref);
         if (r && this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running and would replace the restored version when it ends; stop it first, or restore once it ends`);
-        return this.d.artifacts.call(c, requester, by);
+        if (!r) return this.d.artifacts.call(c, requester, by);
+        this.restoring.add(r.id);
+        return this.d.artifacts.call(c, requester, by).finally(() => this.restoring.delete(r.id));
       }
       case "delete": {
         // Never while its build runs (B-P4-16): the build would end on a record that is gone.
@@ -210,6 +214,7 @@ export class PersonBuilds implements ArtifactsApi {
     if (off) return off;
     if (this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running; steer it or stop it instead`);
     if (this.d.artifacts.deleting(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is being deleted, so nothing was built`);
+    if (this.restoring.has(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is having a version restored; ask again once that ends, so nothing was built`);
     return this.start(r, "revise", request, String(c.chatId));
   }
 
