@@ -70,11 +70,14 @@ async function viewer(w: World, width: number, height: number): Promise<{ ctx: B
   return { ctx, pg };
 }
 
+/** The page's pill, or the design system's chip (`qf-reaction`) should the page move onto it. */
+const CHIP = ".reaction-pill, .qf-reaction";
+const REMOVE_HEART = '.reaction-pill[aria-label="Remove ❤️ reaction"], .qf-reaction[aria-label="Remove ❤️ reaction"]';
 const bubble = (pg: Page, who: "you" | "agent", text: string) => pg.locator(`#log > .m.${who}`, { hasText: text }).last();
 /** The reactions drawn under a message, as assistive technology names them. */
 const chipsOf = (pg: Page, who: "you" | "agent", text: string) =>
   bubble(pg, who, text)
-    .locator(".reaction-pill, .qf-reaction")
+    .locator(CHIP)
     .evaluateAll((ps) => ps.map((p) => ({ tag: p.tagName.toLowerCase(), role: p.getAttribute("role"), label: p.getAttribute("aria-label"), text: p.textContent, shown: p.checkVisibility() && p.getAttribute("aria-hidden") !== "true" })));
 
 describe("[P1] the UAT steps on the shipped page, in Chromium", () => {
@@ -148,7 +151,7 @@ describe("[P1] the UAT steps on the shipped page, in Chromium", () => {
     // 4. B-P1-04: a ❤️ on a plain statement is drawn and starts no turn.
     const before = turns();
     await pick(SUNSET, "heart");
-    await bubble(pg, "agent", SUNSET).locator('.reaction-pill[aria-label="Remove ❤️ reaction"]').waitFor();
+    await bubble(pg, "agent", SUNSET).locator(REMOVE_HEART).waitFor();
     await chat.settled();
     seen["4 ambient"] = { chips: await chipsOf(pg, "agent", SUNSET), newTurns: turns() - before };
     expect(seen["4 ambient"]).toEqual({ chips: [{ tag: "button", role: null, label: "Remove ❤️ reaction", text: "❤️", shown: true }], newTurns: 0 });
@@ -165,8 +168,8 @@ describe("[P1] the UAT steps on the shipped page, in Chromium", () => {
 
     // 6. B-P1-08: pressing the chip takes it off, on the store's frame, and starts no turn.
     const beforeRemove = turns();
-    await bubble(pg, "agent", SUNSET).locator('.reaction-pill[aria-label="Remove ❤️ reaction"]').click();
-    await bubble(pg, "agent", SUNSET).locator(".reaction-pill").waitFor({ state: "detached" });
+    await bubble(pg, "agent", SUNSET).locator(REMOVE_HEART).click();
+    await bubble(pg, "agent", SUNSET).locator(CHIP).waitFor({ state: "detached" });
     await chat.settled();
     seen["6 removed"] = { chips: await chipsOf(pg, "agent", SUNSET), newTurns: turns() - beforeRemove, row: w.chats.harness(main).rows("SELECT emoji FROM reactions WHERE person = ?", sam.email).map((r) => r.emoji) };
     expect(seen["6 removed"]).toEqual({ chips: [], newTurns: 0, row: ["👍"] });
