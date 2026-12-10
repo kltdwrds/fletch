@@ -40,7 +40,7 @@ import type { EngineCtx, EngineHooks, Wakeup } from "./hooks.ts";
 import { clientIdOf, Mailbox, type MailRow, serverId } from "./mailbox.ts";
 import { ChatMessageActions, type ReactResult } from "./message-actions.ts";
 import { Projections } from "./projection.ts";
-import { stopKey } from "./stop.ts";
+import { stopKey, TurnCut } from "./stop.ts";
 import { openTurn } from "./intake.ts";
 import { pendingQuestion, reactionRow } from "./reaction-input.ts";
 import { noteOpenTodos } from "./todo.ts";
@@ -67,6 +67,7 @@ export class ChatEngine {
   private storeInstance?: ChatStore;
   private cardsInstance?: CardStore;
   private activeTurn?: string;
+  private cut?: TurnCut;
   /** Clock and retry wait; tests replace them on the instance rather than sleeping. */
   now: () => number = () => Date.now();
   wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -238,7 +239,7 @@ export class ChatEngine {
   }
 
   /**
-   * Stops the running turn at its next step boundary (M24.2), for the owner alone. A turn this instance
+   * Stops the running turn at its next step boundary (M24.2), cutting a tool call that is running (G-02), for the owner alone. A turn this instance
    * is not running (evicted, waiting for its resume) has no step in flight, so it ends stopped at once.
    */
   async stop(person: string): Promise<StopResult> {
@@ -247,15 +248,14 @@ export class ChatEngine {
     if (!turn) return { ok: false, code: "NO_TURN_RUNNING" };
     this.store.transaction(() => this.store.setMeta(stopKey(turn.id), String(this.now())));
     this.broadcast({ type: "turn_stopping", turn: turn.id });
-    if (this.activeTurn !== turn.id) {
-      this.store.transaction(() => endStopped(this.store, this.mailbox, turn.id, [], this.now()));
-      await this.endStopped(turn.id, person, turn.steps);
-    }
+    if (this.activeTurn !== turn.id) await this.endStopped(turn.id, person, turn.steps);
+    else this.cut?.abort();
     return { ok: true, turn: turn.id };
   }
 
-  /** Says the stop on the owner's sockets and records it in the Ledger. */
+  /** Ends the turn stopped where no step's barrier did (no step in flight, or a stop while it waited), says it on the owner's sockets and records it in the Ledger. */
   private async endStopped(turnId: string, person: string, steps: number): Promise<SendResult> {
+    if (this.store.turn(turnId)?.status === "running") this.store.transaction(() => endStopped(this.store, this.mailbox, turnId, [], this.now()));
     await this.wakeup.disarm();
     this.hooks.subagents?.stopped?.(turnId);
     this.broadcast({ type: "turn_stopped", turn: turnId, ...stoppedEntry(this.store, this.mailbox, turnId) });
@@ -492,9 +492,11 @@ export class ChatEngine {
   private async runTurn(turnId: string, person: string, admitted = false): Promise<SendResult> {
     this.activeTurn = turnId;
     try {
-      // A turn stopped while it was being started (the stop found no step in flight) never runs.
+      // A turn stopped while it was being started (the stop found no step in flight) never runs. Its cut is made now,
+      // so a later Stop lands on it; its loop waits for any call the last turn's stop cut to settle (G-02, `TurnCut`).
       const status = this.store.turn(turnId)?.status;
       if (status !== "running") return status === "stopped" ? { status: "stopped", turnId } : { status: "done", turnId };
+      this.cut = new TurnCut(this.cut);
       if (!admitted) {
         const a = await admitTurn(this.ledger(), { tenant: this.env.TENANT_ID, person, turnId, model: modelFor("chat", modelConfig(this.env)).id }, this.now);
         if (!a.ok) return this.failTurn(turnId, a.code, a.reason);
@@ -526,6 +528,7 @@ export class ChatEngine {
         effects,
         messages,
         maxSteps: MAX_STEPS_PER_TURN,
+        cut: this.cut,
         onFrame: (frame) => this.broadcast(frame),
         pauseAfter: () => state.awaiting,
         barrier: (step) =>
@@ -541,7 +544,7 @@ export class ChatEngine {
             if (step.steer) steered.push(...[this.mailbox.steer(turnId, this.now(), (m) => this.store.appendMessage(`mailbox:${turnId}`, m))].flatMap((m) => m ?? []));
             if (step.final) this.store.endTurn(turnId, "done", null, this.now());
             if (step.paused) this.store.endTurn(turnId, "done", "AWAITING_DECISION", this.now());
-            if (step.stopped) endStopped(this.store, this.mailbox, turnId, step.effects, this.now());
+            if (step.stopped) endStopped(this.store, this.mailbox, turnId, step.effects, this.now(), step.toolResults);
           }),
         afterBarrier: () => this.flushOutbox(session),
         stopRequested: () => !!this.store.meta(stopKey(turnId)),

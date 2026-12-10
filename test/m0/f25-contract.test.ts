@@ -1,5 +1,5 @@
 // F25: the P15 contract is checked against its own task files, as F23 holds P2 (`test/m0/f20-contract.test.ts`
-// plants each of the check's guards; they are not repeated here). Fifteen clauses and sixteen tasks, each task's
+// plants each of the check's guards; they are not repeated here). Fifteen clauses and seventeen tasks, each task's
 // file under `test/evals/p15-approvals/`; every clause cites evidence, every file exists, loads and matches its block; and
 // every task's `version_hash` is filled and is its file's hash as the tier-2 runner computes it (Q14).
 import { existsSync, readFileSync } from "node:fs";
@@ -24,10 +24,10 @@ const disk: TaskLoader = {
 const ids = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`);
 
 describe("[F25] the P15 contract", () => {
-  it("parses fifteen clauses and sixteen tasks, each task with its file under test/evals/p15-approvals/", () => {
+  it("parses fifteen clauses and seventeen tasks, each task with its file under test/evals/p15-approvals/", () => {
     const c = parseContract(text());
     expect(c.clauses.map((x) => x.id)).toEqual(ids("B-P15", 15));
-    expect(c.tasks.map((x) => x.id)).toEqual(ids("T-P15", 16));
+    expect(c.tasks.map((x) => x.id)).toEqual(ids("T-P15", 17));
     expect(c.tasks.every((t) => t.file?.startsWith("test/evals/p15-approvals/") && t.file.endsWith(".task.ts"))).toBe(true);
   });
 

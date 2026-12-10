@@ -9,6 +9,7 @@ import { type AgentEvent, type AgentTool, runAgentLoopContinue, type StreamFn } 
 import type { AssistantMessage, Message, Model, ToolResultMessage } from "@earendil-works/pi-ai";
 import { fence } from "../context/fence.ts";
 import { isCommentaryStep, markCommentary, saysWords } from "./commentary.ts";
+import { cutOnStop, type TurnCut } from "./stop.ts";
 import { type Effect, type EffectBuffer, refuseMalformed } from "./tools.ts";
 import { traceTool, traceTurn } from "../obs/spans.ts";
 
@@ -60,6 +61,8 @@ export interface TurnLoopOptions {
   /** The block the barrier just took in, handed to the model before its next request (pi's steering). */
   steering?: () => Message[];
   signal?: AbortSignal;
+  /** Aborted by the person's Stop: the call running then is cut and the step's later calls never run (G-02). */
+  cut?: TurnCut;
 }
 
 export type TurnOutcome = { status: "done"; steps: number; paused: boolean; stopped: boolean } | { status: "failed"; code: string; detail: string; steps: number };
@@ -95,7 +98,15 @@ async function turnLoop(o: TurnLoopOptions): Promise<TurnOutcome> {
 
   // Wrapped in place: pi reads this array before every request, so tools pushed into it by
   // `tool_search` mid-turn are declared to the model at the next step.
-  o.tools.splice(0, o.tools.length, ...o.tools.map((t) => traceTool(refuseMalformed(t), o.conversation)));
+  o.tools.splice(0, o.tools.length, ...o.tools.map((t) => traceTool(cutOnStop(refuseMalformed(t), o.cut), o.conversation)));
+  // A namespace `tool_search` loads is pushed in raw during a step, and the same step may call it: its tools are
+  // cut by a Stop too, wrapped as they are pushed.
+  const push = o.tools.push.bind(o.tools);
+  o.tools.push = (...added) => push(...added.map((t) => cutOnStop(t, o.cut)));
+  // A call an earlier turn's Stop cut may still be running: this turn asks nothing until it settles, and a Stop
+  // while it waits ends the turn there, with no request.
+  await o.cut?.ready;
+  if (o.cut?.signal.aborted) return { status: "done", steps: 0, paused: false, stopped: true };
   await runAgentLoopContinue(
     { messages: o.messages, tools: o.tools },
     {
