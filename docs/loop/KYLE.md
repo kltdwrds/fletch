@@ -23,6 +23,11 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **P4's Library Share as a card** (a guard-rail: who can raise an approval card; #197's review): the Library's Share
+  on a page now says to ask in chat. The chat's approval gate (`packages/agent/src/chat/gate.ts`) raises the
+  `files.share` card only for a tool call the agent proposes in a turn; a card raised by the person's click in the
+  Library, with no turn, is a new way into that gate. Not a `gate-change` label: gate-guard does not hold that file.
+  With it, Share works from the Library in one step, as Muse's does.
 - **P4's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015): once the
   P4 stack (#194 to #204) is merged, `pnpm preview up` then `pnpm evals P4` plays T-P4-01, T-P4-02 and T-P4-18; its
   results file moves P4's scorecard from 11 to 13 must-haves (T-P4-02 is nice-to-have).
