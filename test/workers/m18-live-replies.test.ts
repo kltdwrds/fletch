@@ -83,7 +83,7 @@ describe("[M18.1] the chat says a turn started and is running, to its owner only
     expect(await answered).toBeNull();
     const kinds = adaSocket.frames.map((f) => f.type);
     expect(kinds.indexOf("turn_started")).toBeLessThan(kinds.indexOf("delta"));
-    expect(adaSocket.frames.at(-1)).toEqual({ type: "turn_done", turn: started?.turn, chars: "Your Tuesday is free.".length });
+    expect(adaSocket.frames.at(-1)).toEqual({ type: "turn_done", turn: started?.turn, chars: "Your Tuesday is free.".length, usage: { input: expect.any(Number), output: expect.any(Number) } });
     // A finished turn is never running: the next re-sync says so.
     const after = snapshot(w.resync(ada.email));
     expect(after?.running).toBeNull();

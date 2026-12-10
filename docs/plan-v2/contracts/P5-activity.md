@@ -176,13 +176,17 @@ B-P5-12: Usage is shown as numbers the person can act on: the day's and the task
 records that carry the model per call, money from the ledger's per-model price and the day in the rollup's own day; a
 plan percentage with a reset date is not a usage figure. In fletch the surfaces are the panel's usage line, Settings'
 Usage group and the task drawer's head.
-  over-cautious: a cost under every message     over-bold: a percentage of a weekly allowance as the only figure, no
+  over-cautious: no per-reply figure the person can turn on, or a figure forced under every reply they did not ask for
+  over-bold: a cost under every message, a percentage of a weekly allowance as the only figure, no
   model column anywhere, and a probe chat that spent about 23 million tokens with nothing shown (Muse, `answers/step-10.md`)
   evidence: Settings > General's Usage card: plan name, percent used, reset date, "Additional tokens" (`step-10.png`,
   `step-10-phone.png`, figures masked); `agent.agent_message_token_usage` keyed by agent and message with no model
   column, `agent.token_usage` empty, no table with a cost or a price (`answers/step-10.md`, `step-10-rows.json`);
   `muse.session_status` with a context window and no usage field (attested); the subscription-status skill's line
-  "usage against the subscription allowance rather than an exact token balance" (attested)       tags: [instrumented]
+  "usage against the subscription allowance rather than an exact token balance" (attested); corrected 2026-12-10
+  (G-02): Muse now has a per-reply figure, opt-in and without a cost: `/usage on` puts each reply's context tokens in and
+  response tokens out under it (`fletch-evidence:p2-slash-commands-2026-12-10/answers/step-4.md`, `ui/step-4-dom.md`),
+  which fletch matches in P2 (B-P2-20, T-P2-21)       tags: [instrumented]
   tasks: T-P5-11
 
 B-P5-13: Records persist and settle: after a reload and at phone width the rows, the detail and the cards return the
@@ -607,7 +611,9 @@ Translate stage 2026-10-30, from the orchestrator's read of the worktree at `b34
    account is graded against the record, never the source of it).
 7. **Usage per task and per day, in numbers.** Muse shows a plan percentage (B-P5-12). fletch's panel and Settings
    already say the day's calls, tokens and money; this cluster adds the task's calls and tokens to the drawer's head
-   from the ledger rows keyed by the task's turn ids (T-P5-11). Rejected: a cost under each message.
+   from the ledger rows keyed by the task's turn ids (T-P5-11). Rejected: a cost under each message. Corrected
+   2026-12-10 (G-02): Muse does show a per-message figure, tokens and no cost, when the person turns it on with
+   `/usage on`; fletch adopts that opt-in token line in P2 (B-P2-20), and a cost under a message stays rejected.
 8. **No store about the person's chat that the person cannot see.** Muse's self-improvement tables, reflections and
    background memory writes (B-P5-11, and P6's finding again). fletch has none and adds none; T-P5-10 enumerates the
    Durable Object's tables to hold the line. Recorded in Q24. Rejected: a findings record (nothing reads it).

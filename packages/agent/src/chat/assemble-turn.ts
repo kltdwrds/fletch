@@ -15,6 +15,7 @@ import { CHAT_TASK, PLATFORM_INSTRUCTIONS, REQUEST_TASK } from "./instructions.t
 import { reactionsLead } from "./message-actions.ts";
 import type { Projections } from "./projection.ts";
 import { otherReaders, sharedContext } from "./shared-context.ts";
+import { CLEARED_TEXT } from "./slash.ts";
 import { standingSnapshot } from "./standing-copy.ts";
 import type { ChatStore } from "./store.ts";
 import { takeTodoNudge, todoAfterSummary } from "./todo.ts";
@@ -25,16 +26,19 @@ type KeptEnvelopes = Record<string, { turn: string; text: string }>;
 const keptEnvelopes = (store: ChatStore): KeptEnvelopes => JSON.parse(store.meta(ENVELOPES_KEY) ?? "{}") as KeptEnvelopes;
 
 /**
- * The live transcript: the compaction summary and the checklist kept with it (M24.2), then every message kept, with
+ * The live transcript: the compaction summary and the checklist kept with it (M24.2), then every message kept from the
+ * context floor a /clear set (G-02), with
  * each earlier turn's envelope back before the user message it was sent with. A turn's first request then repeats the
  * turn before's last one byte for byte, so Meta's prompt cache keeps the history instead of computing it again from
  * where an envelope was dropped (measured on a preview slot, 2026-11-02). `turnId`'s own envelope is left out: the
  * assembler places it, and a resumed step replays it from the turn's projection.
  */
 export function liveTranscript(store: ChatStore, turnId?: string): Message[] {
-  const summary = store.meta("summary");
+  // A /clear's floor (G-02): nothing under it is loaded, a summary written before it included.
+  const summary = store.liveSummary();
+  const floor = store.floor();
   const kept = keptEnvelopes(store);
-  const rows = store.transcript().flatMap((r) => {
+  const rows = store.transcript().filter((r) => r.seq >= floor).flatMap((r) => {
     const e = kept[String(r.seq)];
     return e && e.turn !== turnId ? [envelopeMessage(e.text, 0), r.message] : [r.message];
   });
@@ -85,8 +89,11 @@ export async function assembleTurn(d: AssembleDeps, turnId: string, person: stri
   const shared = await sharedContext({ company: hooks.companyInstructions, memory: hooks.memory?.(person), meta: (k) => store.meta(k), keep, context: d.context, turnId, person });
   if (!shared.ok) return shared;
   const owner = store.meta("owner") ?? person;
-  // The reactions standing now (F10): per turn, in the envelope, since a reaction changes after the message it is on.
-  const envelope: Envelope = { now: d.now(), timeZone, surface: "chat", modelId: model.id, owner: person, reactions: reactionsLead(store.history(), hooks.nameOf?.(owner) ?? owner) };
+  // The reactions standing now (F10): per turn, in the envelope, since a reaction changes after the message it is on;
+  // only on messages below a /clear's note, as nothing said before it is loaded (G-02).
+  const shown = store.history();
+  const sinceClear = shown.slice(shown.findLastIndex((e) => e.kind === "note" && e.text === CLEARED_TEXT) + 1);
+  const envelope: Envelope = { now: d.now(), timeZone, surface: "chat", modelId: model.id, owner: person, reactions: reactionsLead(sinceClear, hooks.nameOf?.(owner) ?? owner) };
   keepEnvelope(store, turnId, envelope);
   const transcript = liveTranscript(store, turnId);
   const messages = assemble({

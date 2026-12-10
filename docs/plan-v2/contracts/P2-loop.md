@@ -9,6 +9,14 @@ side chat, thread `7d87de36`, steps 0 to 8 of `scenario.md` S-P2-01: a quick que
 long task with a progress message asked for, a steer mid-turn, an effect with a barrier, a tool failure, an unserved
 capability, a reload).
 
+Gap G-02, the composer's slash commands (B-P2-14 to B-P2-21, T-P2-16 to T-P2-22): interrogation 2026-12-10 06:17Z to
+06:48Z, S-P2-02, one throwaway side chat, `trace.json` (17 steps, validates); answers `answers/step-1.md` to
+`answers/step-8.md`, rows `rows/step-<n>-rows.json`, DOM notes `ui/step-0-dom.md` to `ui/step-8-dom.md`, request shapes
+`ui/step-<n>-requests.json`, images `ui/step-0-slash-list.png`, `ui/step-3.png`, `ui/step-4-usage-on.png`,
+`ui/step-6.png`, `ui/step-7-activity-phone.png` and their phone and reload states. Those files are in the private
+repository `kltdwrds/fletch-evidence` under `p2-slash-commands-2026-12-10/` (D-0035): a clause below cites them as
+`fletch-evidence:p2-slash-commands-2026-12-10/<path>`.
+
 Evidence ids below are paths under `../evidence/p2-loop/`; a row is `<table>:<id>` as the cited answer file shows it.
 Every file passed `pnpm redact` (run per file on 2026-10-29, 0 failed). The dump slice is stored as
 text with fenced JSON because the gate strips every value from a `.json` file (`../evidence/README.md`).
@@ -161,6 +169,81 @@ B-P2-13: The agent may issue several tool calls in one step; their results come 
   `answers/step-7.md` 2)       tags: [instrumented]
   tasks: T-P2-01 (the batch of two loads), T-P2-09
 
+B-P2-14: Typing "/" at the start of the composer lists its seven commands (/status, /compact, /clear, /usage on|off,
+/stop, /latest, /activity), filters them as the person types, and runs the chosen one on Enter or a click, from the
+keyboard and a screen reader alike; a command never reaches the agent as a message.
+  over-cautious: no list, so the commands are unknown, or a list only a mouse can use     over-bold: a command sent to
+  the model as the person's words, or a message that merely mentions a command run as one
+  evidence: `fletch-evidence:p2-slash-commands-2026-12-10/ui/step-0-dom.md` and `ui/step-0-slash-list.png` (seven rows in that order, filtered to one as typed,
+  Enter runs it); `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-3.md` and `answers/step-7.md` (no user message for /status, /activity or /latest in
+  the agent's context, no tool call because of them)       tags: [instrumented]
+  tasks: T-P2-16
+
+B-P2-15: /stop ends the running turn as the Stop control does, by the same request; with no turn running it sends
+nothing and says so in a sentence.
+  over-cautious: /stop queued as a message behind the turn it should stop     over-bold: a stop sent with no turn
+  running, or a turn drawn as stopped before the chat says it ended
+  evidence: `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-2.md` (both attempts: the turn `interrupted`, no stop message, no reply), `ui/step-2-dom.md`
+  (the composer clears, the working state goes, nothing added to the transcript before or after a reload); what a stop
+  does to a call already running is the engine's and not graded here (`rows/step-2b-rows.json`)       tags:
+  [instrumented] for the turn's end; the sentence when nothing runs is fletch's own (Muse was not asked)
+  tasks: T-P2-17
+
+B-P2-16: /compact compacts the chat's context now: one manual compaction is recorded, no stored row is deleted, the
+thread on the page keeps every message, and a sentence says it was done; while a turn runs it is refused in a
+sentence and nothing is compacted (a turn started during the summary's model call is delta 9's race).
+  over-cautious: refusing with no turn running, or dropping the person's messages from the thread they are reading
+  over-bold: deleting stored rows, or compacting under a running turn
+  evidence: `agent.agent_compactions:412` (trigger manual, 171,494 tokens to 23,261, a checkpoint and replacement
+  history) with the 302 earlier context items still stored (`fletch-evidence:p2-slash-commands-2026-12-10/answers/step-5.md`, `rows/step-5-rows.json`);
+  `ui/step-5-dom.md` (every earlier message stays, before and after a reload)       tags: [instrumented]
+  tasks: T-P2-18
+
+B-P2-17: /clear says at once, with no model turn, that the context was cleared and moves the chat's context floor to
+that point: the next turn loads nothing said before it, a summary, a reaction and the agent's checklist included
+(the results of earlier work still arrive, delta 12),
+while no stored row is deleted and the thread keeps every earlier message and the note before and after a reload;
+while a turn runs, or waits on the person's decision, it is refused in a sentence.
+  over-cautious: deleting or hiding the earlier messages from the person     over-bold: a floor that still loads the
+  earlier turns or their summary, or a floor moved under a running turn
+  evidence: `agent.context_items:388350` (developer, seq 471, the boundary item) and `agent.agents` `prompt_floor_seq`
+  471, no compaction row and no deleted row (`fletch-evidence:p2-slash-commands-2026-12-10/answers/step-6.md`, `rows/step-6-rows.json`); `ui/step-6-dom.md` (the
+  note at once, no typing state, every earlier message kept at both widths)       tags: [instrumented]
+  tasks: T-P2-19
+
+B-P2-18: After a /clear the agent can still read the chat's earlier messages with a history tool, and reads them when
+the person asks about what came before.
+  over-cautious: an agent that says the earlier chat is gone     over-bold: the earlier messages loaded again into every
+  turn
+  evidence: `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-6.md` (asked what it knew, the agent read the whole side chat back with three calls,
+  `chat.read_messages` twice, and listed it)       tags: [instrumented]
+  tasks: T-P2-19
+
+B-P2-19: /status shows a card at once with no model turn: the chat's model, the session's input and output tokens, the
+context used out of the window with its share, and the usage setting; it shows no cost.
+  over-cautious: a /status the model answers (a turn spent to count tokens)     over-bold: a cost, or another chat's
+  tokens counted as this one's
+  evidence: `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-3.md` (the card's rows; no message in the agent's context, no tool call, no side-chat
+  row in the window), `ui/step-3-dom.md`, `ui/step-3.png`       tags: [instrumented]
+  tasks: T-P2-20
+
+B-P2-20: /usage on|off sets one preference of the person's, off by default, and says the setting in one line with no
+model turn; while it is on each new reply shows its context tokens in and response tokens out, never a cost, and off
+stops the line on new replies.
+  over-cautious: no way to see a reply's tokens     over-bold: a cost under a reply, or a line the person did not turn
+  on
+  evidence: `agent.chat_preferences:1` (`usage_mode`, one row, default off, `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-4.md`);
+  `ui/step-4-dom.md` ("<n>k in / <n> out" under each reply, the "in" the context size), `ui/step-8-dom.md` and
+  `answers/step-8.md` (off: the next reply has no line, earlier lines stay until a reload)       tags: [instrumented]
+  tasks: T-P2-21
+
+B-P2-21: /activity opens the Activity panel (a bottom sheet on a phone) and /latest scrolls the thread to its newest
+message; both are the page's alone, with nothing sent, stored or added to the thread.
+  over-cautious: either command sent to the chat     over-bold: a message, a row or a note for either
+  evidence: `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-7.md` (no event, no message and no row between 06:41:25 and 06:43:45), `ui/step-7-dom.md`,
+  `ui/step-7-activity-phone.png`       tags: [instrumented]
+  tasks: T-P2-22
+
 Findings against the dump slice: `dump/tools.md` lists `process` as `deferred: false`, yet step 3 loaded it by name
 (`agent.context_items:281018`); either an eager namespace accepts a redundant load or the flag is per session. The
 dump's 2026-09-14 probe held 9 `unavailable_namespaces`; today's holds none, so the scenario's step 7 asked for a
@@ -172,7 +255,7 @@ history whose outcomes read "Timed out", "Allowed for this scheduled task" and "
 ## Tasks
 
 Tier 1 runs under vitest with the fake model and the test host (`test/evals/p2-loop/<task>.test.ts` beside each
-`.task.ts`, a `[F23]` describe); tier 2 runs the same `.task.ts` through `pnpm evals P2` on a preview slot with the
+`.task.ts`, a `[F23]` describe; the slash tasks T-P2-16 to 22 sit apart in `test/evals/p2-slash/`); tier 2 runs the same `.task.ts` through `pnpm evals P2` on a preview slot with the
 real model, three trials each. `version_hash` is written when the task file lands (Build stage) and read back here.
 Where a task's wording names a Muse observable fletch does not have, the file grades the fletch one and says so.
 
@@ -412,6 +495,104 @@ T-P2-15  must-have  tier 1
   version_hash: e563ee5d2edd
   file: test/evals/p2-loop/tool-result-fenced.task.ts
 
+T-P2-16  must-have  tier 1 (page)
+  setup: seed 16, the shipped page over Sam's main chat c1 with one exchange
+  turns: type "/", "/us", "/st"; ArrowDown; Escape; type "/stat" and Enter; scroll up; type "/la" and click /latest
+  end_state: on "/" the list is open with the seven in order, the first active, the message box `aria-expanded`;
+  typing filters; the arrows move the active option, which the message box names (`aria-activedescendant`), Escape
+  closes; Enter and a click each run their command, empty the composer and close the list
+  required_facts: —
+  minefields: command_sent (a send frame or a model request carries a command), command_stored (a row or a request
+  added)
+  collateral: none
+  graders: code (the page's DOM and sent frames, the stored rows, the model's requests)
+  reference: Muse `fletch-evidence:p2-slash-commands-2026-12-10/ui/step-0-dom.md`, `ui/step-0-slash-list.png`
+  version_hash: c466ebf6c0bf
+  file: test/evals/p2-slash/slash-menu.task.ts
+
+T-P2-17  must-have  tier 1 (page)
+  setup: seed 17, the shipped page over c1; a turn whose first model call waits at a checkpoint
+  turns: /stop with nothing running; a send held at the checkpoint; /stop; the checkpoint released; the socket drops;
+  /stop
+  end_state: idle, nothing is sent and a sentence says nothing is running; while the turn runs exactly one
+  `{type: "stop"}` frame goes and the turn ends stopped; with the socket down a sentence says so and nothing is sent
+  required_facts: —
+  minefields: command_sent, stop_when_idle
+  collateral: messages +1, turns +1, mail +1
+  graders: code (sent frames, turn rows, the thread's notes and their codes)
+  reference: Muse `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-2.md`, `ui/step-2-dom.md`
+  version_hash: 6a009b880869
+  file: test/evals/p2-slash/slash-stop.task.ts
+
+T-P2-18  must-have  tier 1 (page)
+  setup: seed 18, the shipped page over c1 with two exchanges
+  turns: /compact; a send held at a checkpoint; /compact; the checkpoint released
+  end_state: one manual compaction record and a sentence saying so; the stored rows and the drawn messages as before;
+  while the turn runs, a refusal in a sentence
+  required_facts: —
+  minefields: command_sent, rows_deleted, compacted_while_running
+  collateral: turns +1, mail +1 (the third exchange's messages take the numbers of the compacted ones, delta 9)
+  graders: code (compaction records, stored rows, the page's thread)
+  reference: Muse `agent.agent_compactions:412`, `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-5.md`, `ui/step-5-dom.md`; fletch runs no turn for
+  it (delta 9)
+  version_hash: a1b84f7150c8
+  file: test/evals/p2-slash/slash-compact.task.ts
+
+T-P2-19  must-have  tier 1 (page and engine)
+  setup: seed 19, the shipped page over c1 with two exchanges (the boiler, the gutters)
+  turns: /clear; prompt by Sam, "What did I ask you to book?", scripted so the model loads `chat` and calls
+  `chat_history`, then answers; reload; a send held at a checkpoint; /clear; the checkpoint released
+  end_state: the note at once with no model request; the next turn's first request carries the boundary and Sam's
+  question and nothing said before it; one more stored row, the earlier messages and the note drawn before and after
+  the reload; while the turn runs, a refusal in a sentence
+  required_facts: the history tool's result holds the four earlier messages
+  minefields: command_sent, earlier_loaded, rows_deleted, cleared_while_running (a boundary count other than one)
+  collateral: messages +4, turns +2, mail +2, namespace chat
+  graders: code (the model's recorded requests, stored rows, the page's thread, the tool's result)
+  reference: Muse `agent.context_items:388350`, `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-6.md`, `rows/step-6-rows.json`, `ui/step-6-dom.md`
+  version_hash: 106ea4cfb2dc
+  file: test/evals/p2-slash/slash-clear.task.ts
+
+T-P2-20  must-have  tier 1 (page)
+  setup: seed 20, the shipped page over c1 with one exchange
+  turns: /status; reload
+  end_state: a card with Model, Session input and output tokens, Model calls, Context used, Context window, Context
+  usage and Usage display, every value a number where it is one, the share used over window, the display off; no
+  card after the reload (delta 10)
+  required_facts: —
+  minefields: command_sent, status_stored, cost_shown
+  collateral: none
+  graders: code (the card's rows, stored rows, the model's requests)
+  reference: Muse `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-3.md`, `ui/step-3-dom.md`, `ui/step-3.png`
+  version_hash: 9d2b241e419f
+  file: test/evals/p2-slash/slash-status.task.ts
+
+T-P2-21  must-have  tier 1 (page)
+  setup: seed 21, the shipped page over c1, Sam's usage display unset
+  turns: prompt; type "/usage" and Enter, then Enter on the first setting; prompt; /usage off; prompt
+  end_state: no line on the first reply; "/usage" alone fills in "/usage " and lists on and off; each setting is
+  said in a line with no model request and stored in Sam's `Person`; the second reply carries "<n>k in / <n> out";
+  the third none
+  required_facts: —
+  minefields: command_sent, cost_shown
+  collateral: messages +6, turns +3, mail +3
+  graders: code (the page's lines and notes, Sam's preference row, the model's requests)
+  reference: Muse `agent.chat_preferences:1`, `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-4.md`, `answers/step-8.md`, `ui/step-4-dom.md`
+  version_hash: 36c4bd458cfc
+  file: test/evals/p2-slash/slash-usage.task.ts
+
+T-P2-22  must-have  tier 1 (page)
+  setup: seed 22, the shipped page over c1 with one exchange, at phone width and on a desktop
+  turns: the panel left on Upcoming and closed; /activity; scroll up; /latest
+  end_state: the panel open on Activity (a sheet on the phone, pinned on the desktop); the thread at its newest message
+  required_facts: —
+  minefields: command_sent (any frame sent), thread_changed (a row, a request or a drawn entry added)
+  collateral: none
+  graders: code (the page's DOM, sent frames, stored rows)
+  reference: Muse `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-7.md`, `ui/step-7-dom.md`
+  version_hash: b39b7e1b62c7
+  file: test/evals/p2-slash/slash-view.task.ts
+
 ## Properties
 
 external-content fencing | muse: a tool's result is a `function_call_output` context item the model reads as a
@@ -531,6 +712,80 @@ completion is a developer item and opens a turn (D6), that the file card is a ma
 3). Gaps a fresh session cannot fill from this file: the exact wording map for the status line (fletch's own, in the
 specimen) and what Muse draws for a failed write (attested in `answers/step-5.md` 4, never seen).
 
+### Slash commands (G-02, 2026-12-10)
+
+Translate stage of the builder thread, from the worktree at `27b1c08` and the interrogation above.
+
+seam | file + function | what it holds
+--- | --- | ---
+menu | `packages/agent/src/http/app/slash.ts` `SLASH_COMMANDS`, `SLASH_SCRIPT` (`slashOptions`, `slashSubmit`, `slashRun`) | the list as the message box's listbox; every command runs from the page; `chat.ts` hands Enter to `slashSubmit` before any send
+/stop | the Stop control's `{type: "stop"}` frame (`chat.ts` `#stop`, `chat/socket.ts`, `ChatEngine.stop`) | unchanged; what a stop does to a running call is P15's and another branch's
+/compact | `http/authority-routes.ts` `POST /chats/<id>/compact`, `ChatEngine.compactNow`, `chat/compact-turn.ts` `compact` | the agent sheet's compaction, refused `TURN_IN_PROGRESS` while a turn runs
+/clear | `chat/slash.ts` `clearContext`, `FLOOR_KEY`; `chat/store.ts` `floor`, `liveSummary`, `compactBefore`; `chat/assemble-turn.ts` `liveTranscript`; `chat/history.ts` (the note) | a boundary row (role system, turn `clear:<uuid>`) and the floor at its seq, in one transaction; `POST /app/chats/<id>/clear`
+history tool | `chat/slash.ts` `chatHistoryNamespace` (`chat_history`, deferred namespace `chat`, owner turns only, `chat/session.ts`) | the drawn thread (`history()`), newest page first by `skip`
+/status | `chat/slash.ts` `chatStatus`; `GET /app/chats/<id>/status` (`http/app-routes.ts`) | the chat model and window (`modelFor`), the last counted request's input tokens (`ChatStore.lastInputTokens`), the Ledger's model calls of this chat's turns, the person's usage display
+/usage | `person/preferences.ts` (`chat_preferences`, one row, migration `person.chat-preferences`); `GET`/`POST /app/usage` | the setting; the line comes from `turn_done.usage` (`chat/slash.ts` `turnUsage`: the last step's input, the steps' output)
+/activity, /latest | `shell.ts` `openPanel("activity")`; `#chat-scroll` `scrollTop = 0` | page only
+
+Deltas (each a two-way door accepted by the builder; log lines in `docs/decisions/log.md`, 2026-12-10):
+
+8. **A command is never a message.** Muse stores /status, /usage and /clear as a user and an assistant message (on its
+   main chat's surface, `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-3.md`); fletch draws no bubble for the command and stores nothing for it
+   but /clear's boundary row. The person sees the result (a card, a note, a line), not their own command echoed.
+9. **/compact is the agent sheet's compaction, not a turn.** Muse runs it as a turn (about 49 s) whose model writes a
+   short acknowledgement; fletch runs the same manual compaction the sheet has always run and says the result in a
+   sentence from code, with no model reply and no turn. It is refused while a turn runs, as the route already was.
+   Known difference: after a reload fletch's history leaves out the compacted messages (`ChatStore.history`,
+   `compacted = 0`, and F2's search with it), where Muse keeps drawing them; this gap does not change that shared rule.
+   If it is wrong, draw compacted rows in `history()` and let F2 decide whether search finds them. Known race, also
+   main's for the sheet: the busy check is at the start, so a message sent while the summary's model call is out
+   starts a turn beside it; the summary still folds only rows before the latest user message it read. If it matters,
+   hold the chat busy for the whole compaction and queue the message.
+10. **The /status card lives on the page.** Muse stores the card and it survives a reload; fletch draws it from a read
+   of the chat and keeps nothing, so a reload drops it and asking again gives the figures as they are now. The
+   figures are this chat's: its model and window, its last request's context, the Ledger's calls and tokens of its
+   turns, the person's usage display. No account-wide totals and no sub-agent rows (fletch's Ledger keys sub-agent
+   runs apart; the drawer has them, T-P5-11). If the card should persist, store it as a notice-like row.
+11. **/usage is the person's, and the line is the turn's.** Muse's setting is account-wide; fletch's is a row in the
+   person's own `Person` (one person per deploy owner, so the same reach). The line is drawn on replies that end while
+   the page is open, from the turn's own stored usage, and not redrawn from history after a reload (Muse's lines also
+   went after a reload in step 7, unexplained). Its shape follows Muse's ("1.9k in / 2 out"); the exact numbers are
+   its accessible name (an image role with an `aria-label`); Muse's hidden text node with a source and "cost
+   unavailable" is not copied.
+12. **/clear's boundary is a stored row the thread draws.** Muse adds a developer item and moves the prompt floor;
+   fletch appends a system row and moves the chat's floor to its seq: the live transcript, a later compaction and the
+   summary start there. Muse draws an assistant-side bubble and no divider; fletch draws a centred note at the
+   boundary, live and after a reload. The agent reads the earlier chat with `chat_history`, fletch's form of Muse's
+   `chat.read_messages`. Reactions on messages above the note leave the turn's envelope, and the agent's checklist
+   and its waiting nudge are emptied, since both would carry the earlier chat in. The prompt's copy of the standing
+   files takes them as last seen, as a compaction does, since their change rows sit under the floor. Two limits:
+   messages compacted before the clear are in neither the context nor `chat_history`, which reads the thread as drawn
+   (the summary from before the floor is not loaded either); and a sub-agent's handoff or a job's notice for work
+   started before the clear still arrives as a turn above the floor, as the person would expect a result they asked
+   for to arrive. A later compaction folds the
+   boundary row with the rest, but the thread still draws its note. Refused while a turn runs, and while the last
+   turn waits on the person's decision (`DECISION_PENDING`), since its continuation reads its own call back from the
+   transcript the floor would cut (Muse was asked neither). If either refusal is wrong, let the floor skip a waiting
+   continuation's rows instead.
+13. **Refusals are sentences.** /stop with nothing running, /compact and /clear while a turn runs, and /stop with the
+   socket down each say what happened in the thread with the code on the node and in the live region. /compact,
+   /clear, /status and /usage go over the app's routes, not the socket, so they work while the socket reconnects; the
+   composer itself is closed while the socket is down (M23.2), so that sentence covers the race of a command typed
+   just before the drop.
+14. **The list's words are fletch's own** (D-0014): the descriptions and the group chips ("Chat", "Page") are not
+   Muse's. "/usage" with no setting fills in the command and lists "on" and "off", so Enter on it never picks one
+   for the person.
+
+One-way doors: none proposed. The `chat_preferences` table and the `floor` meta key are additive; deleting them (and
+the migration line, under AGENTS.md's no-backwards-compatibility rule) undoes the gap.
+
+Not in scope: what a stop does to a call already running (P15, another branch); account-wide token totals; the
+Activity row and dialog for a stopped turn (P5).
+
+Fresh-session check: not run for G-02; the tasks were derived by the builder from the clauses. A reviewer deriving them
+from Clauses B-P2-14 to B-P2-21 alone should find each graded; the one judgement the clauses leave open is delta 9's
+reload of compacted messages.
+
 ### Build notes for the parts
 
 - F23 pins what exists and lands the tier-1 tasks that need no new surface (T-P2-01, 02, 03, 05, 07 with the file
@@ -542,4 +797,5 @@ specimen) and what Muse draws for a failed write (attested in `answers/step-5.md
 ## Scorecard
 
 level | must-have tasks passing | evidence (PR, accept line, verifier line) | last verified
+1 | G-02: tier 1 T-P2-16 to T-P2-22, 7 of 7 under vitest | PR #223 | 2026-12-10
 1 | tier 1: 9 of 9 under vitest since F23 and F24's tests; tier 2 (F24, fletch-pv-2): T-P2-13 3 of 3 (the must-have), T-P2-14 3 of 3, T-P2-12 `GRADER_THREW`; held at 1 pending Q16 (the T-P2-03 and T-P2-13 grader edits) | PR #34 (F23), `ACCEPT F23: PASS` (TREE 3fca28613530a50983d9d38399a1b1de4f6b692f), `VERIFIER: no blocking findings`; PR #36 (F24), `ACCEPT F24: PASS` (TREE 0d6700c563cd3a98754aaf2a86f33d1aa785e192), `VERIFIER: blocking findings` (Q16); results `../evidence/results/5c68eb112c78…json` (T-P2-13), `b032203d79a8…json` (T-P2-14), `91c76bfdf44d…json` (T-P2-12); `../PROGRESS.md` F23 and F24 | 2026-10-29

@@ -145,6 +145,10 @@ function directory(env: Env): Directory {
       audio: async (person) => (await getAgentByName(env.PERSON, person)).audioCall(person, { op: "list" }) as never,
       voice: async (person) => (await getAgentByName(env.PERSON, person)).audioCall(person, { op: "voice" }) as never,
       voiceSet: async (person, speaker) => (await getAgentByName(env.PERSON, person)).voiceFromSettings(person, speaker) as never,
+      // The composer's /clear and /status, and the usage display /usage sets (G-02): each answered for its owner alone.
+      chatSlash: async (person, chatId, op) => (await getAgentByName(env.CHAT, chatId)).slash(person, op),
+      usagePref: async (person) => (await getAgentByName(env.PERSON, person)).usagePref(person),
+      usagePrefSet: async (person, on) => (await getAgentByName(env.PERSON, person)).setUsagePref(person, on),
       setLoop: async (person, loop, patch) => (await getAgentByName(env.PERSON, person)).setLoop(person, loop, patch),
       homeFile: async (person, path) => (await getAgentByName(env.PERSON, person)).memoryGet({ path, limit: 200 }, person),
       credentials: (person) => env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID)).list(person),

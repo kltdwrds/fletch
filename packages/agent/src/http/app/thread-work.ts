@@ -26,6 +26,7 @@ export const STATUS_WORDS: Record<string, string> = {
   file_find: "Looking for files",
   code_execute: "Running a script",
   todo_write: "Updating the checklist",
+  chat_history: "Reading this chat's earlier messages",
   memory_write: "Saving to memory",
   memory_search: "Searching memory",
   memory_get: "Reading memory",

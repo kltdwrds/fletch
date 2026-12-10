@@ -22,7 +22,9 @@ export async function compactIfDue(store: ChatStore, streamFn: StreamFn, turnId:
 
 /** Compacts the turns before the latest user message now; nothing older to fold is `NOTHING_TO_COMPACT` for a manual one. */
 export async function compact(store: ChatStore, streamFn: StreamFn, turnId: string, at: number, trigger: CompactionTrigger): Promise<Compacted> {
-  const rows = store.transcript();
+  // A /clear's floor (G-02): what is under it is neither folded nor marked, and a summary from before it is not carried.
+  const floor = store.floor();
+  const rows = store.transcript().filter((r) => r.seq >= floor);
   let lastUser = -1;
   rows.forEach((r, i) => {
     if (r.message.role === "user") lastUser = i;
@@ -30,7 +32,7 @@ export async function compact(store: ChatStore, streamFn: StreamFn, turnId: stri
   const older = rows.slice(0, Math.max(lastUser, 0));
   const keepFrom = rows[lastUser];
   if (!older.length || !keepFrom) return trigger === "manual" ? { ok: false, code: "NOTHING_TO_COMPACT", detail: "there are no earlier turns to fold into a summary" } : { ok: true };
-  const summary = store.meta("summary");
+  const summary = store.liveSummary();
   const input = [...(summary ? [summaryMessage(summary, 0)] : []), ...older.map((r) => r.message)];
   const where = { turnId, checkpointSeq: rows.at(-1)?.seq ?? keepFrom.seq, tokensBefore: store.lastInputTokens(), at, trigger };
   let result: Awaited<ReturnType<typeof summarise>>;

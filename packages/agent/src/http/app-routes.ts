@@ -60,6 +60,11 @@ export interface AppDirectory extends ConnectorReads {
   /** The person's voice (F72): read for Settings > Voice, and set there with writer `settings` and a journal row. */
   voice?(person: string): Promise<{ ok: true; speaker: string; set: boolean } | Refusal>;
   voiceSet?(person: string, speaker: string): Promise<{ ok: true; speaker: string } | Refusal>;
+  /** The composer's /clear and /status (G-02), answered by that `Chat` for its owner alone. */
+  chatSlash?(person: string, chatId: string, op: "clear" | "status"): Promise<{ ok: boolean; code?: string }>;
+  /** The usage display /usage on|off sets (G-02), the person's own preference in their `Person`. */
+  usagePref?(person: string): Promise<{ ok: true; usage: boolean } | Refusal>;
+  usagePrefSet?(person: string, on: unknown): Promise<{ ok: true; usage: boolean } | Refusal>;
   /** The person's uploads (M24.3): their `Person` keeps the rows and decides every read; the bytes are in the bucket. */
   attachments?: AttachmentDirectory;
   /** One chat's newest tasks (F12), answered by that `Chat` for its owner alone. */
@@ -76,7 +81,7 @@ export interface AppDirectory extends ConnectorReads {
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 const failed = (r: unknown) => (r as { ok?: boolean }).ok === false;
-const statusOf = (code: string) => (/NOT_OWNER|NOT_YOURS/.test(code) ? 403 : /NOT_FOUND|UNKNOWN/.test(code) ? 404 : /MAIN_REFUSED|EXISTS/.test(code) ? 409 : 400);
+const statusOf = (code: string) => (/NOT_OWNER|NOT_YOURS/.test(code) ? 403 : /NOT_FOUND|UNKNOWN/.test(code) ? 404 : /MAIN_REFUSED|EXISTS|IN_PROGRESS/.test(code) ? 409 : 400);
 const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Decided cards the Approvals page keeps showing, the latest first. */
 export const DECIDED_SHOWN = 20;
@@ -185,13 +190,24 @@ export async function appRoutes(request: Request, url: URL, person: string, dir:
     }
     return answer(await dir.chats(person, { op: "open", title: body.title }), 201);
   }
-  const chat = /^\/app\/chats\/([^/]+)(?:\/(archive|rename))?$/.exec(url.pathname);
+  const chat = /^\/app\/chats\/([^/]+)(?:\/(archive|rename|clear|status))?$/.exec(url.pathname);
   if (chat) {
     const id = chat[1] as string;
     if (!CHAT_ID.test(id)) return json({ code: "CHAT_NOT_FOUND" }, 404);
     if (request.method === "DELETE" && !chat[2]) return answer(await dir.chats(person, { op: "delete", id }));
     if (request.method === "POST" && chat[2] === "archive") return answer(await dir.chats(person, { op: "archive", id, archived: body.archived !== false }));
     if (request.method === "POST" && chat[2] === "rename") return answer(await dir.chats(person, { op: "rename", id, title: body.title }));
+    // The composer's /clear and /status (G-02): the `Chat` answers for its owner; the card carries the person's usage display.
+    if (chat[2] === "clear" || chat[2] === "status") {
+      if (!dir.chatSlash) return json({ ok: false, code: "SLASH_UNAVAILABLE", reason: "this deploy has no slash commands" }, 400);
+      if (request.method === "POST" && chat[2] === "clear") return answer(await part(() => (dir.chatSlash as NonNullable<AppDirectory["chatSlash"]>)(person, id, "clear")));
+      if (request.method === "GET" && chat[2] === "status") {
+        const r = await part(() => (dir.chatSlash as NonNullable<AppDirectory["chatSlash"]>)(person, id, "status"));
+        if (failed(r)) return answer(r);
+        const pref = dir.usagePref ? await part(() => (dir.usagePref as NonNullable<AppDirectory["usagePref"]>)(person)) : { ok: false };
+        return json({ ...(r as object), usage: (pref as { ok?: boolean; usage?: boolean }).ok ? (pref as { usage: boolean }).usage : null });
+      }
+    }
   }
 
   if (url.pathname === "/app/approvals" && request.method === "GET") {
@@ -217,6 +233,11 @@ export async function appRoutes(request: Request, url: URL, person: string, dir:
     // The person's own files alone (M23.4): memory is the sheet's Profile and skills are the workshop's.
     // Their audio pieces beside them (F72): the Audio section lists the records, never a loose file.
     return json({ ok: true, files: await part(() => dir.files(person)), ...(dir.audio ? { audio: await part(() => (dir.audio as NonNullable<AppDirectory["audio"]>)(person)) } : {}) });
+  }
+  // The usage display (G-02): read when the page loads, set by the composer's /usage on|off.
+  if (url.pathname === "/app/usage" && (request.method === "GET" || request.method === "POST")) {
+    if (!dir.usagePref || !dir.usagePrefSet) return json({ ok: false, code: "PREFERENCES_UNAVAILABLE", reason: "this deploy keeps no chat preferences" }, 400);
+    return answer(await part(() => (request.method === "GET" ? (dir.usagePref as NonNullable<AppDirectory["usagePref"]>)(person) : (dir.usagePrefSet as NonNullable<AppDirectory["usagePrefSet"]>)(person, body.on))));
   }
   // Settings > Voice (F72, B-P13-10): the speakers to pick from and the person's own; a pick is their explicit ask.
   if (url.pathname === "/app/speaker" && request.method === "GET") {

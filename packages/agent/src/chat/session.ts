@@ -26,6 +26,7 @@ import type { GateState, TurnContext } from "./gate.ts";
 import type { EngineHooks } from "./hooks.ts";
 import { otherReaders } from "./shared-context.ts";
 import type { ChatStore } from "./store.ts";
+import { chatHistoryNamespace } from "./slash.ts";
 import { todoNamespace } from "./todo.ts";
 import type { EffectBuffer } from "./tools.ts";
 
@@ -80,7 +81,7 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   if (hooks.jobs) namespaces.push(jobsNamespace(hooks.jobs, { principal: person, chatId: d.chatId, zone: () => store.meta("timeZone"), request: () => store.latestTyped()?.turnId, now: d.now, separate: { text: () => store.latestTyped()?.text, spent: () => { const t = store.latestTyped(); return !t || store.meta(`separate:${t.turnId}`) !== undefined; }, spend: () => { const t = store.latestTyped(); if (t) store.setMeta(`separate:${t.turnId}`, "1"); } } }));
   if (hooks.workspace) namespaces.push(workspaceNamespace(hooks.workspace.api, { tenant: hooks.workspace.tenant, principal: person, effects }));
   if (hooks.subagents) namespaces.push(subagentsNamespace(hooks.subagents, { effects, context, latched: () => gateState.latched(), person }));
-  if (context.counterpart.kind === "own-agent") namespaces.push(todoNamespace(store), dbQueryNamespace({ query: d.queryView }, d.schedule));
+  if (context.counterpart.kind === "own-agent") namespaces.push(todoNamespace(store), dbQueryNamespace({ query: d.queryView }, d.schedule), chatHistoryNamespace(() => store.history()));
   // Speech (P13, F71): on where `AI` is bound, `SPEECH` is not off and the Ledger admits each call; the audio record is the
   // owner's, so a colleague's turn gets the refusals alone. Calls are refused VOICE_CALL_UNAVAILABLE on every deploy.
   const speechEnv = hooks.speech ?? {};

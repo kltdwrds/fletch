@@ -6,6 +6,7 @@ import { AGENT_REACTOR, MessageActions } from "./message-actions.ts";
 import type { Effect } from "./tools.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
 import { CHAT_MIGRATIONS } from "../migrations/catalog.ts";
+import { FLOOR_KEY } from "./slash.ts";
 import { migrate } from "../migrations/engine.ts";
 
 
@@ -124,7 +125,8 @@ export class ChatStore {
    */
   history(cards: Array<Extract<HistoryEntry, { kind: "card" }>> = [], placed: PlacedEntry[] = []): HistoryEntry[] {
     const rows = this.sql
-      .exec<{ seq: number; turn_id: string; body: string }>("SELECT seq, turn_id, body FROM messages WHERE compacted = 0 ORDER BY seq")
+      // A /clear's boundary is drawn even once a later compaction folded it, so the thread keeps its note (G-02).
+      .exec<{ seq: number; turn_id: string; body: string }>("SELECT seq, turn_id, body FROM messages WHERE compacted = 0 OR turn_id LIKE 'clear:%' ORDER BY seq")
       .toArray()
       .map((r): TranscriptRow => ({ seq: r.seq, turnId: r.turn_id, message: JSON.parse(r.body) as Message }));
     const typed = new Map(this.sql.exec<{ key: string; value: string }>("SELECT key, value FROM chat_meta WHERE key LIKE 'typed:%'").toArray().map((r) => [r.key.slice("typed:".length), r.value] as const));
@@ -209,9 +211,22 @@ export class ChatStore {
       .map((r) => ({ seq: r.seq, message: JSON.parse(r.body) as Message }));
   }
 
-  /** Marks messages before `seq` compacted, records the summary that replaces them, and the compaction's row. */
+  /** The seq of the boundary row the person's last /clear wrote (G-02): the live transcript starts there; 0 when never cleared. */
+  floor(): number {
+    return Number(this.meta(FLOOR_KEY) ?? "0");
+  }
+
+  /** The compaction summary while it is above the floor: one written before a /clear is not loaded again (G-02). */
+  liveSummary(): string | undefined {
+    const summary = this.meta("summary");
+    const floor = this.floor();
+    if (!summary || !floor) return summary;
+    return (this.compactions().findLast((c) => c.status === "done")?.checkpointSeq ?? 0) > floor ? summary : undefined;
+  }
+
+  /** Marks messages from the floor up to `seq` compacted (those under the floor stay as they were), records the summary that replaces them, and the compaction's row. */
   compactBefore(seq: number, summary: string, r: { turnId: string; checkpointSeq: number; tokensBefore: number; at: number; trigger: CompactionTrigger }): CompactionRecord {
-    this.sql.exec("UPDATE messages SET compacted = 1 WHERE seq < ?", seq);
+    this.sql.exec("UPDATE messages SET compacted = 1 WHERE seq < ? AND seq >= ?", seq, this.floor());
     this.setMeta("summary", summary);
     const id = this.sql.exec<{ id: number }>("INSERT INTO compactions (turn_id, checkpoint_seq, first_kept_seq, tokens_before, trigger, at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id", r.turnId, r.checkpointSeq, seq, r.tokensBefore, r.trigger, r.at).one().id;
     return this.compactions().find((c) => c.id === id) as CompactionRecord;
@@ -286,9 +301,12 @@ export class ChatStore {
     this.sql.exec("UPDATE turns SET status = ?, code = ?, reason = ?, ended_at = ? WHERE id = ? AND status = 'running'", status, code, reason, at, id);
   }
 
-  /** Input tokens of the latest finished step, for the compaction check. */
+  /** Input tokens of the latest finished step, for the compaction check and /status. */
   lastInputTokens(): number {
-    return this.sql.exec<{ t: number }>("SELECT input_tokens AS t FROM turns WHERE steps > 0 ORDER BY started_at DESC LIMIT 1").toArray()[0]?.t ?? 0;
+    // After a /clear (G-02) only a turn that stored something above the floor counts: the context before it is not loaded.
+    const floor = this.floor();
+    const above = floor ? " AND id IN (SELECT turn_id FROM messages WHERE seq > ?)" : "";
+    return this.sql.exec<{ t: number }>(`SELECT input_tokens AS t FROM turns WHERE steps > 0${above} ORDER BY started_at DESC LIMIT 1`, ...(floor ? [floor] : [])).toArray()[0]?.t ?? 0;
   }
 
   queue(turnId: string, effect: Effect): void {

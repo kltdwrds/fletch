@@ -108,3 +108,13 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   fletch's `REACTING` line and `react` tool description no longer ask for a 👍 (P1's UAT, steps 2, 2b, 2d and 9; graded
   by T-P1-13). Rejected: keeping the ack as a fletch choice, which would draw a reaction Muse no longer draws on every
   tool-work ask, beside the status line that already shows the work.
+- 2026-12-10 G-02 runs the composer's slash commands on the page, never as a message: /stop sends the Stop frame,
+  /compact the agent sheet's compaction (no turn, a sentence from code), /clear a boundary row and the chat's context
+  floor (`chat/slash.ts`), /status a card read from the chat and kept by nothing, /usage the person's one-row
+  preference (`person/preferences.ts`), /activity and /latest the page alone (P2 deltas 8 to 14). Rejected: storing
+  each command as a message pair as Muse does (a bubble the person did not need and a row the agent must skip), and
+  running /compact as a model turn (a reply written only to say it compacted).
+- 2026-12-10 G-02's /clear moves a floor and deletes nothing: the live transcript, a later compaction and the summary
+  start at the boundary row; the thread draws every message, and the agent reads them with `chat_history` (deferred
+  namespace `chat`, owner turns only). Rejected: marking the earlier rows compacted (the thread would lose them on
+  reload, as a compaction's do).

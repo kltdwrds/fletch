@@ -36,6 +36,7 @@ import { jobHandoff, jobOfSource } from "./job-wake.ts";
 import type { HistorySnapshot } from "./history.ts";
 import { admitTurn } from "./admission.ts";
 import { assembleTurn, liveTranscript } from "./assemble-turn.ts";
+import { type ChatStatus, chatStatus, type ClearResult, clearContext, turnUsage } from "./slash.ts";
 import type { EngineCtx, EngineHooks, Wakeup } from "./hooks.ts";
 import { clientIdOf, Mailbox, type MailRow, serverId } from "./mailbox.ts";
 import { ChatMessageActions, type ReactResult } from "./message-actions.ts";
@@ -110,9 +111,7 @@ export class ChatEngine {
 
   /** True from a send's first await until its turn runs, so a second send in that gap is queued, not a second turn. */
   private opening = false;
-  private busy(): boolean {
-    return this.opening || !!this.activeTurn || !!this.store.runningTurn();
-  }
+  private busy(): boolean { return this.opening || !!this.activeTurn || !!this.store.runningTurn(); }
 
   private readonly links = new LinkShelf(() => this.store, (f) => this.broadcast(f), () => this.now());
   private readonly messages = new ChatMessageActions(() => this.store, () => this.owner(), () => this.history().entries, (f) => this.broadcast(f), () => this.now());
@@ -164,9 +163,7 @@ export class ChatEngine {
   notices(): Array<{ id: string; source: string; text: string; at: number }> { return this.store.notices(); }
 
   /** The chat's compaction records for its owner alone (M15.2, read by the dashboard); null for anyone else. */
-  compactionsFor(person: string): CompactionRecord[] | null {
-    return this.owner() === person ? this.store.compactions() : null;
-  }
+  compactionsFor(person: string): CompactionRecord[] | null { return this.owner() === person ? this.store.compactions() : null; }
 
   /** The notices for the chat's owner alone; null for anyone else. */
   noticesFor(person: string): Array<{ id: string; source: string; text: string; at: number }> | null {
@@ -274,6 +271,9 @@ export class ChatEngine {
     if (!r.ok) return { ok: false, code: r.code, reason: r.detail };
     return r.record ? { ok: true, record: r.record } : { ok: false, code: "NOTHING_TO_COMPACT", reason: "there was nothing to fold into a summary" };
   }
+
+  /** The composer's /clear and /status (G-02, `slash.ts`), for the owner alone; neither runs a turn. */
+  async slash(person: string, op: "clear" | "status"): Promise<ClearResult | ChatStatus> { return op === "clear" ? clearContext({ store: this.store, owner: this.owner(), busy: this.busy(), now: this.now(), broadcast: (f) => this.broadcast(f) }, person) : chatStatus({ store: this.store, owner: this.owner(), model: modelFor("chat", modelConfig(this.env)), calls: () => (this.ledger() as LedgerSink & { modelCalls(f: { person: string }): Promise<ModelCallRow[]> }).modelCalls({ person }) }, person); }
 
   /** The chat was reopened (unarchived) by its owner's `Person`: a new conversation epoch (M24.2). */
   reopen(person: string): { ok: true; epoch: number } | { ok: false; code: "CHAT_NOT_OWNER" } {
@@ -555,7 +555,7 @@ export class ChatEngine {
       if (outcome.stopped) return this.endStopped(turnId, person, this.store.turn(turnId)?.steps ?? outcome.steps);
       await this.wakeup.disarm();
       if (!outcome.paused) this.store.transaction(() => noteOpenTodos(this.store));
-      this.broadcast({ type: "turn_done", turn: turnId, chars: this.replyChars.get(turnId) ?? 0 });
+      this.broadcast({ type: "turn_done", turn: turnId, chars: this.replyChars.get(turnId) ?? 0, usage: turnUsage(this.store, turnId) });
       return outcome.paused ? { status: "done", turnId, awaiting: true } : { status: "done", turnId };
     } finally {
       this.activeTurn = undefined;

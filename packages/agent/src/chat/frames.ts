@@ -30,8 +30,13 @@ export type ChatFrame =
    * message's history id (F10), so a reaction on it lands before the turn ends.
    */
   | { type: "turn_started"; turn: string; text?: string; id?: string; mid?: string }
-  /** `chars` is the length of the reply text this turn streamed (deltas and messages, M19.1): a page that drew less asks for the history. */
-  | { type: "turn_done"; turn: string; chars: number }
+  /**
+   * `chars` is the length of the reply text this turn streamed (deltas and messages, M19.1): a page that drew less asks for the history.
+   * `usage` is the turn's tokens (G-02, `slash.ts` `turnUsage`): the page draws them under the reply while the person's usage display is on.
+   */
+  | { type: "turn_done"; turn: string; chars: number; usage?: { input: number; output: number } }
+  /** The owner's /clear (G-02): the context floor moved here; the thread says so and keeps every earlier message. */
+  | { type: "cleared"; text: string; at: number }
   /** `code` and `reason` for programs; `text` is what the person reads (M17.1). */
   | { type: "turn_failed"; turn: string; code: string; reason: string; text: string }
   /** The person's message is stored while a turn runs (M24.2); `id` is the page's id for the send, `mid` its history id (F10). */

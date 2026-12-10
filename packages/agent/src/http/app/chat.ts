@@ -14,6 +14,7 @@ import { ANSWER_TIMEOUT_MS, OPEN_TIMEOUT_MS, RECONNECT_DELAYS_MS } from "../reco
 import { CHATS_CSS, CHATS_SCRIPT, CHATS_TEXT } from "./chats-list.ts";
 import { ic } from "./icons.ts";
 import { MESSAGE_CSS, MESSAGE_MARKUP, MESSAGE_SCRIPT, REPLY_CHIP_MARKUP } from "./message-actions.ts";
+import { SLASH_CSS, SLASH_MARKUP, SLASH_SCRIPT } from "./slash.ts";
 import { THREAD_WORK_SCRIPT } from "./thread-work.ts";
 
 /** How long a socket may stay quiet while a turn is shown working before the page asks the chat (M19.1). */
@@ -125,7 +126,7 @@ export const CHAT_CSS = `
 #status-row { display: flex; align-items: center; gap: 8px; max-width: 736px; width: 100%; padding: 0 8px; }
 #status-row #busy { flex: 1; margin: 0; }
 #stop { height: 28px; padding: 0 12px; font-size: 13px; }
-${MESSAGE_CSS}${CHATS_CSS}@container qf (max-width: 767px) {
+${MESSAGE_CSS}${CHATS_CSS}${SLASH_CSS}@container qf (max-width: 767px) {
   #chat-scroll { padding: 76px 16px 150px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 24px, #000 76px); mask-image: linear-gradient(to bottom, transparent 0, transparent 24px, #000 76px); }
   .composerwrap { bottom: 52px; padding: 0 12px 8px; }
 }
@@ -144,7 +145,8 @@ export const CHAT_MARKUP = `<main id="chat">
   <div id="chat-scroll"><div id="log"></div></div>
   <div class="composerwrap qf-composer-foot">
     <div id="status-row" hidden><span class="qf-dots" aria-hidden="true"><b></b><b></b><b></b></span><p id="busy" class="t-foot t-2" role="status" hidden>${WORKING_TEXT.background}</p><button id="stop" class="qf-btn qf-btn--secondary" hidden>${STOP_TEXT.button}</button></div>
-    <form id="f" class="qf-composer qf-composer--stack" aria-label="Message your agent">${REPLY_CHIP_MARKUP}<div id="attached" hidden></div><div class="composer-row"><button type="button" id="attach" class="qf-ibtn qf-ibtn--32" aria-label="${ATTACH_TEXT.attach}" disabled>${ic("plus", "sm")}</button><input type="file" id="file" multiple hidden><input id="t" autocomplete="off" placeholder="${COMPOSER_TEXT.down}" aria-label="Message" disabled><button id="send" class="qf-ibtn" aria-label="Send" hidden disabled>${ic("up", "sm")}</button></div></form>
+    ${SLASH_MARKUP}
+    <form id="f" class="qf-composer qf-composer--stack" aria-label="Message your agent">${REPLY_CHIP_MARKUP}<div id="attached" hidden></div><div class="composer-row"><button type="button" id="attach" class="qf-ibtn qf-ibtn--32" aria-label="${ATTACH_TEXT.attach}" disabled>${ic("plus", "sm")}</button><input type="file" id="file" multiple hidden><input id="t" autocomplete="off" placeholder="${COMPOSER_TEXT.down}" aria-label="Message" role="combobox" aria-autocomplete="list" aria-controls="slash" aria-expanded="false" disabled><button id="send" class="qf-ibtn" aria-label="Send" hidden disabled>${ic("up", "sm")}</button></div></form>
   </div>
   ${MESSAGE_MARKUP}
 </main>`;
@@ -413,7 +415,8 @@ function frame(e) {
   else if (f.type === "reaction") { const d = byMid(f.mid); if (d) setReaction(d, f.by, f.emoji); }
   // A turn that ended names the messages it drew live, so their actions show without drawing the thread again.
   else if (f.type === "named") nameLive(f.messages);
-  else if (f.type === "turn_done") { endThinking(); settleReply(); }
+  else if (f.type === "turn_done") { endThinking(); const r = reply; settleReply(); usageLine(f, r); }
+  else if (f.type === "cleared") clearedNote(f);
   else if (f.type === "turn_failed") { endThinking(); settleReply(); add("note", f.text); }
   else if (f.type === "refused" && f.id && pending.has(f.id)) unsent(f.id, f.code);
   else if (f.type === "refused" || f.type === "error") {
@@ -495,6 +498,8 @@ input.onpaste = (e) => {
 };
 form.onsubmit = async (e) => {
   e.preventDefault();
+  // A slash command runs on the page and never goes to the agent as a message (G-02, slash.ts).
+  if (slashSubmit()) return;
   const text = input.value.trim();
   if (staged.some((s) => !s.ready)) { add("note", ATTACH.wait).dataset.code = "UPLOADING"; return; }
   const sent = staged.slice();
@@ -540,7 +545,7 @@ async function create(m, text) {
 // The person's actions (M18.1, Q33): coming back to the tab, focus or the network checks the socket
 // once; typing reconnects one that is down. Nothing checks it on a timer.
 const act = (check) => { if (conn) conn.nudge(check); };
-input.oninput = () => { act(false); drawSend(); };
+input.oninput = () => { act(false); drawSend(); slashInput(); };
 input.onfocus = () => act(true);
 if (document.addEventListener) document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") act(true); });
 if (typeof addEventListener === "function") { addEventListener("focus", () => act(true)); addEventListener("online", () => act(true)); }
@@ -554,4 +559,4 @@ function feedback(node, id) {
   }
   node.append(row);
 }
-${MESSAGE_SCRIPT}`;
+${SLASH_SCRIPT}${MESSAGE_SCRIPT}`;

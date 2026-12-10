@@ -6,6 +6,7 @@
 // company `books` connector, a page reader, a restricted HR record, mail, a shop and drafts. Every
 // connector call that runs is logged in `performed`; nothing reaches a network. With `stores`, each
 // member's `Person` also holds their real memory and files over one in-memory R2 (M7.3).
+import { setUsagePref, usagePref } from "../../../packages/agent/src/person/preferences.ts";
 import { Type } from "@earendil-works/pi-ai";
 import { SkillCatalog } from "../../../packages/agent/src/skills/catalog.ts";
 import { seedPlatformDocs } from "../../support/platform-docs.ts";
@@ -153,7 +154,7 @@ export function authorityWorld(o: WorldOptions = {}) {
     get: (i, r) => company().memoryGet(i, r),
     append: (by, i) => company().memoryAppend(by, i),
   };
-  const persons = new Map<string, ObjectHarness<{ authority: PersonAuthority; chats: PersonChats; memory: MemoryService; files: PersonFiles; links: PersonLinks; audio: PersonAudio; artifacts: PersonArtifacts; tree: PersonTree; jobs: PersonJobIndex }>>();
+  const persons = new Map<string, ObjectHarness<{ authority: PersonAuthority; chats: PersonChats; memory: MemoryService; files: PersonFiles; links: PersonLinks; audio: PersonAudio; artifacts: PersonArtifacts; tree: PersonTree; jobs: PersonJobIndex; sql: DurableObjectStorage["sql"] }>>();
   const host = (email: string) => {
     let h = persons.get(email);
     if (!h) {
@@ -178,6 +179,8 @@ export function authorityWorld(o: WorldOptions = {}) {
           // The working tree (M24.3), as `objects/person.ts` builds it: the Workspace over this object's storage.
           tree: treeOf(storage, email),
           jobs: new PersonJobIndex(storage),
+          // The person's chat preferences (G-02), as `objects/person.ts` reads them from its own storage.
+          sql: storage.sql,
         };
       }, env);
       persons.set(email, h);
@@ -484,6 +487,10 @@ export function authorityWorld(o: WorldOptions = {}) {
     // The Library's Audio section and Settings > Voice (F72), as `index.ts` wires them to the person's `PersonAudio`.
     audio: async (p) => host(p).audio.call({ op: "list" }, p) as never,
     voice: async (p) => host(p).audio.call({ op: "voice" }, p) as never,
+    // The composer's /clear and /status and the usage display (G-02), as `index.ts` wires them.
+    chatSlash: async (p, chatId, op) => chats.harness(chatId).instance.slash(p, op),
+    usagePref: async (p) => usagePref(host(p).sql, p, p),
+    usagePrefSet: async (p, on) => setUsagePref(host(p).sql, p, p, on),
     voiceSet: async (p, speaker) => settingsVoiceSet(host(p).audio, p, speaker, (row) => ledgerH.instance.journal(row), clock.now) as never,
     // The Connectors, Permissions and Search pages (M23.5): the Vault's listing, the Company's entitled connectors,
     // each person's own grants and memory, decided in the objects that own them.
