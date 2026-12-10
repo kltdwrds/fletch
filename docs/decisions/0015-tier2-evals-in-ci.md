@@ -25,6 +25,23 @@ scope and spend cap for his acceptance. Nothing here is enabled: no workflow fil
 is a one-way door twice over: it spends money (model calls on every agent PR) and it moves a credential across a
 boundary (a token that deploys to the pool, held by GitHub).
 
+## On main (proposed 2026-12-10, the harness stream)
+
+The same runner also watches main, so a green merge ends in a proven deploy with the real model behind it.
+`.github/workflows/tier2.yml` runs two jobs, never a gate:
+
+- **Smoke**, after every successful `deploy-staging`: leases a branch slot for two hours (never staging), deploys the
+  commit staging just took, plays T-P11-16 (a chat turn that writes a memo, graded through a read of Sam's Library),
+  releases the slot in a step that runs even on failure, and opens or updates a `trunk-watch` issue when red
+  (`scripts/trunk-watch-issue.mjs`). Its results file is not committed.
+- **Nightly** (06:17 UTC, or by hand): every cluster's tier-2 tasks, one job and one slot per cluster, two at a time,
+  then one PR with the results files under `docs/plan-v2/evidence/results/` (D-0014), red clusters each with an issue.
+
+The secrets live in the GitHub environment `tier2`, deployable from `main` alone, so a pull request's run never sees
+them. `pnpm preview tier2 secrets` (Kyle's Mac) sets them from the slot token `pnpm preview token` wrote, after trying it.
+The per-PR comment the ruling names is not built yet: nothing maps a diff under `packages/agent/` to clusters, and an
+environment limited to main does not serve a pull request's ref.
+
 ## The key's scope
 
 - **The slot token**, `fletch-preview-slots` (D-0008): Individual Workers Editor on exactly the pool's Workers,
@@ -41,6 +58,12 @@ boundary (a token that deploys to the pool, held by GitHub).
   `main` branch and PR branches of this repository (a fork's PR never sees them), and the workflow's `permissions`
   limited to `pull-requests: write` (the comment) and `contents: read`.
 
+- **What else it reaches:** `fletch-preview-slots` is Editor on every slot Worker, the staging slot's included, so a
+  workflow holding it could deploy over staging. `pnpm preview up` refuses slot 1 by code (`PREVIEW_SLOT_STAGING`),
+  and only main's code runs with the secret; a token without slot 1 would close the gap at the credential.
+- **The model:** since D-0020 a slot's default chat model is Muse Spark through the AI Gateway `qyvr`, whose Meta key
+  is on the gateway, so the spend is Meta's per call as well as Workers AI's.
+
 ## The spend cap
 
 - **Per run:** at most 12 tasks, 3 trials each, 4 minutes per turn (`TURN_TIMEOUT_MS`), one workflow job of at most
@@ -48,6 +71,8 @@ boundary (a token that deploys to the pool, held by GitHub).
 - **Per month:** a Workers AI usage notification on the pool's account at 10 USD and the workflow disabled by hand
   above 25 USD; the neuron price of the default chat model (`@cf/zai-org/glm-5.3-flash`) at the time of acceptance is
   written into the record's Consequences when Kyle accepts it.
+- **On main:** the smoke is one task, three trials, once per merge; the nightly is every tier-2 task once a day (59
+  today, at most 7 in one cluster).
 - **Concurrency:** one run at a time per PR (`concurrency: tier2-${{ github.head_ref }}`, cancel in progress), and the
   pool's free slots bound the number of PRs under test at once; a run with no free slot ends `infra`, never waits.
 
