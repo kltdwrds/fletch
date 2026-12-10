@@ -42,13 +42,17 @@ the model (`docs/runbooks/evals.md`).
    `SELECT datetime(at, 'unixepoch'), script, kind, path, message FROM failures ORDER BY at DESC LIMIT 50`.
 3. `deploy_late`: open the `deploy-staging` run for that commit. No run means the push trigger did not fire; a red
    run names its own step.
-4. `tail_silent` (no tail event for 20 minutes, though the watcher's own health read should arrive every five): a
-   deploy of the staging Worker replaced its settings. Set the watcher as its tail consumer again
-   (the staging Worker's settings, `tail_consumers: [{ "service": "fletch-ops" }]`).
+4. `tail_silent` (no tail event for 20 minutes, though the watcher's own health read should arrive every five): the
+   staging Worker lost its tail consumer, or the watcher stopped taking events. Every staging deploy names the
+   watcher (`STAGING_TAIL_CONSUMERS` in `scripts/preview-plan.mjs`, never on a branch slot), so a deploy keeps it;
+   set it by hand only when something else replaced the staging Worker's settings
+   (`tail_consumers: [{ "service": "fletch-ops" }]`).
 5. Deploy the watcher: create the D1 database `fletch-ops`, apply `scripts/ops-watcher/schema.sql` (again before
    every later deploy too: it only adds what is missing), put the database id in
    `scripts/ops-watcher/wrangler.jsonc`, deploy from that folder with wrangler, then set it as the staging Worker's
-   tail consumer. Its rules are tested by `node --test scripts/ops-watcher.test.mjs`, which
+   tail consumer (the next staging deploy sets it too). It must stay on the account: a staging deploy names it, and
+   Cloudflare refuses an upload naming a Worker the account lacks, so the deploy fails with `PREVIEW_STAGING_TAIL`
+   and the slot keeps serving the main it had. Its rules are tested by `node --test scripts/ops-watcher.test.mjs`, which
    `pnpm test` runs.
 6. `signed_in`: the row names the step. `SELECT datetime(at, 'unixepoch'), commit_sha, failed, steps FROM uat ORDER
    BY at DESC LIMIT 5` lists each step's status and refusal code (never a response body). A failure on the commit

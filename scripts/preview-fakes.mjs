@@ -104,6 +104,9 @@ export function fakeAccount({ subdomain, slotsByWorker }) {
     if (line === 'containers list') return okOut('[]');
     if (a === 'deploy') {
       const config = JSON.parse(s.configs.get(path.join(opts.cwd, args[2])).replace(/^\/\/.*\n/, ''));
+      // Like Cloudflare, an upload naming a tail consumer the account lacks is refused whole: nothing goes live.
+      const noTail = (config.tail_consumers ?? []).find((t) => !s.workers.has(t.service));
+      if (noTail) return { status: 1, out: `A request to the Cloudflare API failed.\n  Tail Worker ${noTail.service} does not exist on this account. [code: 10203]` };
       // Like wrangler, the tag is the one looked up before the upload: none for the deploy that makes the Worker.
       const tag = s.workers.has(config.name) ? tagOf(config.name) : null;
       s.workers.add(config.name);
