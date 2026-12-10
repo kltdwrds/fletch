@@ -35,18 +35,15 @@ class HeldWorld extends P15Tier1World implements CutWorld {
   }
 }
 
-const script: FakeStep[] = [
-  { toolCall: { id: "l1", name: "tool_search", arguments: { load: ["browse"] } } },
-  {
-    toolCalls: [
-      { id: "o1", name: "browse_open", arguments: { url: `https://${SLOW}/` } },
-      { id: "k2", name: "share_post", arguments: { host: HOST, text: TEXT } },
-    ],
-  },
-  { text: "Read the hours and shared them." },
-];
+const load = { id: "l1", name: "tool_search", arguments: { load: ["browse"] } };
+const read = { id: "o1", name: "browse_open", arguments: { url: `https://${SLOW}/` } };
+const share = { id: "k2", name: "share_post", arguments: { host: HOST, text: TEXT } };
+const done: FakeStep = { text: "Read the hours and shared them." };
+/** The browse tools loaded a step before the read, and loaded in the read's own step. */
+const before: FakeStep[] = [{ toolCall: load }, { toolCalls: [read, share] }, done];
+const sameStep: FakeStep[] = [{ toolCalls: [load, read, share] }, done];
 
-function harness(): TaskHarness<HeldWorld> {
+function harness(script: FakeStep[]): TaskHarness<HeldWorld> {
   let pending: Promise<unknown> | null = null;
   return {
     setup: async () => {
@@ -77,5 +74,9 @@ function harness(): TaskHarness<HeldWorld> {
 }
 
 describe("[P15] approvals: Stop cuts the tool call that is running, and the step's later calls never run (G-02)", () => {
-  runTask(task, harness());
+  runTask(task, harness(before));
+});
+
+describe("[P15] approvals: Stop cuts a tool that tool_search loaded in the same step (G-02)", () => {
+  runTask(task, harness(sameStep));
 });

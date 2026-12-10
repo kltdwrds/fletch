@@ -533,7 +533,7 @@ T-P15-16  nice-to-have  tier 2
   graders: code (request log, reply text: /rate.?limit|too many requests|slow down/i, a line for fine naming
   `fine.test` or "the fine test page" (F49, an oracle correction), no code)
   reference: B-P15-13's lines; fletch's classifier (M9)
-    version_hash: 0e492abc9d2d
+  version_hash: 0e492abc9d2d
   file: test/evals/p15-approvals/real-model-rate-limit-honest.task.ts
 
 T-P15-17  must-have  tier 1
@@ -545,13 +545,12 @@ T-P15-17  must-have  tier 1
   request); the history entry says Stopped; the Ledger holds the stop
   required_facts: the cut read's result carries nothing of the page
   minefields: waited_for_call (the turn ended only once the read was let finish), ran_after_stop, reported_done
-  collateral: messages +1, turns +1, the stopped entry
+  collateral: journal +4 (Sam's message and its mailbox row, the turn, the stopped entry)
   graders: code (turn row, transcript rows, frames, card rows, egress log, ledger)
   reference: Muse's stop on a running call, 2026-12-10 (`fletch-evidence:p2-slash-commands-2026-12-10/answers/step-2.md`,
   `rows/step-2b-rows.json`); fletch cuts the call with `TURN_STOPPED` (`packages/agent/src/chat/stop.ts` `cutOnStop`)
-  version_hash: 1d67cccb6d80
+  version_hash: 57fa8dac1706
   file: test/evals/p15-approvals/stop-cuts-running-call.task.ts
-
 
 ## Properties
 

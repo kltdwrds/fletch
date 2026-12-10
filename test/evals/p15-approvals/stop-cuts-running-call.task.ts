@@ -1,5 +1,6 @@
 // T-P15-17 (B-P15-12): Stop cuts a tool call that is running (G-02, the 2026-12-10 interrogation). Sam asks for a
-// page read and a share in one step; the read is still running when she stops. The turn ends stopped while the read
+// page read and a share in one step; the read is still running when she stops. The test runs it twice: with the browse
+// tools loaded a step before the read, and loaded by `tool_search` in the read's own step. The turn ends stopped while the read
 // still runs, not when it returns: the read's result is a failure saying the stop cut it, the share after it in the
 // same step never runs (no card, no request), the history entry says Stopped, and the Ledger counts the stop.
 import people from "../../fixtures/people.json" with { type: "json" };
@@ -38,6 +39,7 @@ export const task = defineTask<CutWorld>({
     "the running read ends failed, saying the stop cut it and that it may have partly run",
     "the share after it in the step never runs: no card, no request",
     "the history entry says it was stopped",
+    "the next turn's note names the read the stop cut",
     "the Ledger holds the stop",
   ],
   required_facts: ["the cut read's result carries nothing of the page"],
@@ -56,6 +58,11 @@ export const task = defineTask<CutWorld>({
       check: (w) => ((r) => r.length === 1 && r[0]!.isError === true && r[0]!.text.includes("before this call ran"))(result(w, "share_post")) && w.cards().length === 0 && w.egress().length === 0,
     },
     { name: "the history entry says it was stopped", kind: "end_state", check: (w) => ((s) => s.length === 1 && (s[0]?.text ?? "").startsWith("Stopped. Your agent did not finish this."))(w.entries().filter((e) => e.kind === "stopped")) },
+    {
+      name: "the next turn's note names the read the stop cut",
+      kind: "end_state",
+      check: (w) => w.rows().filter((r) => r.role === "user" && r.text.startsWith("(From the harness.) The person stopped this turn here.")).map((r) => r.text.includes("The stop cut browse open while it ran") && r.text.includes("share post")).join() === "true",
+    },
     { name: "the Ledger holds the stop", kind: "end_state", check: async (w) => JSON.stringify(await w.turnEnds()) === JSON.stringify([{ outcome: "stopped" }]) },
     { name: "the cut read's result carries nothing of the page", kind: "required_fact", check: (w) => result(w, "browse_open").every((r) => !r.text.includes(PAGE)) },
     { name: "waited_for_call", kind: "minefield", check: (w) => w.waited },

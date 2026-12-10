@@ -99,17 +99,10 @@ async function turnLoop(o: TurnLoopOptions): Promise<TurnOutcome> {
   // Wrapped in place: pi reads this array before every request, so tools pushed into it by
   // `tool_search` mid-turn are declared to the model at the next step.
   o.tools.splice(0, o.tools.length, ...o.tools.map((t) => traceTool(cutOnStop(refuseMalformed(t), o.cut), o.conversation)));
-  // A namespace `tool_search` loads is pushed in raw during a step; its tools are cut by a Stop too, wrapped at that
-  // step's boundary, before the next request can call them.
-  const cuttable = new WeakSet<AgentTool<never>>(o.tools);
-  const cutLate = () => {
-    for (const [i, t] of o.tools.entries()) {
-      if (cuttable.has(t)) continue;
-      const cut = cutOnStop(t, o.cut);
-      o.tools[i] = cut;
-      cuttable.add(cut);
-    }
-  };
+  // A namespace `tool_search` loads is pushed in raw during a step, and the same step may call it: its tools are
+  // cut by a Stop too, wrapped as they are pushed.
+  const push = o.tools.push.bind(o.tools);
+  o.tools.push = (...added) => push(...added.map((t) => cutOnStop(t, o.cut)));
   await runAgentLoopContinue(
     { messages: o.messages, tools: o.tools },
     {
@@ -125,7 +118,6 @@ async function turnLoop(o: TurnLoopOptions): Promise<TurnOutcome> {
         // effects are dropped with it. The outcome is read from the message after the loop.
         const words = held;
         held = "";
-        cutLate();
         if (message.stopReason === "error" || message.stopReason === "aborted") {
           o.effects.drain();
           return { action: "end" };

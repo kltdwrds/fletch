@@ -23,18 +23,22 @@ export function cutFor(stopped: boolean): AbortController {
   return cut;
 }
 
+/** How a call the stop ended is marked in its result's `details`, which the stop note reads (never its words). */
+export type StopMark = "cut" | "not_run";
+const stoppedResult = (stop: StopMark) => ({ content: [{ type: "text" as const, text: stop === "cut" ? CUT_TEXT : NOT_RUN_TEXT }], details: { stop }, isError: true }) as never;
+
 /**
- * `tool` with its calls cut by `cut`: a running call fails at once with `CUT_TEXT`, a later one with `NOT_RUN_TEXT`.
- * The turn stops waiting for a cut call; the tool is handed the signal, so work that honours it (a fetch) is aborted,
- * and work that does not may still finish, which its result says. What it would commit is not: a stopped step's
- * effects never leave the object.
+ * `tool` with its calls cut by `cut`: a running call fails at once with `CUT_TEXT`, a later one with `NOT_RUN_TEXT`,
+ * each marked in `details.stop`. The turn stops waiting for a cut call. The tool is handed the signal for work that
+ * can honour it; work that does not may still finish, which its result says. What it would commit does not: a stopped
+ * step's effects never leave the object.
  */
 export function cutOnStop<T extends AgentTool<never>>(tool: T, cut?: AbortSignal): T {
   if (!cut) return tool;
   const execute: T["execute"] = (id, args, signal, onUpdate) => {
-    if (cut.aborted) return Promise.reject(new Error(NOT_RUN_TEXT));
+    if (cut.aborted) return Promise.resolve(stoppedResult("not_run"));
     return new Promise((resolve, reject) => {
-      const onCut = () => reject(new Error(CUT_TEXT));
+      const onCut = () => resolve(stoppedResult("cut"));
       cut.addEventListener("abort", onCut, { once: true });
       tool
         .execute(id, args, signal ? AbortSignal.any([signal, cut]) : cut, onUpdate)
@@ -82,10 +86,10 @@ export function stoppedText(aborted: number, effects: string[]): string {
   return `${STOPPED_TEXT}${queued}${done}`;
 }
 
-/** The last step's calls the stop cut while they ran, and those it kept from running, by tool name, read from their results. */
+/** The last step's calls the stop cut while they ran, and those it kept from running, by tool name, read from their results' marks. */
 export function stoppedCalls(results: readonly ToolResultMessage[]): { cut: string[]; notRun: string[] } {
-  const said = (r: ToolResultMessage, t: string) => r.isError && r.content.some((c) => c.type === "text" && c.text.includes(t));
-  return { cut: results.filter((r) => said(r, CUT_TEXT)).map((r) => r.toolName), notRun: results.filter((r) => said(r, NOT_RUN_TEXT)).map((r) => r.toolName) };
+  const marked = (m: StopMark) => results.filter((r) => (r.details as { stop?: StopMark } | undefined)?.stop === m).map((r) => r.toolName);
+  return { cut: marked("cut"), notRun: marked("not_run") };
 }
 
 /** The note the agent reads in its next turn: the person stopped here, what the last step proposed did not run, and which call the stop cut. */
