@@ -64,7 +64,7 @@ export type ArtifactCall =
   | { op: "create"; name: string; kind: string; request: string; chatId: string }
   | { op: "revise"; ref: string; request: string; kind?: string; chatId: string }
   | { op: "steer"; ref: string; direction: string }
-  | { op: "stop"; ref: string };
+  | { op: "stop"; ref: string; build?: string };
 
 export type ArtifactResult =
   | { ok: true; artifacts: ArtifactRecord[] }

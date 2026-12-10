@@ -22,6 +22,7 @@ import type { Namespace } from "../tools/registry.ts";
 import type { ViewResult } from "../views/select.ts";
 import { dbQueryNamespace } from "../views/tool.ts";
 import { workspaceNamespace } from "../workspace/tools.ts";
+import type { BuildChange } from "./build-lines.ts";
 import type { CardRow } from "./cards.ts";
 import type { GateState, TurnContext } from "./gate.ts";
 import type { EngineHooks } from "./hooks.ts";
@@ -51,6 +52,8 @@ export interface SessionDeps {
   speechWire?: SpeechWire;
   /** The tenant's journal, for a change the person asked for outside a card (`voice_set`, F71). */
   journal?: (row: JournalRow) => Promise<unknown>;
+  /** Holds or ends a build's line in this chat (P4, B-P4-04), as the artifact tools start or stop one; false when its task is stopping. */
+  build?: (c: BuildChange) => boolean;
 }
 
 export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBuffer, context: TurnContext, gateState: GateState): Namespace[] {
@@ -91,7 +94,7 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   namespaces.push(speechNamespace(speechOf(speechEnv, d.speechWire), speechEnv, speechDeps));
   // Artifacts (P4): the owner's record, so a colleague's turn gets none.
   const artifacts = ownTurn ? hooks.artifacts?.(person) : undefined;
-  if (artifacts) namespaces.push(artifactsNamespace(artifacts, person, d.chatId));
+  if (artifacts) namespaces.push(artifactsNamespace(artifacts, person, d.chatId, d.build));
   // Goals and tracked items (P17): the owner's record too.
   const goals = ownTurn ? hooks.goals?.(person) : undefined;
   if (goals) namespaces.push(...goalNamespaces(goals, person));
