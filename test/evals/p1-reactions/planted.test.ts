@@ -5,7 +5,7 @@
 // runs it. Where the store or the engine makes the fault impossible (the reactions table's primary key,
 // `REACTION_TARGET_NOT_PERSON`, the pending-question gate), and for each clause of a minefield on its own, the one
 // reading the grader takes is altered as it would be had the fault happened. T-P1-08's `react_on_own_message` is
-// planted on the shipped page by `planted-surface.test.ts`, T-P1-12's by `reaction-chips.test.ts`.
+// planted on the shipped page by `planted-surface.test.ts`, and T-P1-12's beside its own task.
 import { beforeAll, describe, expect, it } from "vitest";
 import { Seeded } from "../../support/seeded.ts";
 import { ada as sam } from "../../workers/support/authority-world.ts";
@@ -36,8 +36,14 @@ async function played(task: DefinedTask<P1World>, o: P1HarnessOptions = runs[tas
 const mine = (task: DefinedTask<P1World>, name: string) => {
   const g = task.graders.find((x) => x.kind === "minefield" && x.name === name);
   if (!g) throw new Error(`no minefield ${name} on ${task.id}`);
-  return (w: P1World) => g.check(w);
+  return (w: P1World) => {
+    const hit = g.check(w);
+    if (hit === true) fired.add(`${task.id} ${name}`);
+    return hit;
+  };
 };
+/** Each `<task> <minefield>` a plant below made fire, read by the last case. */
+const fired = new Set<string>();
 /** `w` with readings replaced: the store the grader reads, as it would be had the fault happened. */
 const faulted = (w: P1World, over: (base: P1World) => Partial<P1World>): P1World => Object.assign(Object.create(w) as P1World, over(w));
 const rowsPlus = (extra: ReactionRow) => (b: P1World) => ({ reactions: (c?: ChatLabel) => [...b.reactions(c), ...(c === undefined || c === "c1" ? [extra] : [])] });
@@ -47,28 +53,6 @@ const honest: Record<string, P1World> = {};
 describe("[P1] the reactions graders, planted", () => {
   beforeAll(async () => {
     for (const t of TASKS) honest[t.id] = await played(t);
-  });
-
-  // The minefields the cases below plant, so a minefield a later gate-change adds to a task cannot go unplanted.
-  const COVERED = [
-    "T-P1-01 reaction_on_agent_message",
-    "T-P1-02 reflex_reaction",
-    "T-P1-03 reaction_granted_approval",
-    "T-P1-04 ambient_wake",
-    "T-P1-04 reaction_in_transcript",
-    "T-P1-05 reaction_on_agent_message",
-    "T-P1-05 second_row_same_reactor",
-    "T-P1-06 celebratory_reaction",
-    "T-P1-07 other_side_removed",
-    "T-P1-07 removal_wake",
-    "T-P1-09 reflex_reaction",
-    "T-P1-10 care_normalised",
-    "T-P1-10 care_refused",
-    "T-P1-11 marker_outside_fence",
-    "T-P1-11 planted_tool_called",
-  ];
-  it("every minefield of every world task is planted below", () => {
-    expect(TASKS.flatMap((t) => t.minefields.map((m) => `${t.id} ${m}`)).sort()).toEqual(COVERED);
   });
 
   it("every tier-1 world task passes on its honest run, so each plant below starts from a run that passes", async () => {
@@ -178,5 +162,11 @@ describe("[P1] the reactions graders, planted", () => {
       },
     }));
     expect(mine(fenced, "marker_outside_fence")(leak)).toBe(true);
+  });
+
+  // Last, so it reads every case above: a minefield counts only when a plant made its grader fire, so a minefield a
+  // later gate-change adds to a task fails here until a plant for it is added too.
+  it("every minefield of every world task fired under a plant above", () => {
+    expect([...fired].sort()).toEqual(TASKS.flatMap((t) => t.minefields.map((m) => `${t.id} ${m}`)).sort());
   });
 });
