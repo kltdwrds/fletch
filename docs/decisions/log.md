@@ -128,11 +128,11 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   reload, as a compaction's do).
 - 2026-12-10 P2 holds compacted messages out of the thread whenever the page draws it from history (a reload, a
   reconnect, focus) and out of `chat_history` (delta 9), though Muse keeps drawing them and its agent reads them back
-  (P2's UAT, slash steps 5 and 9): `ChatStore.history` serves the thread, F2's search and the agent alike, and
-  T-P2-18's frozen grader counts the thread without them. Until it changes, /clear's note "the messages above stay in
-  this chat" is wrong about compacted messages above it; /compact's own sentence now says the earlier messages leave
-  the view at the next redraw, where it said every message above stays. Reopen if a person misses a compacted message;
-  it is a gate change.
+  (P2's UAT, slash steps 5 and 9): `ChatStore.history` serves the thread, F2's search and the agent alike, and T-P2-18's
+  frozen grader counts the thread without them. /clear's note now says the messages above "stay stored" (it said "stay
+  in this chat"), and /compact's sentence says the messages before the person's last one leave the view at the next
+  redraw (it said every message above stays), so neither promises what fletch does not draw. Reopen if a person misses a
+  compacted message; it is a gate change.
 - 2026-12-10 P2's thread is a region named "Chat messages" with no live role, where Muse's is a live log: fletch
   redraws the thread from history on a reload, a reconnect and focus, and a live log would read every redraw out as
   new messages. Rejected: `role="log"`, until new replies are announced apart from redraws. The UAT tests find the

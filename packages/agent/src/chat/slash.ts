@@ -28,7 +28,7 @@ export const CLEAR_TURN_PREFIX = "clear:";
 export const CLEAR_BOUNDARY =
   "The person cleared this chat's context here. Nothing said before this point is loaded for you. The earlier messages are still stored and drawn in the thread; read them with chat_history only if the person asks about them.";
 /** What the thread says at the floor, live and after a reload. */
-export const CLEARED_TEXT = "Context cleared. Your agent starts fresh from here; the messages above stay in this chat.";
+export const CLEARED_TEXT = "Context cleared. Your agent starts fresh from here; the messages above stay stored in this chat.";
 
 export type ClearResult = { ok: true; text: string; at: number } | { ok: false; code: "CHAT_NOT_OWNER" | "TURN_IN_PROGRESS" | "DECISION_PENDING"; reason: string };
 
