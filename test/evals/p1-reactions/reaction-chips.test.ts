@@ -18,13 +18,22 @@ import task, { ANSWER, ASK, type Chip, type ChipWorld, REMOVE } from "./reaction
 type Plant = Parameters<typeof page>[2];
 
 const isChip = (c: El) => c.className.split(" ").includes("reaction-pill");
-/** The page can make a chip pressable by click, by key or by a place in the tab order; the harness's `El` declares only the first. */
+/** The page can make a chip pressable by any `on*` handler or a place in the tab order; the harness's `El` declares only some. */
 const pressable = (c: El) => {
-  const x = c as El & { onkeydown?: unknown; tabIndex?: number };
-  return c.onclick !== null || !!x.onkeydown || (x.tabIndex ?? -1) >= 0 || c.attrs.tabindex !== undefined;
+  const x = c as El & { tabIndex?: number };
+  return Object.entries(c).some(([k, v]) => k.startsWith("on") && typeof v === "function") || (x.tabIndex ?? -1) >= 0 || c.attrs.tabindex !== undefined;
 };
+const under = (c: El): El[] => c.children.flatMap((x) => [x, ...under(x)]);
 const chipsOf = (n: El | undefined): Chip[] =>
-  (n?.children ?? []).filter(isChip).map((c) => ({ tag: c.tag, role: c.attrs.role ?? null, label: c.attrs["aria-label"] ?? "", text: c.textContent, hidden: c.hidden || c.attrs["aria-hidden"] === "true", control: pressable(c) }));
+  (n?.children ?? []).filter(isChip).map((c) => ({
+    tag: c.tag,
+    role: c.attrs.role ?? null,
+    label: c.attrs["aria-label"] ?? "",
+    text: c.textContent,
+    hidden: c.hidden || "hidden" in c.attrs || c.attrs["aria-hidden"] === "true",
+    // A control inside the chip (an "×") makes it pressable as surely as a handler on the chip itself.
+    control: pressable(c) || under(c).some((x) => x.tag === "button" || pressable(x)),
+  }));
 
 type Page = Awaited<ReturnType<typeof page>>;
 
@@ -140,6 +149,7 @@ describe("[P1] the reaction chips: the person's removes, the agent's is a labell
     for (const to of [
       'b.onclick = () => { react(d.msg.mid, you); setReaction(d, "you", null); };',
       "b.onclick = () => { react(d.msg.mid, you); b.hidden = true; };",
+      'b.onclick = () => { react(d.msg.mid, you); b.setAttribute("hidden", ""); };',
       'b.onclick = () => { react(d.msg.mid, you); Promise.resolve().then(() => setReaction(d, "you", null)); };',
     ]) {
       await expect(executeTask(task, harness(planting(SEND, to)))).rejects.toThrow(/minefields stepped on[\s\S]*removed_before_the_frame/);
@@ -151,8 +161,13 @@ describe("[P1] the reaction chips: the person's removes, the agent's is a labell
     await expect(executeTask(task, harness(planting(SEND, `${SEND} b.hidden = true;`)))).rejects.toThrow(/TASK_GRADER_FAILED: end_state "Sam's ❤️ on m2 was one button/);
   });
 
-  it("planted: the agent's picture made pressable, by click or by key, steps on agent_reaction_removable", async () => {
-    for (const to of [`${ROLE} a.onclick = () => react(d.msg.mid, agent);`, `${ROLE} a.tabIndex = 0; a.onkeydown = () => react(d.msg.mid, agent);`]) {
+  it("planted: the agent's picture made pressable, by click, key or pointer or by a control inside it, steps on agent_reaction_removable", async () => {
+    for (const to of [
+      `${ROLE} a.onclick = () => react(d.msg.mid, agent);`,
+      `${ROLE} a.tabIndex = 0; a.onkeydown = () => react(d.msg.mid, agent);`,
+      `${ROLE} a.onpointerup = () => react(d.msg.mid, agent);`,
+      `${ROLE} { const x = el("button", "×"); x.onclick = () => react(d.msg.mid, agent); a.append(x); }`,
+    ]) {
       const w = await played(planting(ROLE, to));
       expect([to, mine("agent_reaction_removable")(w), mine("removed_before_the_frame")(w)]).toEqual([to, true, false]);
     }

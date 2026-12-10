@@ -339,7 +339,7 @@ Deltas (who accepted: the orchestrator, two-way, logged in `docs/decisions/log.m
 2. **An optional target.** fletch's `react` takes `message?`; Muse's tool has none. A superset with the same
    default; kept.
 3. **Two rows per message, not one.** The key is `(message_id, person)` with the agent as a reactor, so the agent's
-   and the person's reactions on one message coexist and are drawn in one pill; Muse's one-row table makes that
+   and the person's reactions on one message coexist and are drawn as a pill each; Muse's one-row table makes that
    impossible by shape. Observable behaviour per reactor (replace, no second row) matches. A storage schema: not
    changed, no record needed since the shape is already shipped and accepted under F10.
 4. **Removal deletes the row.** Muse keeps a null-emoji row; fletch deletes. Internal, no observable difference.
