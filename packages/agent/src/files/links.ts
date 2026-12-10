@@ -197,6 +197,13 @@ export class PersonLinks {
     else {
       const put = await this.bucket.put(`${SHARE_POINTER_PREFIX}${id}`, JSON.stringify({ person: this.owner }));
       if (!put) return { ok: false, code: "FILES_UNAVAILABLE", reason: "the store refused the share's record" };
+      // Another first share of it landed while this one wrote: the page keeps that one link, and this pointer goes.
+      const raced = this.sql.exec<{ id: string }>("SELECT id FROM shares WHERE path = ?", path).toArray()[0];
+      if (raced) {
+        this.sql.exec("UPDATE shares SET sha256 = ? WHERE id = ?", sha256, raced.id);
+        await this.bucket.delete(`${SHARE_POINTER_PREFIX}${id}`).catch(() => undefined);
+        return { ok: true, id: raced.id, url: `/hooks/share/${raced.id}.${await this.sign("artifact-share", raced.id, path)}`, moved: true };
+      }
       this.sql.exec("INSERT INTO shares (id, path, sha256, created_at, expires_at) VALUES (?, ?, ?, ?, ?)", id, path, sha256, this.now(), UNTIL_REVOKED);
     }
     return { ok: true, id, url: `/hooks/share/${id}.${await this.sign("artifact-share", id, path)}`, moved: Boolean(had) };

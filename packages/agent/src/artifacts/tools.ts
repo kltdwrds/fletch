@@ -138,7 +138,10 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     },
     cardLines: async (a) => {
       const s = checked.get(String(a.slug ?? ""));
-      return s ? [`Page: ${s.name} (version ${Number(a.version)})`, "Anyone with the link can open this version until you revoke the link."] : [];
+      if (!s) return [];
+      // A page shared already keeps its one link: approving moves what that link serves.
+      const moves = s.shared ? [`Its existing link will serve version ${Number(a.version)} instead of the version it serves now.`] : [];
+      return [`Page: ${s.name} (version ${Number(a.version)})`, ...moves, "Anyone with the link can open this version until you revoke the link."];
     },
     execute: async (_id, p) => {
       const r = (await run({ op: "share", ref: p.slug, n: p.version })) as { record: ArtifactRecord; share: { id: string; url: string; n: number; moved: boolean } };

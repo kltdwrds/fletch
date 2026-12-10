@@ -84,12 +84,22 @@ describe("[P4] sharing a page (B-P4-15, delta 7)", () => {
 
     await t.w.say(sam.email, "share it again", chatId);
     expect(t.w.cardsOf(sam.email).filter((c) => c.state === "pending")).toHaveLength(1);
+    expect(t.w.cardsOf(sam.email).find((c) => c.state === "pending")?.lines).toContain("Its existing link will serve version 3 instead of the version it serves now.");
     await t.approve(chatId);
     const said = JSON.stringify(t.w.chats.harness(chatId).rows("SELECT body FROM messages"));
     expect(said).toContain("now serves version 3");
     expect([...said.matchAll(new RegExp(URL_IN.source, "g"))].every((m) => m[0] === first)).toBe(true);
     expect(await (await t.open(first)).text()).toContain("<h1>Tides three</h1>");
     expect(t.shares()).toHaveLength(1);
+  });
+
+  it("makes one link when two first shares of the page land at once", async () => {
+    const t = await world([]);
+    const links = t.w.host(sam.email).links;
+    const [one, two] = await Promise.all([links.shareArtifact(t.tides, "a".repeat(64), sam.email), links.shareArtifact(t.tides, "b".repeat(64), sam.email)]);
+    expect(one.ok && two.ok && one.id === two.id).toBe(true);
+    expect(t.shares()).toHaveLength(1);
+    expect([...t.w.r2.objects.keys()].filter((k) => k.includes("share")).length).toBe(1);
   });
 
   it("refuses an app by name with no card, and shares nothing", async () => {
