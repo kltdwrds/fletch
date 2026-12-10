@@ -1,55 +1,67 @@
 # The signed-in smoke
 
-`pnpm smoke` proves the signed-in product works on this checkout, with no credential: it boots the agent Worker under
-`wrangler dev` on a throwaway state, registers the owner's first passkey through the setup link in headless
-Chromium, walks every page and Settings pane at 1280 and 390 px, reads the owner's app routes, uploads a file and
-reads it back, sends one message with the model off, logs out and signs in again. The code is `scripts/smoke.mjs`; the
-pages it walks come from the page rows (`packages/agent/src/http/pages.ts`), so a new page is walked with no edit here.
+`pnpm smoke` proves the signed-in product works on this checkout, with no credential. It boots the agent Worker under
+`wrangler dev` on a fresh, throwaway deploy, registers the owner's first passkey through the setup link in headless
+Chromium, then:
 
-It is a run, not a gate: CI does not run it, and nothing changes the hermetic suite. A builder runs it before opening a
-PR (`docs/loop/BUILDER.md`).
+- reads the owner's app routes;
+- walks every page and every Settings pane a solo deploy can open, at 1280 and 390 px;
+- uploads a file and reads it back;
+- sends one message with the model off;
+- logs out and signs in again.
+
+The code is `scripts/smoke.mjs`. The pages come from the page rows (`packages/agent/src/http/pages.ts`) and the panes
+from Settings' own lists (`packages/agent/src/http/app/settings.ts`), so a new page or pane is walked with no edit here.
+
+It is a run, not a gate: CI does not run it, and it changes nothing in the hermetic suite.
 
 ## When
 
-- Before opening or marking ready any PR that changes `packages/`, after `pnpm verify`.
-- After a change to the login, the shell, a page, Settings, files, or the chat's failure path: the browser tests
-  cover each in a harness; this covers them together on the real Worker.
-- On a preview slot with the real model (`pnpm smoke --slot`), when a change touches the model's behaviour.
+Before opening or marking ready any PR that changes `packages/`, after `pnpm verify`. A PR that changes nothing
+under `packages/` does not need it.
 
 ## Steps
 
-1. Run it from the checkout (Chromium comes from `.agents/setup` in an orb; elsewhere
-   `pnpm exec playwright-core install chromium` once):
+1. Run it from the checkout. In an orb, `.agents/setup` has installed Chromium; elsewhere, install it once with
+   `pnpm exec playwright-core install --with-deps chromium` (without `--with-deps`, a bare Linux machine lacks the
+   libraries Chromium needs and the run exits 2).
 
    ```bash
    pnpm smoke
    ```
 
-   About 35 s. It prints one line a step (`PASS`, or `FAIL` with the reason and where the page was) and exits 0 when
-   every step passed, 1 when one failed, 2 when it could not run (the Worker did not answer `/health` in 120 s, or
-   Chromium did not launch). It holds no `CLOUDFLARE_` variable and reaches no account: Durable Objects and R2 are
-   local, and the model is off, so the chat step expects a named refusal (today `turn_failed MODEL_CALL_FAILED`).
-2. Read the captures in the git-ignored .smoke folder: one PNG per page and width (`library-390.png`), the chat's refusal,
-   and a `FAIL-<step>.png` of the page for each failed step. Attach the ones your change touched to the PR.
-3. On a preview slot: `pnpm preview up` first (`docs/runbooks/preview.md`), then
+   It takes about 35 s and prints one line a step: `PASS`, or `FAIL` with the reason and where the page was. Exit 0
+   means every step passed, 1 that one failed, and 2 that it could not run: the Worker did not answer `/health` in
+   120 s, Chromium did not launch, `--out` was not empty, or the run passed its 5-minute limit. A run stopped by a
+   signal exits 128 plus the signal. However it ends, it stops the Worker and removes its config and state.
+2. Paste the last line (`smoke: all N steps passed; ...`) into the PR body. Nothing checks it: it is on trust, like
+   the rest of the body.
+3. Read the captures in the git-ignored .smoke folder, one subfolder a run, one PNG per page and width (`library-390.png`), plus the
+   chat's refusal and a `FAIL-<step>.png` for each failed step. Attach the ones your change touched to the PR.
 
-   ```bash
-   pnpm smoke --slot
-   ```
+`--out <dir>` writes the captures to a new or empty folder instead (a folder holding anything is refused, and nothing
+in it is deleted). `--keep` leaves the Worker's state directory in the system temp folder. Two runs on one checkout
+do not touch each other: each has its own config file, port, state, wrangler home and captures folder.
 
-   It signs in as the tier-2 runner does (the session or passkey kept beside the lease, else the lease's setup token;
-   `scripts/evals/slot.ts`), walks the same pages and reads, and expects one real model turn to end `turn_done`. The
-   first-passkey and sign-out steps are the local run's alone. It needs the slot token, which an orb does not hold yet
-   (`docs/loop/KYLE.md`).
+## What it does not prove
 
-`--out <dir>` writes the captures elsewhere; `--keep` leaves the local Worker's state directory in the system temp
-folder. A run stopped with Ctrl-C stops its Worker.
+- **The deploy is fresh and the model is off.** The Library, the chats and memory are only ever seen empty, and the
+  chat step expects the turn to fail with a code (today `turn_failed MODEL_CALL_FAILED`) and the page to say so. A
+  capture shows an empty account, never what a person with data sees. A change to the model's behaviour needs tier 2
+  on a preview slot (`docs/runbooks/evals.md`).
+- **Some panes are skipped.** A connector's pane needs a connector, and Company a company deploy.
+- **A page passes on what it shows, not on how it looks.** A page passes when its view or pane is shown with the right
+  title, the network settles, and nothing failed: no page error, console error, failed app request, or 401 once
+  signed in. The captures are for a person to judge.
+- **It reaches no account** because of how it runs, not because of the environment you run it in. The Worker gets no
+  `CLOUDFLARE_*` or `CF_*` variable and a wrangler home of its own, so no `wrangler login` session is in reach either,
+  and a config asking for a remote resource (`remote: true`) is refused before boot.
 
 ## Traps
 
-- **The app leaves `/` for its open chat as it loads** (AGENTS.md, gotcha 5): the walk waits for a navigation's commit,
-  never its `load`, which the move aborts.
-- **A resize with Settings open moves the app's history back**, which cancels the next navigation: each width starts
+- **The app leaves `/` for its open chat as it loads** (AGENTS.md, gotcha 5). The walk waits for a navigation's
+  commit, never for its `load`, which that move aborts.
+- **A resize with Settings open moves the app's history back**, which cancels the next navigation, so each width starts
   from a blank page.
-- **A read is by a signed link**: an attachment or a file is read through the link its `/link` route gives, never by
+- **A read is by a signed link.** An attachment or a file is read through the link its `/link` route gives, never by
   its id alone (`LINK_REQUIRED`, 403).

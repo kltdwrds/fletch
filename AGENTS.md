@@ -78,7 +78,7 @@ from qyvr-co.
 | `pnpm harness` | The harness checks (boundaries, the file-size ratchet, test hygiene, agent docs, decision records, shellcheck) and both scans. |
 | `pnpm test` | The gate scripts' own tests (`node --test`), then the hermetic vitest suite, about 90 s. |
 | `pnpm verify` | `check` then `test`. The release runs it on every push to main before it publishes. CI runs its steps on a PR whose diff touches code, the tests in three shards; a docs diff runs `check` alone, a contracts diff `check` and the tests related to it (`.github/workflows/ci.yml`). |
-| `pnpm smoke` | The signed-in product on this checkout, with no credential: the Worker under `wrangler dev` on a throwaway state, a passkey in headless Chromium, every page at 1280 and 390 px, files, a chat with the model off, sign out and in; captures in the git-ignored .smoke folder (`docs/runbooks/smoke.md`). `--slot` walks this worktree's preview slot with the real model. |
+| `pnpm smoke` | The signed-in product on this checkout, with no credential: the Worker under `wrangler dev` on a throwaway state, a passkey in headless Chromium, every page at 1280 and 390 px, files, a chat with the model off, sign out and in; captures in the git-ignored .smoke folder (`docs/runbooks/smoke.md`). Before a PR that changes `packages/`. |
 | `pnpm bundle` | The agent Worker's dry-run bundle under wrangler; deploys nothing. |
 | `pnpm dev` | The agent Worker under `wrangler dev` on http://localhost:8787, with local Durable Objects and R2; prints the first-passkey link. Models only with `--remote-ai`, and then chat goes to Muse Spark through the gateway the base config names (`scripts/dev.ts`). |
 | `pnpm preview` | Leases a preview slot and deploys the working tree to it, from a laptop or a cloud session (`docs/runbooks/preview.md`). Slot 1 is staging, never leased: main, redeployed on every merge (`.github/workflows/deploy-staging.yml`). |
@@ -89,8 +89,8 @@ from qyvr-co.
 | `pnpm release` | Builds the two primitives and publishes the changesets (CI only; `docs/runbooks/release.md`). |
 
 When to run what: while iterating, the one test file you are changing (`pnpm exec vitest run <file>`, in a clean
-environment: gotcha 1); when a task is done, `pnpm check` and the tests it touched; `pnpm verify` and then `pnpm smoke`
-once before opening a PR or marking it ready. Never pipe a gate into `tail`, `head` or `grep`, which hides its exit status:
+environment: gotcha 1); when a task is done, `pnpm check` and the tests it touched; `pnpm verify` once before opening a PR or marking it
+ready, and then `pnpm smoke` when the PR changes `packages/`. Never pipe a gate into `tail`, `head` or `grep`, which hides its exit status:
 `pnpm check > "$LOG" 2>&1; echo "check exit $?"`, then read the log.
 
 The pre-commit hook applies Biome fixes to staged files, refuses a staged git conflict marker and runs the scans over

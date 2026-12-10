@@ -5,7 +5,7 @@
 # the config `pnpm dev` writes beside the agent (scripts/dev.ts)
 packages/agent/wrangler.dev.jsonc
 # `pnpm smoke`'s config beside the agent, and its captures (scripts/smoke.mjs)
-packages/agent/wrangler.smoke.jsonc
+packages/agent/wrangler.smoke-*.jsonc
 .smoke/
 .env
 .platform/
