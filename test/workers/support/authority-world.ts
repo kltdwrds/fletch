@@ -217,7 +217,10 @@ export function authorityWorld(o: WorldOptions = {}) {
             if (o.apps) artifacts.runner = codeRunner(appCodeFor(appHost, email));
             links.artifactPages = { page: (a, s) => artifacts.sharedPage(a, s), slug: (a) => artifacts.slugOf(a) };
             const builds = new PersonBuilds({ sql: storage.sql, artifacts, owner: email, now: () => clock.now, builder: (i) => buildPort.builder(i), arm: async (id, ms = 0) => { buildPort.armed.push(id); buildPort.waits.push(ms); }, notify: buildNotify, snapshot: async (page) => (buildPort.snapshot ? buildPort.snapshot(page) : null), phase: async (chatId, line) => chats.harness(chatId).instance.builds.phase(email, line), apps: () => buildPort.apps });
-            return { files, links, audio: new PersonAudio(storage, files, asBucket(r2) as never, email, () => clock.now), artifacts, builds };
+            const audio = new PersonAudio(storage, files, asBucket(r2) as never, email, () => clock.now);
+            // As `objects/person.ts` wires it: a delete of an audio piece is P13's removal (P4 delta 12).
+            artifacts.removeAudio = (id) => audio.call({ op: "remove", id }, email);
+            return { files, links, audio, artifacts, builds };
           })(),
           // The goal record (P17), as `objects/person.ts` builds it.
           goals: new PersonGoals(storage.sql, email, () => clock.now),

@@ -204,11 +204,12 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     kind: "observation",
     mutates: true,
     label: "Delete a page or app",
-    description: "Only when the person asks to delete an artifact: their ask is the confirmation, so do not ask again. It goes to the trash for 30 days with its versions and an app's saved data, its public link ends and its refresh schedules stop; artifact_untrash brings it back while it is there. Refused ARTIFACT_BUILDING while its build runs: say so, and nothing was deleted. An audio piece is removed from the Audio section, not here.",
+    description: "Only when the person asks to delete an artifact: their ask is the confirmation, so do not ask again. It goes to the trash for 30 days with its versions and an app's saved data, its public link ends and its refresh schedules stop; artifact_untrash brings it back while it is there. Refused ARTIFACT_BUILDING while its build runs: say so, and nothing was deleted. An audio piece (by its id) is removed to the person's audio trash instead, with no expiry; audio_restore brings it back.",
     parameters: RefParams,
     execute: async (_id, p) => {
       const r = (await run({ op: "delete", ref: p.slug })) as { record: ArtifactRecord; trash: TrashState };
       const t = r.trash;
+      if (r.record.kind === "audio" || r.record.kind === "episode") return text(`REMOVED: the audio piece "${r.record.name}" is in the person's audio trash, which has no expiry, so it stays until they restore it (audio_restore with id ${r.record.id}); it is not in the 30-day trash.`, { id: r.record.id, until: null });
       const ended = t.sharesEnded ? ` Its public link ended (${t.sharesEnded}).` : "";
       const jobs = t.schedules.length ? ` Its refresh schedule${t.schedules.length > 1 ? "s were" : " was"} turned off (${t.schedules.join(", ")}).` : "";
       return text(`DELETED: ${r.record.slug} is in the trash until ${iso(t.until as number)}, with its versions${r.record.kind === "web_fullstack" ? " and its saved data" : ""}.${ended}${jobs} It can be brought back until then.`, { slug: r.record.slug, until: t.until });

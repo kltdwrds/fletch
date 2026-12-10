@@ -101,10 +101,12 @@ export class PersonArtifacts implements ArtifactsApi {
   runner?: AppRunner;
   /** The owner's P7 jobs, so a delete stops an app's refresh schedules (delta 8); set by the Person. */
   jobs?: { disable(id: string): Promise<unknown> };
+  /** P13's removal of an audio piece (delta 12): to the person's `trash/`, with no expiry; set by the Person. */
+  removeAudio?: (id: string) => Promise<{ ok: true } | { ok: false; code: string; reason: string }>;
   /** Each app's calls in order, so two writes never read the same store. */
   private readonly running = new Map<string, Promise<unknown>>();
-  /** Artifacts a delete is ending: no new action starts on one, so none lands in the trash after it. */
-  private readonly closing = new Set<string>();
+  /** Artifacts a delete is ending, with how many deletes: no new action or share starts on one until the last ends. */
+  private readonly closing = new Map<string, number>();
 
   constructor(sql: SqlStorage, bucket: ArtifactBucket, owner: string, now: () => number, journal?: ArtifactJournal) {
     this.sql = sql;
@@ -237,14 +239,24 @@ export class PersonArtifacts implements ArtifactsApi {
    */
   private async trash(ref: string, by: ArtifactActor): Promise<ArtifactResult> {
     const r = this.find(ref);
-    if (!r) return this.missing(ref);
+    if (!r) return this.audioDelete(String(ref ?? "")) ?? this.missing(ref);
     // Set before the first wait, so an action asked from now on is refused, and those already queued finish first.
-    this.closing.add(r.id);
+    this.closing.set(r.id, (this.closing.get(r.id) ?? 0) + 1);
     try {
       return await this.close(r, by);
     } finally {
-      this.closing.delete(r.id);
+      const left = (this.closing.get(r.id) ?? 1) - 1;
+      if (left) this.closing.set(r.id, left);
+      else this.closing.delete(r.id);
     }
+  }
+
+  /** An audio piece goes by P13's removal (delta 12), to the person's `trash/` with no expiry; null when `id` names none. */
+  private audioDelete(id: string): Promise<ArtifactResult> | null {
+    const a = this.audio("AND id = ?", id)[0];
+    if (!a) return null;
+    if (!this.removeAudio) return Promise.resolve(refuse("ARTIFACT_UNAVAILABLE", "this deploy cannot remove an audio piece here, so nothing was deleted"));
+    return this.removeAudio(a.id).then((x) => (x.ok ? { ok: true, record: this.audioView(a), trash: { until: null, sharesEnded: 0, schedules: [] } } : refuse("ARTIFACT_UNAVAILABLE", `the audio piece was not removed: ${x.reason}`)));
   }
 
   /** Whether a delete of the artifact is under way: no build starts on it and no direction reaches one, until it ends. */
@@ -441,11 +453,17 @@ export class PersonArtifacts implements ArtifactsApi {
     if (!v) return refuse("ARTIFACT_VERSION_NOT_FOUND", `${r.slug} has no finished version to share yet`);
     if (n !== undefined && n !== v.n) return refuse("ARTIFACT_VERSION_NOT_LIVE", `${r.slug}'s live version is now v${v.n}, not the v${n} the card named, so nothing was shared; ask again to share v${v.n}`);
     if (!this.shares) return refuse("ARTIFACT_UNAVAILABLE", "this deploy has no share links, so nothing was shared");
+    if (this.closing.has(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is being deleted, so nothing was shared`);
     // A link to bytes that are gone or changed would serve nothing: the version is checked as the share door will read it.
     const kept = await this.bytes(r.id, this.owner, v.n);
     if (!kept.ok) return refuse(kept.code, `${kept.reason}, so nothing was shared`);
     const s = await this.shares.shareArtifact(r.id, v.sha256, this.owner);
     if (!s.ok) return refuse("ARTIFACT_UNAVAILABLE", `the link was not made: ${s.reason}`);
+    // A delete that began while the link was being made has already ended the artifact's links: this one ends too.
+    if (this.closing.has(r.id) || !this.find(r.id)) {
+      await this.shares.endArtifactShares(r.id).catch(() => []);
+      return refuse("ARTIFACT_DELETED", `${r.slug} was deleted while its link was being made, so the link was ended and nothing is shared`);
+    }
     const journaled = await this.record(artifactRow({ owner: this.owner, by, action: "share", id: r.id, at: this.now() }), r.id);
     return { ok: true, record: this.view(r), share: { id: s.id, url: s.url, n: v.n, moved: s.moved }, journaled };
   }

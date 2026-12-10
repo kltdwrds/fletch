@@ -430,6 +430,8 @@ export class Person extends Agent<Env> {
     this.artifactsInstance.shares = this.links;
     // An app's actions run as Code Mode's Dynamic Workers, an app's own egress with no credential their only network (delta 9).
     if (this.env.LOADER) this.artifactsInstance.runner = codeRunner(appCodeFor({ env: this.env, exports: this.ctx.exports as never }, this.name));
+    // An audio piece is deleted by P13's removal, to the person's `trash/` with no expiry (delta 12).
+    this.artifactsInstance.removeAudio = (id) => this.audioCall(this.name, { op: "remove", id });
     // A delete turns the app's refresh jobs off (delta 8): each is the `Job` object named for this person.
     this.artifactsInstance.jobs = { disable: (id) => (this.env.JOB.get(this.env.JOB.idFromName(jobName(this.name, id))) as unknown as { disable(by: string): Promise<unknown> }).disable(this.name) };
     return this.artifactsInstance;

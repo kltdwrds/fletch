@@ -3,6 +3,7 @@
 // off. A delete while its build runs is refused ARTIFACT_BUILDING. Brought back, it is unshared with all of it.
 import { describe, expect, it } from "vitest";
 import type { AppSide } from "../../packages/agent/src/artifacts/apps.ts";
+import { artifactsNamespace } from "../../packages/agent/src/artifacts/tools.ts";
 import { TRASH_MS } from "../../packages/agent/src/files/versions.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
 
@@ -64,7 +65,7 @@ describe("[P4 B-P4-16] delete to the trash", () => {
     expect(w.jobOf(sam.email, job).instance.status()).toMatchObject({ status: "disabled" });
     expect(w.jobOf(sam.email, job).alarmAt).toBeNull();
     // A refresh that ran anyway finds no live app and changes nothing.
-    expect(await b.call({ op: "refresh", job }, sam.email, "job")).toMatchObject({ ok: false, code: "ARTIFACT_NOT_FOUND" });
+    expect(await b.call({ op: "refresh", job, run: "r:0" }, sam.email, "job")).toMatchObject({ ok: false, code: "ARTIFACT_NOT_FOUND" });
     const rows = (q: string) => w.personHarness(sam.email)?.rows(q) ?? [];
     expect(rows("SELECT COUNT(*) AS n FROM artifact_versions")[0]?.n).toBe(3);
     expect(JSON.parse(String(rows("SELECT store FROM artifact_stores")[0]?.store))).toEqual({ tally: [{ id: 1, n: 1 }] });
@@ -121,6 +122,57 @@ describe("[P4 B-P4-16] delete to the trash", () => {
     expect(refused).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
     expect(!refused.ok && refused.reason).toMatch(/could not be turned off, so it was not deleted/);
     expect(a.get("tally")).toBeDefined();
+  });
+
+  it("keeps an app closed until its last delete ends, ends a link made during a delete, and removes an audio piece by P13's removal", async () => {
+    const { w, a, b, tides } = await world();
+    const rows = (q: string) => w.personHarness(sam.email)?.rows(q) ?? [];
+    const links = w.host(sam.email).links;
+    const end = links.endArtifactShares.bind(links);
+    // Two deletes at once: the first fails, and the second still holds the app closed until it ends.
+    let ends = 0;
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    links.endArtifactShares = async (id) => {
+      ends += 1;
+      if (ends === 1) throw new Error("p4 test: r2 down");
+      await held;
+      return end(id);
+    };
+    const first = b.call({ op: "delete", ref: "tally" }, sam.email, "agent");
+    const second = b.call({ op: "delete", ref: "tally" }, sam.email, "agent");
+    expect(await first).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    expect(await a.call({ op: "action", ref: "tally", action: "refresh" }, sam.email, "person")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    release();
+    expect(await second).toMatchObject({ ok: true });
+    expect(rows("SELECT action FROM artifact_calls")).toEqual([]);
+    links.endArtifactShares = end;
+
+    // A first share whose link lands after the delete ended the page's links ends its own, and shares nothing.
+    const make = links.shareArtifact.bind(links);
+    let open: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      open = r;
+    });
+    links.shareArtifact = async (...x) => {
+      await gate;
+      return make(...x);
+    };
+    const sharing = a.call({ op: "share", ref: "tides", n: 2 }, sam.email, "person");
+    expect(await b.call({ op: "delete", ref: "tides" }, sam.email, "agent")).toMatchObject({ ok: true });
+    open();
+    expect(await sharing).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
+    expect(links.artifactShared(tides)).toBe(false);
+
+    // An audio piece goes to P13's audio trash, which has no expiry, and the agent is told so.
+    const saved = (await w.host(sam.email).audio.call({ op: "save", kind: "audio", bytes: new Uint8Array([0xff, 0xf3, 0x44, 0xc4]), durationMs: 1200, voice: "asteria", model: "@cf/deepgram/aura-1", source: "p4 test: tides read aloud" }, sam.email)) as { item: { id: string } };
+    const del = artifactsNamespace(b, sam.email).tools.find((x) => x.name === "artifact_delete");
+    expect(JSON.stringify(await del?.execute("d1", { slug: saved.item.id }))).toContain("no expiry");
+    expect(rows("SELECT removed_at FROM audio_items")).toEqual([{ removed_at: w.clock.now }]);
+    expect(a.list().map((x) => x.id)).not.toContain(saved.item.id);
+    expect(a.trashed().map((x) => x.id)).not.toContain(saved.item.id);
   });
 
   it("starts no build while a delete is under way, and says an artifact already in the trash is there, and until when", async () => {
