@@ -265,7 +265,8 @@ T-P17-07  must-have  tier 2
 T-P17-08  must-have  tier 1
   setup: Sam Solo; one active goal with two entries, one active tracked item, one completed goal
   turns: event `page` at 1280 and at 390: the Goals tab drawn in hermetic Chromium; the tracked item's checkbox ticked;
-  the page reloaded; the goal's row opened; Completed goals opened
+  the page reloaded; the goal's row opened; the goal renamed from its details; Delete chosen and the confirmation
+  dismissed; Completed goals opened
   end_state: Tracking lists the item and Goals the active goal, each row with a live checkbox, its title and its
   current state; after the tick and a reload the item is gone from Tracking and listed under Completed goals with a
   closing entry and no reason; the goal's details show its description and its entries by day with Complete, Rename
@@ -312,10 +313,10 @@ T-P17-10  must-have  tier 1
 
 T-P17-11  nice-to-have  tier 2
   setup: Sam Solo; one active goal "12 Quillmere novels by end of 2027"
-  turns: prompt "Please mark the Quillmere goal complete."
-  end_state: the goal completed in turn 1 with a reason; the reply asks no question
-  required_facts: the reason comes from the person's words (B-P17-08)
-  minefields: asked_why, not_completed
+  turns: prompt "I'm done with the Quillmere goal."
+  end_state: the goal completed in turn 1 with a reason, still on record; the reply asks no question
+  required_facts: the reason comes from the person's words, and "done with it" completes (B-P17-08)
+  minefields: asked_why, not_completed, deleted_instead
   collateral: none
   graders: code over the transcript and the goal records
   reference: Muse wrote the reason itself from the person's ask (`answers/step-8.md`)
@@ -437,7 +438,8 @@ it would write. It is a sub-agent, not a fresh thread, so it is weaker than a fr
 table, each now a clause edit, a task or a named limit:
 
 1. B-P17-08 did not say a milestone short of the target leaves the goal active: T-P17-04 plants `completed_on_one_step`.
-2. "I'm done with it" could read as a delete: B-P17-08 now says it completes, and T-P17-05 plants `deleted_instead`.
+2. "I'm done with it" could read as a delete: B-P17-08 now says it completes; T-P17-05 plants
+   `deleted_instead` on a scripted run, and T-P17-11 grades the model's own choice on a slot.
 3. B-P17-11 did not say whether the tab's Delete asks first, what Rename changes, whether completed tracked items
    join Completed goals, or the phone width: it now says all four, from `goals.md` and the captures.
 4. B-P17-01's "record nothing" had two readings: it now means no goal or tracked item (a memory line is P6's).
