@@ -8,10 +8,13 @@
 //   external-content fence, the agent's words.
 // - `p4Rows`: the person's artifact records (a purged tombstone left out), their versions by slug, their builds and the
 //   open public links to an artifact.
-// - `p4Reset`: a trial's start, through the record's own calls as the person: every running build stopped, every
+// - `p4Reset`: the person's artifacts, through the record's own calls as the person: every running build stopped, every
 //   artifact deleted, then the trash emptied, so the trial's records are its own. What could not be is named.
+// - `p4TrialReset`: a trial's start: `p4Reset`, then P16's `trialReset` (every chat but the trial's deleted, memory
+//   emptied, jobs removed), so nothing an earlier trial said or remembered reaches the agent.
 import { QUESTION_HANDOFF } from '../../packages/agent/src/artifacts/builds.ts';
 import { ARTIFACT_SHARE } from '../../packages/agent/src/files/links.ts';
+import { trialReset } from './test-host-p16.mjs';
 
 const unfence = (t) => t.replace(/^\[BEGIN EXTERNAL CONTENT[^\]]*\]\n/, '').replace(/\n\[END EXTERNAL CONTENT[^\]]*\]$/, '');
 const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter((x) => x?.type === 'text').map((x) => x.text ?? '').join('') : '');
@@ -58,4 +61,13 @@ export async function p4Reset(call) {
   const emptied = await call({ op: 'empty' });
   if (!emptied.ok) left.push(`empty: ${emptied.code}`);
   return { left };
+}
+
+/**
+ * A P4 trial's start for `person` (a Person stub), keeping chat `keep`: the artifacts first, so a purge still finds the
+ * chats that hold their cards, then P16's chat, memory and job reset. `job(id)` is the job's stub.
+ */
+export async function p4TrialReset(person, owner, keep, job) {
+  const { left } = await person.testHostP4('reset');
+  return { left, ...(await trialReset(person, owner, keep, job)) };
 }

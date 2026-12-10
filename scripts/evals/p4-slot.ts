@@ -4,8 +4,9 @@
 // open links and Library paths are the test host's `p4` op (`scripts/preview-slot/test-host-p4.mjs`, the same readers
 // the scripted-fake world uses); what each chat draws is its history as the page receives it.
 //
-// Each trial begins with Sam's artifacts stopped, deleted and purged through the record's own calls (`begin`), so the
-// records a grader reads are the trial's own, and her Library's paths kept aside. A reset that leaves an artifact
+// Each trial begins with Sam's artifacts stopped, deleted and purged through the record's own calls, then her other
+// chats deleted, her memory emptied and her jobs removed as P16's trials begin (`begin`), so the records a grader reads
+// and everything the agent remembers are the trial's own, and her Library's paths kept aside. A reset that leaves an artifact
 // behind ends the trial as the slot's failure (`SLOT_5XX`), before any model call, never as the agent's. The one event:
 //   - `card`: waits until no build of Sam's runs and chat c1 draws a card for each verified build, as the person waits
 //     for the card before the next ask; a build that never ends is the trial's failure (`TURN_TIMEOUT`).
@@ -39,7 +40,7 @@ export interface P4Slot {
   readers: P4Readers;
   /** Reads the state again and marks the turn's counts: once after each played turn. */
   refresh(): Promise<void>;
-  /** A trial's start: Sam's artifacts deleted and purged, her Library's paths kept aside. */
+  /** A trial's start: Sam's artifacts deleted and purged, her other chats, memory and jobs reset, her Library's paths kept aside. */
   begin(): Promise<void>;
   /** A P4 event (`card`); false for an event it does not play. */
   event(name: string): Promise<boolean>;
@@ -96,7 +97,8 @@ export function p4Slot(chats: () => Map<SlotLabel, string>, entries: (label: Cha
       marks.push({ cards: cards(entries("c1")) + cards(entries("c2")), versions: state.versions.length, live: Object.fromEntries(state.records.map((r) => [r.slug, r.liveVersion])) });
     },
     async begin() {
-      const { left } = await op("reset", []);
+      // Keeping the trial's first chat, open by now: every other chat, Sam's memory and her jobs go with her artifacts.
+      const { left } = await op("reset", ids());
       if (left.length) throw new InfraError("SLOT_5XX", `Sam's artifacts could not be cleared before the trial: ${left.join("; ")}`);
       state = await read();
       before = new Set(state.files);

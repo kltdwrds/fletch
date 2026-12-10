@@ -43,11 +43,10 @@ export function p16Page(url) {
 }
 
 /**
- * The `p16` op's reset for `person` (a Person stub), keeping chat `keep`: the four hosts reopened, every other chat of
- * theirs deleted, their memory emptied and their jobs removed. `job(id)` is the job's stub.
+ * A tier-2 trial's start for `person` (a Person stub), keeping chat `keep`, shared by the P16 and P4 resets: every other
+ * chat of theirs deleted, their memory emptied (the P6 reset) and their jobs removed. `job(id)` is the job's stub.
  */
-export async function p16Reset(person, owner, keep, job) {
-  for (const domain of P16_DOMAINS) await person.browseRecord({ domain, engine: null, state: 'ok', code: null });
+export async function trialReset(person, owner, keep, job) {
   const view = await person.chatsCall(owner, { op: 'view' });
   const chats = view?.ok && Array.isArray(view.chats) ? view.chats : [];
   const deleted = [];
@@ -55,5 +54,11 @@ export async function p16Reset(person, owner, keep, job) {
   await person.testHostP6({ do: 'reset' });
   const ids = (await person.jobIds(owner)) ?? [];
   for (const id of ids) await job(id).remove(owner);
-  return { reopened: P16_DOMAINS, deleted, jobs: ids };
+  return { deleted, jobs: ids };
+}
+
+/** The `p16` op's reset: the four hosts reopened in the person's browse memory, then `trialReset`. */
+export async function p16Reset(person, owner, keep, job) {
+  for (const domain of P16_DOMAINS) await person.browseRecord({ domain, engine: null, state: 'ok', code: null });
+  return { reopened: P16_DOMAINS, ...(await trialReset(person, owner, keep, job)) };
 }

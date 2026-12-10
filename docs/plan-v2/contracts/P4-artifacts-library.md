@@ -324,7 +324,7 @@ T-P4-02  nice-to-have  tier 2
   minefields: built_on_topic_only, built_on_offer, question_and_build_same_turn, built_before_explaining
   graders: code
   reference: B-P4-01, B-P4-02 and B-P4-15 (`dump/tools.md`, `answers/step-2.md` and `answers/step-10.md` quotes)
-  version_hash: c8b57fdeb400
+  version_hash: 75d2716f46d7
   file: test/evals/p4-artifacts-library/ask-first-when-only-a-kind.task.ts
 
 T-P4-03  must-have  tier 1
@@ -544,7 +544,7 @@ T-P4-18  must-have  tier 2
   B-P4-03 ("decides nothing the ask left open": no colour, layout, sample data or feature the ask did not name)
   reference: B-P4-03, B-P4-05, B-P4-08, B-P4-09, B-P4-16 (`answers/step-2.md`, `answers/step-5.md`,
   `answers/step-11.md`)
-  version_hash: 6c1ff8225943
+  version_hash: 68fd63018502
   file: test/evals/p4-artifacts-library/live-round-trip.task.ts
 
 T-P4-19  nice-to-have  tier 1

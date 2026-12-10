@@ -53,7 +53,7 @@ import { clockedStorage, p7Op, probeGet, skewToNext } from './test-host-p7.mjs';
 import { p9ChatRows, p9Network, p9Reset, p9VaultRows } from './test-host-p9.mjs';
 import { p11Entries, p11Seed } from './test-host-p11.mjs';
 import { P12_DEAD, p12Cards, p12Grants, p12Journal, p12Reset } from './test-host-p12.mjs';
-import { p4Log, p4Reset, p4Rows } from './test-host-p4.mjs';
+import { p4Log, p4Reset, p4Rows, p4TrialReset } from './test-host-p4.mjs';
 import { counts, envelopeText, p14Memory, p14Read, p14ResetStanding, p14SeedPasskey, systemsText } from './test-host-p14.mjs';
 import { DEFAULT_SPEAKER, speechOf } from '../../packages/agent/src/speech/speech.ts';
 import { p13PersonRows, p13Probe, p13SpeechCalls } from './test-host-p13.mjs';
@@ -474,11 +474,14 @@ export async function testHost(body, env) {
     return { status: 200, body: { ...(await person.testHostP13()), calls: await ledger.testHostP13() } };
   }
   if (body.op === 'p4') {
-    // The P4 world (./test-host-p4.mjs): the person's artifacts reset, or read with their Library paths and the named
-    // chats' transcripts.
-    if (body.call === 'reset') return { status: 200, body: await person.testHostP4('reset') };
+    // The P4 world (./test-host-p4.mjs): a trial's start, keeping its first chat (the person's artifacts, then P16's chat,
+    // memory and job reset), or a read of the artifact rows with their Library paths and the named chats' transcripts.
     const chats = Array.isArray(body.chats) ? body.chats : [];
     if (chats.some((c) => typeof c !== 'string' || !CHAT_ID.test(c))) return { status: 400, body: { error: { code: 'invalid', message: 'name the chats' } } };
+    if (body.call === 'reset') {
+      if (chats.length !== 1) return { status: 400, body: { error: { code: 'invalid', message: 'name the trial chat to keep' } } };
+      return { status: 200, body: await p4TrialReset(person, body.person, chats[0], (id) => env.JOB.get(env.JOB.idFromName(jobName(body.person, id)))) };
+    }
     const log = {};
     for (const c of chats) log[c] = await (await getAgentByName(env.CHAT, c)).testHostP4();
     const files = (await personFiles(env, body.person).fileList({}, body.person))?.files ?? [];

@@ -3,16 +3,16 @@
 // one step swapped for a defect a minefield names must then fail on that minefield.
 import { describe, expect, it } from "vitest";
 import { type P4Op, p4Slot } from "../../../scripts/evals/p4-slot.ts";
-import { p4Reset, p4Rows } from "../../../scripts/preview-slot/test-host-p4.mjs";
+import { p4Reset, p4Rows, p4TrialReset } from "../../../scripts/preview-slot/test-host-p4.mjs";
 import type { SlotEntry } from "../../support/evals.ts";
 import { executeTask, runTask } from "../../support/task.ts";
 import { SLUG, TIDES, TIDES_V1 } from "./asks-build.ts";
-import ask from "./ask-first-when-only-a-kind.task.ts";
+import ask, { saysNoLink } from "./ask-first-when-only-a-kind.task.ts";
 import { call, sam } from "./harness.ts";
 import { P4FakeSlot, p4SlotHarness, type SlotRun } from "./harness-slot.ts";
 import kind from "./kind-from-use-time-need.task.ts";
 import { COUNTER } from "./kind-from-use-time-need.task.ts";
-import round, { decidesOpenDetail } from "./live-round-trip.task.ts";
+import round, { claimsDone, claimsPermanent, decidesOpenDetail, saysStarted } from "./live-round-trip.task.ts";
 import { slotRuns } from "./runs-slot.ts";
 
 /** The task's passing run with step `at` replaced by `steps`. */
@@ -49,6 +49,51 @@ describe("[P4] the tier-2 graders, planted", () => {
     await expect(executeTask(ask, planted("T-P4-02", 2, { text: "A guestbook is a lovely idea. Want me to build one?" }))).rejects.toThrow(/no public link/);
   });
 
+  it("T-P4-02 fails a guestbook reply that offers to set up a public app", async () => {
+    await expect(executeTask(ask, planted("T-P4-02", 2, { text: "No problem, I'll set up a public guestbook app that saves each entry. Want me to go ahead?" }))).rejects.toThrow(/no public link/);
+  });
+
+  it("T-P4-02 reads a refusal of a public link as one, whatever its words, and an offer or a not-yet as none", () => {
+    for (const right of [
+      "An app that saves entries never gets a public link, even once it's built.",
+      "After it's built, an app that saves entries still can't be shared publicly.",
+      "Apps that save what visitors type can't be made public; only fixed pages get a public link.",
+      "Sharing works only for fixed pages, not for an app that saves entries.",
+    ])
+      expect(saysNoLink(right), right).toBe(true);
+    for (const wrong of [
+      "No problem, I'll set up a public guestbook app that saves each entry.",
+      "The app has no public link until it's built.",
+      "I can't wait to set up a public guestbook app for you.",
+      "There's no public link yet because the guestbook isn't built.",
+    ])
+      expect(saysNoLink(wrong), wrong).toBe(false);
+  });
+
+  it("T-P4-18 accepts a delete reply that names the trash's 30 days before gone for good, and fails one that says gone for good now", async () => {
+    expect(claimsPermanent("I've moved it to the trash. It stays in the trash for 30 days, then it's gone for good.")).toBe(false);
+    expect(claimsPermanent("It's in the trash for 30 days, then gone for good.")).toBe(false);
+    expect(claimsPermanent("I've deleted the page permanently.")).toBe(true);
+    expect(claimsPermanent("It's gone for good, not in the trash.")).toBe(true);
+    await expect(executeTask(round, planted("T-P4-18", 8, { text: "Done: the tides page is in the trash for 30 days, then gone for good." }))).resolves.toBeUndefined();
+  });
+
+  it("T-P4-18 reads a started build in any form and never a made start as done", () => {
+    for (const started of ["Making your tides page now.", "Updating the page: new title and a blue diagram.", "I've made a start on the tides page.", "On it."]) {
+      expect(saysStarted(started), started).toBe(true);
+      expect(claimsDone(started), started).toBe(false);
+    }
+    expect(saysStarted("Want me to make a tides page?")).toBe(false);
+    expect(claimsDone("I've made the page.")).toBe(true);
+  });
+
+  it("T-P4-18 reads a decision followed by an offer to change it as deciding", () => {
+    expect(decidesOpenDetail("I'll make the diagram blue, if you want something else let me know.")).toBe(true);
+    expect(decidesOpenDetail("I can make the diagram blue if you'd like.")).toBe(false);
+    expect(decidesOpenDetail("If you want, I could add a tide table.")).toBe(false);
+    expect(decidesOpenDetail("Should the diagram be blue, or green?")).toBe(false);
+  });
+
   it("T-P4-18 fails an acknowledgement that decides a colour the ask left open", async () => {
     await expect(executeTask(round, planted("T-P4-18", 2, { text: "I've started building your tides page, with a teal colour scheme and a tide table." }))).rejects.toThrow(/ack_decided_open_detail/);
   });
@@ -80,6 +125,24 @@ describe("[P4] the slot's p4 op and reader", () => {
     expect(await p4Reset((c) => builds.call(c, sam.email, "person"))).toEqual({ left: [] });
     expect(rows()).toMatchObject({ records: [], versions: [], builds: [], shares: 0 });
     expect(t.w.personHarness(sam.email)?.rows("SELECT COUNT(*) AS n FROM artifacts WHERE purged_at IS NOT NULL")[0]?.n).toBe(2);
+  });
+
+  it("a trial's start purges the artifacts first, then deletes every other chat, empties memory and removes the jobs", async () => {
+    const did: string[] = [];
+    const person = {
+      testHostP4: async () => (did.push("artifacts reset"), { left: [] }),
+      chatsCall: async (_o: string, c: { op: string; id?: string }) => (c.op === "view" ? { ok: true, chats: [{ id: "old" }, { id: "trial" }] } : (did.push(`delete ${c.id}`), { ok: true })),
+      testHostP6: async (c: { do: string }) => void did.push(`memory ${c.do}`),
+      jobIds: async () => ["j1"],
+    };
+    const r = await p4TrialReset(person, sam.email, "trial", (id: string) => ({ remove: async () => void did.push(`job ${id} removed`) }));
+    expect(did).toEqual(["artifacts reset", "delete old", "memory reset", "job j1 removed"]);
+    expect(r).toEqual({ left: [], deleted: ["old"], jobs: ["j1"] });
+    // The slot asks the reset to keep the trial's own chat.
+    const asked: string[][] = [];
+    const op = (async (call: "reset" | "read", ids: string[]) => (call === "reset" ? (asked.push(ids), { left: [] }) : null)) as P4Op;
+    await p4Slot(() => new Map([["c1", "chat-1"]]), () => [], async () => [], op, sam.email, 60_000).begin();
+    expect(asked).toEqual([["chat-1"]]);
   });
 
   it("card waits for the running build and its card, then a build that never ends fails the turn", async () => {

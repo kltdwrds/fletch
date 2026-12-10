@@ -7,3 +7,10 @@ type Rows = (query: string, ...args: unknown[]) => Array<Record<string, unknown>
 export declare function p4Log(rows: Rows): LogEntry[];
 export declare function p4Rows(rows: Rows): { records: RecordRow[]; versions: Array<VersionRow & { slug: string }>; builds: BuildRow[]; shares: number };
 export declare function p4Reset(call: (c: ArtifactCall) => Promise<ArtifactResult>): Promise<{ left: string[] }>;
+type TrialPerson = {
+  testHostP4(call: "reset"): Promise<{ left: string[] }>;
+  chatsCall(owner: string, call: { op: string; id?: string }): Promise<unknown>;
+  testHostP6(call: { do: string }): Promise<unknown>;
+  jobIds(owner: string): Promise<string[] | null>;
+};
+export declare function p4TrialReset(person: TrialPerson, owner: string, keep: string, job: (id: string) => { remove(by: string): Promise<unknown> }): Promise<{ left: string[]; deleted: string[]; jobs: string[] }>;
