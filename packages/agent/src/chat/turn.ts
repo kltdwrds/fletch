@@ -9,7 +9,7 @@ import { type AgentEvent, type AgentTool, runAgentLoopContinue, type StreamFn } 
 import type { AssistantMessage, Message, Model, ToolResultMessage } from "@earendil-works/pi-ai";
 import { fence } from "../context/fence.ts";
 import { isCommentaryStep, markCommentary, saysWords } from "./commentary.ts";
-import { cutOnStop } from "./stop.ts";
+import { cutOnStop, type TurnCut } from "./stop.ts";
 import { type Effect, type EffectBuffer, refuseMalformed } from "./tools.ts";
 import { traceTool, traceTurn } from "../obs/spans.ts";
 
@@ -62,7 +62,7 @@ export interface TurnLoopOptions {
   steering?: () => Message[];
   signal?: AbortSignal;
   /** Aborted by the person's Stop: the call running then is cut and the step's later calls never run (G-02). */
-  cut?: AbortSignal;
+  cut?: TurnCut;
 }
 
 export type TurnOutcome = { status: "done"; steps: number; paused: boolean; stopped: boolean } | { status: "failed"; code: string; detail: string; steps: number };
@@ -103,6 +103,8 @@ async function turnLoop(o: TurnLoopOptions): Promise<TurnOutcome> {
   // cut by a Stop too, wrapped as they are pushed.
   const push = o.tools.push.bind(o.tools);
   o.tools.push = (...added) => push(...added.map((t) => cutOnStop(t, o.cut)));
+  // A call the chat's last turn was stopped in may still be running: no call of this turn starts until it settles.
+  await o.cut?.ready;
   await runAgentLoopContinue(
     { messages: o.messages, tools: o.tools },
     {

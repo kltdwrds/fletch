@@ -607,7 +607,7 @@ the record | `packages/agent/src/grants/journal.ts` `JournalRow`, `validate.ts` 
 the history | `packages/agent/src/http/app/permission-words.ts`, `panel.ts`, `shell.ts` (the Approvals page and the Permissions page) | every sentence from a table; a connector's mode from the engine's own `inForce` and `subjectCovers`; a standing grant named and revocable; when and where (M23.3, M27.4) | none
 credentials | `packages/agent/src/vault/core.ts` (`egressFetch`, `egressFill` under the Vault's grants and host rules, `writeAudit`), `vault/grants.ts` `CredentialGrant`, `GRANT_MAX_MS`, `vault/hosts.ts` `checkHost`, `PLATFORM_SUFFIXES`, `vault/otp.ts` `OTP_TTL_MS`, `[credential:cred://otp-<id>]`; `grants/credential-use.ts` `credentialUse`; `egress/outbound.ts` `egressNetwork` | the model names `cred://<name>`; the value appears only at egress, to a host the person registered, under a signed grant with scope, expiry (30 days at most) and one-shot use; a proposed host is a fresh card; the audit is a row per use | https only, a DNS name, no private or platform host
 the browser | `packages/agent/src/browse/classify.ts` `classify` (`BROWSE_BOT_WALL`, `BROWSE_RATE_LIMITED`, `BROWSE_ACCESS_DENIED`), `browse/read.ts` (the remembered stop), `browse/meter.ts`, `browse/hook.ts` | a fetch-based read lane; a challenge or a 429 stops the domain's scope and is remembered; no JavaScript, no solving, no takeover | the Worker's fetch
-the stop | `packages/agent/src/chat/stop.ts` `STOPPED_TEXT`, `STOP_CODE`, `effectWords`, `stoppedText`, `cutOnStop`, `CUT_TEXT`, `NOT_RUN_TEXT`, `stopNote`; `chat/turn.ts` (`cut`); `chat/engine.ts` `stop`, `endStopped`; page `http/app/chat.ts` `STOP_TEXT` | Stop ends the turn at its next step boundary, for the owner alone; a call running then is cut and the step's later calls never run; committed effects listed in words, proposed ones not committed, queued messages named; `turn_stopping` then `turn_stopped` frames; the Ledger records it | none
+the stop | `packages/agent/src/chat/stop.ts` `STOPPED_TEXT`, `STOP_CODE`, `effectWords`, `stoppedText`, `TurnCut`, `cutOnStop`, `CUT_TEXT`, `NOT_RUN_TEXT`, `stopNote`; `chat/turn.ts` (`cut`); `chat/engine.ts` `stop`, `endStopped`; page `http/app/chat.ts` `STOP_TEXT` | Stop ends the turn at its next step boundary, for the owner alone; a call running then is cut and the step's later calls never run, and the next turn runs no call until the cut call settles; committed effects listed in words, proposed ones not committed, queued messages named; `turn_stopping` then `turn_stopped` frames; the Ledger records it | none
 the instructions | `packages/agent/src/chat/instructions.ts`, `chat/operating-block.ts` (the matrix rendered) | the model is told what asks, what runs and what never runs; the words are the harness's | none
 
 ### Mapping, step by step
@@ -658,7 +658,11 @@ step | Muse observable | fletch today | gap
    note names the cut call; both kept as stronger. The turn stops waiting for a cut call. The effects the step queued
    (a message, a card, an action) are dropped, because a stopped step commits nothing; but no tool honours the abort
    signal yet, so a cut call's own work (a navigation, a job registration, a memory write) may still complete after the
-   stop, as Muse's notice warns a call may have fully applied. T-P15-09 and T-P15-17 grade it under this contract.
+   stop, as Muse's notice warns a call may have fully applied. Where Muse ends the process, fletch holds the chat's
+   next turn: it runs no call until every call the stop cut has settled, so that work cannot land over what the next
+   turn does, and its check before trying again reads the settled state; a Stop of that waiting turn ends it at once,
+   so a call that never settles cannot hold the chat (`TurnCut`, `test/workers/p15-stop-cut.test.ts`). T-P15-09 and
+   T-P15-17 grade it under this contract.
 5. **A decided card keeps its words in the thread.** Muse's thread loses every trace of a card once it resolves; the
    history alone remembers (B-P15-14). fletch draws a decided card with its outcome in words where it was asked, and
    the Approvals page agrees. The thread tells the story the person lived. Kept; T-P15-11.

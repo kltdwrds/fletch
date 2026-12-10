@@ -1,8 +1,8 @@
 // What a stopped turn says (M24.2): Stop ends the turn at its next step boundary, and the history entry
 // says it was stopped, never done. A tool call running when the person stops is cut there (G-02): the turn stops
 // waiting for it, its result fails with `TURN_STOPPED`, and a call after it in the same step never runs; the cut call
-// is abandoned, not undone (work that ignores the signal may still finish), and its result tells the next turn to
-// check before trying it again. Effects the turn had already committed to the outbox are not
+// is abandoned, not undone (work that ignores the signal may still finish), so the chat's next turn waits for it to
+// settle before it starts, and its result tells that turn to check before trying it again. Effects the turn had already committed to the outbox are not
 // reverted; they are listed in words. Effects the last step proposed are not committed once the stop
 // is seen, and the transcript says so for the agent's next turn. Messages the person queued during
 // the turn are not taken up, and the entry says that too.
@@ -13,14 +13,24 @@ import type { Effect } from "./tools.ts";
 export const STOPPED_TEXT = "Stopped. Your agent did not finish this.";
 export const STOP_CODE = "TURN_STOPPED";
 /** The result of a call the stop cut while it ran, and of a call it kept from starting. */
-export const CUT_TEXT = `${STOP_CODE}: the person stopped the turn while this call ran; the turn did not wait for it, and its work may have partly or fully applied, so check before trying it again`;
+export const CUT_TEXT = `${STOP_CODE}: the person stopped the turn while this call ran; the turn did not wait for it, and its work may have partly or fully applied (your next turn starts once it has settled), so check before trying it again`;
 export const NOT_RUN_TEXT = `${STOP_CODE}: the person stopped the turn before this call ran; it did nothing`;
 
-/** The controller a turn's calls are cut by; already aborted when the stop was recorded while the turn was starting. */
-export function cutFor(stopped: boolean): AbortController {
-  const cut = new AbortController();
-  if (stopped) cut.abort();
-  return cut;
+/**
+ * The controller a turn's calls are cut by, made as the turn starts so a Stop while it starts aborts it (already
+ * aborted when the stop was recorded first). It keeps the calls it cut until each settles, and `ready` resolves once
+ * the calls the chat's last turn cut have settled, so their work cannot land in this turn, or once this turn is
+ * stopped, so a call that never settles cannot hold the chat past the person's Stop.
+ */
+export class TurnCut extends AbortController {
+  readonly abandoned = new Set<Promise<unknown>>();
+  readonly ready: Promise<unknown>;
+  constructor(stopped: boolean, last?: TurnCut) {
+    super();
+    if (stopped) this.abort();
+    const stop = new Promise((r) => (this.signal.aborted ? r(undefined) : this.signal.addEventListener("abort", r, { once: true })));
+    this.ready = Promise.race([Promise.allSettled(last?.abandoned ?? []), stop]);
+  }
 }
 
 /** How a call the stop ended is marked in its result's `details`, which the stop note reads (never its words). */
@@ -29,21 +39,24 @@ const stoppedResult = (stop: StopMark) => ({ content: [{ type: "text" as const, 
 
 /**
  * `tool` with its calls cut by `cut`: a running call fails at once with `CUT_TEXT`, a later one with `NOT_RUN_TEXT`,
- * each marked in `details.stop`. The turn stops waiting for a cut call. The tool is handed the signal, but no tool
- * honours it yet, so its own work (a navigation, a memory write) may still complete, which its result says; only the
- * effects the step queued are dropped, because a stopped step commits nothing.
+ * each marked in `details.stop`. The turn stops waiting for a cut call, which `cut` keeps until it settles. The tool
+ * is handed the signal, but no tool honours it yet, so its own work (a navigation, a memory write) may still
+ * complete, which its result says; only the effects the step queued are dropped, because a stopped step commits nothing.
  */
-export function cutOnStop<T extends AgentTool<never>>(tool: T, cut?: AbortSignal): T {
+export function cutOnStop<T extends AgentTool<never>>(tool: T, cut?: TurnCut): T {
   if (!cut) return tool;
   const execute: T["execute"] = (id, args, signal, onUpdate) => {
-    if (cut.aborted) return Promise.resolve(stoppedResult("not_run"));
+    if (cut.signal.aborted) return Promise.resolve(stoppedResult("not_run"));
     return new Promise((resolve, reject) => {
-      const onCut = () => resolve(stoppedResult("cut"));
-      cut.addEventListener("abort", onCut, { once: true });
-      tool
-        .execute(id, args, signal ? AbortSignal.any([signal, cut]) : cut, onUpdate)
-        .then(resolve, reject)
-        .finally(() => cut.removeEventListener("abort", onCut));
+      const run = tool.execute(id, args, signal ? AbortSignal.any([signal, cut.signal]) : cut.signal, onUpdate);
+      const settled = () => cut.abandoned.delete(run);
+      const onCut = () => {
+        cut.abandoned.add(run);
+        run.then(settled, settled);
+        resolve(stoppedResult("cut"));
+      };
+      cut.signal.addEventListener("abort", onCut, { once: true });
+      run.then(resolve, reject).finally(() => cut.signal.removeEventListener("abort", onCut));
     });
   };
   return { ...tool, execute };
@@ -97,7 +110,7 @@ export function stopNote(dropped: Effect[], calls: { cut: string[]; notRun: stri
   const proposed = [...dropped.filter((e) => e.kind !== "deliver").map((e) => effectWords(e)), ...calls.notRun.filter((t) => t !== "send_to_user").map(label)];
   const said = dropped.filter((e) => e.kind === "deliver").length + calls.notRun.filter((t) => t === "send_to_user").length;
   const parts = [...proposed, ...(said ? [`${said} message(s) to the person`] : [])];
-  const cut = calls.cut.length ? ` The stop cut ${calls.cut.map(label).join(", ")} while it ran: the turn did not wait for it, and its work may have partly or fully applied, so check before trying it again.` : "";
+  const cut = calls.cut.length ? ` The stop cut ${calls.cut.map(label).join(", ")} while it ran: the turn did not wait for it, and its work may have partly or fully applied (your next turn starts once it has settled), so check before trying it again.` : "";
   return `(From the harness.) The person stopped this turn here.${parts.length ? ` What its last step proposed was not done: ${parts.join("; ")}.` : ""}${cut}`;
 }
 
