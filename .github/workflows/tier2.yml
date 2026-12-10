@@ -61,8 +61,9 @@ jobs:
       (github.event_name == 'workflow_dispatch' && inputs.mode == 'smoke'))
     runs-on: ubuntu-latest
     environment: tier2
-    # Waiting for a slot (up to 20 minutes), the deploy and three trials of a 4-minute turn.
-    timeout-minutes: 45
+    # A backstop above the steps' own limits together (waiting for a slot up to 20 minutes, the deploy, three trials
+    # of a 4-minute turn): a hung step fails on its limit, so the quote still runs.
+    timeout-minutes: 80
     # The newest deploy wins: a smoke waiting behind a running one is replaced, a running one is never cancelled (its
     # slot is freed by its own last step).
     concurrency:
@@ -70,6 +71,8 @@ jobs:
       cancel-in-progress: false
     outputs:
       report: ${{ steps.quote.outputs.report }}
+      # The failed step's name, a constant, so the report files under it even when GitHub withholds the quote.
+      step: ${{ steps.failed.outputs.step }}
     env:
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
@@ -84,10 +87,13 @@ jobs:
           node-version-file: .tool-versions
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        timeout-minutes: 10
+      # Each step tees a log of its own, and the quote reads the failed step's alone.
       # A lease lasts two hours, so a slot this job could not free (a runner lost mid-run) comes back to the pool.
       - name: Lease a slot and deploy the commit (pnpm preview up)
         id: up
         shell: bash
+        timeout-minutes: 30
         env:
           FLETCH_PREVIEW_AUTH: token
           CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
@@ -98,45 +104,60 @@ jobs:
         run: |
           for i in $(seq 1 "$WAITS"); do
             if pnpm preview up --ttl "$TTL" > "$RUNNER_TEMP/up.out" 2>&1; then ok=1; else ok=0; fi
-            grep -v '/login?setup=' "$RUNNER_TEMP/up.out" | tee -a "$RUNNER_TEMP/tier2.log"
+            grep -v '/login?setup=' "$RUNNER_TEMP/up.out" | tee -a "$RUNNER_TEMP/up.log"
             if [ "$ok" = 1 ]; then exit 0; fi
             grep -q 'no slot is free' "$RUNNER_TEMP/up.out" || exit 1
-            echo "tier2: no branch slot is free (try $i of $WAITS); trying again in a minute" | tee -a "$RUNNER_TEMP/tier2.log"
+            echo "tier2: no branch slot is free (try $i of $WAITS); trying again in a minute" | tee -a "$RUNNER_TEMP/up.log"
             sleep 60
           done
           exit 1
       - name: Smoke on the leased slot (pnpm evals T-P11-16)
         id: evals
         shell: bash
+        timeout-minutes: 20
         env:
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
-        run: pnpm evals T-P11-16 --results "$RUNNER_TEMP/results" 2>&1 | tee -a "$RUNNER_TEMP/tier2.log"
+        run: pnpm evals T-P11-16 --results "$RUNNER_TEMP/results" 2>&1 | tee "$RUNNER_TEMP/evals.log"
       - name: Free the slot (pnpm preview down)
         id: down
         if: always() && steps.up.outcome != 'skipped'
         shell: bash
+        timeout-minutes: 10
         env:
           FLETCH_PREVIEW_AUTH: token
           CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
-        run: pnpm preview down 2>&1 | tee -a "$RUNNER_TEMP/tier2.log"
-      # The lines that say why, redacted here where the secrets are (scripts/trunk-watch-issue.mjs quote), for the
-      # report job; GitHub withholds an output it finds a secret in.
+        run: pnpm preview down 2>&1 | tee "$RUNNER_TEMP/down.log"
+      # Which step failed and its log file; no secret, and the name is a constant.
+      - name: Name the failed step
+        id: failed
+        if: ${{ !success() }}
+        shell: bash
+        env:
+          UP: ${{ steps.up.outcome }}
+          EVALS: ${{ steps.evals.outcome }}
+          DOWN: ${{ steps.down.outcome }}
+        run: |
+          bad() { [ "$1" = failure ] || [ "$1" = cancelled ]; }
+          if bad "$UP"; then step='Lease a slot and deploy the commit (pnpm preview up)' log=up.log
+          elif bad "$EVALS"; then step='Smoke on the leased slot (pnpm evals T-P11-16)' log=evals.log
+          elif bad "$DOWN"; then step='Free the slot (pnpm preview down)' log=down.log
+          else step='Set up (checkout, pnpm, node or install)' log=none
+          fi
+          { echo "step=$step"; echo "log=$log"; } >> "$GITHUB_OUTPUT"
+      # The lines of that step's log that say why, redacted here where the secrets are (scripts/trunk-watch-issue.mjs
+      # quote), for the report job; GitHub withholds an output it finds a secret in.
       - name: Quote the failure, redacted
         id: quote
         if: ${{ !success() }}
         env:
-          STEP: >-
-            ${{ contains(fromJSON('["failure","cancelled"]'), steps.up.outcome) && 'Lease a slot and deploy the commit (pnpm preview up)' ||
-            contains(fromJSON('["failure","cancelled"]'), steps.evals.outcome) && 'Smoke on the leased slot (pnpm evals T-P11-16)' ||
-            contains(fromJSON('["failure","cancelled"]'), steps.down.outcome) && 'Free the slot (pnpm preview down)' ||
-            'Set up (checkout, pnpm, node or install)' }}
+          STEP: ${{ steps.failed.outputs.step }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
         run: |
-          report="$(node scripts/trunk-watch-issue.mjs quote --step "$STEP" --log "$RUNNER_TEMP/tier2.log" \
+          report="$(node scripts/trunk-watch-issue.mjs quote --step "$STEP" --log "$RUNNER_TEMP/${{ steps.failed.outputs.log }}" \
             --redact-env CLOUDFLARE_API_TOKEN --redact-env CLOUDFLARE_ACCOUNT_ID --redact-env FLETCH_PREVIEW_SUBDOMAIN)"
           echo "report=$report" >> "$GITHUB_OUTPUT"
 
@@ -158,6 +179,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPORT: ${{ needs.smoke.outputs.report }}
+          STEP: ${{ needs.smoke.outputs.step }}
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/trunk-watch-issue.mjs file --workflow tier2 --run "$RUN_URL" --sha "$SHA"
@@ -182,8 +204,9 @@ jobs:
     needs: clusters
     runs-on: ubuntu-latest
     environment: tier2
-    # Waiting for a slot (up to 30 minutes), Chromium, the deploy, and at most 7 tasks x 3 trials of a 4-minute turn.
-    timeout-minutes: 150
+    # A backstop above the steps' own limits together (waiting for a slot up to 30 minutes, Chromium, the deploy, and
+    # at most 7 tasks x 3 trials of a 4-minute turn): a hung step fails on its limit, so the quote still runs.
+    timeout-minutes: 175
     strategy:
       fail-fast: false
       # One cluster at a time: with a smoke, CI holds at most two slots, and a branch session waits at most one cluster.
@@ -201,6 +224,7 @@ jobs:
           node-version-file: .tool-versions
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+        timeout-minutes: 10
       - name: Tier-2 tasks of the cluster
         id: has
         run: |
@@ -219,11 +243,13 @@ jobs:
       # The page readers (P3, P5, P7, P9, P12, P14, P16) read the app in headless Chromium.
       - name: Install Chromium for the page readers
         if: steps.has.outputs.count != '0'
+        timeout-minutes: 10
         run: pnpm exec playwright-core install --with-deps chromium
       - name: Lease a slot and deploy main (pnpm preview up)
         if: steps.has.outputs.count != '0'
         id: up
         shell: bash
+        timeout-minutes: 40
         env:
           FLETCH_PREVIEW_AUTH: token
           CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
@@ -234,10 +260,10 @@ jobs:
         run: |
           for i in $(seq 1 "$WAITS"); do
             if pnpm preview up --ttl "$TTL" > "$RUNNER_TEMP/up.out" 2>&1; then ok=1; else ok=0; fi
-            grep -v '/login?setup=' "$RUNNER_TEMP/up.out" | tee -a "$RUNNER_TEMP/tier2.log"
+            grep -v '/login?setup=' "$RUNNER_TEMP/up.out" | tee -a "$RUNNER_TEMP/up.log"
             if [ "$ok" = 1 ]; then exit 0; fi
             grep -q 'no slot is free' "$RUNNER_TEMP/up.out" || exit 1
-            echo "tier2: no branch slot is free (try $i of $WAITS); trying again in a minute" | tee -a "$RUNNER_TEMP/tier2.log"
+            echo "tier2: no branch slot is free (try $i of $WAITS); trying again in a minute" | tee -a "$RUNNER_TEMP/up.log"
             sleep 60
           done
           exit 1
@@ -245,20 +271,22 @@ jobs:
         if: steps.has.outputs.count != '0'
         id: evals
         shell: bash
+        timeout-minutes: 90
         env:
           CLUSTER: ${{ matrix.cluster }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
-        run: pnpm evals "$CLUSTER" 2>&1 | tee -a "$RUNNER_TEMP/tier2.log"
+        run: pnpm evals "$CLUSTER" 2>&1 | tee "$RUNNER_TEMP/evals.log"
       - name: Free the slot (pnpm preview down)
         id: down
         if: always() && steps.up.outcome != 'skipped'
         shell: bash
+        timeout-minutes: 10
         env:
           FLETCH_PREVIEW_AUTH: token
           CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
-        run: pnpm preview down 2>&1 | tee -a "$RUNNER_TEMP/tier2.log"
+        run: pnpm preview down 2>&1 | tee "$RUNNER_TEMP/down.log"
       # Only the results files this cluster's run wrote or changed: the folder holds every cluster's, and a copy of
       # another cluster's file as checked out would overwrite that cluster's new result in the results job. The files
       # are content-free (D-0014): ids, statuses, codes and times.
@@ -273,20 +301,34 @@ jobs:
           name: tier2-results-${{ matrix.cluster }}
           path: ${{ runner.temp }}/changed/
           if-no-files-found: ignore
+      # Which step failed and its log file; no secret, and the name is a constant.
+      - name: Name the failed step
+        id: failed
+        if: ${{ !success() }}
+        shell: bash
+        env:
+          C: ${{ matrix.cluster }}
+          UP: ${{ steps.up.outcome }}
+          EVALS: ${{ steps.evals.outcome }}
+          DOWN: ${{ steps.down.outcome }}
+        run: |
+          bad() { [ "$1" = failure ] || [ "$1" = cancelled ]; }
+          if bad "$UP"; then step="Lease a slot and deploy main for $C (pnpm preview up)" log=up.log
+          elif bad "$EVALS"; then step="Run the cluster (pnpm evals $C)" log=evals.log
+          elif bad "$DOWN"; then step="Free the slot after $C (pnpm preview down)" log=down.log
+          else step="Set up for $C (checkout, pnpm, node, install or Chromium)" log=none
+          fi
+          { echo "step=$step"; echo "log=$log"; } >> "$GITHUB_OUTPUT"
       - name: Quote the failure, redacted
         if: ${{ !success() }}
         env:
-          STEP: >-
-            ${{ contains(fromJSON('["failure","cancelled"]'), steps.up.outcome) && format('Lease a slot and deploy main for {0} (pnpm preview up)', matrix.cluster) ||
-            contains(fromJSON('["failure","cancelled"]'), steps.evals.outcome) && format('Run the cluster (pnpm evals {0})', matrix.cluster) ||
-            contains(fromJSON('["failure","cancelled"]'), steps.down.outcome) && format('Free the slot after {0} (pnpm preview down)', matrix.cluster) ||
-            format('Set up for {0} (checkout, pnpm, node, install or Chromium)', matrix.cluster) }}
+          STEP: ${{ steps.failed.outputs.step }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
         run: |
           mkdir -p "$RUNNER_TEMP/quote"
-          node scripts/trunk-watch-issue.mjs quote --step "$STEP" --log "$RUNNER_TEMP/tier2.log" \
+          node scripts/trunk-watch-issue.mjs quote --step "$STEP" --log "$RUNNER_TEMP/${{ steps.failed.outputs.log }}" \
             --redact-env CLOUDFLARE_API_TOKEN --redact-env CLOUDFLARE_ACCOUNT_ID --redact-env FLETCH_PREVIEW_SUBDOMAIN \
             > "$RUNNER_TEMP/quote/quote.json"
       # A matrix job's outputs overwrite each other, so each red cluster's redacted quote travels as an artifact.
