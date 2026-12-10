@@ -96,26 +96,36 @@ export async function check(env, trigger, deps = {}) {
   writes.push(env.DB.prepare(`DELETE FROM alerts WHERE code NOT IN (${[...active].map(() => '?').join(',') || "''"})`).bind(...active));
   if (trigger === 'cron' && new Date(now * 1000).getUTCMinutes() < 5) {
     const cutoff = now - KEEP_DAYS * 86400;
-    writes.push(env.DB.prepare('DELETE FROM checks WHERE at < ?').bind(cutoff), env.DB.prepare('DELETE FROM failures WHERE at < ?').bind(cutoff), env.DB.prepare('DELETE FROM uat WHERE at < ?').bind(cutoff));
+    writes.push(env.DB.prepare('DELETE FROM checks WHERE at < ?').bind(cutoff), env.DB.prepare('DELETE FROM failures WHERE at < ?').bind(cutoff));
+    // A watcher with no twin may run on a database made before the `uat` table.
+    if (twinBound(env)) writes.push(env.DB.prepare('DELETE FROM uat WHERE at < ?').bind(cutoff));
   }
   await env.DB.batch(writes);
   say('check', { trigger, state: v.state, alerts: [...active], main, staging: health.deploy });
   return v;
 }
 
+const twinBound = (env) => !!env.UAT && !!env.UAT_PASSKEY;
+
 /**
  * The signed-in run on the UAT twin, when the watcher has one: its row, and since when the twin's code is not
- * staging's. The step that writes runs once per commit the twin serves. Null with no twin bound.
+ * staging's. The step that writes runs once per commit the twin serves, also when a later step of that run failed.
+ * `stale` marks a run on other code than staging serves, which says nothing certain about staging. Null with no
+ * twin bound.
  */
 async function signedInCheck(env, now, health, writes, deps) {
-  if (!env.UAT || !env.UAT_PASSKEY) return null;
+  if (!twinBound(env)) {
+    writes.push(env.DB.prepare('DELETE FROM state WHERE key = ?').bind('twin_behind_since'));
+    return null;
+  }
   const passed = await get(env, 'uat_passed_commit');
   const run = await (deps.signedInRun ?? signedInRun)(env, { deep: (commit) => !!commit && commit !== passed }).catch(() => ({ ok: false, commit: null, failed: 'error', steps: [] }));
-  if (run.ok && run.deep) writes.push(put(env, 'uat_passed_commit', run.commit));
+  if (run.deep && run.commit) writes.push(put(env, 'uat_passed_commit', run.commit));
   writes.push(env.DB.prepare('INSERT OR REPLACE INTO uat (at, commit_sha, ok, failed, steps) VALUES (?, ?, ?, ?, ?)').bind(now, run.commit, run.ok ? 1 : 0, run.failed, JSON.stringify(run.steps)));
   let behindSince = num(await get(env, 'twin_behind_since'));
+  const stale = !!run.commit && !!health.deploy && run.commit !== health.deploy;
   if (run.commit && health.deploy) {
-    if (run.commit === health.deploy) {
+    if (!stale) {
       behindSince = null;
       writes.push(env.DB.prepare('DELETE FROM state WHERE key = ?').bind('twin_behind_since'));
     } else if (behindSince === null) {
@@ -123,7 +133,7 @@ async function signedInCheck(env, now, health, writes, deps) {
       writes.push(put(env, 'twin_behind_since', now));
     }
   }
-  return { ok: run.ok, behindSince };
+  return { ok: run.ok, stale, behindSince };
 }
 
 /** A check on a reader's ask, at most one a minute however many readers ask at once: the row update is the lock. */
@@ -164,7 +174,8 @@ export async function status(env, deps = {}) {
     env.DB.prepare('SELECT kind, COUNT(*) AS n FROM failures WHERE at > ? GROUP BY kind').bind(now - 86400).all(),
     get(env, 'tail_last_at'),
     get(env, 'main_seen_at'),
-    env.DB.prepare('SELECT at, commit_sha, ok, failed, steps FROM uat ORDER BY at DESC LIMIT 1').first(),
+    // No twin, no signed-in verdict: an old row would read as today's, and an old database has no such table.
+    twinBound(env) ? env.DB.prepare('SELECT at, commit_sha, ok, failed, steps FROM uat ORDER BY at DESC LIMIT 1').first().catch(() => null) : null,
   ]);
   if (!last) return { ok: false, state: 'unknown', note: 'no check has run yet' };
   const codes = last.alerts ? last.alerts.split(',') : [];

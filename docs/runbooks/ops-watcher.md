@@ -10,13 +10,16 @@ It holds no credential of staging's: it reaches staging through a service bindin
 public ref advertisement, and receives failures as staging's tail consumer.
 
 It also signs in. Staging holds its owner's passkey and nothing else may add one, so the watcher signs in to the
-UAT twin instead: `fletch-uat`, a Worker holding the code staging runs (the same uploaded module, byte for byte) and
-a tenant of its own, with its own bucket, index, objects and secrets, no route and no workers.dev address. The
+UAT twin instead: `fletch-uat`, a Worker holding the code staging ran when the twin was last refreshed (the same
+uploaded module, byte for byte) and a tenant of its own, with its own bucket, index, objects and secrets, no route
+and no workers.dev address. The
 watcher reaches it through a service binding and signs in with a software passkey (`scripts/ops-watcher/passkey.mjs`)
 whose key is a secret of the watcher's. Every check it walks the signed-out refusal, sign-in, `/me`, the home page,
 the ledger, sign-out and the refusal of the old session; once per commit it also opens a chat. It calls no model.
-This proves the signed-in product on the code staging runs, with fixture data, not staging's own data and not a
-browser; the tier-2 runner covers the model (`docs/runbooks/evals.md`).
+This proves the signed-in product on the commit the twin serves, with fixture data: not staging's own data, not a
+browser, and not staging's commit until the twin is refreshed (step 7). `signed_in.same_code_as_staging` in
+`/status` says which it is, so a pass on an older commit is not read as a pass on main. The tier-2 runner covers
+the model (`docs/runbooks/evals.md`).
 
 ## When
 
@@ -24,6 +27,7 @@ browser; the tier-2 runner covers the model (`docs/runbooks/evals.md`).
   saw, when staging first served it, and the seconds between.
 - An alert is listed: `staging_down`, `front_door`, `signed_in` and `deploy_late` (main's head not live 20 minutes
   after the watcher saw it) turn `ok` false; `errors`, `tail_silent`, `twin_behind` and `github_unreachable` warn.
+  `signed_in` only warns while the twin serves another commit than staging: that failure may already be fixed.
 - You want proof that a signed-in person still gets in: `signed_in` in `/status` gives the last run, the commit the
   twin served, whether that is the commit staging serves, and the step that failed.
 - The watcher itself needs deploying or changing.
@@ -40,20 +44,28 @@ browser; the tier-2 runner covers the model (`docs/runbooks/evals.md`).
 4. `tail_silent` (no tail event for 20 minutes, though the watcher's own health read should arrive every five): a
    deploy of the staging Worker replaced its settings. Set the watcher as its tail consumer again
    (the staging Worker's settings, `tail_consumers: [{ "service": "fletch-ops" }]`).
-5. Deploy the watcher: create the D1 database `fletch-ops`, apply `scripts/ops-watcher/schema.sql`, put the
-   database id in `scripts/ops-watcher/wrangler.jsonc`, deploy from that folder with wrangler, then set it as the
-   staging Worker's tail consumer. Its rules are tested by `node --test scripts/ops-watcher.test.mjs`, which
+5. Deploy the watcher: create the D1 database `fletch-ops`, apply `scripts/ops-watcher/schema.sql` (again before
+   every later deploy too: it only adds what is missing), put the database id in
+   `scripts/ops-watcher/wrangler.jsonc`, deploy from that folder with wrangler, then set it as the staging Worker's
+   tail consumer. Its rules are tested by `node --test scripts/ops-watcher.test.mjs`, which
    `pnpm test` runs.
 6. `signed_in`: the row names the step. `SELECT datetime(at, 'unixepoch'), commit_sha, failed, steps FROM uat ORDER
    BY at DESC LIMIT 5` lists each step's status and refusal code (never a response body). A failure on the commit
-   staging serves is a product failure on main; `sign_in` failing right after the twin was made again means the
-   twin lost its objects and the watcher's passkey with them, so make it anew (step 8).
+   staging serves is a product failure on main. A failure right after the twin was made or changed by hand is the
+   twin's own: `register_options` with `LOGIN_SETUP_REQUIRED` means the twin's setup token is not the one the
+   watcher holds, and `sign_in` with `LOGIN_PASSKEY_UNKNOWN` means the twin has another passkey than the watcher's.
+   Either way make the twin anew (step 8). A twin that lost its objects but kept its secrets registers again by
+   itself; the run then lists `register` among its steps.
 7. `twin_behind` (the twin has served another commit than staging for two hours): refresh it. `syncTwin` in
-   `scripts/ops-watcher/twin.mjs` reads staging's uploaded module and latest version over the Cloudflare API and
-   uploads the same module as `fletch-uat`, keeping the twin's secrets and objects and adding any new object class.
-   It takes the API as one function (`{ method, path, body }` under the account), so a Cloudflare connector session
-   or a script with an API token runs it; it refuses, before any write, a binding kind or a secret it does not
-   know. Nothing refreshes the twin by itself: no token lives in the watcher.
+   `scripts/ops-watcher/twin.mjs` reads the version that serves staging and its uploaded module over the Cloudflare
+   API and uploads the same module as `fletch-uat`, keeping the twin's secrets and objects and adding a namespace
+   for any object class staging newly binds. It takes the API as one function, `api({ method, path, body, raw })`:
+   `path` is under `/accounts/{id}`, the answer is the API's `result` (with `raw`, the whole answer as text, which
+   the script content needs), `body` is JSON or a `FormData`, and an HTTP error throws with its `status`. A
+   Cloudflare connector session or a script with an API token runs it. It refuses, before any write, a binding kind
+   or a secret it does not know, a module that is not text, and a staging that serves more than one version; it
+   ends by reading back that the twin has no workers.dev address and no custom domain and holds the code staging
+   serves. Nothing refreshes the twin by itself: no token lives in the watcher.
 8. Make the twin anew: delete the Worker `fletch-uat` (its objects go with it), then run `syncTwin`. A first run
    creates the bucket and index when missing, mints the twin's `MASTER_KEY` and `SETUP_TOKEN`, and writes the
    watcher's two secrets (`UAT_SETUP`, `UAT_PASSKEY`); the next check registers the passkey with the setup token.

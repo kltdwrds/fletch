@@ -214,6 +214,11 @@ describe('fletch-ops watcher over its database', () => {
     w.main = B;
     w.live = B;
     assert.equal((await check(w.env, 'cron', at(T + 1200))).state, 'green');
+    // A failure on code staging no longer serves may already be fixed there: it warns and does not turn the verdict red.
+    twin.ok = false;
+    const stale = await check(w.env, 'cron', at(T + 1210));
+    assert.deepEqual([stale.ok, stale.state, stale.alerts.map((a) => a.code)], [true, 'green', ['tail_silent', 'signed_in']]);
+    twin.ok = true;
     const late = await check(w.env, 'cron', at(T + 1200 + TWIN_BEHIND_SECONDS + 1));
     assert.deepEqual([late.ok, late.alerts.map((a) => a.code)], [true, ['tail_silent', 'twin_behind']]);
     assert.equal((await status(w.env, { now: T + 1200 + TWIN_BEHIND_SECONDS + 1 })).signed_in.same_code_as_staging, false);
@@ -221,5 +226,39 @@ describe('fletch-ops watcher over its database', () => {
     const fresh = await check(w.env, 'cron', at(T + 1500 + TWIN_BEHIND_SECONDS));
     assert.deepEqual(fresh.alerts.map((a) => a.code), ['tail_silent']);
     assert.equal(twin.deepRuns, 2);
+
+    // Unbound again, the watcher stops publishing the old run and forgets how long the twin trailed.
+    w.env.UAT = undefined;
+    await check(w.env, 'cron', w.at(T + 1800 + TWIN_BEHIND_SECONDS));
+    assert.equal((await status(w.env, { now: T + 1800 + TWIN_BEHIND_SECONDS })).signed_in, null);
+  });
+
+  it('opens a chat once per commit also when a later step of that run failed', async () => {
+    const w = world({ main: A, live: A });
+    w.env.UAT = {};
+    w.env.UAT_PASSKEY = 'key';
+    let deepRuns = 0;
+    const at = (now) => ({
+      ...w.at(now),
+      signedInRun: async (_env, { deep }) => {
+        const went = deep(A);
+        if (went) deepRuns += 1;
+        return { ok: false, commit: A, failed: 'sign_out', deep: went, steps: [{ name: 'opens_a_chat', ok: went }, { name: 'sign_out', ok: false }] };
+      },
+    });
+    assert.equal((await check(w.env, 'cron', at(T))).state, 'red');
+    await check(w.env, 'cron', at(T + 300));
+    assert.equal(deepRuns, 1);
+  });
+
+  it('runs on a database made before the signed-in table while it has no twin', async () => {
+    const w = world({ main: A, live: A });
+    w.env.DB.raw.exec('DROP TABLE uat');
+    // 01:00 UTC: the hourly prune is part of this check.
+    const hour = 1_000_800;
+    assert.equal(new Date(hour * 1000).getUTCMinutes(), 0);
+    assert.equal((await check(w.env, 'cron', w.at(hour))).state, 'green');
+    const read = await status(w.env, { now: hour });
+    assert.deepEqual([read.ok, read.signed_in], [true, null]);
   });
 });

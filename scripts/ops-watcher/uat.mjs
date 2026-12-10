@@ -28,16 +28,21 @@ async function call(env, method, path, { cookie, body, html } = {}) {
 
 /** Signed out, a private route answers 401 or sends the browser to the login page. */
 const refused = (r) => r.status === 401 || (r.status === 302 && String(r.location ?? '').startsWith('/login'));
+const TAKEN = 'LOGIN_ALREADY_REGISTERED';
 const codeOf = (r) => (typeof r.json?.code === 'string' ? r.json.code.slice(0, 60) : null);
+
+const wrote = (steps) => steps.some((s) => s.name === 'opens_a_chat' && s.ok);
 
 /**
  * One signed-in run. `deep(commit)` says whether to add the step that writes (opening a chat), which the watcher
  * asks for once per commit the twin serves.
- * Returns `{ ok, commit, failed, steps }`; the first step that fails ends the run and names itself in `failed`.
+ * Returns `{ ok, commit, failed, steps, deep }`; the first step that fails ends the run and names itself in
+ * `failed`, and `deep` says whether the step that writes ran and passed.
  */
 export async function signedInRun(env, { deep = () => false } = {}) {
   const steps = [];
   let commit = null;
+  let session = null;
   const step = (name, ok, r) => {
     steps.push({ name, ok, status: r?.status ?? null, code: r ? codeOf(r) : null });
     if (!ok) throw new Error(name);
@@ -55,20 +60,28 @@ export async function signedInRun(env, { deep = () => false } = {}) {
 
     let options = await call(env, 'POST', '/login/options');
     if (codeOf(options) === 'LOGIN_NOT_REGISTERED') {
-      // A new twin: the first passkey, with the twin's setup token, then out again so every run signs in.
+      // A new twin: the first passkey, with the twin's setup token, then out again so every run signs in. Another
+      // run may register the same passkey a moment sooner; then this one goes straight on to sign in.
       const offered = await call(env, 'POST', '/login/register/options', { body: { setup: env.UAT_SETUP } });
-      step('register_options', offered.status === 200 && typeof offered.json?.options?.challenge === 'string', offered);
-      const credential = await register(key, ceremony(offered.json.options.challenge));
-      const made = await call(env, 'POST', '/login/register/verify', { body: { challengeId: offered.json.challengeId, credential, setup: env.UAT_SETUP } });
-      step('register', made.status === 200 && !!made.cookie, made);
-      await call(env, 'POST', '/logout', { cookie: made.cookie });
+      if (codeOf(offered) !== TAKEN) {
+        step('register_options', offered.status === 200 && typeof offered.json?.options?.challenge === 'string', offered);
+        const credential = await register(key, ceremony(offered.json.options.challenge));
+        const made = await call(env, 'POST', '/login/register/verify', { body: { challengeId: offered.json.challengeId, credential, setup: env.UAT_SETUP } });
+        if (codeOf(made) !== TAKEN) {
+          session = made.cookie;
+          step('register', made.status === 200 && !!made.cookie, made);
+          await call(env, 'POST', '/logout', { cookie: session });
+          session = null;
+        }
+      }
       options = await call(env, 'POST', '/login/options');
     }
     step('sign_in_options', options.status === 200 && typeof options.json?.options?.challenge === 'string', options);
     const credential = await authenticate(key, ceremony(options.json.options.challenge));
     const signedIn = await call(env, 'POST', '/login/verify', { body: { challengeId: options.json.challengeId, credential } });
+    session = signedIn.cookie;
     step('sign_in', signedIn.status === 200 && !!signedIn.cookie, signedIn);
-    const cookie = signedIn.cookie;
+    const cookie = session;
 
     const me = await call(env, 'GET', '/me', { cookie });
     step('who_am_i', me.status === 200 && typeof me.json?.person === 'string' && me.json.person.includes('@') && typeof me.json?.tenant === 'string', me);
@@ -85,13 +98,16 @@ export async function signedInRun(env, { deep = () => false } = {}) {
     }
 
     const out = await call(env, 'POST', '/logout', { cookie });
+    if (out.status === 204) session = null;
     step('sign_out', out.status === 204, out);
     const after = await call(env, 'GET', '/me', { cookie });
     step('old_session_is_refused', refused(after), after);
-    return { ok: true, commit, failed: null, steps, deep: steps.some((s) => s.name === 'opens_a_chat') };
+    return { ok: true, commit, failed: null, steps, deep: wrote(steps) };
   } catch (e) {
     const failed = steps.find((s) => !s.ok)?.name ?? 'error';
     if (failed === 'error') steps.push({ name: 'error', ok: false, status: null, code: String(e?.name ?? 'Error').slice(0, 60) });
-    return { ok: false, commit, failed, steps };
+    // A run that stops while signed in still signs out, so a failure leaves no session behind.
+    if (session) await call(env, 'POST', '/logout', { cookie: session }).catch(() => null);
+    return { ok: false, commit, failed, steps, deep: wrote(steps) };
   }
 }
