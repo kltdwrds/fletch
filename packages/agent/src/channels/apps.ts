@@ -48,14 +48,16 @@ export function channelProviderOf(_env: unknown): ChannelProvider | ChannelRefus
 }
 
 /** The app a chat carries, in the `Chat` object's SQLite: one row, or none for a chat no app carries. */
-export const CHAT_SCHEMA = `CREATE TABLE IF NOT EXISTS chat_channel (id INTEGER PRIMARY KEY CHECK (id = 1), app TEXT NOT NULL);
+export const CHAT_SCHEMA = `CREATE TABLE IF NOT EXISTS chat_channel (id INTEGER PRIMARY KEY CHECK (id = 1), app TEXT NOT NULL, since INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS chat_channel_sent (mid TEXT PRIMARY KEY);`;
 type Sql = Pick<SqlStorage, "exec">;
 export const boundApp = (sql: Sql): ChannelApp | null => {
   const app = sql.exec<{ app: string }>("SELECT app FROM chat_channel WHERE id = 1").toArray()[0]?.app;
   return isChannelApp(app) ? app : null;
 };
-export const bindApp = (sql: Sql, app: ChannelApp | null) => void (app ? sql.exec("INSERT INTO chat_channel (id, app) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET app = excluded.app", app) : sql.exec("DELETE FROM chat_channel"));
+/** Binds the chat to `app`, or releases it; `since` is the newest time the chat held when it was bound. */
+export const bindApp = (sql: Sql, app: ChannelApp | null, since = 0) =>
+  void (app ? sql.exec("INSERT INTO chat_channel (id, app, since) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET app = excluded.app, since = excluded.since", app, since) : sql.exec("DELETE FROM chat_channel"));
 
 /** The message as the chat stores it: the app's marker, written by code, then the person's text. */
 export const marked = (app: ChannelApp, text: string) => `${CHANNEL_APPS[app].marker} ${text}`;
@@ -79,11 +81,14 @@ export function appOnly(chat: SocketChat, app: ChannelApp | null): SocketChat {
  * What the chat says that has not gone out through the app yet, in order: the agent's messages and a failed turn's note.
  * Each is claimed as it is taken, so a turn ending while an earlier send is still out does not take it again.
  */
-function unsent(sql: Sql, chat: Pick<SocketChat, "history">): Array<{ key: string; text: string }> {
+function unsent(sql: Sql, chat: Pick<SocketChat, "history">, entries = chat.history().entries): Array<{ key: string; text: string }> {
   const out: Array<{ key: string; text: string }> = [];
-  for (const e of chat.history().entries) {
+  // Older than the bind is the chat's before the link, even one the page's window did not show when it was bound and
+  // shows now (a failed turn's note once a compaction hides older messages): it stays in the page.
+  const since = Number(sql.exec<{ since: number }>("SELECT since FROM chat_channel WHERE id = 1").toArray()[0]?.since ?? 0);
+  for (const e of entries) {
     const key = e.kind === "agent" ? e.mid : e.kind === "failed" ? `failed:${e.turn}` : null;
-    if (!key || !e.text.trim()) continue;
+    if (!key || !e.text.trim() || e.at < since) continue;
     // One already sent or out, by this turn or an earlier one, is skipped.
     if (sql.exec("SELECT 1 FROM chat_channel_sent WHERE mid = ?", key).toArray().length) continue;
     sql.exec("INSERT INTO chat_channel_sent (mid) VALUES (?)", key);
@@ -139,8 +144,9 @@ export function chatChannelCalls(chat: Pick<SocketChat, "history"> & { owner(): 
     bind(person: string, app: ChannelApp | null): { ok: true } | { ok: false; code: "CHAT_NOT_OWNER" } {
       if (chat.owner() !== person) return { ok: false, code: "CHAT_NOT_OWNER" };
       // What the chat already holds stays in the page: only what the agent says from now on goes out through the app.
-      if (app) unsent(sql, chat);
-      bindApp(sql, app);
+      const entries = chat.history().entries;
+      if (app) unsent(sql, chat, entries);
+      bindApp(sql, app, entries.reduce((n, e) => Math.max(n, e.at), 0));
       return { ok: true };
     },
     admit(person: string, m: { id: string; text: string }): { ok: boolean; code?: string } {

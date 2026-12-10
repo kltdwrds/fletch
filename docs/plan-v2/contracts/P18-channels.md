@@ -317,7 +317,7 @@ T-P18-11  must-have  tier 1
   collateral: three notices, two messages, three records
   graders: code
   reference: B-P18-10, B-P18-11 (`answers/step-9.md`, `answers/step-10.md`)
-  version_hash: e937b0fabd71
+  version_hash: f30bebc92dde
   file: test/evals/p18-channels/mail-levels.task.ts
 
 T-P18-12  must-have  tier 1

@@ -53,7 +53,8 @@ describe("[P18] guards", () => {
     const sql = h.instance.sql;
     sql.exec(CHAT_SCHEMA);
     const entries: Array<{ kind: string; text: string; mid: string }> = [];
-    const chat = { history: () => ({ entries }) as never, owner: () => sam.email, send: async () => ({ status: "done" }) as never };
+    // Every entry at the same moment: nothing is told apart by its time, only by what was marked.
+    const chat = { history: () => ({ entries: entries.map((e) => ({ at: 1, ...e })) }) as never, owner: () => sam.email, send: async () => ({ status: "done" }) as never };
     const out: string[] = [];
     const tap = channelTap(sql, chat, async (t) => (out.push(t), { ok: true }), () => {});
     const done = () => tap.send(JSON.stringify({ type: "turn_done", turn: "t" }));
@@ -557,6 +558,8 @@ describe("[P18] guards", () => {
       `${pat.email}, Sam Solo <${sam.email}>`,
       `(${pat.email}) <${sam.email}>`,
       `${pat.email}: <${sam.email}>`,
+      `${pat.email} <${sam.email}>`,
+      `"${pat.email}" <${sam.email}>`,
       `Pat Solo <${pat.email}>, Sam Solo <${sam.email}>`,
       `=?utf-8?q?Sam_Solo?= <${sam.email}>`,
       // Each of these is an address at pat's domain that a sender check would judge, though it holds Sam's text.
@@ -567,7 +570,7 @@ describe("[P18] guards", () => {
     ]) await w.receive({ from: sam.email, claimedFrom, auth: "pass", subject: "Do", body: "this" });
     // A plain From, with or without a name or in capitals, is the person's.
     for (const claimedFrom of [`Sam Solo <${sam.email}>`, `"Solo, Sam" <${sam.email}>`, sam.email.toUpperCase()]) await w.receive({ from: sam.email, claimedFrom, auth: "pass", subject: `Do ${claimedFrom.length}`, body: "this" });
-    expect(w.records().map((r) => r.level).reverse()).toEqual([...Array(11).fill("untrusted"), "owner", "owner", "owner"]);
+    expect(w.records().map((r) => r.level).reverse()).toEqual([...Array(13).fill("untrusted"), "owner", "owner", "owner"]);
   });
 
   it("a mail with two From headers is never the person's", () => {
@@ -579,6 +582,25 @@ describe("[P18] guards", () => {
     expect(raw(` From: Sam Solo <${sam.email}>\r\nFrom: Pat Solo <${pat.email}>\r\n`)).toBeUndefined();
     expect(raw(`X-Note: x\rFrom: ${pat.email}\r\nFrom: ${sam.email}\r\n`)).toBeUndefined();
     expect(raw(`X-Note: x\r\nFrom: ${sam.email}\r\n`)).toBe(sam.email);
+  });
+
+  it("what the chat held before it was bound never goes out, even when the page's window shows it only later", async () => {
+    const h = new ObjectHarness("p18-tap-since", (ctx) => ({ sql: (ctx as DurableObjectState).storage.sql }), {});
+    const sql = h.instance.sql;
+    sql.exec(CHAT_SCHEMA);
+    // At bind the window shows only the newest entries; an older failed note sits outside it.
+    const entries: Array<Record<string, unknown>> = [{ kind: "agent", text: "Before.", mid: "m5", at: 50 }];
+    const chat = { history: () => ({ entries }) as never, owner: () => sam.email, send: async () => ({ status: "done" }) as never };
+    expect(chatChannelCalls(chat, sql, () => {}).bind(sam.email, "whatsapp")).toEqual({ ok: true });
+    const out: string[] = [];
+    const deferred: Promise<unknown>[] = [];
+    const tap = channelTap(sql, chat, async (t) => (out.push(t), { ok: true }), (p) => deferred.push(p));
+    // A compaction hides older messages, and the old note comes into the window beside the first reply after the link.
+    entries.unshift({ kind: "failed", text: "Old failure.", turn: "t1", code: "X", reason: "x", at: 10 });
+    entries.push({ kind: "agent", text: "After.", mid: "m9", at: 50 });
+    tap.send(JSON.stringify({ type: "turn_done" }));
+    await Promise.all(deferred);
+    expect(out).toEqual(["After."]);
   });
 
   it("a reply whose send throws goes out with the next turn's", async () => {
@@ -634,6 +656,8 @@ describe("[P18] guards", () => {
     const tool = ns.tools.find((t) => t.name === "channel_disconnect")!;
     await (tool.execute as (id: string, p: Record<string, unknown>) => Promise<unknown>)("t", { app: " WhatsApp " });
     expect(asked).toEqual(["whatsapp"]);
+    // The card it needs names the same app, so the person's approval matches however the model wrote it.
+    expect((tool.subject as (a: Record<string, unknown>) => { resource: string })({ app: " WhatsApp " }).resource).toBe("channel:whatsapp");
   });
 
   it("owner mail with no readable text says so in the message the chat is given", async () => {

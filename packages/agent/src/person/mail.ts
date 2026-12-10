@@ -9,7 +9,7 @@
 import { fence } from "../context/fence.ts";
 import type { DroppedPart, MailAttachment, ParsedMail } from "../mail/mime.ts";
 import { findOneTimeCodes, replaceCodes } from "../vault/otp.ts";
-import { LEVEL_WORDS, levelOf, type MailAuth, type MailLevel, MailTrust, OUTCOMES } from "./mail-trust.ts";
+import { LEVEL_WORDS, levelOf, type MailAuth, type MailLevel, MailTrust, OUTCOMES, UNCONFIRMED_OWNER_WORDS } from "./mail-trust.ts";
 
 export const TOKEN_TTL_MS = 30 * 86_400_000;
 
@@ -175,7 +175,8 @@ export class PersonMail {
       const admitted = await admit(chatId, { id: noticeId, text });
       r = admitted.ok ? { ok: true, duplicate: false } : { ok: false, code: admitted.code ?? "MAIL_ADMIT_FAILED", reason: "the chat did not take the mail" };
     } else {
-      const text = `Mail arrived at ${where}.${status} ${LEVEL_WORDS[level]}${codes}${filesLine}\n${fence(`mail:${domain}`, replaceCodes(shown, found, refs))}`;
+      const words = level === "untrusted" && this.trust.isOwner(sender) ? UNCONFIRMED_OWNER_WORDS : LEVEL_WORDS[level];
+      const text = `Mail arrived at ${where}.${status} ${words}${codes}${filesLine}\n${fence(`mail:${domain}`, replaceCodes(shown, found, refs))}`;
       r = await this.deps.notify(chatId, { id: noticeId, source: `mail:${m.kind}`, text, person: this.deps.person });
     }
     if (!r.ok) return { ok: false, code: r.code, reason: r.reason };
