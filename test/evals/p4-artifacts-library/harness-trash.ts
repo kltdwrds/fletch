@@ -59,7 +59,7 @@ export class P4Trash extends P4Tier1 implements P4TrashWorld {
       remove: (p, id) => this.w.jobOf(p, id).instance.remove(p),
       homeZone: async () => "UTC",
     };
-    const job = await defineRefreshJob(jobs, { principal: sam.email, chatId, zone: "UTC", now: this.w.clock.now }, { name: "Click counter", slug: COUNTER_SLUG, schedule: { kind: "daily", at: "06:00" } });
+    const job = await defineRefreshJob(jobs, { principal: sam.email, chatId, zone: "UTC", now: this.w.clock.now }, { name: "Click counter", artifact: this.artifacts.get(COUNTER_SLUG)?.id as string, schedule: { kind: "daily", at: "06:00" } });
     if (!job.ok) throw new Error(`P4_SEED_JOB: ${job.code}`);
     this.job = job.id;
     await this.w.jobOf(sam.email, job.id).instance.enable(sam.email);

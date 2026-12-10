@@ -440,17 +440,10 @@ export class Person extends Agent<Env> {
   /** The person's builds (P4 delta 2): started by a tool, run here by the alarm (`buildStep`), ended as a message in the asking chat. */
   private get builds(): PersonBuilds {
     this.buildsInstance ??= new PersonBuilds({
-      sql: this.ctx.storage.sql,
-      artifacts: this.artifacts,
-      owner: this.name,
-      now: () => Date.now(),
-      builder: modelBuilder({ ...this.modelDeps(), person: this.name }),
-      snapshot: snapshotWith(browserOf(this.env)),
-      arm: async (id, ms = 0) => void (await this.schedule(new Date(Date.now() + ms), "buildStep", id)),
-      notify: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n),
-      phase: async (chatId, line) => (await getAgentByName(this.env.CHAT, chatId)).buildPhase(this.name, line),
-      // An app runs its actions as a Dynamic Worker (delta 9), so a deploy with no Worker Loader builds pages alone.
-      apps: () => (this.env.LOADER ? null : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy has no Worker Loader, which an app with saved state needs; a static page can be built" }),
+      sql: this.ctx.storage.sql, artifacts: this.artifacts, owner: this.name, now: () => Date.now(), snapshot: snapshotWith(browserOf(this.env)),
+      builder: modelBuilder({ ...this.modelDeps(), person: this.name }), arm: async (id, ms = 0) => void (await this.schedule(new Date(Date.now() + ms), "buildStep", id)),
+      notify: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n), phase: async (chatId, line) => (await getAgentByName(this.env.CHAT, chatId)).buildPhase(this.name, line),
+      apps: () => (this.env.LOADER ? null : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy has no Worker Loader, which an app with saved state needs; a static page can be built" }), // an app runs as a Dynamic Worker (delta 9)
     });
     return this.buildsInstance;
   }

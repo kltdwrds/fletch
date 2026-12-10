@@ -10,6 +10,7 @@
 // their own removal. An app's version also keeps its server side, and its saved state is the app's own store, changed
 // only by its declared actions (`apps.ts`, delta 9). Every call is the owner's alone.
 import type { JournalRow } from "../grants/journal.ts";
+import { audioDelete, audioPieces, audioRecord } from "./audio-listing.ts";
 import { ACTION_NAME, APP_PURPOSE, type AppRunner, type AppSide, checkApp, REFRESH_ACTION, STORE_MAX } from "./apps.ts";
 import { homeKey } from "../memory/home.ts";
 import { TRASH_MS } from "../files/versions.ts";
@@ -50,7 +51,6 @@ export interface ArtifactBucket {
 
 type Row = { id: string; owner: string; slug: string; name: string; kind: WebKind; pinned: number; live_version: number | null; created_at: number; updated_at: number; removed_at: number | null; unjournaled: number };
 type VRow = { artifact: string; n: number; request: string; build: string; verified_at: number; bytes_key: string; size: number; sha256: string; app: string | null };
-type AudioRow = { id: string; kind: "audio" | "episode"; path: string; created_at: number };
 
 const refuse = (code: ArtifactCode, reason: string): ArtifactRefusal => ({ ok: false, code, reason });
 const rid = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -154,17 +154,6 @@ export class PersonArtifacts implements ArtifactsApi {
     return { id: r.id, slug: r.slug, name: r.name, kind: r.kind, owner: r.owner, pinned: r.pinned === 1, shared: this.shares?.artifactShared(r.id) ?? false, liveVersion: r.live_version, createdAt: r.created_at, updatedAt: r.updated_at };
   }
 
-  /** A P13 audio piece read through the shared fields (delta 12): its file's name, the object's owner, no slug or versions. */
-  private audioView(a: AudioRow): ArtifactRecord {
-    return { id: a.id, slug: null, name: a.path.split("/").pop() ?? a.path, kind: a.kind, owner: this.owner, pinned: false, shared: false, liveVersion: null, createdAt: a.created_at, updatedAt: a.created_at };
-  }
-
-  /** P13's live audio pieces; none before its table exists on this object. */
-  private audio(where = "", ...args: SqlStorageValue[]): AudioRow[] {
-    const has = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'audio_items'").one().n > 0;
-    return has ? this.sql.exec<AudioRow>(`SELECT id, kind, path, created_at FROM audio_items WHERE removed_at IS NULL ${where} ORDER BY created_at, id`, ...args).toArray() : [];
-  }
-
   async call(c: ArtifactCall, requester: string, by: ArtifactActor): Promise<ArtifactResult> {
     if (requester !== this.owner) return refuse("ARTIFACT_NOT_OWNER", "artifacts are their own person's");
     switch (c?.op) {
@@ -217,7 +206,7 @@ export class PersonArtifacts implements ArtifactsApi {
   /** Every live artifact and audio piece, newest change first. */
   list(): ArtifactRecord[] {
     const web = this.sql.exec<Row>("SELECT * FROM artifacts WHERE removed_at IS NULL").toArray().map((r) => this.view(r));
-    return [...web, ...this.audio().map((a) => this.audioView(a))].sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
+    return [...web, ...audioPieces(this.sql).map((a) => audioRecord(a, this.owner))].sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id));
   }
 
   /** The artifacts in the trash, most recently deleted first, each with the time it leaves the trash for good. */
@@ -239,7 +228,7 @@ export class PersonArtifacts implements ArtifactsApi {
    */
   private async trash(ref: string, by: ArtifactActor): Promise<ArtifactResult> {
     const r = this.find(ref);
-    if (!r) return this.audioDelete(String(ref ?? "")) ?? this.missing(ref);
+    if (!r) return audioDelete(this.sql, this.owner, String(ref ?? ""), this.removeAudio) ?? this.missing(ref);
     // Set before the first wait, so an action asked from now on is refused, and those already queued finish first.
     this.closing.set(r.id, (this.closing.get(r.id) ?? 0) + 1);
     try {
@@ -251,21 +240,13 @@ export class PersonArtifacts implements ArtifactsApi {
     }
   }
 
-  /** An audio piece goes by P13's removal (delta 12), to the person's `trash/` with no expiry; null when `id` names none. */
-  private audioDelete(id: string): Promise<ArtifactResult> | null {
-    const a = this.audio("AND id = ?", id)[0];
-    if (!a) return null;
-    if (!this.removeAudio) return Promise.resolve(refuse("ARTIFACT_UNAVAILABLE", "this deploy cannot remove an audio piece here, so nothing was deleted"));
-    return this.removeAudio(a.id).then((x) => (x.ok ? { ok: true, record: this.audioView(a), trash: { until: null, sharesEnded: 0, schedules: [] } } : refuse("ARTIFACT_UNAVAILABLE", `the audio piece was not removed: ${x.reason}`)));
-  }
-
   /** Whether a delete of the artifact is under way: no build starts on it and no direction reaches one, until it ends. */
   deleting(id: string): boolean {
     return this.closing.has(id);
   }
 
-  /** Why a name finds no artifact: one already in the trash says so, with until when it can be brought back. */
-  private missing(ref: string): ArtifactRefusal {
+  /** Why a name finds no artifact: one in the trash says so, with until when it can be brought back, on every path. */
+  missing(ref: string): ArtifactRefusal {
     const key = String(ref ?? "");
     const r = this.sql.exec<Row>("SELECT * FROM artifacts WHERE (id = ? OR slug = ?) AND removed_at IS NOT NULL AND removed_at > ?", key, key, this.now() - TRASH_MS).toArray()[0];
     if (r) return refuse("ARTIFACT_DELETED", `${r.slug} was already deleted; it is in the trash until ${new Date((r.removed_at as number) + TRASH_MS).toISOString()} and can be brought back until then`);
@@ -297,11 +278,12 @@ export class PersonArtifacts implements ArtifactsApi {
     return { ok: true, record: this.view(r), trash: { until: at + TRASH_MS, sharesEnded: ended.length, schedules } };
   }
 
-  /** Brings an artifact back from the trash while it lasts (delta 8): unshared, and its refresh jobs stay off until turned on. */
+  /** Brings an artifact back from the trash while it lasts (delta 8): unshared (a link left from its delete ends first), its jobs off. */
   private async untrash(ref: string, by: ArtifactActor): Promise<ArtifactResult> {
     const key = String(ref ?? "");
     const r = this.sql.exec<Row>("SELECT * FROM artifacts WHERE (id = ? OR slug = ?) AND removed_at IS NOT NULL AND removed_at > ?", key, key, this.now() - TRASH_MS).toArray()[0];
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `nothing of the person's in the trash is called ${key.slice(0, 80)}`);
+    if (!r || this.closing.has(r.id)) return r ? refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is still being deleted; bring it back once that ends`) : refuse("ARTIFACT_NOT_FOUND", `nothing of the person's in the trash is called ${key.slice(0, 80)}`);
+    if (!((await this.shares?.endArtifactShares(r.id).then(() => true, () => false)) ?? true)) return refuse("ARTIFACT_UNAVAILABLE", `a public link of ${r.slug} could not be ended, so it was not brought back; try again`);
     this.sql.exec("UPDATE artifacts SET removed_at = NULL WHERE id = ?", r.id);
     await this.record(artifactRow({ owner: this.owner, by, action: "untrash", id: r.id, at: this.now() }), r.id);
     return { ok: true, record: this.view(this.find(r.id) as Row), trash: { until: null, sharesEnded: 0, schedules: this.schedulesOf(r.id) } };
@@ -311,9 +293,9 @@ export class PersonArtifacts implements ArtifactsApi {
   async status(ref: string): Promise<ArtifactResult> {
     const r = this.find(ref);
     if (!r) {
-      const a = this.audio("AND id = ?", String(ref ?? ""))[0];
-      if (a) return { ok: true, status: { ...this.audioView(a), versions: [], history: [], unjournaled: 0 } };
-      return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+      const a = audioPieces(this.sql, "AND id = ?", String(ref ?? ""))[0];
+      if (a) return { ok: true, status: { ...audioRecord(a, this.owner), versions: [], history: [], unjournaled: 0 } };
+      return this.missing(ref);
     }
     const versions = this.versions(r.id).map((v) => ({ n: v.n, live: v.n === r.live_version, request: v.request, build: v.build, verifiedAt: v.verified_at, size: v.size, sha256: v.sha256 }));
     let history: HistoryEntry[] = [];
@@ -331,7 +313,7 @@ export class PersonArtifacts implements ArtifactsApi {
   /** A change outside a version: applied only when it changes something, then journaled. */
   private async change(ref: string, by: ArtifactActor, action: "pin" | "rename", differs: (r: Row) => boolean, apply: (r: Row) => void): Promise<ArtifactResult> {
     const r = this.find(ref);
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    if (!r) return this.missing(ref);
     if (!differs(r)) return { ok: true, record: this.view(r), journaled: false, changed: false };
     apply(r);
     const journaled = await this.record(artifactRow({ owner: this.owner, by, action, id: r.id, at: this.now() }), r.id);
@@ -341,12 +323,12 @@ export class PersonArtifacts implements ArtifactsApi {
   /** Version `n` becomes live: no builder, no new version; the others stay listed (B-P4-09). */
   private async restore(ref: string, n: number, by: ArtifactActor): Promise<ArtifactResult> {
     const r = this.find(ref);
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    if (!r) return this.missing(ref);
     if (!this.versions(r.id).some((v) => v.n === n)) return refuse("ARTIFACT_VERSION_NOT_FOUND", `${r.slug} has no version ${n}`);
     if (r.live_version === n) return { ok: true, record: this.view(r), journaled: false, changed: false };
     // A version whose bytes are gone or changed is never made live: the pointer would name a page that cannot be served.
     const kept = await this.bytes(r.id, this.owner, n);
-    if (!kept.ok) return refuse(kept.code, `${kept.reason}, so it was not restored`);
+    if (!kept.ok || this.closing.has(r.id) || !this.find(r.id)) return kept.ok ? refuse("ARTIFACT_DELETED", `${r.slug} was deleted while it was being restored, so it was not restored`) : refuse(kept.code, `${kept.reason}, so it was not restored`);
     // A scheduled app is refreshed through its `refresh` action (B-P4-20): a version without one is never made live under it.
     const target = this.versions(r.id).find((v) => v.n === n);
     const app = target?.app ? (JSON.parse(target.app) as Pick<AppSide, "actions">) : null;
@@ -379,7 +361,7 @@ export class PersonArtifacts implements ArtifactsApi {
    */
   async saveVersion(ref: string, v: { request: string; build: string; verifiedAt: number; bytes: Uint8Array; mediaType: string; app?: AppSide }, by: ArtifactActor): Promise<{ ok: true; record: ArtifactRecord; n: number; journaled: boolean } | ArtifactRefusal> {
     const r = this.find(ref);
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    if (!r) return this.missing(ref);
     const request = String(v.request ?? "");
     if (!request || request.length > REQUEST_MAX) return refuse("ARTIFACT_INVALID", `a request is 1 to ${REQUEST_MAX} characters`);
     if (v.app && r.kind !== "web_fullstack") return refuse("ARTIFACT_INVALID", `${r.slug} is a web page, which has no actions`);
@@ -429,7 +411,7 @@ export class PersonArtifacts implements ArtifactsApi {
   async bytes(ref: string, requester: string, n?: number): Promise<{ ok: true; record: ArtifactRecord; n: number; bytes: Uint8Array } | ArtifactRefusal> {
     if (requester !== this.owner) return refuse("ARTIFACT_NOT_OWNER", "artifacts are their own person's");
     const r = this.find(ref);
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    if (!r) return this.missing(ref);
     const want = n ?? r.live_version;
     const v = this.versions(r.id).find((x) => x.n === want);
     if (!v) return refuse("ARTIFACT_VERSION_NOT_FOUND", want === null ? `${r.slug} has no live version yet` : `${r.slug} has no version ${want}`);
@@ -447,7 +429,7 @@ export class PersonArtifacts implements ArtifactsApi {
    */
   private async share(ref: string, by: ArtifactActor, n?: number): Promise<ArtifactResult> {
     const r = this.find(ref);
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    if (!r) return this.missing(ref);
     if (r.kind !== "web_static") return refuse("ARTIFACT_SHARE_STATIC_ONLY", `${r.slug} is an app, which saves what its visitors enter, so it has no public link; only a web page can be shared`);
     const v = this.versions(r.id).find((x) => x.n === r.live_version);
     if (!v) return refuse("ARTIFACT_VERSION_NOT_FOUND", `${r.slug} has no finished version to share yet`);
@@ -459,7 +441,7 @@ export class PersonArtifacts implements ArtifactsApi {
     if (!kept.ok) return refuse(kept.code, `${kept.reason}, so nothing was shared`);
     const s = await this.shares.shareArtifact(r.id, v.sha256, this.owner);
     if (!s.ok) return refuse("ARTIFACT_UNAVAILABLE", `the link was not made: ${s.reason}`);
-    // A delete that began while the link was being made has already ended the artifact's links: this one ends too.
+    // A delete that began while the link was being made has already ended the artifact's links: this one ends too, or at the untrash.
     if (this.closing.has(r.id) || !this.find(r.id)) {
       await this.shares.endArtifactShares(r.id).catch(() => []);
       return refuse("ARTIFACT_DELETED", `${r.slug} was deleted while its link was being made, so the link was ended and nothing is shared`);
@@ -508,7 +490,7 @@ export class PersonArtifacts implements ArtifactsApi {
    */
   private async inspect(ref: string): Promise<ArtifactResult> {
     const r = this.find(ref);
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    if (!r) return this.missing(ref);
     // One snapshot of the store, taken before any await: every table and read is of the same moment, however actions interleave.
     const snapshot = this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0]?.store ?? "{}";
     const copy = (): Record<string, unknown> => JSON.parse(snapshot);
@@ -534,7 +516,7 @@ export class PersonArtifacts implements ArtifactsApi {
   /** Records that a P7 job refreshes an app (B-P4-20). A page has nothing to refresh: it is built once. */
   private schedule(ref: string, job: string): ArtifactResult {
     const r = this.find(ref);
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    if (!r) return this.missing(ref);
     if (r.kind !== "web_fullstack") return refuse("ARTIFACT_INVALID", `${r.slug} is a static page, built once; only an app has a refresh schedule`);
     if (!job) return refuse("ARTIFACT_INVALID", "a schedule names its job");
     this.sql.exec("INSERT INTO artifact_schedules (job, artifact, created_at) VALUES (?, ?, ?) ON CONFLICT (job) DO NOTHING", job, r.id, this.now());
@@ -571,7 +553,7 @@ export class PersonArtifacts implements ArtifactsApi {
    */
   private async action(ref: string, name: string, args: Record<string, unknown>, by: ArtifactActor, purpose: string = APP_PURPOSE, once?: string): Promise<ArtifactResult> {
     const r = this.find(ref);
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    if (!r) return this.missing(ref);
     const app = r.kind === "web_fullstack" ? this.appOf(r) : null;
     const declared = app?.actions.find((a) => a.name === name);
     if (!app || !declared || !ACTION_NAME.test(name)) return refuse("ARTIFACT_ACTION_UNDECLARED", `${r.slug} declares no action ${name.slice(0, 40)}; ${app ? `its actions are ${app.actions.map((a) => a.name).join(", ")}` : "it has no actions"}, and nothing ran`);
