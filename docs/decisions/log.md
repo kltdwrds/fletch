@@ -151,3 +151,13 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
 - 2026-12-09 Inspection (T-P4-13) and refresh schedules (T-P4-20) land as separate PRs after apps: a refresh schedule
   needs a job step that calls an app's action, which inspection does not. A refresh job is registered off and turned on
   from its `jobs_enable` card, as every job the agent registers is (P7).
+- 2026-12-09 An app's refresh schedule (T-P4-20) is a P7 job whose one step, `artifact_refresh`, calls the app's
+  declared `refresh` action on the owner's Person as actor `job`; it runs no model and says nothing in the chat. A body
+  can never name that step: only `artifact_create` registers one, off, and the person turns it on from its
+  `jobs_enable` card. An app with a schedule must declare a writing `refresh` action, or its build saves nothing.
+  Rejected: a model step that rebuilds the page each morning (a build per run, and a new version each day).
+- 2026-12-10 A refresh runs under its job's purpose, so it has a P7 job's reach: a GET or HEAD to any public host with
+  no credential (`publicHostFor`), and never a `cred://` reference or a surrogate. An action the person or the agent
+  calls keeps the narrower reach of every caller, the Vault's public list. The refresh job's card says it may read
+  public web pages. Rejected: a refresh with no network (a tide table could never refresh), and a host list the app
+  declares (whether an app may declare its own reads is Kyle's, `docs/loop/KYLE.md`).

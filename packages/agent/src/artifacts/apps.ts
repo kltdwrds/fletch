@@ -14,6 +14,12 @@ export const APP_SCHEMA = `CREATE TABLE IF NOT EXISTS artifact_stores (
 CREATE TABLE IF NOT EXISTS artifact_calls (
   id TEXT PRIMARY KEY, artifact TEXT NOT NULL, action TEXT NOT NULL, actor TEXT NOT NULL, at INTEGER NOT NULL, outcome TEXT NOT NULL
 )`;
+/** An app's refresh schedules (B-P4-20): each is one P7 job, by its id, that calls the app's `refresh` action. */
+export const SCHEDULES_SCHEMA = `CREATE TABLE IF NOT EXISTS artifact_schedules (
+  job TEXT PRIMARY KEY, artifact TEXT NOT NULL, created_at INTEGER NOT NULL
+)`;
+/** The action a refresh schedule calls: a writing action every app with a schedule declares. */
+export const REFRESH_ACTION = "refresh";
 /** A version's server side, as JSON, on its row; null for a static page. */
 export const APP_VERSION_COLUMNS = { app: "TEXT" };
 

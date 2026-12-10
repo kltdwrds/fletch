@@ -115,7 +115,7 @@ export function jobIdFor(title: string, chatId: string, schedule: unknown, instr
   return `${slug || "job"}-${h.toString(16).padStart(8, "0")}`;
 }
 
-const Schedule_ = Type.Object(
+export const Schedule_ = Type.Object(
   {
     kind: Type.Union([Type.Literal("runonce"), Type.Literal("interval"), Type.Literal("daily"), Type.Literal("weekly"), Type.Literal("monthly"), Type.Literal("yearly")], { description: "runonce, interval, daily, weekly, monthly or yearly." }),
     in_minutes: Type.Optional(Type.Integer({ minimum: 1, maximum: 10_080, description: "runonce: run once this many minutes from now." })),
@@ -148,7 +148,7 @@ const Stop_ = Type.Object(
   { additionalProperties: false },
 );
 
-type ScheduleInput = { kind: string; in_minutes?: number; at?: string; every_minutes?: number; days?: number[]; day_of_month?: number; month?: number };
+export type ScheduleInput = { kind: string; in_minutes?: number; at?: string; every_minutes?: number; days?: number[]; day_of_month?: number; month?: number };
 
 /** The schedule the engine reads, from the tool's input; a runonce "in N minutes" is read off the clock here. */
 export function scheduleOf(input: ScheduleInput, zone: string, now: number): { ok: true; schedule: Schedule } | { ok: false; code: string; reason: string } {
@@ -175,6 +175,57 @@ export function scheduleOf(input: ScheduleInput, zone: string, now: number): { o
     default:
       return bad("kind is runonce, interval, daily, weekly, monthly or yearly");
   }
+}
+
+/** Whether a refresh schedule's shape can be registered, checked before the app is made; null when it can. */
+export function refreshScheduleRefusal(input: ScheduleInput): { code: string; reason: string } | null {
+  if (input?.kind === "runonce") return { code: "SCHEDULE_INVALID", reason: "a refresh schedule repeats: interval, daily, weekly, monthly or yearly" };
+  const s = scheduleOf(input, "UTC", 0);
+  if (!s.ok) return { code: s.code, reason: s.reason };
+  // The whole timing, as the job will check it (a time like "soon" included): no zone changes whether it is valid.
+  const timing = checkTiming({ schedule: s.schedule, zone: "UTC" });
+  return timing.ok ? null : { code: timing.code, reason: timing.reason };
+}
+
+/**
+ * Registers one refresh schedule of an app (P4 B-P4-20, delta 9): one job, off until the person turns it on from its
+ * card, whose one step calls the app's `refresh` action on the owner's `Person`. It runs no model and says nothing in
+ * the chat; it counts against the person's jobs like any other.
+ */
+export async function defineRefreshJob(api: JobsApi, o: { principal: string; chatId: string; zone: string | undefined; now: number }, a: { name: string; artifact: string; schedule: ScheduleInput }): Promise<{ ok: true; id: string; when: string; status: JobRow["status"] } | { ok: false; code: string; reason: string }> {
+  const refused = refreshScheduleRefusal(a.schedule);
+  if (refused) return { ok: false, ...refused };
+  const zone = await api.homeZone(o.principal, o.zone);
+  const s = scheduleOf(a.schedule, zone, o.now);
+  if (!s.ok) return s;
+  const timing = checkTiming({ schedule: s.schedule, zone });
+  if (!timing.ok) return timing;
+  let live = 0;
+  for (const other of await api.ids(o.principal)) {
+    const seen = await api.inspect(o.principal, other);
+    if (seen.ok && seen.job && seen.job.status !== "finished" && seen.job.status !== "archived") live += 1;
+  }
+  if (live >= MAX_JOBS) return { ok: false, code: "JOBS_LIMIT", reason: `at most ${MAX_JOBS} jobs that are not finished or removed; call jobs_remove on one the person no longer wants (it asks them first)` };
+  // The name is in the title alone, for the person's card; the id and the instructions name the artifact by its id, so
+  // nothing kept by the job's id (its runs in the Ledger) holds the name once the artifact is purged (B-P4-18).
+  const title = `Refresh ${a.name}`.slice(0, 80);
+  const instructions = `Refresh the app ${a.artifact} through its refresh action.`;
+  const def: JobDefinition = {
+    id: jobIdFor("Refresh an app", o.chatId, s.schedule, instructions),
+    title,
+    chat: o.chatId,
+    owner: { kind: "chat", id: o.chatId },
+    stop: { kind: "turned_off" },
+    // Said on the person's card: a refresh reads with a job's reach, any public web page with no credential (D-0037).
+    noGateReason: "An app's refresh: it brings the app's content up to date each time, through the app's own refresh action, which may read public web pages with no credential.",
+    timing: timing.timing,
+    gate: null,
+    steps: [{ kind: "artifact_refresh" }],
+    ceilingTokens: DEFAULT_CEILING_TOKENS,
+    instructions,
+  };
+  const r = await api.define(o.principal, def);
+  return r.ok ? { ok: true, id: def.id, when: whenOf(def.timing), status: r.status } : { ok: false, code: r.code, reason: r.reason };
 }
 
 /** The instant a runonce schedule names, to refuse one already past. */

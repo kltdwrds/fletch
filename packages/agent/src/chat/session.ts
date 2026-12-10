@@ -10,7 +10,7 @@ import { colleaguesNamespace } from "../colleagues/tools.ts";
 import { connectorNamespaces } from "../connectors/namespaces.ts";
 import { filesNamespace } from "../files/tools.ts";
 import { acceptsImages, type ModelConfig } from "../model/routes.ts";
-import { jobsNamespace } from "../jobs/tools.ts";
+import { defineRefreshJob, jobsNamespace } from "../jobs/tools.ts";
 import { memorySpecs } from "../memory/tools.ts";
 import { documentsNamespace } from "../render/tools.ts";
 import { skillsNamespace } from "../skills/tools.ts";
@@ -94,7 +94,9 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   namespaces.push(speechNamespace(speechOf(speechEnv, d.speechWire), speechEnv, speechDeps));
   // Artifacts (P4): the owner's record, so a colleague's turn gets none.
   const artifacts = ownTurn ? hooks.artifacts?.(person) : undefined;
-  if (artifacts) namespaces.push(artifactsNamespace(artifacts, person, d.chatId, d.build));
+  const jobs = hooks.jobs;
+  const refresh = jobs ? { define: (a: Parameters<typeof defineRefreshJob>[2]) => defineRefreshJob(jobs, { principal: person, chatId: d.chatId, zone: store.meta("timeZone"), now: d.now() }, a), remove: (id: string) => jobs.remove(person, id) } : undefined;
+  if (artifacts) namespaces.push(artifactsNamespace(artifacts, person, d.chatId, d.build, refresh));
   // Goals and tracked items (P17): the owner's record too.
   const goals = ownTurn ? hooks.goals?.(person) : undefined;
   if (goals) namespaces.push(...goalNamespaces(goals, person));

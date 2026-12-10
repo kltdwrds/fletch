@@ -11,7 +11,7 @@ import { SCHEMA as FILE_VERSIONS } from "../files/versions.ts";
 import { SCHEMA as ARTIFACTS } from "../artifacts/store.ts";
 import { SCHEMA as GOALS } from "../goals/store.ts";
 import { BUILDS_SCHEMA as ARTIFACT_BUILDS } from "../artifacts/builds.ts";
-import { APP_SCHEMA as ARTIFACT_APPS, APP_VERSION_COLUMNS } from "../artifacts/apps.ts";
+import { APP_SCHEMA as ARTIFACT_APPS, APP_VERSION_COLUMNS, SCHEDULES_SCHEMA as ARTIFACT_SCHEDULES } from "../artifacts/apps.ts";
 import { SCHEMA as CARDS } from "../chat/cards.ts";
 import { SCHEMA as CHAT } from "../chat/schema.ts";
 import { SCHEMA as MAILBOX } from "../chat/mailbox.ts";
@@ -102,6 +102,8 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   // nullable column, so a static page's rows are unchanged.
   schema("person.artifact-apps", "p4", ARTIFACT_APPS),
   addColumns("person.artifact-version-app", "p4", "artifact_versions", APP_VERSION_COLUMNS),
+  // An app's refresh schedules (P4 B-P4-20): which P7 job refreshes which app.
+  schema("person.artifact-schedules", "p4", ARTIFACT_SCHEDULES),
 ];
 
 export const COMPANY_MIGRATIONS: readonly Migration[] = [

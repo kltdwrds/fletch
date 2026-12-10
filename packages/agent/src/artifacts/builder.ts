@@ -10,7 +10,7 @@ import type { BrowserBinding } from "../browse/binding.ts";
 import type { LedgerSink } from "../ledger/types.ts";
 import { createStreamFn } from "../model/adapter.ts";
 import { type ModelConfig, modelFor } from "../model/routes.ts";
-import { type AppSide, checkApp } from "./apps.ts";
+import { type AppSide, checkApp, REFRESH_ACTION } from "./apps.ts";
 import type { Builder, BuildInput, BuildOutcome } from "./builds.ts";
 
 export const PAGE_MAX = 512 * 1024;
@@ -74,6 +74,7 @@ const brief = (i: BuildInput, directions: string[], check: string | null) =>
     ...(i.earlier.length ? [fence("earlier-requests", i.earlier.join("\n---\n"))] : []),
     ...(i.previous ? [fence("current-page", new TextDecoder().decode(i.previous).slice(0, PAGE_MAX))] : []),
     ...(i.previousApp ? [fence("current-actions", JSON.stringify(i.previousApp))] : []),
+    ...(i.refresh ? [`It has a refresh schedule: declare a writing action named ${REFRESH_ACTION}, taking no arguments, that brings its saved content up to date; the schedule calls it.`] : []),
     ...(directions.length ? [fence("directions", directions.join("\n"))] : []),
     ...(check ? [`Your last page failed the check: ${check}. Answer again with a page that passes it.`] : []),
     `The page's name: ${JSON.stringify(i.name)}; its kind: ${i.kind}.`,
@@ -108,6 +109,7 @@ export function modelBuilder(deps: BuilderDeps): Builder {
       // An app's page comes with its actions; a page's actions, or an app's missing ones, fail the check.
       const side = i.kind === "web_fullstack" ? (answer.app as AppSide | undefined) : undefined;
       check = verifyPage(answer.html) ?? (i.kind === "web_fullstack" ? (side ? checkApp(side) : "the app has no json block of actions") : null);
+      if (!check && i.refresh && !side?.actions.some((a) => a.name === REFRESH_ACTION && a.writes)) check = `the app has a refresh schedule, so it declares a writing ${REFRESH_ACTION} action`;
       if (check) {
         if (page === null && pass > 0) return { status: "failed", reason: `the page failed its check: ${check}` };
         continue;

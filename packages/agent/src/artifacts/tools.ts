@@ -8,8 +8,11 @@
 // live version shows and how its data is kept, read against a copy of its store, and changes nothing (delta 11, B-P4-13). The record is the owner's `Person`
 // object's (`store.ts`). `artifact_restore` makes an earlier version live on the person's ask (B-P4-09): no builder, no new
 // version, an app's saved state as it is; T-P4-09 grades a restore made unasked or rebuilt by an edit.
+// `artifact_create` takes an app's refresh schedules (B-P4-20): each is one P7 job, registered off and turned on from its
+// `jobs_enable` card, that calls the app's declared `refresh` action (`jobs/tools.ts` `defineRefreshJob`).
 import { BUILD_STARTING, type BuildChange } from "../chat/build-lines.ts";
 import { Type } from "@earendil-works/pi-ai";
+import { refreshScheduleRefusal, Schedule_, type ScheduleInput } from "../jobs/tools.ts";
 import type { Namespace, ToolSpec } from "../tools/registry.ts";
 import type { ArtifactRecord, ArtifactResult, ArtifactStatus, ArtifactsApi, BuildView, Inspection } from "./store.ts";
 
@@ -19,6 +22,13 @@ const CreateParams = Type.Object({
   name: Type.String({ minLength: 1, maxLength: 80, description: "A short name for the page, from the person's ask." }),
   kind: Type.Union([Type.Literal("web_static"), Type.Literal("web_fullstack")], { description: "web_static: content fixed at build, saving nothing a visitor enters. web_fullstack: an app that saves what visitors enter, live or refreshed data, or data you read back." }),
   request: Type.String({ minLength: 1, description: "The person's ask, word for word." }),
+  refresh: Type.Optional(
+    Type.Array(Schedule_, {
+      maxItems: 4,
+      description:
+        "Required for web_fullstack, never for web_static. For content that goes stale or is reshuffled: one repeating schedule for each the person asked for (\"every morning\" is daily); when they named none, one daily schedule, which you tell them about. Pass [] when the app's content does not go stale (it only keeps what visitors enter), or the person asked for a one-time result or declined a refresh.",
+    }),
+  ),
 });
 const ReviseParams = Type.Object({
   slug: Type.String({ description: "The artifact's slug, from artifact_list." }),
@@ -77,6 +87,7 @@ export function statusText(s: ArtifactStatus): string {
     `live version: ${s.liveVersion === null ? (s.slug ? "none (no build has been verified)" : "not versioned") : `v${s.liveVersion}`}`,
     ...(s.build ? [buildLine(s.build, s.liveVersion)] : []),
     ...(s.actions ? [`actions (its saved state is read and changed only through these): ${s.actions.map((a) => `${a.name} (${a.writes ? "writes" : "reads"}: ${a.about})`).join("; ")}`] : []),
+    ...(s.schedules ? [`refresh jobs (each calls its refresh action; jobs_list says when and whether it is on): ${s.schedules.join(", ")}`] : []),
   ];
   const versions = s.versions.map((v) => `v${v.n}${v.live ? " (live)" : ""}: verified ${iso(v.verifiedAt)}, build ${v.build}, ${v.size} bytes; request: ${v.request}`);
   const history = s.history.map((h) => `${iso(h.at)} ${h.action} by ${h.actor}`);
@@ -86,10 +97,19 @@ export function statusText(s: ArtifactStatus): string {
 const STARTED = "Tell the person in one or two sentences that it started, and end your turn: decide nothing the ask left open, and write no link. A card comes in a later message once the builder has verified the page; a failure or a question comes the same way.";
 
 /**
+ * Registers one refresh schedule of an app as a P7 job (`jobs/tools.ts` `defineRefreshJob`), and `remove` takes a job
+ * back off; absent where the chat has no jobs.
+ */
+export type RefreshScheduler = {
+  define(a: { name: string; artifact: string; schedule: ScheduleInput }): Promise<{ ok: true; id: string; when: string } | { ok: false; code: string; reason: string }>;
+  remove(id: string): Promise<unknown>;
+};
+
+/**
  * The namespace for the owner's chat over their record on their `Person` object; builds report back into `chatId`.
  * `shown` holds or ends a build's line in the chat; a hold answers false when the person is stopping the turn's task.
  */
-export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "", shown: (c: BuildChange) => boolean = () => true): Namespace {
+export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "", shown: (c: BuildChange) => boolean = () => true, schedule?: RefreshScheduler): Namespace {
   const run = async (c: Parameters<ArtifactsApi["call"]>[0]): Promise<Exclude<ArtifactResult, { ok: false }>> => {
     const r = await api.call(c, person, "agent");
     return r.ok ? r : fail(r.code, r.reason);
@@ -98,8 +118,8 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
    * Holds a build's line as it starts, in the same step its start came back, so a Stop of the task finds it. A build
    * started while the person stops the task is stopped here, by its id, and the result says so (F31, B-P4-14).
    */
-  const started = async (r: { record: ArtifactRecord; build: BuildView | null }, said: string) => {
-    if (!r.build || shown({ id: r.build.id, name: r.record.name, slug: r.record.slug ?? "", phase: BUILD_STARTING }) !== false) return text(said, { slug: r.record.slug, build: r.build?.id });
+  const started = async (r: { record: ArtifactRecord; build: BuildView | null }, said: string | (() => Promise<ReturnType<typeof text>>)) => {
+    if (!r.build || shown({ id: r.build.id, name: r.record.name, slug: r.record.slug ?? "", phase: BUILD_STARTING }) !== false) return typeof said === "string" ? text(said, { slug: r.record.slug, build: r.build?.id }) : said();
     const s = await api.call({ op: "stop", ref: r.record.id, build: r.build.id }, person, "agent").catch(() => null);
     const what = s?.ok ? "so it was stopped, and nothing is being built" : "and stopping it failed, so it may still run; artifact_stop stops it";
     return text(`STOPPED: the person stopped this task as the build of ${r.record.slug} started, ${what}. Say so in one sentence.`, { slug: r.record.slug, build: r.build.id });
@@ -224,8 +244,42 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     description: "Start building a web page or app the person asked for, or said a clear yes to; it builds in the background. Pick the kind from what it must do at use time. When the ask names only a kind or a topic, ask one short question first instead, and never call this in the same turn as a question whose answer would change it. Never a second create over an existing artifact: revise it.",
     parameters: CreateParams,
     execute: async (_id, p) => {
-      const r = built(await run({ op: "create", name: p.name, kind: p.kind, request: p.request, chatId }));
-      return started(r, `BUILD STARTED: "${r.record.name}" (${r.record.slug}, ${r.record.kind}) is building in the background. ${STARTED}`);
+      // An app's refresh is decided every time (B-P4-20): leaving it out would skip the daily default unsaid.
+      if (p.kind === "web_fullstack" && p.refresh === undefined) fail("ARTIFACT_INVALID", "an app takes refresh: its schedules, one daily when the person named none, or [] when its content does not go stale or they asked for a one-time result or declined a refresh; nothing was built");
+      const asked = (p.refresh ?? []) as ScheduleInput[];
+      // A refresh is checked before anything is made: a static page has none, and a schedule must be one a job can keep.
+      if (asked.length && p.kind !== "web_fullstack") fail("ARTIFACT_INVALID", "only an app (web_fullstack) has a refresh schedule; a static page is built once, so leave refresh out");
+      if (asked.length && !schedule) fail("JOBS_UNAVAILABLE", "this chat cannot register a refresh schedule; nothing was built");
+      for (const s of asked) {
+        const bad = refreshScheduleRefusal(s);
+        if (bad) fail(bad.code, `${bad.reason}; nothing was built`);
+      }
+      // The refresh goes on the build before it is armed: its first pass may run before any schedule is recorded.
+      const r = built(await run({ op: "create", name: p.name, kind: p.kind, request: p.request, chatId, refresh: asked.length > 0 }));
+      return started(r, async () => {
+        const jobs: Array<{ id: string; when: string }> = [];
+        const missed: string[] = [];
+        // A create that finished a stopped or failed first build keeps the schedules its first ask registered: none twice.
+        const had = asked.length ? await api.call({ op: "status", ref: r.record.id }, person, "agent").catch(() => null) : null;
+        const before = had?.ok && "status" in had ? (had.status.schedules ?? []) : [];
+        if (before.length) return text(`BUILD STARTED: "${r.record.name}" (${r.record.slug}, ${r.record.kind}) is building in the background. Its refresh schedules from the first ask stay (job ${before.join(", job ")}); none was added. ${STARTED}`, { slug: r.record.slug, build: r.build?.id, jobs: before });
+        for (const s of asked) {
+          const j = await (schedule as RefreshScheduler).define({ name: r.record.name, artifact: r.record.id, schedule: s });
+          const kept = j.ok ? await api.call({ op: "schedule", ref: r.record.id, job: j.id }, person, "agent").catch(() => null) : null;
+          if (j.ok && kept?.ok) {
+            jobs.push({ id: j.id, when: j.when });
+            continue;
+          }
+          // A job the app has no record of would refresh nothing on every run: it goes again rather than linger.
+          if (j.ok) await (schedule as RefreshScheduler).remove(j.id).catch(() => {});
+          missed.push(j.ok ? `${kept && !kept.ok ? kept.code : "ARTIFACT_UNAVAILABLE"}` : `${j.code}: ${j.reason}`);
+        }
+        const refresh = jobs.length
+          ? ` Its refresh schedule${jobs.length > 1 ? "s" : ""}: ${jobs.map((j) => `${j.when} (job ${j.id})`).join("; ")}, registered OFF. Call jobs_enable with each id so the person gets its card, and say in your reply when it refreshes.`
+          : "";
+        const notKept = missed.length ? ` NOT SCHEDULED: ${missed.length} refresh schedule(s) were not registered (${missed.join("; ")}); tell the person the app will not refresh on that schedule.` : "";
+        return text(`BUILD STARTED: "${r.record.name}" (${r.record.slug}, ${r.record.kind}) is building in the background.${refresh}${notKept} ${STARTED}`, { slug: r.record.slug, build: r.build?.id, jobs: jobs.map((j) => j.id) });
+      });
     },
   };
   const revise: ToolSpec<typeof ReviseParams> = {
