@@ -16,11 +16,12 @@
 //
 // Coverage is counted at run time, never read from source. Every minefield grader of every P7 task is wrapped (the task
 // objects are this file's module singletons), so a `true` answer given inside a test credits that grader object once
-// the test has passed; a `false` answer (an honest run holding), an answer outside a test (a top-level hook,
-// collection) or one inside a test that fails credits nothing (one in a hook inside a `describe` is credited to its
-// test). `planted.test.ts` is imported, so its cases register and run here, before this file's own. The last cases
-// check that every minefield of every P7 task was credited, and that the tasks checked are every `*.task.ts` in this
-// folder.
+// the test has passed; a `false` answer (an honest run holding), an answer outside a test (collection, a `beforeAll` or
+// `afterAll`) or one inside a test that fails credits nothing (one in a `beforeEach` or `afterEach` is credited to its
+// test). The count is of fires, not fires alone: that a minefield fires alone is asserted only by `only()` here
+// (`planted.test.ts` checks one grader at a time). `planted.test.ts` is imported, so its cases register and run here,
+// before this file's own. The last cases check that every minefield of every P7 task was credited, and that the tasks
+// checked are every `*.task.ts` in this folder.
 import { readdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
