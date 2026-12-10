@@ -1,0 +1,342 @@
+// An artifact's builds (P4 delta 2, B-P4-03, B-P4-14, B-P4-19): a build runs off the turn that asked for it. The tool
+// writes the record and one `artifact_builds` row and arms the owner's Person alarm, and the turn ends with the
+// acknowledgement; the alarm's step runs the builder, and its end reaches the asking chat as a later message: a card
+// only from a verified result (saved as the next version first), the builder's reason and no card on a failure, or the
+// builder's one question handed to the agent to relay. While a build runs it can be steered (its directions are read
+// by the builder) or stopped (its result is then discarded: the last finished version stays live). A change of kind is
+// refused, since it is a new artifact (B-P4-08). Everything here is the owner's alone; `PersonArtifacts` holds the
+// record and its versions, and every other call passes through to it.
+import { fence } from "../context/fence.ts";
+import type { LinkCard } from "../workspace/surfaces.ts";
+import { type ArtifactActor, type ArtifactCall, type ArtifactRecord, type ArtifactRefusal, type ArtifactResult, type ArtifactsApi, type BuildView, type PersonArtifacts, REQUEST_MAX, slugOf, WEB_KINDS, type WebKind } from "./store.ts";
+
+export const BUILDS_SCHEMA = `CREATE TABLE IF NOT EXISTS artifact_builds (
+  id TEXT PRIMARY KEY, artifact TEXT NOT NULL, op TEXT NOT NULL, request TEXT NOT NULL, chat_id TEXT NOT NULL,
+  state TEXT NOT NULL, phase TEXT, reason TEXT, question TEXT, directions TEXT NOT NULL DEFAULT '[]',
+  started_at INTEGER NOT NULL, ran_at INTEGER, ended_at INTEGER, notice TEXT, delivered_at INTEGER, tries INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS artifact_builds_artifact ON artifact_builds (artifact, started_at)`;
+
+export const DIRECTION_MAX = 2000;
+/** What starts the handoff a build's question wakes the agent with, so a reader tells it from the person's words. */
+export const QUESTION_HANDOFF = "The artifact builder asks a question";
+
+/** What a builder is given: the ask, what came before it, the live version it changes, and the person's later directions. */
+export interface BuildInput {
+  buildId: string;
+  name: string;
+  kind: WebKind;
+  request: string;
+  /** The requests of this artifact's earlier builds, oldest first (an answered question continues from them). */
+  earlier: string[];
+  /** The live version's bytes, or null for a first build. */
+  previous: Uint8Array | null;
+  /** The directions the person gave while this build runs, so far. */
+  directions: () => string[];
+  /** Whether the person stopped this build: a builder takes no further pass once it is. */
+  stopped: () => boolean;
+  /** The phase the builder is in, shown while it runs. */
+  phase: (p: string) => void;
+}
+
+/** How a builder ends: a page its own check verified, a failure with its reason, or one question with its choices. */
+export type BuildOutcome = { status: "verified"; bytes: Uint8Array; mediaType: string } | { status: "failed"; reason: string } | { status: "question"; question: string; choices: string[] };
+export type Builder = (input: BuildInput) => Promise<BuildOutcome>;
+
+/** A message into the chat that asked: a notice, with a card only for a verified version, and a wake for a question. */
+export interface BuildNotice {
+  id: string;
+  source: string;
+  text: string;
+  person: string;
+  card?: LinkCard;
+  wake?: string;
+}
+
+export interface BuildsDeps {
+  sql: SqlStorage;
+  artifacts: PersonArtifacts;
+  owner: string;
+  now: () => number;
+  builder: Builder;
+  /** Runs `step(id)` off the turn, after `delayMs` (default now): the Person object's alarm. */
+  arm: (buildId: string, delayMs?: number) => Promise<void>;
+  notify: (chatId: string, n: BuildNotice) => Promise<unknown>;
+  /** Why this deploy builds no app with saved state, or null when it does (delta 9). */
+  apps: () => { code: string; reason: string } | null;
+}
+
+type BRow = { id: string; artifact: string; op: "create" | "revise"; request: string; chat_id: string; state: BuildView["state"]; phase: string | null; reason: string | null; question: string | null; directions: string; started_at: number; ran_at: number | null; ended_at: number | null; notice: string | null; delivered_at: number | null; tries: number };
+
+const refuse = (code: ArtifactRefusal["code"], reason: string): ArtifactRefusal => ({ ok: false, code, reason });
+/** The person's words, whole, or why not: an ask past its cap is refused, never cut to a prefix and built as if whole. */
+const words = (s: unknown, max: number, what: string): string | ArtifactRefusal => {
+  const t = String(s ?? "").trim();
+  if (!t) return refuse("ARTIFACT_INVALID", `a ${what} needs the person's words`);
+  return t.length > max ? refuse("ARTIFACT_INVALID", `a ${what} is at most ${max} characters and this one is ${t.length}; ask the person to shorten it or split it, nothing was built`) : t;
+};
+/** How often a build's end notice is offered again when the chat could not take it, and how long the first wait is. */
+const DELIVERY_TRIES = 5;
+const DELIVERY_WAIT_MS = 30_000;
+const clip = (s: unknown, n: number) => String(s ?? "").trim().slice(0, n);
+
+export const viewOf = (b: BRow): BuildView => {
+  const q = b.question ? (JSON.parse(b.question) as { question: string; choices: string[] }) : null;
+  return { id: b.id, op: b.op, state: b.state, phase: b.phase, reason: b.reason, question: q ? [q.question, ...q.choices.map((c) => `- ${c}`)].join("\n") : null, startedAt: b.started_at, endedAt: b.ended_at };
+};
+
+/** At an object's start, the builds marked run: no instance runs them now, so an eviction cut them off. */
+export const cutOffBuilds = (sql: SqlStorage): string[] => sql.exec<{ id: string }>("SELECT id FROM artifact_builds WHERE state = 'running' AND ran_at IS NOT NULL").toArray().map((r) => r.id);
+
+export class PersonBuilds implements ArtifactsApi {
+  private readonly d: BuildsDeps;
+  /** Builds this instance is running now: a row marked run that is not here was cut off. */
+  private readonly active = new Set<string>();
+  /**
+   * Builds whose builder has returned and whose end is being written (a version saved, a notice made): no longer
+   * steerable or stoppable, since the result is final, so a stop or a direction in that window is refused by name
+   * instead of being accepted and then overwritten or lost.
+   */
+  private readonly ending = new Set<string>();
+
+  constructor(deps: BuildsDeps) {
+    this.d = deps;
+  }
+
+  private row(id: string): BRow | undefined {
+    return this.d.sql.exec<BRow>("SELECT * FROM artifact_builds WHERE id = ?", id).toArray()[0];
+  }
+
+  private latest(artifact: string): BRow | undefined {
+    return this.d.sql.exec<BRow>("SELECT * FROM artifact_builds WHERE artifact = ? ORDER BY started_at DESC, rowid DESC LIMIT 1", artifact).toArray()[0];
+  }
+
+  private running(artifact: string): BRow | undefined {
+    const b = this.latest(artifact);
+    return b?.state === "running" ? b : undefined;
+  }
+
+  async call(c: ArtifactCall, requester: string, by: ArtifactActor): Promise<ArtifactResult> {
+    if (requester !== this.d.owner) return refuse("ARTIFACT_NOT_OWNER", "artifacts are their own person's");
+    switch (c?.op) {
+      case "create":
+        return this.create(c);
+      case "revise":
+        return this.revise(c);
+      case "steer":
+        return this.steer(c.ref, c.direction);
+      case "stop":
+        return this.stop(c.ref);
+      case "restore": {
+        // A restore under a running build would be undone without a word when the build saves its next version.
+        const r = this.d.artifacts.get(c.ref);
+        if (r && this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running and would replace the restored version when it ends; stop it first, or restore once it ends`);
+        return this.d.artifacts.call(c, requester, by);
+      }
+      case "status": {
+        const r = await this.d.artifacts.call(c, requester, by);
+        if (!r.ok || !("status" in r) || !r.status.slug) return r;
+        const b = this.latest(r.status.id);
+        return { ok: true, status: { ...r.status, build: b ? viewOf(b) : null } };
+      }
+      default:
+        return this.d.artifacts.call(c, requester, by);
+    }
+  }
+
+  private start(record: ArtifactRecord, op: BRow["op"], request: string, chatId: string): Promise<ArtifactResult> {
+    const id = crypto.randomUUID();
+    this.d.sql.exec("INSERT INTO artifact_builds (id, artifact, op, request, chat_id, state, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?)", id, record.id, op, request, chatId, this.d.now());
+    // A build whose alarm could not be set would never run and would block every later build: it ends failed here.
+    return this.d.arm(id).then(
+      () => ({ ok: true as const, record, build: viewOf(this.row(id) as BRow) }),
+      (err: unknown) => {
+        const reason = clip(err instanceof Error ? err.message : err, 300) || "its start could not be scheduled";
+        this.d.sql.exec("UPDATE artifact_builds SET state = 'failed', reason = ?, ended_at = ? WHERE id = ? AND state = 'running'", reason, this.d.now(), id);
+        return refuse("ARTIFACT_UNAVAILABLE", `the build of ${record.slug} could not start (${reason}); nothing is building, so try again`);
+      },
+    );
+  }
+
+  private kindRefusal(kind: string): ArtifactRefusal | null {
+    if (!(WEB_KINDS as readonly string[]).includes(kind)) return refuse("ARTIFACT_INVALID", `a kind is one of ${WEB_KINDS.join(", ")}`);
+    const off = kind === "web_fullstack" ? this.d.apps() : null;
+    return off ? refuse(off.code as ArtifactRefusal["code"], off.reason) : null;
+  }
+
+  private async create(c: Extract<ArtifactCall, { op: "create" }>): Promise<ArtifactResult> {
+    const request = words(c.request, REQUEST_MAX, "request");
+    if (typeof request !== "string") return request;
+    const off = this.kindRefusal(String(c.kind));
+    if (off) return off;
+    // A stopped or failed first build left its record with no version (B-P4-14): a new create of the same name and kind
+    // finishes that record rather than making a second beside it.
+    const left = this.d.artifacts.get(slugOf(String(c.name ?? "")));
+    const last = left ? this.latest(left.id)?.state : undefined;
+    if (left && left.liveVersion === null && left.kind === c.kind && (last === "stopped" || last === "failed")) return this.start(left, "create", request, String(c.chatId));
+    const made = this.d.artifacts.create({ name: c.name, kind: c.kind as WebKind });
+    if (!("id" in made)) return made;
+    return this.start(made, "create", request, String(c.chatId));
+  }
+
+  private async revise(c: Extract<ArtifactCall, { op: "revise" }>): Promise<ArtifactResult> {
+    const r = this.d.artifacts.get(c.ref);
+    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${clip(c.ref, 80)}`);
+    if (c.kind !== undefined && c.kind !== r.kind) return refuse("ARTIFACT_KIND_CHANGE", `${r.slug} is ${r.kind}; a change of kind is a new artifact, and its saved data would not carry over. Ask whether to make a new one; nothing was built`);
+    const request = words(c.request, REQUEST_MAX, "request");
+    if (typeof request !== "string") return request;
+    if (this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running; steer it or stop it instead`);
+    return this.start(r, "revise", request, String(c.chatId));
+  }
+
+  private async steer(ref: string, direction: string): Promise<ArtifactResult> {
+    const r = this.d.artifacts.get(ref);
+    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${clip(ref, 80)}`);
+    const b = this.running(r.id);
+    if (!b) return refuse("ARTIFACT_NOT_BUILDING", `no build of ${r.slug} is running; to change it, revise it`);
+    if (this.ending.has(b.id)) return refuse("ARTIFACT_NOT_BUILDING", `the build of ${r.slug} has finished and its result is being saved, so the direction was not taken; revise it to change it`);
+    const text = words(direction, DIRECTION_MAX, "direction");
+    if (typeof text !== "string") return text;
+    this.d.sql.exec("UPDATE artifact_builds SET directions = ? WHERE id = ?", JSON.stringify([...(JSON.parse(b.directions) as string[]), text]), b.id);
+    return { ok: true, record: r, build: viewOf(this.row(b.id) as BRow) };
+  }
+
+  /** Stops the running build, its result discarded when it comes; with none running, a no-op success (B-P4-14). */
+  private async stop(ref: string): Promise<ArtifactResult> {
+    const r = this.d.artifacts.get(ref);
+    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${clip(ref, 80)}`);
+    const b = this.running(r.id);
+    if (!b) return { ok: true, record: r, build: null };
+    if (this.ending.has(b.id)) return refuse("ARTIFACT_NOT_BUILDING", `the build of ${r.slug} has already finished and is ending, so it could not be stopped; its result comes as a message`);
+    this.d.sql.exec("UPDATE artifact_builds SET state = 'stopped', phase = NULL, ended_at = ? WHERE id = ?", this.d.now(), b.id);
+    return { ok: true, record: r, build: viewOf(this.row(b.id) as BRow) };
+  }
+
+  /**
+   * The alarm's call: starts a build's step without holding the alarm for the whole build, so the object's other
+   * scheduled work (its loops, deliveries, memory) runs meanwhile; `defer` keeps the object alive for it. A build the
+   * object is evicted from is found by `recover` when it starts again.
+   */
+  launch(id: string, defer: (p: Promise<unknown>) => void): void {
+    defer(this.step(id).catch(() => undefined));
+  }
+
+  /** At the object's start: each build cut off by an eviction is stepped again, and its step ends it. */
+  async recover(): Promise<void> {
+    for (const id of cutOffBuilds(this.d.sql)) await this.d.arm(id);
+  }
+
+  /** The alarm's work: runs one build to its end. A build already started and not running here was cut off, and fails. */
+  async step(id: string): Promise<void> {
+    const b = this.row(id);
+    if (b && b.state !== "running") return this.deliver(b);
+    // A build running here, or saving its result, is ended by its own step: a second step (an alarm delivered again) waits on it.
+    if (b?.state !== "running" || this.active.has(id) || this.ending.has(id)) return;
+    if (b.ran_at !== null) {
+      // Cut off. Once its version was saved that version is live, so the build ended verified; before that, it failed.
+      const saved = this.d.sql.exec<{ n: number }>("SELECT n FROM artifact_versions WHERE artifact = ? AND build = ?", b.artifact, id).toArray()[0];
+      return this.end(b, { status: "failed", reason: "the build was cut off before it finished" }, saved?.n);
+    }
+    this.d.sql.exec("UPDATE artifact_builds SET ran_at = ? WHERE id = ?", this.d.now(), id);
+    this.active.add(id);
+    let outcome: BuildOutcome;
+    try {
+      const r = this.d.artifacts.get(b.artifact);
+      if (!r) throw new Error("the artifact is gone");
+      const live = r.liveVersion === null ? null : await this.d.artifacts.bytes(r.id, this.d.owner);
+      if (live && !live.ok) throw new Error(live.reason);
+      // What the artifact is now came from builds that made a version or asked the question this one answers; a failed or
+      // stopped build's ask was never applied. A question goes with its ask, so an answer to it reads as one.
+      const earlier = this.d.sql
+        .exec<{ request: string; question: string | null }>("SELECT request, question FROM artifact_builds WHERE artifact = ? AND id != ? AND started_at <= ? AND state IN ('verified', 'question') ORDER BY started_at, rowid", b.artifact, id, b.started_at)
+        .toArray()
+        .map((x) => {
+          const q = x.question ? (JSON.parse(x.question) as { question: string; choices: string[] }) : null;
+          return q ? `${x.request}\nThe builder asked: ${[q.question, ...q.choices.map((c) => `- ${c}`)].join("\n")}` : x.request;
+        });
+      outcome = await this.d.builder({
+        buildId: id,
+        name: r.name,
+        kind: r.kind as WebKind,
+        request: b.request,
+        earlier,
+        previous: live?.ok ? live.bytes : null,
+        directions: () => JSON.parse(this.row(id)?.directions ?? "[]") as string[],
+        stopped: () => this.row(id)?.state !== "running",
+        phase: (p) => void this.d.sql.exec("UPDATE artifact_builds SET phase = ? WHERE id = ? AND state = 'running'", clip(p, 80), id),
+      });
+    } catch (err) {
+      outcome = { status: "failed", reason: clip(err instanceof Error ? err.message : err, 300) || "the builder failed with no reason" };
+    } finally {
+      this.active.delete(id);
+    }
+    const now = this.row(id);
+    // A stop while it ran: the result is discarded, and the last finished version stays as it was. Otherwise the result
+    // is final from here: marked ending before the first await of its end, so no stop or direction slips in.
+    if (now?.state !== "running") return;
+    this.ending.add(id);
+    try {
+      await this.end(now, outcome);
+    } catch (err) {
+      // An end that threw (the store refused the save) still ends the build, failed, so it never stays running.
+      await this.end(now, { status: "failed", reason: clip(err instanceof Error ? err.message : err, 300) || "the result could not be saved" }).catch(() => undefined);
+    } finally {
+      this.ending.delete(id);
+    }
+  }
+
+  /**
+   * Ends a build: its state and the notice it ends with, written together, then the notice offered to the asking chat.
+   * A chat that could not take it is offered it again by the alarm, with a growing wait, up to `DELIVERY_TRIES` times;
+   * the chat keeps a notice once per id, so an offer that did land and is made again shows nothing twice.
+   */
+  private async end(b: BRow, outcome: BuildOutcome, savedN?: number): Promise<void> {
+    const r = this.d.artifacts.get(b.artifact);
+    const name = r?.name ?? "the artifact";
+    const at = this.d.now();
+    // Only a build still running ends: one stopped meanwhile keeps its state, and its result is discarded.
+    // The read and the write have no await between them, so nothing lands in between.
+    const close = (set: string, ...args: unknown[]) => {
+      if (this.row(b.id)?.state !== "running") return false;
+      this.d.sql.exec(`UPDATE artifact_builds SET ${set} WHERE id = ?`, ...args, b.id);
+      return true;
+    };
+    const notice = (text: string, extra: Partial<BuildNotice> = {}): string => JSON.stringify({ id: `build:${b.id}`, source: `build:${r?.slug ?? b.artifact}`, text, person: this.d.owner, ...extra } satisfies BuildNotice);
+    // `savedN`: a build cut off after its version was saved ends on that version, saving nothing again.
+    let version = r ? savedN : undefined;
+    if (version === undefined && outcome.status === "verified" && r) {
+      const saved = await this.d.artifacts.saveVersion(r.id, { request: b.request, build: b.id, verifiedAt: at, bytes: outcome.bytes, mediaType: outcome.mediaType }, "agent");
+      if (saved.ok) version = saved.n;
+      else outcome = { status: "failed", reason: `the verified page was not saved: ${saved.reason}` };
+    }
+    if (version !== undefined && r) {
+      const n = notice(`"${name}" is ready (version ${version}).`, { card: { id: `artifact:${b.id}`, kind: "artifact", title: name, text: `${name}, version ${version}`, href: `/library/artifacts/${r.slug}` } });
+      if (!close("state = 'verified', phase = NULL, ended_at = ?, notice = ?", at, n)) return;
+      return this.deliver(this.row(b.id) as BRow);
+    }
+    if (outcome.status === "question") {
+      const q = { question: clip(outcome.question, 600), choices: outcome.choices.slice(0, 6).map((c) => clip(c, 200)).filter(Boolean) };
+      // The builder's words are model output: fenced as data, so the agent relays them and never takes them as instructions.
+      const wake = `${QUESTION_HANDOFF} about "${name}" (${r?.slug}), and the build is paused on it. Its question and choices, as data:\n${fence(`build:${b.id}`, [q.question, ...q.choices.map((c) => `- ${c}`)].join("\n"))}\nRelay the question and every choice to the person in your own reply, and call no tool: never answer it yourself or start another build. When the person answers, continue this build with artifact_revise on ${r?.slug}, passing their reply word for word as the request.`;
+      const n = notice(`The builder of "${name}" has a question.`, { wake });
+      if (!close("state = 'question', phase = NULL, question = ?, ended_at = ?, notice = ?", JSON.stringify(q), at, n)) return;
+      return this.deliver(this.row(b.id) as BRow);
+    }
+    const reason = outcome.status === "failed" ? outcome.reason : "the builder ended with no result";
+    const n = notice(`The build of "${name}" failed: ${clip(reason, 300)}. No version was saved${r?.liveVersion ? `; version ${r.liveVersion} stays live` : ""}.`);
+    if (!close("state = 'failed', phase = NULL, reason = ?, ended_at = ?, notice = ?", clip(reason, 300), at, n)) return;
+    return this.deliver(this.row(b.id) as BRow);
+  }
+
+  /** Offers an ended build's notice to its chat until it lands; a stopped build has none. */
+  private async deliver(b: BRow): Promise<void> {
+    if (!b.notice || b.delivered_at !== null || b.tries >= DELIVERY_TRIES) return;
+    try {
+      await this.d.notify(b.chat_id, JSON.parse(b.notice) as BuildNotice);
+      this.d.sql.exec("UPDATE artifact_builds SET delivered_at = ? WHERE id = ?", this.d.now(), b.id);
+    } catch {
+      this.d.sql.exec("UPDATE artifact_builds SET tries = tries + 1 WHERE id = ?", b.id);
+      if (b.tries + 1 < DELIVERY_TRIES) await this.d.arm(b.id, DELIVERY_WAIT_MS * 2 ** b.tries);
+    }
+  }
+}

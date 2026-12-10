@@ -91,7 +91,7 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   namespaces.push(speechNamespace(speechOf(speechEnv, d.speechWire), speechEnv, speechDeps));
   // Artifacts (P4): the owner's record, so a colleague's turn gets none.
   const artifacts = ownTurn ? hooks.artifacts?.(person) : undefined;
-  if (artifacts) namespaces.push(artifactsNamespace(artifacts, person));
+  if (artifacts) namespaces.push(artifactsNamespace(artifacts, person, d.chatId));
   // Goals and tracked items (P17): the owner's record too.
   const goals = ownTurn ? hooks.goals?.(person) : undefined;
   if (goals) namespaces.push(...goalNamespaces(goals, person));

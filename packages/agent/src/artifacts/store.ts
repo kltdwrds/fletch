@@ -31,7 +31,7 @@ export const REQUEST_MAX = 4000;
 /** Who acted: the owner's agent through a tool, or the owner in the app. */
 export type ArtifactActor = "agent" | "person";
 
-export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE";
+export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE";
 export type ArtifactRefusal = { ok: false; code: ArtifactCode; reason: string };
 
 export interface VersionEntry { n: number; live: boolean; request: string; build: string; verifiedAt: number; size: number; sha256: string }
@@ -50,20 +50,27 @@ export interface ArtifactRecord {
   createdAt: number;
   updatedAt: number;
 }
-/** `unjournaled` counts changes the Ledger did not take: the history is complete only when it is 0. */
-export type ArtifactStatus = ArtifactRecord & { versions: VersionEntry[]; history: HistoryEntry[]; unjournaled: number };
+/** One build of an artifact (`builds.ts`): running with its phase, or how it ended. */
+export interface BuildView { id: string; op: "create" | "revise"; state: "running" | "verified" | "failed" | "stopped" | "question"; phase: string | null; reason: string | null; question: string | null; startedAt: number; endedAt: number | null }
+/** `unjournaled` counts changes the Ledger did not take: the history is complete only when it is 0. `build` is the latest build. */
+export type ArtifactStatus = ArtifactRecord & { versions: VersionEntry[]; history: HistoryEntry[]; unjournaled: number; build?: BuildView | null };
 
 export type ArtifactCall =
   | { op: "list" }
   | { op: "status"; ref: string }
   | { op: "restore"; ref: string; n: number }
   | { op: "pin"; ref: string; pinned: boolean }
-  | { op: "rename"; ref: string; name: string };
+  | { op: "rename"; ref: string; name: string }
+  | { op: "create"; name: string; kind: string; request: string; chatId: string }
+  | { op: "revise"; ref: string; request: string; kind?: string; chatId: string }
+  | { op: "steer"; ref: string; direction: string }
+  | { op: "stop"; ref: string };
 
 export type ArtifactResult =
   | { ok: true; artifacts: ArtifactRecord[] }
   | { ok: true; status: ArtifactStatus }
   | { ok: true; record: ArtifactRecord; journaled: boolean; changed: boolean }
+  | { ok: true; record: ArtifactRecord; build: BuildView | null }
   | ArtifactRefusal;
 
 /** What the chat reaches on the owner's Person object, over RPC in production. */
@@ -144,10 +151,7 @@ export class PersonArtifacts implements ArtifactsApi {
     return homeKey(this.owner, `${ARTIFACTS_DIR}/${id}`);
   }
 
-  /**
-   * Writes the row; whether the Ledger took it. A row the Ledger refused or never answered is `false`, never a throw,
-   * and is counted on the artifact, so its history is never read back as complete without it.
-   */
+  /** Writes the row; whether the Ledger took it: a row refused or unanswered is `false`, counted on the artifact, never a throw. */
   private async record(row: JournalRow, id: string): Promise<boolean> {
     let ok = false;
     try {
@@ -157,6 +161,12 @@ export class PersonArtifacts implements ArtifactsApi {
     }
     if (!ok) this.sql.exec("UPDATE artifacts SET unjournaled = unjournaled + 1 WHERE id = ?", id);
     return ok;
+  }
+
+  /** A live web artifact's record by id or slug. */
+  get(ref: string): ArtifactRecord | undefined {
+    const r = this.find(ref);
+    return r && this.view(r);
   }
 
   /** A live artifact by id, else by slug (a slug is never id-shaped, `slugOf`); a removed one is not found. */
@@ -312,6 +322,8 @@ export class PersonArtifacts implements ArtifactsApi {
     const n = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM artifacts").one().n;
     this.sql.exec("DELETE FROM artifact_versions");
     this.sql.exec("DELETE FROM artifacts");
+    // A build keeps the person's ask and directions word for word: offboarding takes them with the record.
+    this.sql.exec("DELETE FROM artifact_builds");
     return Number(n);
   }
 }
