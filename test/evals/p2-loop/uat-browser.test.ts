@@ -413,8 +413,11 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     //    marks folded is recorded, not asserted: T-P2-18 holds the folding, and the store's schema is not this
     //    file's to fix.
     await command("/compact");
-    // Any line saying the context was compacted will do: fletch's sentence from code, or a turn's reply as Muse's.
-    await thread(pg).getByText(/\bcompacted\b/i).last().waitFor();
+    // Any line saying the context was compacted will do, fletch's sentence from code or a turn's reply as Muse's, but
+    // not one of the page's refusals ("Not compacted: …").
+    const compacted = thread(pg).getByText(/\bcompacted\b/i).last();
+    await compacted.waitFor();
+    expect([SLASH_TEXT.notCompacted, SLASH_TEXT.compactBusy]).not.toContain((await compacted.innerText()).trim());
     const drawnAfter = await thread(pg).innerText();
     seen["4 compact"] = { kept: [BOILER, GUTTERS, FENCE, SHED].every((t) => drawnAfter.includes(t)), folded: w.chats.harness(main).rows("SELECT seq FROM messages WHERE compacted = 1").length > 0 };
     expect((seen["4 compact"] as { kept: boolean }).kept).toBe(true);
@@ -426,9 +429,10 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     const beforeClear = turns();
     await command("/clear");
     // The note's words are fletch's (delta 12); any line saying the chat was cleared will do, as Muse's "Conversation
-    // cleared." would.
+    // cleared." would, but not one of the page's refusals ("Not cleared: …").
     const cleared = thread(pg).getByText(/\bcleared\b/i).last();
     await cleared.waitFor();
+    expect([SLASH_TEXT.clearBusy, SLASH_TEXT.clearAwaiting]).not.toContain((await cleared.innerText()).trim());
     const drawnNow = await thread(pg).innerText();
     seen["5 clear"] = { note: await cleared.innerText(), newTurns: turns() - beforeClear, kept: [BOILER, GUTTERS, FENCE, SHED].filter((t) => !drawnNow.includes(t)) };
     expect((seen["5 clear"] as { newTurns: number }).newTurns).toBe(0);
