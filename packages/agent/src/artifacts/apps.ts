@@ -48,7 +48,8 @@ export function checkApp(app: AppSide): string | null {
   if (app.actions.length > ACTIONS_MAX) return `an app declares at most ${ACTIONS_MAX} actions`;
   const names = new Set<string>();
   for (const a of app.actions) {
-    if (!ACTION_NAME.test(String(a?.name))) return `an action's name is lowercase letters, digits and _, starting with a letter: ${String(a?.name).slice(0, 40)}`;
+    // The builder's own text stays out: this reason reaches the chat in the build's notice.
+    if (!ACTION_NAME.test(String(a?.name))) return "an action's name is lowercase letters, digits and _, starting with a letter";
     if (names.has(a.name)) return `the action ${a.name} is declared twice`;
     names.add(a.name);
     if (typeof a.writes !== "boolean") return `the action ${a.name} does not say whether it writes`;
@@ -86,10 +87,19 @@ export type AppRunner = (code: string, input: { action: string; args: Record<str
 /** The purpose an action the person or the agent calls reaches the network under: no credential, and only the hosts any caller reaches. */
 export const APP_PURPOSE = "app_action";
 
-/** The runner on Code Mode's Dynamic Workers (`appCodeFor`); a deploy with no Worker Loader refuses with its host code. */
-export function codeRunner(codeFor: (purpose: string | null) => Pick<CodeApi, "run">): AppRunner {
+/** How long one action may take, end to end: past it the action fails, and the app's queue moves on. */
+export const ACTION_WAIT_MS = 30_000;
+
+/**
+ * The runner on Code Mode's Dynamic Workers (`appCodeFor`); a deploy with no Worker Loader refuses with its host code.
+ * An action that runs past `waitMs`, such as one whose public read never answers, fails rather than holding the app's
+ * queue, and with it the version a build is saving.
+ */
+export function codeRunner(codeFor: (purpose: string | null) => Pick<CodeApi, "run">, waitMs = ACTION_WAIT_MS): AppRunner {
   return async (text, input, purpose = APP_PURPOSE) => {
-    const r = await codeFor(purpose).run({ script: actionScript(text), input });
+    const late = new Promise<null>((r) => setTimeout(() => r(null), waitMs));
+    const r = await Promise.race([codeFor(purpose).run({ script: actionScript(text), input }), late]);
+    if (!r) return { ok: false, code: "APP_ACTION_TIMEOUT", reason: `the action did not finish within ${waitMs / 1000} seconds` };
     if (!r.ok) return { ok: false, code: r.code, reason: r.reason };
     const out = r.result as { result?: unknown; store?: unknown } | null;
     if (!out || typeof out.store !== "object" || out.store === null || Array.isArray(out.store)) return { ok: false, code: "CODE_RESULT_NOT_JSON", reason: "the action handed back no store" };

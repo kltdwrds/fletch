@@ -193,6 +193,8 @@ export class PersonBuilds implements ArtifactsApi {
     if (c.kind !== undefined && c.kind !== r.kind) return refuse("ARTIFACT_KIND_CHANGE", `${r.slug} is ${r.kind}; a change of kind is a new artifact, and its saved data would not carry over. Ask whether to make a new one; nothing was built`);
     const request = words(c.request, REQUEST_MAX, "request");
     if (typeof request !== "string") return request;
+    const off = this.kindRefusal(r.kind);
+    if (off) return off;
     if (this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running; steer it or stop it instead`);
     return this.start(r, "revise", request, String(c.chatId));
   }
