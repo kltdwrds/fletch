@@ -493,9 +493,11 @@ need Kyle are D-0040's.
    key on `send` waits on the provider Kyle names (D-0040). A reply is claimed before the provider answers, so one
    whose `Chat` object restarts mid-send is lost rather than sent twice.
 12. Linking and disconnecting each tell the app's chat which app it carries. A link stays `linking` until the chat is
-   bound and a disconnect stays `unlinking` (shown as linked) until it is released; neither admits a message. When the
-   call fails the link is put back as it was and says so (`CHANNEL_BIND_FAILED`, `CHANNEL_DISCONNECT_FAILED`), so the
-   same link or a second disconnect works. Starting, finishing and ending an app's link run one at a time in the
+   bound and a disconnect stays `unlinking` (shown as linked) until it is released; neither admits a message, and a
+   message arriving then is answered 503 `CHANNEL_LINK_BUSY` so the provider sends it again. When the call fails the
+   link is put back as it was and says so (`CHANNEL_BIND_FAILED`, `CHANNEL_DISCONNECT_FAILED`), so the same link or a
+   second disconnect works; a bind whose answer is lost and whose release also fails leaves the link `unlinking`, so
+   the person's Disconnect finishes the release. Starting, finishing and ending an app's link run one at a time in the
    `Person`, so a second Link, a redelivered finish or a Disconnect waits for the one under way. If the `Person`
    object restarts mid-link, the chat may stay bound with no link until the person links again, which carries on in
    that chat.

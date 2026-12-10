@@ -74,6 +74,8 @@ export async function channelHook(request: Request, dir: ChannelHookDirectory): 
   const person = await dir.personFor();
   if (!person) return json({ code: "CHANNEL_NOT_LINKED" }, 404);
   const r = event.kind === "link" ? await dir.linked(person, event.app, event.secret, event.account) : await dir.inbound(person, event);
-  // A refused message is answered 200 so the provider does not redeliver it; its code says why it went nowhere.
+  // A refused message is answered 200 so the provider does not redeliver it; its code says why it went nowhere. A link
+  // being set up or ended is answered 503, so the provider sends the message again once it is settled.
+  if (!r.ok && r.code === "CHANNEL_LINK_BUSY") return json(r, 503);
   return json(r, r.ok || event.kind === "message" ? 200 : 400);
 }

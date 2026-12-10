@@ -134,9 +134,15 @@ export class PersonChannels {
       const bound = await this.deps.bindChat(chatId, app).then((b) => (b as { ok?: boolean } | undefined)?.ok !== false, () => false);
       if (!bound) {
         // The bind may have reached the chat before its answer was lost: release it, and the same link works again.
-        reopen();
-        await this.deps.bindChat(chatId, null).catch(() => undefined);
-        return refused("CHANNEL_BIND_FAILED", "the app's chat could not be set up; open the link again");
+        const released = await this.deps.bindChat(chatId, null).then((b) => (b as { ok?: boolean } | undefined)?.ok !== false, () => false);
+        if (released) {
+          reopen();
+          return refused("CHANNEL_BIND_FAILED", "the app's chat could not be set up; open the link again");
+        }
+        // The chat may still carry the app: `unlinking` admits nothing and shows linked, so the person's Disconnect
+        // retries the release rather than leaving a chat that refuses the page with no way to end it.
+        this.sql.exec("UPDATE channel_links SET state = 'unlinking' WHERE app = ?", app);
+        return refused("CHANNEL_BIND_FAILED", "the app's chat could not be set up or released; disconnect it in settings, then link again");
       }
       this.sql.exec("UPDATE channel_links SET state = 'linked', expires_at = NULL, at = ? WHERE app = ?", this.deps.now(), app);
       return { ok: true as const, chatId };
@@ -146,6 +152,8 @@ export class PersonChannels {
   /** A message the provider received: admitted into the app's chat only from the linked account, outside a group, once. */
   async receive(m: ChannelInbound): Promise<{ ok: true; chatId: string; duplicate: boolean } | ChannelRefused> {
     const r = isChannelApp(m.app) ? this.row(m.app) : undefined;
+    // A link being set up or ended admits nothing yet; the provider is told to send the message again shortly.
+    if (r?.state === "linking" || r?.state === "unlinking") return refused("CHANNEL_LINK_BUSY", "the link is changing; send it again in a moment");
     if (!this.live(r)) return refused("CHANNEL_NOT_LINKED", "this app is not linked");
     if (m.group) return refused("CHANNEL_GROUP_REFUSED", "a group's messages never reach the agent through a link");
     if (m.account !== r.account) return refused("CHANNEL_SENDER_REFUSED", "only the linked account's own messages reach the agent");
@@ -175,8 +183,9 @@ export class PersonChannels {
       this.sql.exec("UPDATE channel_links SET state = 'unlinking', at = ? WHERE app = ?", this.deps.now(), app);
       const unbound = !r.chat || (await this.deps.bindChat(r.chat, null).then((b) => (b as { ok?: boolean } | undefined)?.ok !== false, () => false));
       if (!unbound) {
-        // The chat still carries the app: the link stays as it was, and disconnecting again tries once more.
-        this.sql.exec("UPDATE channel_links SET state = ? WHERE app = ?", r.state === "unlinking" ? "linked" : r.state, app);
+        // The chat still carries the app: the link stays as it was (an unfinished one stays `unlinking`, admitting
+        // nothing), and disconnecting again tries once more.
+        this.sql.exec("UPDATE channel_links SET state = ? WHERE app = ?", r.state, app);
         return refused("CHANNEL_DISCONNECT_FAILED", "the app's chat could not be released; disconnect again");
       }
       this.sql.exec("UPDATE channel_links SET state = 'off', secret_hash = NULL, expires_at = NULL, account = NULL WHERE app = ?", app);
