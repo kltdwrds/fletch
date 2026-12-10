@@ -683,9 +683,10 @@ step | Muse observable | fletch today | gap
    decisions for Cron and "More allow options"; fletch's matrix gives once, 30 days for this person, always for the
    kind, decline, and only once or decline on a purchase (M24.1), with the history's sentences from a table. Same
    shape, different vocabulary; kept.
-7. **No cross-chat review bar.** Muse shows "N tasks need review" in the main chat for another chat's card (none in an
-   empty new side chat, P15's UAT). fletch's pending cards are in their chat and on the Approvals page; a bar in every
-   chat is not adopted until a UAT pass asks for it. Logged; reopen on request.
+7. **No cross-chat review bar or count.** Muse shows "N tasks need review" in the main chat for another chat's card
+   (none in an empty new side chat, P15's UAT) and counts waiting cards in the tab title ("(2)"). fletch's pending
+   cards are in their chat and on the Approvals page; neither the main chat's bar nor the title count is adopted until
+   a UAT pass asks for it. Logged; reopen on request.
 8. **No permissions tool for the model.** Muse's model reads its grants and history through three functions. fletch's
    model is told the matrix in its operating block and learns a card's fate from the tool result and the next turn's
    context; the person reads the Permissions and Approvals pages. A read-only grants tool is not adopted (nothing in

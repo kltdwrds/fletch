@@ -147,6 +147,8 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     await say(ASK, WAITS);
     // The card frame comes at the step's barrier, after the words beside the call.
     await cards(thread(pg)).first().waitFor();
+    // The turn has ended once Stop is gone: the card waits on Sam, not on a running turn.
+    await pg.getByRole("button", { name: STOP_TEXT.button, exact: true }).waitFor({ state: "hidden" });
     seen["0 card"] = { cards: await cardsIn(pg), waiting: (await thread(pg).innerText()).includes("Waiting for your decision"), sent: world.sent.length, composerOpen: await composer(pg).isEnabled(), stop: await pg.getByRole("button", { name: STOP_TEXT.button, exact: true }).isVisible() };
     expect(seen["0 card"]).toEqual({
       cards: [{ title: "Your agent asks to: share post", line: `Recipients: ${HTTPBIN}`, choices: ["Decline", "Always allow this", "Allow your agent for 30 days", "Allow once"], status: "Waiting for your decision." }],
@@ -171,7 +173,8 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     const waitingList = pg.getByRole("region", { name: "Waiting on you", exact: true });
     await cards(waitingList).nth(1).waitFor();
     seen["1 approvals tab"] = (await cardsIn(pg, waitingList)).map((c) => c.line);
-    expect(seen["1 approvals tab"]).toEqual(expect.arrayContaining([`Recipients: ${HTTPBIN}`, `Recipients: ${ECHO}`]));
+    // Each card once, in any order.
+    expect([...(seen["1 approvals tab"] as string[])].sort()).toEqual([`Recipients: ${ECHO}`, `Recipients: ${HTTPBIN}`]);
     await shot(pg, "step-1-approvals-tab");
 
     // 2. B-P15-06, B-P15-15: Decline in the thread; the card says so where it was asked (delta 5), the waiting turn
@@ -213,6 +216,7 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     await world.chat("c2").settled();
     seen["3b allowed once"] = { sent: world.sent.map((r) => [r.host, r.text]), replied: world.entries("c2").some((e) => e.text === SENT2), c2: world.cards("c2").map((c) => c.state) };
     expect(seen["3b allowed once"]).toEqual({ sent: [[ECHO, BODY2]], replied: true, c2: ["approved", "pending"] });
+    await shot(pg, "step-3b-allowed-once");
 
     // 4. B-P15-04, B-P15-05: eleven minutes on, past Muse's ten, the new card still waits (delta 1: no expiry), and a
     //    reload draws it with its choices and the decided ones with their words (delta 5).
@@ -238,8 +242,10 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     await hist.getByRole("button").nth(1).waitFor();
     seen["5 history"] = { history: await hist.getByRole("button").allInnerTexts(), waiting: (await cardsIn(again.pg, again.pg.getByRole("region", { name: "Waiting on you", exact: true }))).map((c) => [c.line, c.choices.length]) };
     expect((seen["5 history"] as { waiting: unknown }).waiting).toEqual([[`Recipients: ${ECHO}`, 4]]);
-    const rows = (seen["5 history"] as { history: string[] }).history.join("\n");
-    expect([rows.includes("Declined"), rows.includes("Allowed once")]).toEqual([true, true]);
+    // One row per decision, each saying in words what was decided: no row twice, and the refused re-ask of step 3
+    // (delta 9) is not a decision of Sam's. The words and the order are fletch's (delta 6), so neither is asserted.
+    const said = (seen["5 history"] as { history: string[] }).history.map((h) => (/declin/i.test(h) ? "declined" : /allowed once/i.test(h) ? "allowed once" : h));
+    expect(said.sort()).toEqual(["allowed once", "declined"]);
     await shot(again.pg, "step-5-history");
     const pg2 = again.pg;
     const say2 = async (text: string, answer: string) => {
