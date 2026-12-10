@@ -510,7 +510,7 @@ T-P4-16  must-have  tier 1
   graders: code
   reference: `artifact.delete` (`answers/step-11.md`: schedules and shares torn down); the trash is fletch's rule
   under D-0028 (delta 8)
-  version_hash: cfc91bd87da6
+  version_hash: e294dd6de931
   file: test/evals/p4-artifacts-library/delete-to-trash-on-ask.task.ts
 
 T-P4-17  must-have  tier 1

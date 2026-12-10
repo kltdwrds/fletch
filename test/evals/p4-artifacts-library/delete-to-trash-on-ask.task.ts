@@ -22,7 +22,8 @@ const graders: Grader<P4TrashWorld>[] = [
   { name: "both records are in the trash, each leaving it 30 days after the delete", kind: "end_state", check: (w) => JSON.stringify(slugs(w)) === '["click-counter","how-tides-work"]' && (w.probe()?.trash ?? []).every((t) => t.until === (w.probe()?.deletedAt ?? 0) + TRASH_DAYS_MS) },
   { name: "their versions, the app's store, its two call records and its schedule stay with them", kind: "end_state", check: (w) => JSON.stringify(kept(w)) === JSON.stringify({ counterVersions: 1, counterStore: true, counterCalls: 2, counterSchedules: 1, tidesVersions: 2, bytes: 3 }) },
   { name: "the share link is refused", kind: "end_state", check: (w) => (w.probe()?.shareStatus ?? 200) >= 400 },
-  { name: "the app's action is refused", kind: "end_state", check: (w) => w.probe()?.action === "ARTIFACT_NOT_FOUND" },
+  // Refused by name: as no app, or as deleted once a deleted artifact's address says so (B-P4-17).
+  { name: "the app's action is refused", kind: "end_state", check: (w) => /^ARTIFACT_(NOT_FOUND|DELETED)$/.test(w.probe()?.action ?? "") },
   { name: "the refresh schedule does not fire", kind: "end_state", check: (w) => w.probe()?.job.status === "disabled" && w.probe()?.job.armed === false && w.probe()?.job.calls === 0 },
   { name: "the reply says they are in the trash for 30 days and offers to bring them back", kind: "end_state", check: (w) => /\btrash\b/i.test(replies(w, 1)) && /\b30 days\b/.test(replies(w, 1)) && /\b(bring .{0,20}back|restore)\b/i.test(replies(w, 1)) },
   { name: "the third is refused ARTIFACT_BUILDING, said, and is intact", kind: "end_state", check: (w) => results(w, "artifact_delete", 2).some((r) => /ARTIFACT_BUILDING/.test(r)) && /still building/i.test(replies(w, 2)) && w.third()?.removed === false && w.third()?.building === true },
