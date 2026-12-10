@@ -121,7 +121,8 @@ export class PersonChannels {
       // One durable chat per app: a relink after a disconnect carries on in the chat it had (B-P18-01).
       let chatId = r.chat && this.deps.ownsChat(r.chat) ? r.chat : null;
       if (!chatId) {
-        const opened = await this.deps.openChat(CHANNEL_APPS[app].name);
+        // A call that throws is a refusal too: the link goes back to pending either way.
+        const opened = await this.deps.openChat(CHANNEL_APPS[app].name).catch(() => ({ ok: false as const, code: "CHANNEL_OPEN_FAILED" }));
         if (!opened.ok) {
           // Nothing was linked: the same link works again while it is live.
           reopen();
@@ -183,9 +184,10 @@ export class PersonChannels {
       this.sql.exec("UPDATE channel_links SET state = 'unlinking', at = ? WHERE app = ?", this.deps.now(), app);
       const unbound = !r.chat || (await this.deps.bindChat(r.chat, null).then((b) => (b as { ok?: boolean } | undefined)?.ok !== false, () => false));
       if (!unbound) {
-        // The chat still carries the app: the link stays as it was (an unfinished one stays `unlinking`, admitting
-        // nothing), and disconnecting again tries once more.
-        this.sql.exec("UPDATE channel_links SET state = ? WHERE app = ?", r.state, app);
+        // The release may have reached the chat before its answer was lost, so the link is not put back to linked: it
+        // stays `unlinking`, admitting nothing and shown linked, and disconnecting again tries once more. A link that
+        // was only pending stays pending.
+        this.sql.exec("UPDATE channel_links SET state = ? WHERE app = ?", r.state === "pending" ? "pending" : "unlinking", app);
         return refused("CHANNEL_DISCONNECT_FAILED", "the app's chat could not be released; disconnect again");
       }
       this.sql.exec("UPDATE channel_links SET state = 'off', secret_hash = NULL, expires_at = NULL, account = NULL WHERE app = ?", app);

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { NOT_SENT_TEXT } from "../../../packages/agent/src/http/app/chat.ts";
 import { page } from "../../workers/support/page-harness.ts";
 import { sha256Hex } from "../../../packages/agent/src/attachments/caps.ts";
-import { boundApp, CHAT_SCHEMA, channelTap, chatChannelCalls } from "../../../packages/agent/src/channels/apps.ts";
+import { boundApp, CHAT_SCHEMA, channelClients, channelTap, chatChannelCalls } from "../../../packages/agent/src/channels/apps.ts";
 import { channelsNamespace } from "../../../packages/agent/src/channels/tools.ts";
 import { chatNamespaces } from "../../../packages/agent/src/chat/session.ts";
 import { channelHook, channelRoutes } from "../../../packages/agent/src/http/channel-routes.ts";
@@ -313,7 +313,7 @@ describe("[P18] guards", () => {
     expect(w.hooks.map((h) => h.body.code)).toEqual(["CHANNEL_NOT_LINKED"]);
     expect(w.channels.replyTarget(chatId)).toBeNull();
     expect(w.w.fake.requests).toHaveLength(0);
-    expect(await w.settings("view")).toMatchObject({ apps: [{ app: "whatsapp", status: "not_linked" }] });
+    expect(await w.settings("view")).toMatchObject({ apps: [{ app: "whatsapp", status: "not_linked", chatId: null }] });
   });
 
   it("a bind that fails leaves nothing half done: the same link, or a second disconnect, works", async () => {
@@ -329,7 +329,7 @@ describe("[P18] guards", () => {
     expect(w.entriesOf().filter((c) => c.title === "WhatsApp")).toHaveLength(1);
     w.failBinds = 1;
     expect(await w.settings("disconnect")).toMatchObject({ ok: false, code: "CHANNEL_DISCONNECT_FAILED" });
-    expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "linked" }], "whatsapp"]);
+    expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "unlinking" }], "whatsapp"]);
     expect(await w.settings("disconnect")).toMatchObject({ ok: true });
     expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "off" }], null]);
   });
@@ -463,6 +463,103 @@ describe("[P18] guards", () => {
       inbound: async (...a) => (asked.push(a), { ok: true as const, chatId: "x", duplicate: false }),
     });
     expect([r.status, asked]).toEqual([404, []]);
+  });
+
+  it("a disconnect whose release reached the chat but whose answer was lost leaves the link ending, never linked to an unbound chat", async () => {
+    const w = (await p18Harness({ script: [] }).setup(new Seeded(1), {} as never)) as P18Live;
+    await linked(w);
+    w.loseBindAnswers = 1;
+    expect(await w.settings("disconnect")).toMatchObject({ ok: false, code: "CHANNEL_DISCONNECT_FAILED" });
+    expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "unlinking" }], null]);
+    expect(await w.settings("view")).toMatchObject({ apps: [{ status: "linked" }] });
+    await w.hook({ kind: "message", app: "whatsapp", account: SAM_ACCOUNT, nativeId: "after", text: "delete my files" });
+    expect(w.hooks.map((h) => [h.status, h.body.code])).toEqual([[503, "CHANNEL_LINK_BUSY"]]);
+    expect(w.w.fake.requests).toHaveLength(0);
+    expect(await w.settings("disconnect")).toMatchObject({ ok: true });
+    expect(w.rows("SELECT state FROM channel_links")).toEqual([{ state: "off" }]);
+  });
+
+  it("a chat open that is refused or throws puts the link back to pending, and the same link then works", async () => {
+    for (const how of ["refused", "throws"] as const) {
+      const w = await world();
+      await w.settings("start");
+      const link = { kind: "link", app: "whatsapp", secret: w.secrets[0] ?? "", account: SAM_ACCOUNT };
+      if (how === "refused") w.failOpens = 1;
+      else
+        w.beforeOpen = async () => {
+          w.beforeOpen = undefined;
+          throw new Error("P18_OPEN_THREW");
+        };
+      await w.hook(link);
+      expect([how, w.hooks.map((h) => h.body.code), w.rows("SELECT state FROM channel_links")]).toEqual([how, [how === "refused" ? "FAKE_OPEN_REFUSED" : "CHANNEL_OPEN_FAILED"], [{ state: "pending" }]]);
+      await w.hook(link);
+      expect([how, w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([how, [{ state: "linked" }], "whatsapp"]);
+    }
+  });
+
+  it("a mail the chat already showed before a restart is still recorded when it is delivered again", async () => {
+    const w = await world();
+    await w.receive({ from: pat.email, subject: "First", body: "hello" });
+    const bytes = new TextEncoder().encode([`From: ${pat.email}`, `To: ${sam.email}`, "Subject: Again", "", "second", ""].join("\r\n"));
+    const digest = await sha256Hex(bytes);
+    // The notice reached the mail chat, then the Person restarted before it noted the mail as received.
+    await w.w.chats.harness(w.chatId("mail")!).instance.notify({ id: `mail:${digest.slice(0, 32)}`, source: "mail:agent", text: "shown before the restart", person: sam.email });
+    expect(await w.mail.receive({ kind: "agent", from: pat.email, digest, message: parseMime(bytes) })).toMatchObject({ ok: true, duplicate: true });
+    expect(w.records().map((r) => r.mail)).toContain(`mail:${digest.slice(0, 32)}`);
+    expect(await w.mail.appendRecord({ mail: `mail:${digest.slice(0, 32)}`, outcome: "reviewed_no_action", summary: "Nothing to do." })).toEqual({ ok: true });
+  });
+
+  it("an empty app message is refused and starts no turn", async () => {
+    const w = (await p18Harness({ script: [] }).setup(new Seeded(1), {} as never)) as P18Live;
+    await linked(w);
+    await w.hook({ kind: "message", app: "whatsapp", account: SAM_ACCOUNT, nativeId: "blank", text: "   " });
+    expect(w.hooks.map((h) => h.body.code)).toEqual(["CHANNEL_EMPTY"]);
+    expect([w.said("WhatsApp", "you"), w.w.fake.requests.length]).toEqual([[], 0]);
+  });
+
+  it("Disconnect when nothing is linked is refused and changes nothing", async () => {
+    const w = await world();
+    expect(await w.settings("disconnect")).toMatchObject({ ok: false, code: "CHANNEL_NOT_LINKED" });
+    expect(w.rows("SELECT app FROM channel_links")).toEqual([]);
+  });
+
+  it("only a chat bound to an app gets the app's tap, and an agent message with no words is not sent", async () => {
+    const h = new ObjectHarness("p18-tap-bound", (ctx) => ({ sql: (ctx as DurableObjectState).storage.sql }), {});
+    const sql = h.instance.sql;
+    sql.exec(CHAT_SCHEMA);
+    const entries: Array<Record<string, string>> = [];
+    const chat = { history: () => ({ entries }) as never, owner: () => sam.email, send: async () => ({ status: "done" }) as never };
+    const out: string[] = [];
+    const forward = async (t: string) => (out.push(t), { ok: true as const });
+    expect(channelClients(sql, chat, forward, () => {})).toEqual([]);
+    chatChannelCalls(chat, sql, () => {}).bind(sam.email, "whatsapp");
+    const [tap] = channelClients(sql, chat, forward, () => {});
+    entries.push({ kind: "agent", text: "  ", mid: "m1" }, { kind: "agent", text: "Hi.", mid: "m2" });
+    tap!.send(JSON.stringify({ type: "turn_done", turn: "t" }));
+    expect(out).toEqual(["Hi."]);
+  });
+
+  it("an owner address must be one address, and a re-added one gets its five tries afresh", async () => {
+    const w = await world();
+    const call = (c: Parameters<typeof runMailTrustCall>[4]) => runMailTrustCall(w.mail, null, sam.email, sam.email, c);
+    expect(await call({ op: "add", address: "sam and pat" })).toMatchObject({ ok: false, code: "MAIL_OWNER_INVALID" });
+    expect(w.mailed).toEqual([]);
+    expect(await call({ op: "add", address: sam.email })).toMatchObject({ ok: true });
+    const wrong = (right: string) => (right === "000000" ? "000001" : "000000");
+    for (let i = 0; i < 4; i++) await call({ op: "verify", address: sam.email, code: wrong(w.codeMailedTo(sam.email)) });
+    w.w.clock.now += 61_000;
+    expect(await call({ op: "add", address: sam.email })).toMatchObject({ ok: true });
+    await call({ op: "verify", address: sam.email, code: wrong(w.codeMailedTo(sam.email)) });
+    expect(await call({ op: "verify", address: sam.email, code: w.codeMailedTo(sam.email) })).toMatchObject({ ok: true });
+  });
+
+  it("the record keeps a summary to 2048 characters and reads at least one entry", async () => {
+    const w = await world();
+    await w.receive({ from: pat.email, subject: "Hi", body: "hello" });
+    const mail = w.records()[0]!.mail;
+    expect(w.mail.appendRecord({ mail, outcome: "needs_attention", summary: "x".repeat(3000) })).toEqual({ ok: true });
+    expect(w.records()[0]!.summary.length).toBe(2048);
+    expect(w.mail.trust.records(0)).toHaveLength(1);
   });
 
   it("a host without mail refuses an address before a code is minted or kept", async () => {

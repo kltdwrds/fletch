@@ -496,8 +496,9 @@ need Kyle are D-0040's.
    bound and a disconnect stays `unlinking` (shown as linked) until it is released; neither admits a message, and a
    message arriving then is answered 503 `CHANNEL_LINK_BUSY` so the provider sends it again. When the call fails the
    link is put back as it was and says so (`CHANNEL_BIND_FAILED`, `CHANNEL_DISCONNECT_FAILED`), so the same link or a
-   second disconnect works; a bind whose answer is lost and whose release also fails leaves the link `unlinking`, so
-   the person's Disconnect finishes the release. Starting, finishing and ending an app's link run one at a time in the
+   second disconnect works. A release whose answer is lost may have reached the chat, so a failed disconnect, or a
+   bind whose answer is lost and whose release also fails, leaves the link `unlinking` rather than `linked`, and the
+   person's Disconnect finishes the release. A chat open that throws puts the link back to pending like a refusal. Starting, finishing and ending an app's link run one at a time in the
    `Person`, so a second Link, a redelivered finish or a Disconnect waits for the one under way. If the `Person`
    object restarts mid-link, the chat may stay bound with no link until the person links again, which carries on in
    that chat.

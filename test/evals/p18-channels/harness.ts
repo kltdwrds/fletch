@@ -93,6 +93,8 @@ export class P18Live implements P18World {
   beforeOpen?: () => Promise<void>;
   /** Runs as the chat is told which app it carries, as another request would run during that call. */
   beforeBind?: () => Promise<void>;
+  /** Chat opens still to be refused, as the chats list refusing a new chat. */
+  failOpens = 0;
   /** Binds still to fail, as a call to the chat's object that does not arrive. */
   failBinds = 0;
   /** Binds still to reach the chat and then fail, as a call whose answer is lost. */
@@ -127,6 +129,7 @@ export class P18Live implements P18World {
           now: () => clock.now,
           openChat: async (title) => {
             await this.beforeOpen?.();
+            if (this.failOpens > 0 && this.failOpens--) return { ok: false as const, code: "FAKE_OPEN_REFUSED" };
             return chats().open(clock.now, "side", title);
           },
           ownsChat: (chatId) => chats().owns(chatId),

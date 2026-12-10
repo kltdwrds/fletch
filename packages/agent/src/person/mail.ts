@@ -178,9 +178,10 @@ export class PersonMail {
     }
     if (!r.ok) return { ok: false, code: r.code, reason: r.reason };
     // A second delivery of the same mail may have passed the check above while this one waited: only the first records it.
+    // A redelivery after a restart that the chat already showed is still the first here, so it is recorded then.
     const first = !this.sql.exec("SELECT 1 FROM mail_in WHERE digest = ?", m.digest).toArray().length;
     this.sql.exec("INSERT INTO mail_in (digest, kind, chat, verified, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(digest) DO NOTHING", m.digest, m.kind, chatId, verified ? 1 : 0, now);
-    if (first && !r.duplicate) this.trust.record({ mail: noticeId, level, outcome: level === "owner" ? "handed_to_chat" : "shown_to_person", summary: `Mail from ${recordedSender(sender)} landed in the ${chatId === this.mailChatId() ? "mail chat" : "chat it replies to"}.`, by: "code" });
+    if (first) this.trust.record({ mail: noticeId, level, outcome: level === "owner" ? "handed_to_chat" : "shown_to_person", summary: `Mail from ${recordedSender(sender)} landed in the ${chatId === this.mailChatId() ? "mail chat" : "chat it replies to"}.`, by: "code" });
     return { ok: true, duplicate: r.duplicate || !first, chatId, verified, level };
   }
 
