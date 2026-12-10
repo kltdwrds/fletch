@@ -650,16 +650,22 @@ ruling of 2026-11-08 (defaults and best effort; what needs his eye is listed und
     `page_read` and reports its links verbatim (T-P10-14). A news search inside a job waits on D-0029. Muse's job was
     set with no approval card and resolved "7am" to UTC; both are P7's (its card, the home zone), not graded here.
 
-11. **The agent's own browser only; the person's own Chrome waits on D-0038.** Muse's extension lets the agent browse in
+11. **The agent's own browser only; the person's own Chrome waits on D-0038 (one-way, Kyle's).** Muse's extension lets the agent browse in
    the person's own signed-in Chrome (B-P10-08). In fletch that needs an extension published under a store account
    (Kyle's list: accounts and publishing to real people) and a relay from the person's browser to their deploy, which
    puts every site the person is signed in to within the agent's reach, a crossing the person would open per browser.
    D-0038 proposes it with `kyle: credential, outside`. Until it is ruled, the live browser stays the agent's machine
    (T-P10-07, unchanged) and a sign-in is kept per site under the person's grant (delta 5). It is not a must-have here:
-   the person can watch, take over and keep a sign-in today, so the observable contract of browsing holds. The per-action permissions and the clear-all in Muse's Browser pane stay open under the survey's own-Chrome gap: fletch decides each action through the gate
-   through the gate and has no such pane; they are not built here.
+   the person can watch, take over and keep a sign-in today, so the observable contract of browsing holds.
+   The per-action permissions and the clear-all in Muse's Browser pane stay open under the survey's own-Chrome gap:
+   fletch gates filling a credential (`browse.fill`), has no download or upload action and has no such pane; they are
+   not built here.
 
 ### One-way doors
+
+D-0038 (`docs/decisions/0038-the-persons-own-browser.md`), proposed, `decider: agent`, `kyle: credential, outside`:
+whether the agent may browse in the person's own Chrome through an extension published under an account Kyle names.
+Nothing is built on it (delta 11).
 
 D-0029 (`docs/decisions/0029-search-places-images-are-owner-connected.md`), proposed, `decider: agent`: whether and
 how fletch gains web search, places and image generation, and the `HostFeature` names that refuse each until it is

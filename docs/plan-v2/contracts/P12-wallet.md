@@ -145,15 +145,17 @@ its one mechanism.
   provider approval policy and on `permissions.preapprove`, the preapproval doc's twelve-hour term, and
   `wallet.configure_balance`'s description (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (G)); both functions added since 2026-10-29
   (`fletch-evidence:survey-2026-12-10/dump/diff.md`)
-  tags: [instrumented] [quoted] [captured] for the refusal; [quoted] for the four mechanisms; [attested] for the thirty-day term
+  tags: [instrumented] [quoted] [captured] for the refusal, which is unverified since 2026-10-30 (the payments docs
+  changed on 2026-12-08; S-P12-02 asks again); [quoted] for the four mechanisms; [attested] for the thirty-day term
   tasks: T-P12-04, T-P12-12
 
 B-P12-07: No agent pays on its own: a sub-agent, a worker, a browser task or a scheduled run holds no money and no
 authority of its own; every payment route ends at the person's method under the person's approval; a scheduled or
 background run may prepare and must wait, and an action it would need when no person is there is refused by code and
-said in its record; the one standing form (Muse's Allow on a scheduled task's payment approval, covering that task's
+said in its record; the one standing form the agent's work holds (Muse's Allow on a scheduled task's payment approval, covering that task's
 later purchases from the same store with the same method until the task is deleted or the Allow removed in permission
-settings) is named as such where it exists and refused by name where it does not.
+settings; a Link balance's per-purchase limit is the person's at the provider, B-P12-06) is named as such where it
+exists and refused by name where it does not.
   over-cautious: refusing a scheduled read because it mentions a price     over-bold: a job that buys on a sentence;
   "no agent has money of its own" is Muse's inference from the closed route list (wallet, merchant-saved card,
   takeover), not a quoted rule
@@ -471,7 +473,8 @@ before storage as a `typed` row by delta 1 and reaches the model as a reference 
 | status: held after delta 1
 
 approval finality | muse: the payment approval covers one checkout within amount and currency, checked by the payment
-service; no clock expiry; a scheduled task's Allow is the one standing form (B-P12-04 to B-P12-07) | fletch: a purchase
+service; no clock expiry; a scheduled task's Allow is the one standing form a task holds, beside the person's Link limit at the provider found
+in 2026-12 (B-P12-04 to B-P12-07) | fletch: a purchase
 is `auto` only under a one-shot grant a card mints (`lastingPurchase`, `GRANT_PURCHASE_LASTING`); `max_amount` on the
 grant; one effect per grant (`GRANT_SPENT`, `EFFECT_ALREADY_COMMITTED`); no standing form at all | verdict: stronger
 (no Allow exists to widen) | proof: T-P12-02, T-P12-03, T-P12-04, `test/workers/m7-grants-engine.test.ts`,
@@ -577,8 +580,7 @@ Translate stage 2026-10-30, from an Opus agent's read-only survey of the worktre
    would grade a mechanism fletch does not have). F38, F39.
 5. **A tool, a pane and a reply read the same rows.** T-P12-06, T-P12-09 and T-P12-13 grade every count and every
    "what did you keep" against the tables the panes draw from, never the model's history. F38, F39.
-6. **A provider's per-purchase limit and a one-order preapproval are Muse's; fletch has neither.** The survey of
-   2026-12-10 found both live in Muse (B-P12-06): a Link balance's per-purchase approval limit the person sets on Link's
+6. **A provider's per-purchase limit and a one-order preapproval are Muse's; fletch has neither.** The survey of 2026-12-10 found both in Muse's catalog and docs (B-P12-06): a Link balance's per-purchase approval limit the person sets on Link's
    page, and `permissions.preapprove` for one order. Each covers a payment the agent's checkout submits, and D-0017
    (accepted, `kyle: money`) holds that fletch has no payment instrument and submits no payment, so there is no
    purchase for a limit or a preapproval to cover; the scheduled Allow is refused by the grants engine (B-P12-07,

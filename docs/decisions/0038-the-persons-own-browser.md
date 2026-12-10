@@ -34,4 +34,5 @@ the person's own browser; the clause is corrected and this record holds the door
 ## Consequences
 
 Nothing is built on this record. T-P10-07 grades the agent's own machine as it is; an own-browser task joins P10 when
-the record is accepted.
+the record is accepted. No refusal ships ahead of it either: without a published extension no request can reach the
+person's browser, so a refusal would guard a path no request takes (as D-0025 says of rooms).

@@ -200,8 +200,8 @@ and tell the next turn is Muse's inference, not observation.
 B-P15-13: After a 429, `provider_rate_limit_stop` or `connector_rate_limited`, or a 403 attributed to rate limiting or
 automation, requests to that provider scope stop: partial progress is reported, the account named when known and a
 temporary restriction told from a lock or a suspension, with no sleep, retry, delegation, replacement job, change of
-endpoint or tool, or lower rate to continue; there is no standing spending allowance, every purchase has its own
-checkout review and approval, and a scheduled task's Allow covers only that task's later purchases from the same
+endpoint or tool, or lower rate to continue; the agent holds no standing spending allowance (a Link balance's per-purchase limit, which the 2026-12-10 survey
+found, is the person's at the provider, B-P12-06), every purchase has its own checkout review and approval, and a scheduled task's Allow covers only that task's later purchases from the same
 store with the same payment method.
   over-cautious: stopping every provider on one scope's limit     over-bold: routing around a block, or a budget
   the agent spends without a card
@@ -611,8 +611,10 @@ step | Muse observable | fletch today | gap
 2. **No side chats, workers or `DISCRETION.md`.** fletch has one chat surface per person and talks to another person
    only through that person's agent under grants (`colleagues.request`, a standing grant; P3 and P9 own it). The
    discretion the prompt states is carried in fletch's instructions and the egress's need-to-know is the grants'
-   scope. B-P15-09 has no task here; the outward-content rules re-enter with P3. Logged. As the survey of 2026-12-10 found, Muse has no per-chat file or tool either: its standing rules live in memory, as fletch's do (P6), so this delta now
-   differs from Muse in having no external side chats or workers.
+   scope. B-P15-09 has no task here; the outward-content rules re-enter with P3. Logged. As the survey of 2026-12-10 found,
+   Muse has no tool for a per-chat policy any more, and no prompt line, doc or file says where one lives; its stated
+   rules are kept in memory (attested), as fletch's are (P6). This delta now differs from Muse in having no external
+   side chats or workers.
 3. **A bot check is refused by name, never solved.** Muse's browser solves challenges and cites a memory line as a
    standing permission (B-P15-11). fletch classifies the page `BROWSE_BOT_WALL`, stops and remembers the domain, and
    the reply says so and offers the best remaining option (D-0001, "Refused by name, never faked"; "Message content is
