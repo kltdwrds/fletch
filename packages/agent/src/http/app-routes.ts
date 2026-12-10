@@ -17,6 +17,8 @@ import type { JobStatus } from "../jobs/store.ts";
 import type { GoalCall, GoalRecord, GoalResult } from "../goals/store.ts";
 import type { ChatEntry, ChatsCall } from "../person/chats.ts";
 import { SPEAKERS } from "../speech/speech.ts";
+import type { ArtifactCall, ArtifactResult } from "../artifacts/store.ts";
+import { artifactRoutes } from "./artifact-routes.ts";
 import { type AttachmentDirectory, attachmentRoutes } from "./attachment-routes.ts";
 import { type ConnectorReads, connectorRoutes } from "./connector-routes.ts";
 import { servedResponse } from "./share-routes.ts";
@@ -58,6 +60,8 @@ export interface AppDirectory extends ConnectorReads {
   loops(person: string): Promise<unknown>;
   /** The person's audio pieces (F72): their `Person`'s `audio_items` rows, which the Library's Audio section lists. */
   audio?(person: string): Promise<{ ok: true; items: unknown[] } | Refusal>;
+  /** The person's artifacts (P4), the viewer's reads answered by their own `Person` for them alone. */
+  artifacts?(person: string, call: ArtifactCall): Promise<ArtifactResult>;
   /** The person's voice (F72): read for Settings > Voice, and set there with writer `settings` and a journal row. */
   voice?(person: string): Promise<{ ok: true; speaker: string; set: boolean } | Refusal>;
   voiceSet?(person: string, speaker: string): Promise<{ ok: true; speaker: string } | Refusal>;
@@ -176,6 +180,8 @@ export async function appRoutes(request: Request, url: URL, person: string, dir:
   // An upload is multipart, so it is answered before the JSON body is read (M24.3).
   const attached = await attachmentRoutes(request, url, person, dir.attachments);
   if (attached) return attached;
+  const artifact = await artifactRoutes(request, url, person, dir.artifacts ? (p, c) => (dir.artifacts as NonNullable<AppDirectory["artifacts"]>)(p, c) : undefined);
+  if (artifact) return artifact;
   const body = write ? (((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>) : {};
   const answer = (r: unknown, status = 200) => (failed(r) ? json(r, statusOf((r as Refusal).code)) : json(r, status));
 

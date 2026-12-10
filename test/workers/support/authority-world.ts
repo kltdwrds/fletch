@@ -162,7 +162,7 @@ export function authorityWorld(o: WorldOptions = {}) {
    * The builder every Person's builds use (P4), the builds armed so far in order with each one's wait, what an app ask is
    * refused with, and how many of the next build notices the chat is too far to take.
    */
-  const buildPort: { builder: Builder; armed: string[]; waits: number[]; apps: { code: string; reason: string } | null; unreachable: number } = { builder: async () => ({ status: "failed", reason: "no builder in this world" }), armed: [], waits: [], apps: { code: "HOST_CODE_UNAVAILABLE", reason: "this world has no Worker Loader" }, unreachable: 0 };
+  const buildPort: { builder: Builder; armed: string[]; waits: number[]; apps: { code: string; reason: string } | null; unreachable: number; snapshot?: (page: Uint8Array) => Promise<Uint8Array | null> } = { builder: async () => ({ status: "failed", reason: "no builder in this world" }), armed: [], waits: [], apps: { code: "HOST_CODE_UNAVAILABLE", reason: "this world has no Worker Loader" }, unreachable: 0 };
   const buildNotify = async (chatId: string, n: Parameters<ChatEngine["notify"]>[0]) => {
     if (buildPort.unreachable > 0) {
       buildPort.unreachable--;
@@ -194,7 +194,7 @@ export function authorityWorld(o: WorldOptions = {}) {
           // builder the world's (`builds.use`), each armed build kept for the test to step, its end a notice in the chat.
           ...(() => {
             const artifacts = new PersonArtifacts(storage.sql, asBucket(r2) as never, email, () => clock.now, { write: (row) => ledgerH.instance.journal(row), rows: (subjectRef) => ledgerH.instance.journalRows({ principal: email, subjectRef }) });
-            const builds = new PersonBuilds({ sql: storage.sql, artifacts, owner: email, now: () => clock.now, builder: (i) => buildPort.builder(i), arm: async (id, ms = 0) => { buildPort.armed.push(id); buildPort.waits.push(ms); }, notify: buildNotify, phase: async (chatId, line) => chats.harness(chatId).instance.builds.phase(email, line), apps: () => buildPort.apps });
+            const builds = new PersonBuilds({ sql: storage.sql, artifacts, owner: email, now: () => clock.now, builder: (i) => buildPort.builder(i), arm: async (id, ms = 0) => { buildPort.armed.push(id); buildPort.waits.push(ms); }, notify: buildNotify, snapshot: async (page) => (buildPort.snapshot ? buildPort.snapshot(page) : null), phase: async (chatId, line) => chats.harness(chatId).instance.builds.phase(email, line), apps: () => buildPort.apps });
             return { artifacts, builds };
           })(),
           // The goal record (P17), as `objects/person.ts` builds it.
@@ -517,6 +517,7 @@ export function authorityWorld(o: WorldOptions = {}) {
     usagePrefSet: async (p, on) => setUsagePref(host(p).sql, p, p, on),
     // The Goals tab (P17), as `index.ts` wires it: every call made as the person.
     ...(o.goals ? { goals: async (p: string, c: import("../../../packages/agent/src/goals/store.ts").GoalCall) => host(p).goals.call(c, p, "person") } : {}),
+    artifacts: async (p, call) => host(p).builds.call(call, p, "person"),
     voiceSet: async (p, speaker) => settingsVoiceSet(host(p).audio, p, speaker, (row) => ledgerH.instance.journal(row), clock.now) as never,
     // The Connectors, Permissions and Search pages (M23.5): the Vault's listing, the Company's entitled connectors,
     // each person's own grants and memory, decided in the objects that own them.
@@ -539,12 +540,14 @@ export function authorityWorld(o: WorldOptions = {}) {
   const http = async (as: string, method: string, path: string, body?: unknown) => {
     const role = (await company().lookup(as))?.role;
     const res = await route(new Request(`https://${TENANT}.example${path}`, { method, headers: { origin: `https://${TENANT}.example`, ...(body !== undefined ? { "content-type": "application/json" } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }), env as never, { tenant: TENANT, person: as, ...(role ? { role } : {}) }, dir);
-    const text = await res.text();
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const text = new TextDecoder().decode(bytes);
     const html = (res.headers.get("content-type") ?? "").startsWith("text/html");
     // A file served raw (M23.4) is not JSON: its text and headers are the answer.
     const json = (res.headers.get("content-type") ?? "").includes("json");
-    // The headers ride along without being enumerable, so a test comparing a whole answer sees status and body alone.
-    return Object.defineProperty({ status: res.status, body: (html ? { html: text } : json ? JSON.parse(text) : { text }) as Record<string, unknown> }, "headers", { value: res.headers }) as { status: number; body: Record<string, unknown>; readonly headers: Headers };
+    // The headers and the raw bytes (an image is not text) ride along without being enumerable, so a test comparing a
+    // whole answer sees status and body alone.
+    return Object.defineProperties({ status: res.status, body: (html ? { html: text } : json ? JSON.parse(text) : { text }) as Record<string, unknown> }, { headers: { value: res.headers }, bytes: { value: bytes } }) as { status: number; body: Record<string, unknown>; readonly headers: Headers; readonly bytes: Uint8Array };
   };
 
   /** Opens a chat for `p` and sends their message. */

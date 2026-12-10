@@ -14,6 +14,7 @@
 // for the history once) and M20.1 (a card is drawn once per id, and no code is shown as words).
 
 import { ACTIVITY_CSS, ACTIVITY_MARKUP, ACTIVITY_SCRIPT } from "./app/activity.ts";
+import { ARTIFACT_VIEWER_CSS, ARTIFACT_VIEWER_SCRIPT } from "./app/artifact-viewer.ts";
 import { CHAT_CSS, CHAT_MARKUP, CHAT_SCRIPT } from "./app/chat.ts";
 import { CONNECTOR_PANE, CONNECTORS_CSS, CONNECTORS_PANE, CONNECTORS_SCRIPT, PERMISSIONS_PANE } from "./app/connectors.ts";
 import { GOALS_FEED_CSS, GOALS_FEED_MARKUP, GOALS_FEED_SCRIPT } from "./app/goals-feed.ts";
@@ -38,7 +39,14 @@ export { APP_VIEWS };
  * the stack the tokens name; nothing is shipped or fetched (Q-M27-1). The shell and the Settings frame are on the
  * `qf-` classes since M27.2; until M27.3 to M27.7 move the surfaces inside, their old markup renders unstyled.
  */
-export const PAGE_CSS = `${TOKENS_CSS}${BUNDLE_CSS}\n${SHELL_CSS}${SETTINGS_CSS}${GOALS_FEED_CSS}${CONNECTORS_CSS}${SEARCH_CSS}${CHATS_FILTER_CSS}${CHAT_CSS}${PANEL_CSS}${ACTIVITY_CSS}${LIBRARY_CSS}${AUDIO_CSS}`;
+export const PAGE_CSS = `${TOKENS_CSS}${BUNDLE_CSS}\n${SHELL_CSS}${SETTINGS_CSS}${GOALS_FEED_CSS}${CONNECTORS_CSS}${SEARCH_CSS}${CHATS_FILTER_CSS}${CHAT_CSS}${PANEL_CSS}${ACTIVITY_CSS}${LIBRARY_CSS}${ARTIFACT_VIEWER_CSS}${AUDIO_CSS}`;
+
+/**
+ * The shell's response headers. `frame-src 'self'` holds an artifact's frame on the deploy: a sandboxed frame may always
+ * navigate itself, and the embedding page's `frame-src` is what every such navigation is checked against, so a page's
+ * script cannot carry what it shows off the deploy in an address (B-P4-06).
+ */
+export const APP_PAGE_HEADERS = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "frame-src 'self'" };
 
 export const APP_PAGE = `<!doctype html>
 <html lang="en">
@@ -59,6 +67,7 @@ ${COMMON_SCRIPT}
 ${CHAT_SCRIPT}
 ${SETTINGS_SCRIPT}
 ${LIBRARY_SCRIPT}
+${ARTIFACT_VIEWER_SCRIPT}
 ${AUDIO_SCRIPT}
 ${GOALS_FEED_SCRIPT}
 ${CONNECTORS_SCRIPT}

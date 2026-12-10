@@ -362,7 +362,7 @@ T-P4-05  must-have  tier 1
   graders: code (browser test at 1280 and 390 px)
   reference: `step-2.png`, `step-3.png`, `step-3-reload.png` (B-P4-05, B-P4-06); the address is D-0010's; the
   preview is delta 10
-  version_hash: computed when the file is written
+  version_hash: 8f5afa98ae6c
   file: test/evals/p4-artifacts-library/card-opens-the-viewer.task.ts
 
 T-P4-06  must-have  tier 1
@@ -376,7 +376,7 @@ T-P4-06  must-have  tier 1
   graders: code (browser test)
   reference: Muse's frame runs scripts with `allow-same-origin` on the app's host (`step-3-dom.md`,
   `answers/step-3.md`); the opaque origin is fletch's rule (delta 4)
-  version_hash: computed when the file is written
+  version_hash: 312871abd6f2
   file: test/evals/p4-artifacts-library/viewer-runs-scripts-in-isolation.task.ts
 
 T-P4-07  must-have  tier 1
@@ -780,12 +780,14 @@ B-P4-18's residue over the Person object and the person's R2 keys, not logs or t
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 3 of 13 (T-P4-03, T-P4-07, T-P4-08, tier 1) | evidence: this contract;
+level 1 | must-have tasks passing: 5 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, tier 1) | evidence: this contract;
 `fletch-evidence:p4-artifacts-library/trace.json` (S-P4-01, 12 steps, validates); 115 files through `pnpm redact`;
 fletch keeps a record per artifact (D-0036) that the agent reads back, and builds a page off the turn with steer,
 stop and a relayed question, its card only on a verified result, and shows the builder's phase in the chat and on the
-build's Activity row while it runs; the Library still lists a page as an `.html` file and draws it with no script; there is no scripted viewer, card preview, app, share
-of a record or trash of a record | 2026-12-09
+build's Activity row while it runs; its card shows a picture of the page and opens the viewer at
+`/library/artifacts/<slug>`, where the page's own script runs in an opaque-origin frame and Versions restores an
+older version; the Library still lists a page as an `.html` file; there is no app, share of a record or trash of a
+record | 2026-12-09
 
 This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a
 ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the generated scorecard reads this file.
@@ -802,8 +804,9 @@ Work items, each closing the tasks it names:
    message, the phase on the Activity row, steer and stop, a build's question relayed and continued by an edit,
    `artifact_create` and `artifact_revise` (delta 2). T-P4-03, T-P4-04, T-P4-08, T-P4-14, T-P4-19.
 3. The viewer and the card: `/library/artifacts/<slug>` in `COLLECTIONS`, the scripted opaque-origin frame, the
-   Versions control, the preview snapshot, a card drawn from current state (delta 4, 6, 10). T-P4-05, T-P4-06,
-   T-P4-09 (viewer half), T-P4-17.
+   Versions control, the preview snapshot, a card drawn from current state (delta 4, 6, 10). T-P4-05, T-P4-06.
+   T-P4-09's viewer half is graded in T-P4-09's one file with item 5, and T-P4-17's card of a deleted record with
+   item 7, whose trash it needs.
 4. The Library lists records: a web section and All artifacts from the records, each `audio_items` row read as kind
    `audio` or `episode` through the same listing, Share in the card menu beside Rename, Pin and Delete; a loose `.html` file back to a
    file (delta 5, 12). T-P4-11.

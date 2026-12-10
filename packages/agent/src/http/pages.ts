@@ -5,8 +5,7 @@
 // row's id. The Library's things are its collections (F6): `/library/<collection>/<id…>` is a page only for a
 // collection registered in `COLLECTIONS`, its id the path segments after it, each encoded with `encodeURIComponent` and
 // decoded one by one (`segmentsOf`); an empty, `.` or `..` segment, or one that decodes to a slash, is no page. `files`
-// is registered here; `artifacts` is the artifact plan's row to add (D-0010), so `/library/artifacts/x` is the
-// not-found page until then. Settings' addresses (F5) are its panes, each drawn over the page it was
+// and `artifacts` (D-0010; P4's viewer, `/library/artifacts/<slug>`) are registered here. Settings' addresses (F5) are its panes, each drawn over the page it was
 // opened from: `/settings`, `/settings/<pane>`, a nested pane under its parent's and a connector at
 // `/settings/connectors/<id>`. A message's position is the fragment (`/chats/<id>#<mid>`), which the server never
 // sees. A new chat is the literal `/chats/new` (F8): a page of the chat view with no id, matched before the uuid row,
@@ -29,8 +28,8 @@ export interface PageRow {
   example: string;
 }
 
-/** The Library's collections, each with an example id: one row registers one (`artifacts` is D-0010's to add). */
-export const COLLECTIONS: Record<string, string> = { files: "notes/plan.md" };
+/** The Library's collections, each with an example id: one row registers one. */
+export const COLLECTIONS: Record<string, string> = { files: "notes/plan.md", artifacts: "how-tides-work" };
 
 export const PAGES: readonly PageRow[] = [
   { name: "home", pattern: "^/$", view: "chat", example: "/" },

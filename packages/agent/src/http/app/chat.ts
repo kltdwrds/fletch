@@ -101,6 +101,7 @@ export const CHAT_CSS = `
 #log > .m.note, #log > .m.job-line { align-items: center; text-align: center; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
 #log > .m.note .effect { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
 #log > .m.shimmer { flex-direction: row; align-items: center; gap: 8px; }
+#log .qf-linkcard .pv > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 #log .qf-bubble { white-space: pre-line; }
 .bubble-agent-card { display: flex; flex-direction: column; gap: 8px; width: 100%; min-height: 44px; padding: 11px 15px; border-radius: 22px; background: var(--bubble-agent); color: var(--text-primary); }
 .bubble-agent-card h3 { margin: 0; font: 500 16px/22px var(--font-sans); }
@@ -312,6 +313,7 @@ function drawOnce(d, where, key, id) {
 // A link card (M16.2), on the system's Card: words and one link to where the person decides. No button posts anything.
 function linkCard(c, where) {
   if (c.kind === "audio") return audioItem(c, where);
+  if (c.kind === "artifact") return artifactCard(c, where);
   const d = el("div"); d.className = "card link qf-prompt-card"; d.dataset.link = c.id;
   const t = el("h3", c.title);
   const p = el("p", c.text);

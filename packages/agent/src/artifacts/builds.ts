@@ -64,6 +64,8 @@ export interface BuildsDeps {
   notify: (chatId: string, n: BuildNotice) => Promise<unknown>;
   /** Says the builder's phase to the asking chat, which shows it while the build runs (B-P4-04). */
   phase: (chatId: string, change: { id: string; name: string; slug: string; phase: string } | { id: string; phase: null }) => Promise<unknown>;
+  /** A picture of a verified page for its card (delta 10), or null when this deploy has no browser to take one. */
+  snapshot?: (page: Uint8Array) => Promise<Uint8Array | null>;
   /** Why this deploy builds no app with saved state, or null when it does (delta 9). */
   apps: () => { code: string; reason: string } | null;
 }
@@ -333,8 +335,16 @@ export class PersonBuilds implements ArtifactsApi {
     let version = r ? savedN : undefined;
     if (version === undefined && outcome.status === "verified" && r) {
       const saved = await this.d.artifacts.saveVersion(r.id, { request: b.request, build: b.id, verifiedAt: at, bytes: outcome.bytes, mediaType: outcome.mediaType }, "agent");
-      if (saved.ok) version = saved.n;
-      else outcome = { status: "failed", reason: `the verified page was not saved: ${saved.reason}` };
+      if (saved.ok) {
+        version = saved.n;
+        // The card's preview is taken before the card is said. The version is saved and live by now, so a preview that
+        // fails leaves the card with the name alone and never fails the build; a build cut off meanwhile ends verified
+        // when it is stepped again (`step`).
+        await (async () => {
+          const png = await this.d.snapshot?.(outcome.bytes);
+          if (png) await this.d.artifacts.savePreview(r.id, saved.n, png);
+        })().catch(() => undefined);
+      } else outcome = { status: "failed", reason: `the verified page was not saved: ${saved.reason}` };
     }
     if (version !== undefined && r) {
       const n = notice(`"${name}" is ready (version ${version}).`, { card: { id: `artifact:${b.id}`, kind: "artifact", title: name, text: `${name}, version ${version}`, href: `/library/artifacts/${r.slug}` } });

@@ -19,7 +19,8 @@ import { type AudioCall, PersonAudio, settingsVoiceSet } from "../speech/audio.t
 import { type ArtifactActor, type ArtifactCall, PersonArtifacts } from "../artifacts/store.ts";
 import { type GoalActor, type GoalCall, PersonGoals } from "../goals/store.ts";
 import { cutOffBuilds, PersonBuilds } from "../artifacts/builds.ts";
-import { modelBuilder } from "../artifacts/builder.ts";
+import { browserOf } from "../browse/binding.ts";
+import { modelBuilder, snapshotWith } from "../artifacts/builder.ts";
 import { type DocumentCall, documentCall, PersonLinks } from "../files/links.ts";
 import { type Actor as FileActor, type HistoryCall, historyCall, type JournalSink, journaledDelete } from "../files/journaled.ts";
 import { forgetConfirmed } from "../vault/browser-state.ts";
@@ -429,6 +430,7 @@ export class Person extends Agent<Env> {
       owner: this.name,
       now: () => Date.now(),
       builder: modelBuilder({ ...this.modelDeps(), person: this.name }),
+      snapshot: snapshotWith(browserOf(this.env)),
       arm: async (id, ms = 0) => void (await this.schedule(new Date(Date.now() + ms), "buildStep", id)),
       notify: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n),
       phase: async (chatId, line) => (await getAgentByName(this.env.CHAT, chatId)).buildPhase(this.name, line),
