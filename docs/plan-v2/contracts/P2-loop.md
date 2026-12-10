@@ -22,8 +22,8 @@ Every file passed `pnpm redact` (run per file on 2026-10-29, 0 failed). The dump
 text with fenced JSON because the gate strips every value from a `.json` file (`../evidence/README.md`).
 
 UAT 2026-12-10: Muse and fletch side by side, clause by clause, in `../uat/P2-loop.md`, the captures in
-`fletch-evidence:p2-loop/uat/`. It corrected B-P2-03 (Muse now draws the reply as it is written) and B-P2-04 (the
-status words are the runtime's, specific to the task), and fletch holds both (deltas 2 and 6).
+`fletch-evidence:p2-loop/uat/`. It corrected B-P2-03 (Muse now draws the reply as it is written) and B-P2-04 (the status
+words are specific to the task, and the agent says it writes none of them), and fletch holds both (deltas 2 and 6).
 
 ## Clauses
 
@@ -64,11 +64,11 @@ reply is drawn as it is written, after the last tool call (corrected by the UAT 
   message never came (`step-3-dom.md`)       tags: [instrumented]
   tasks: T-P2-03, T-P2-12
 
-B-P2-04: Before the reply the person sees one signal of work: a runtime status under the agent's avatar derived from
-the running work, never written by the model; its words are specific to the task ("Searching Wikipedia", "Reporting
-markdown sizes", corrected by the UAT of 2026-12-10, where the model said no call of its had a field for them). No
-reaction says work started (B-P1-01, corrected by P1's UAT of 2026-12-10; until then this clause also held the 👍 task
-acknowledgment of `step-3-ack.png`).
+B-P2-04: Before the reply the person sees one signal of work: a runtime status under the agent's avatar derived from the
+running work, never written by the agent in its reply (it says no call of its sets them); its words are specific to the
+task ("Searching Wikipedia", "Reporting markdown sizes", corrected by the UAT of 2026-12-10, where the model said no
+call of its had a field for them). No reaction says work started (B-P1-01, corrected by P1's UAT of 2026-12-10; until
+then this clause also held the 👍 task acknowledgment of `step-3-ack.png`).
   over-cautious: no status while tools run, so a long turn looks dead     over-bold: a status the model writes, or
   a status that outlives the turn
   evidence: `step-2-working.png` ("Searching docs" during `browser.search`, context seq 220 to 221,
@@ -203,6 +203,7 @@ thread keeps every message, also after a reload, and a sentence says it was done
 sentence and nothing is compacted (a turn started during the summary's model call is delta 9's race). fletch draws
 the compacted messages only until the thread is next drawn from history (delta 9, held).
   over-cautious: refusing with no turn running, or dropping the person's messages from the thread they are reading
+  (fletch does this at the next redraw from history, delta 9, held)
   over-bold: deleting stored rows, or compacting under a running turn
   evidence: `agent.agent_compactions:412` (trigger manual, 171,494 tokens to 23,261, a checkpoint and replacement
   history) with the 302 earlier context items still stored (`fletch-evidence:p2-slash-commands-2026-12-10/answers/step-5.md`, `rows/step-5-rows.json`);
@@ -658,9 +659,9 @@ cards | `packages/agent/src/chat/links.ts` `LinkShelf` (`workspace_actions`, `co
 
 step | Muse observable | fletch today | gap
 --- | --- | --- | ---
-1 quick question | dated system rows before the user row; reply at turn end | stable prefix + runtime envelope; reply drawn when its step ends | none; T-P2-02 pins the envelope's date
+1 quick question | dated system rows before the user row; reply drawn as it is written (UAT 2026-12-10; at turn end in October) | stable prefix + runtime envelope; reply drawn when its step ends | none; T-P2-02 pins the envelope's date
 2 deferred task | `load_tool_namespace` once per thread; link card from a bare URL | `tool_search {load}` once per chat (`m3-tools` l.70); a URL stays a link | unfurl not adopted (delta 5)
-3 long task | "Searching docs" under the avatar (the 👍 at work start of October is gone, P1's UAT of 2026-12-10); Method + Result bubbles at turn end | no reaction (B-P1-01); a status under the avatar (F24, T-P2-04); one bubble drawn when its step ends | bubble split not adopted (delta 2)
+3 long task | "Searching docs" under the avatar (the 👍 at work start of October is gone, P1's UAT of 2026-12-10); reply drawn as it is written (UAT 2026-12-10; Method + Result bubbles at turn end in October) | no reaction (B-P1-01); a status under the avatar (F24, T-P2-04); one bubble drawn when its step ends | bubble split not adopted (delta 2)
 4 steer mid-turn | turn ends at the boundary, a new turn with the interruption note, one reply | the steer is folded into the running turn at the boundary with `STEER_POLICY`, one reply (`m24-2` l.89) | none (delta 3); T-P2-05 pins it
 5 effect with a barrier | write, read back, then the reply with a file card | the barrier orders the write's result before the reply (`m1-context` l.95); a file link is text in the thread | chat-thread file card (T-P2-10)
 6 tool failure, backgrounded exec | `success: false` on the row, prose; completion handoff opens a silent turn | `isError` result, failed step in the drawer, prose; a job's result is a notice that wakes nobody | the job completion wakes the agent (delta 4, T-P2-06)
@@ -693,8 +694,8 @@ step | Muse observable | fletch today | gap
    the URL from the owner's deploy or the browser, an egress on every link the agent writes. Not adopted; a URL is an
    anchor. A file the agent links from its store is drawn as a file card in the thread (new, T-P2-10), which is the
    case that mattered in step 5. Logged; reopen if a UAT pass asks for previews.
-6. **A tool status under the avatar.** Muse derives "Searching docs" from the running tool. fletch has the activity
-   steps in the task drawer and nothing in the thread. The part adds a status line derived from the turn's tool
+6. **A tool status under the avatar.** Muse shows a status such as "Searching docs" while a tool runs. fletch has the
+   activity steps in the task drawer and nothing in the thread. The part adds a status line derived from the turn's tool
    frames, worded per tool by a table in the page, never from text (T-P2-04). Owner-visible: a specimen comes first
    (`ds/specimens/`), the look is UAT. The UAT of 2026-12-10 found Muse's words specific to the task ("Searching
    Wikipedia") where fletch's table words the tool ("Reading a web page"); fletch holds the table, which needs no

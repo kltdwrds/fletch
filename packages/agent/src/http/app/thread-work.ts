@@ -132,7 +132,7 @@ function shareState(c, d, act, t, p) {
 // delta 5). A message with no link is left as it was drawn.
 // A bare URL keeps one balanced pair of parentheses (a Wikipedia disambiguation) and drops a sentence's, a quote's or
 // markdown's closing marks.
-const LINK = /\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)|(https?:\\/\\/(?:[^\\s<>()\\[\\]"\`]|\\([^\\s<>()\\[\\]"\`]*\\))+)/gi;
+const LINK = /\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)|(https?:\\/\\/(?:[^\\s<>()\\[\\]"\`\u201c\u201d\u00ab\u00bb\u2014]|\\([^\\s<>()\\[\\]"\`\u201c\u201d\u00ab\u00bb\u2014]*\\))+)/gi;
 ${CAPTURE_ITEM_SCRIPT}function linked(d) {
   const text = d.raw, b = d.bubble;
   // A capture link (F36) is drawn as its item after the words, whatever else the bubble holds.
@@ -144,7 +144,7 @@ ${CAPTURE_ITEM_SCRIPT}function linked(d) {
     at = m.index + m[0].length;
     if (m[3]) {
       // A sentence's closing punctuation stays words, not part of the address.
-      const url = m[3].replace(/[.,;:!?*_~'\u2026]+$/, ""); at = m.index + url.length;
+      const url = m[3].replace(/[.,;:!?*_~'\u2019\u2026]+$/, ""); at = m.index + url.length;
       const a = el("a", url); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; b.append(a);
       continue;
     }
