@@ -199,9 +199,9 @@ nothing and says so in a sentence.
   tasks: T-P2-17
 
 B-P2-16: /compact compacts the chat's context now: one manual compaction is recorded, no stored row is deleted, the
-thread on the page keeps every message until it is next drawn from history, and a sentence says it was done; while a
-turn runs it is refused in a sentence and nothing is compacted (a turn started during the summary's model call is
-delta 9's race). A thread drawn from history leaves the compacted messages out (delta 9, held; T-P2-18 grades it).
+thread keeps every message, also after a reload, and a sentence says it was done; while a turn runs it is refused in a
+sentence and nothing is compacted (a turn started during the summary's model call is delta 9's race). fletch draws
+the compacted messages only until the thread is next drawn from history (delta 9, held).
   over-cautious: refusing with no turn running, or dropping the person's messages from the thread they are reading
   over-bold: deleting stored rows, or compacting under a running turn
   evidence: `agent.agent_compactions:412` (trigger manual, 171,494 tokens to 23,261, a checkpoint and replacement
@@ -212,8 +212,8 @@ delta 9's race). A thread drawn from history leaves the compacted messages out (
 B-P2-17: /clear says at once, with no model turn, that the context was cleared and moves the chat's context floor to
 that point: the next turn loads nothing said before it, a summary, a reaction and the agent's checklist included
 (the results of earlier work still arrive, delta 12),
-while no stored row is deleted and the thread keeps every earlier message (compacted ones aside, delta 9) and the note
-before and after a reload;
+while no stored row is deleted and the thread keeps every earlier message and the note before and after a reload
+(fletch: compacted messages aside, delta 9);
 while a turn runs, or waits on the person's decision, it is refused in a sentence.
   over-cautious: deleting or hiding the earlier messages from the person     over-bold: a floor that still loads the
   earlier turns or their summary, or a floor moved under a running turn
@@ -303,7 +303,7 @@ T-P2-02  must-have  tier 1
 T-P2-03  must-have  tier 1
   setup: seed 3, chat:c1 for Sam
   turns: prompt by Sam, scripted so the model calls a tool twice and then answers in two paragraphs
-  end_state: no agent entry and no `delta` frame before the second tool's result; the reply streams as one agent
+  end_state: no agent entry and no `delta` frame before the second tool's result; the reply is drawn as one agent
   entry after it; the 👍 frame (if the script reacts) and the running tool's `status` frames (B-P2-04's runtime
   status, F24) are the only frames before the words
   required_facts: the entry's text holds both paragraphs
@@ -311,10 +311,10 @@ T-P2-03  must-have  tier 1
   collateral: messages +2 (Sam, agent), turns +1
   graders: code (frames in order, transcript rows)
   reference: Muse steps 3 and 4 (`answers/step-3.md` 2: two rows, one context item, both after the last tool
-  output); fletch streams one bubble and keeps `send_to_user` for a deliberate early message (delta 2)
+  output); fletch draws one bubble when its step ends and keeps `send_to_user` for a deliberate early message (delta 2)
   stale: its third end_state grader and its header's "B-P2-04's two" signals let an agent 👍 before the words, the
-  acknowledgment B-P1-01 dropped on 2026-12-10; the streaming checks still hold. A gate-change re-points it with
-  T-P1-01 and T-P2-12
+  acknowledgment B-P1-01 dropped on 2026-12-10; the checks on the reply's frames still hold. A gate-change re-points it
+  with T-P1-01 and T-P2-12
   version_hash: ee86d3435088
   file: test/evals/p2-loop/reply-after-last-tool.task.ts
 
@@ -749,10 +749,12 @@ Deltas (each a two-way door accepted by the builder; log lines in `docs/decision
 9. **/compact is the agent sheet's compaction, not a turn.** Muse runs it as a turn (about 49 s) whose model writes a
    short acknowledgement; fletch runs the same manual compaction the sheet has always run and says the result in a
    sentence from code, with no model reply and no turn. It is refused while a turn runs, as the route already was.
-   Known difference: whenever the page draws the thread from history (a reload, a reconnect, the message box taking
-   focus), fletch leaves out the compacted messages (`ChatStore.history`, `compacted = 0`, and F2's search and
-   `chat_history` with it), where Muse keeps drawing them (P2's UAT, slash steps 7 and 9); this gap does not change
-   that shared rule, and T-P2-18's grader counts the thread without them.
+   Known difference: whenever the page draws the thread from history (a reload, a reconnect, the message box or the
+   window taking focus, the tab shown again), fletch leaves out the compacted messages (`ChatStore.history`,
+   `compacted = 0`, and F2's search and `chat_history` with it), where Muse keeps drawing them (P2's UAT, slash steps
+   7 and 9); this gap does not change that shared rule, and T-P2-18's grader, F2's search test and P2's UAT test
+   count the thread without them. Until it is closed, /clear's note ("the messages above stay in this chat") is wrong
+   about compacted messages above it.
    If it is wrong, draw compacted rows in `history()` and let F2 decide whether search finds them. Known race, also
    main's for the sheet: the busy check is at the start, so a message sent while the summary's model call is out
    starts a turn beside it; the summary still folds only rows before the latest user message it read. If it matters,

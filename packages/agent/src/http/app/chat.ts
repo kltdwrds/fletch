@@ -367,10 +367,9 @@ function frame(e) {
   if (f.type === "turn_done") { const missed = f.turn !== current || drawn !== f.chars; current = null; if (missed) act(true); else working(false); }
   // A check answered on the same socket while the turn the page follows still runs changes nothing drawn (M19.1).
   if (f.type === "history" && !fresh && current && f.running && f.running.turn === current) { watchTurn(); return; }
-  // The log is busy while a history frame redraws it, so a screen reader does not read the whole thread again as new.
   if (f.type === "history") {
     // Sent on every open and reconnect: this chat's own earlier turns, which replace what is drawn.
-    quiet(); log.replaceChildren(); reply = thinking = null; lastAt = null;
+    log.replaceChildren(); reply = thinking = null; lastAt = null;
     // A failed turn is an entry of its own (M17.1), drawn in words; its code stays in the frame.
     // The agent's reasoning (M18.2) is not drawn from history (M23.2); the Ledger keeps it.
     // The cards a turn showed are drawn where they were shown (M18.1), with their choices while pending.

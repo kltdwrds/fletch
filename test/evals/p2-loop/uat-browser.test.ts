@@ -80,7 +80,7 @@ async function viewer(w: World, width: number, height: number): Promise<{ ctx: B
 }
 
 const composer = (pg: Page) => pg.getByRole("combobox", { name: "Message", exact: true });
-const thread = (pg: Page) => pg.getByRole("log", { name: "Chat messages" });
+const thread = (pg: Page) => pg.getByRole("region", { name: "Chat messages", exact: true });
 /** What the thread draws now, in order, each entry's words with Sam's marked by what she typed. */
 const entries = (pg: Page, mine: string[]) =>
   thread(pg)
@@ -203,6 +203,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
       { who: "agent", text: STEERED },
     ]);
     expect((seen["2 steer while working"] as { working: { stop: boolean } }).working.stop).toBe(true);
+    // The steer reached the model in the running turn: the request after the held step carries it.
+    expect(JSON.stringify(w.fake.requests.at(-1))).toContain(STEER);
     await shot(pg, "step-2-one-reply");
 
     // 3. B-P2-07, B-P2-10: the file the reply attaches was written and read back first, and is drawn as its card.
@@ -348,8 +350,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await command("/usage off");
     await thread(pg).getByText("Usage display is off", { exact: false }).waitFor();
     await say(SHED, "Noted: the shed on Sunday.");
-    seen["3 usage off"] = { lines: await tokens().count() };
-    expect(seen["3 usage off"]).toEqual({ lines: 1 });
+    seen["3 usage off"] = { lines: await tokens().count(), under: await thread(pg).locator(".m", { has: pg.getByRole("img", { name: tokenLine }) }).innerText() };
+    expect(seen["3 usage off"]).toEqual({ lines: 1, under: expect.stringContaining("Noted: the fence on Friday.") });
 
     // 4. B-P2-16: /compact says it was done and folds the turns before the last message; the open page keeps drawing them.
     await command("/compact");
@@ -453,4 +455,25 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
 
     if (OUT) writeFileSync(join(OUT, "fletch-slash.json"), `${JSON.stringify(seen, null, 2)}\n`);
   }, 120_000);
+  it("draws a bare URL in a reply as an anchor to itself, its closing marks left as words", async () => {
+    const urls: Array<[string, string]> = [
+      ["See https://en.wikipedia.org/wiki/Mercury_(planet).", "https://en.wikipedia.org/wiki/Mercury_(planet)"],
+      ["(see https://example.com/a)", "https://example.com/a"],
+      ["**https://example.com/b**", "https://example.com/b"],
+      ["https://en.wikipedia.org/wiki/St_George's_Day", "https://en.wikipedia.org/wiki/St_George's_Day"],
+      ["'https://example.com/c'", "https://example.com/c"],
+      ["https://example.com/d\u2026", "https://example.com/d"],
+      ["HTTPS://EXAMPLE.COM/E", "HTTPS://EXAMPLE.COM/E"],
+    ];
+    const w = authorityWorld({ stores: true, script: urls.map(([text]) => ({ text })) });
+    const desk = await viewer(w, 1280, 800);
+    for (const [i, [text]] of urls.entries()) {
+      await composer(desk.pg).fill(`Link ${i}`);
+      await composer(desk.pg).press("Enter");
+      await thread(desk.pg).getByText(text.slice(-6), { exact: false }).first().waitFor();
+    }
+    const drawn = await thread(desk.pg).getByRole("link").evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute("href")]));
+    expect(drawn).toEqual(urls.map(([, href]) => [href, href]));
+    await desk.ctx.close();
+  }, 60_000);
 });
