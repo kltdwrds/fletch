@@ -80,6 +80,10 @@ export class MailTrust {
   async add(address: unknown): Promise<{ ok: true; address: string; code: string } | Refused> {
     const a = norm(address);
     if (!ADDRESS.test(a)) return { ok: false, code: "MAIL_OWNER_INVALID", reason: "one email address" };
+    const [n = 0] = crypto.getRandomValues(new Uint32Array(1));
+    const code = String(n % 1_000_000).padStart(6, "0");
+    const hash = await sha256(`${a}:${code}`);
+    // From here on nothing waits: another call cannot pass the same checks before this one's rows are written.
     if (this.isOwner(a)) return { ok: false, code: "MAIL_OWNER_EXISTS", reason: `${a} is already verified` };
     const now = this.now();
     const live = this.sql.exec<{ address: string; at: number }>("SELECT address, at FROM mail_owners WHERE state = 'pending' AND expires_at > ?", now).toArray();
@@ -88,11 +92,9 @@ export class MailTrust {
     // The wait is the person's, kept apart from the address's row: removing or dropping an address does not restart it.
     const last = this.sql.exec<{ at: number }>("SELECT at FROM mail_code_sent WHERE id = 1").toArray()[0];
     if (last && now - Number(last.at) < RESEND_AFTER_MS) return { ok: false, code: "MAIL_OWNER_TOO_SOON", reason: "a code was mailed in the last minute; wait a minute before asking for another" };
-    const [n = 0] = crypto.getRandomValues(new Uint32Array(1));
-    const code = String(n % 1_000_000).padStart(6, "0");
     this.sql.exec(
       "INSERT INTO mail_owners (address, state, code_hash, expires_at, at) VALUES (?, 'pending', ?, ?, ?) ON CONFLICT(address) DO UPDATE SET state = 'pending', code_hash = excluded.code_hash, expires_at = excluded.expires_at, at = excluded.at, tries = 0",
-      a, await sha256(`${a}:${code}`), now + CODE_TTL_MS, now,
+      a, hash, now + CODE_TTL_MS, now,
     );
     this.sql.exec("INSERT INTO mail_code_sent (id, at) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at", now);
     return { ok: true, address: a, code };
@@ -106,10 +108,12 @@ export class MailTrust {
   /** The person typed the code: the address is theirs, once, while the code is live. */
   async verify(address: unknown, code: unknown): Promise<{ ok: true; address: string } | Refused> {
     const a = norm(address);
+    const given = await sha256(`${a}:${String(code ?? "").trim()}`);
+    // The row is read after the wait, so an address removed meanwhile is not made the person's.
     const r = this.sql.exec<{ state: string; code_hash: string | null; expires_at: number | null }>("SELECT state, code_hash, expires_at FROM mail_owners WHERE address = ?", a).toArray()[0];
     const bad = { ok: false as const, code: "MAIL_OWNER_CODE_INVALID", reason: "that code is wrong or no longer works; ask for a new one" };
     if (r?.state !== "pending" || !r.code_hash || Number(r.expires_at) <= this.now()) return bad;
-    if ((await sha256(`${a}:${String(code ?? "").trim()}`)) !== r.code_hash) {
+    if (given !== r.code_hash) {
       // A code is six digits: after a few wrong ones the address is dropped, so guessing cannot make it the person's.
       this.sql.exec("UPDATE mail_owners SET tries = tries + 1 WHERE address = ?", a);
       this.sql.exec("DELETE FROM mail_owners WHERE address = ? AND state = 'pending' AND tries >= ?", a, CODE_TRIES);

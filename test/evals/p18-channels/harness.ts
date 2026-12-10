@@ -89,6 +89,10 @@ export class P18Live implements P18World {
   private readonly labels = new Map<string, string>();
 
   readonly panes: Pane[] = [];
+  /** Runs while the app's chat is being opened, as another request would run during that call. */
+  beforeOpen?: () => Promise<void>;
+  /** Binds still to fail, as a call to the chat's object that does not arrive. */
+  failBinds = 0;
   /** The host's mail refusal, as `objects/person.ts` hands it to `runMailTrustCall`; null when the host has mail. */
   readonly hostMail: { ok: false; code: string; reason: string } | null;
 
@@ -115,9 +119,15 @@ export class P18Live implements P18World {
         channels: new PersonChannels(storage, {
           person: sam.email,
           now: () => clock.now,
-          openChat: (title) => chats().open(clock.now, "side", title),
+          openChat: async (title) => {
+            await this.beforeOpen?.();
+            return chats().open(clock.now, "side", title);
+          },
           ownsChat: (chatId) => chats().owns(chatId),
-          bindChat: async (chatId, app) => this.chatCalls(chatId).bind(sam.email, app),
+          bindChat: async (chatId, app) => {
+            if (this.failBinds > 0 && this.failBinds--) throw new Error("P18_BIND_FAILED");
+            return this.chatCalls(chatId).bind(sam.email, app);
+          },
           admit: async (chatId, m) => this.chatCalls(chatId).admit(sam.email, { id: `${m.app}:${m.nativeId}`, text: m.text }),
         }),
         mail: new PersonMail(storage, {
@@ -342,11 +352,11 @@ export class P18Live implements P18World {
     await this.settle();
   }
 
-  /** A mail for Sam as the platform hands it over, with its sender check. */
-  async receive(o: { from: string; subject: string; body: string; auth?: MailAuth; claimedFrom?: string }) {
+  /** A mail for Sam as the platform hands it over, with its sender check, to the agent's address unless `to` says. */
+  async receive(o: { from: string; subject: string; body: string; auth?: MailAuth; claimedFrom?: string; to?: "agent" | "person" }) {
     const raw = [`From: ${o.claimedFrom ?? o.from}`, `To: ${sam.email}`, `Subject: ${o.subject}`, "Date: Thu, 10 Dec 2026 09:00:00 +0000", "", o.body, ""].join("\r\n");
     const bytes = new TextEncoder().encode(raw);
-    const r = await this.mail.receive({ kind: "person", from: o.from, digest: await sha256Hex(bytes), message: parseMime(bytes), ...(o.auth ? { auth: o.auth } : {}) });
+    const r = await this.mail.receive({ kind: o.to ?? "agent", from: o.from, digest: await sha256Hex(bytes), message: parseMime(bytes), ...(o.auth ? { auth: o.auth } : {}) });
     this.calls.push({ op: "receive", result: r as Record<string, unknown> });
     await this.settle();
   }

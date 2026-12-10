@@ -133,13 +133,6 @@ export class PersonMail {
     const where = m.kind === "agent" ? "your agent's mail address" : "your platform mailbox";
     const msg = m.message;
     const shown = [`From: ${msg.from || sender}`, `Envelope sender: ${sender}`, `Subject: ${msg.subject}`, ...(msg.date ? [`Date: ${msg.date}`] : []), "", msg.unreadable ? `(This message has no readable text: ${msg.unreadable}.)` : msg.text].join("\n");
-    // A one-time code never reaches the chat: it is kept in the Vault and the mail shows its reference (M13).
-    const found = findOneTimeCodes(shown);
-    const refs = await Promise.all(found.map(async (f) => (this.deps.holdCode ? await this.deps.holdCode(f.code, sender).then((r) => (r.ok ? r.ref : null), () => null) : null)));
-    const held = refs.filter((r): r is string => r !== null);
-    const codes = !found.length
-      ? ""
-      : ` It carried ${found.length} one-time code${found.length > 1 ? "s" : ""}${held.length ? `, kept for ten minutes as ${held.map((r) => `[credential:${r}]`).join(", ")}; the person approves each use for one site in settings, and only browse_fill with field verification_code types it` : ""}${held.length < found.length ? `; ${found.length - held.length} could not be kept and ${found.length - held.length > 1 ? "were" : "was"} withheld` : ""}.`;
     const noticeId = `mail:${m.digest.slice(0, 32)}`;
     const items = msg.attachments ?? [];
     const unread = msg.dropped ?? [];
@@ -151,13 +144,25 @@ export class PersonMail {
     const domain = sender.split("@")[1] ?? "unknown";
     // The level is code's, from the envelope sender, the platform's check and the reply token; never from the text. The
     // check vouches for the From header's domain, so the person's own needs both addresses to be the verified one.
+    // Only mail to the agent's own address can be the person's request, as Muse's is: mail the person copies to their
+    // platform mailbox on its way to someone else is never an instruction.
     const headerFrom = (/<([^<>\s]+)>\s*$/.exec(msg.from ?? "")?.[1] ?? msg.from ?? "").trim().toLowerCase();
-    const level = levelOf({ ownerVerified: headerFrom === sender && this.trust.isOwner(sender), auth: m.auth, threadReply: verified });
+    const level = levelOf({ ownerVerified: m.kind === "agent" && headerFrom === sender && this.trust.isOwner(sender), auth: m.auth, threadReply: verified });
+    const owner = level === "owner" && !!this.deps.admit;
+    // A one-time code never reaches the chat: it is kept in the Vault and the mail shows its reference (M13). Codes are
+    // found, held and replaced in the one text the chat is given, so each offset lands where it was found.
+    const given = owner ? `Subject: ${msg.subject}\n\n${msg.unreadable ? `(This message has no readable text: ${msg.unreadable}.)` : msg.text}` : shown;
+    const found = findOneTimeCodes(given);
+    const refs = await Promise.all(found.map(async (f) => (this.deps.holdCode ? await this.deps.holdCode(f.code, sender).then((r) => (r.ok ? r.ref : null), () => null) : null)));
+    const held = refs.filter((r): r is string => r !== null);
+    const codes = !found.length
+      ? ""
+      : ` It carried ${found.length} one-time code${found.length > 1 ? "s" : ""}${held.length ? `, kept for ten minutes as ${held.map((r) => `[credential:${r}]`).join(", ")}; the person approves each use for one site in settings, and only browse_fill with field verification_code types it` : ""}${held.length < found.length ? `; ${found.length - held.length} could not be kept and ${found.length - held.length > 1 ? "were" : "was"} withheld` : ""}.`;
     const filesLine = attachmentWords(files.kept, files.dropped, `mail-attachments:${domain}`);
     let r: { ok: true; duplicate: boolean } | { ok: false; code: string; reason: string };
-    if (level === "owner" && this.deps.admit) {
+    if (owner && this.deps.admit) {
       // The person's own request: their words, unfenced, as a message of theirs that starts a turn (B-P18-11).
-      const text = `[mail from your verified address ${sender}] ${LEVEL_WORDS.owner}${codes}${filesLine}\nSubject: ${msg.subject}\n\n${replaceCodes(msg.unreadable ? `(This message has no readable text: ${msg.unreadable}.)` : msg.text, found, refs)}`;
+      const text = `[mail from your verified address ${sender}] ${LEVEL_WORDS.owner}${codes}${filesLine}\n${replaceCodes(given, found, refs)}`;
       const admitted = await this.deps.admit(chatId, { id: noticeId, text });
       r = admitted.ok ? { ok: true, duplicate: false } : { ok: false, code: admitted.code ?? "MAIL_ADMIT_FAILED", reason: "the chat did not take the mail" };
     } else {

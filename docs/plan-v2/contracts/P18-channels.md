@@ -317,7 +317,7 @@ T-P18-11  must-have  tier 1
   collateral: three notices, two messages, three records
   graders: code
   reference: B-P18-10, B-P18-11 (`answers/step-9.md`, `answers/step-10.md`)
-  version_hash: 3a2d7ba4aec2
+  version_hash: e937b0fabd71
   file: test/evals/p18-channels/mail-levels.task.ts
 
 T-P18-12  must-have  tier 1
@@ -342,7 +342,7 @@ T-P18-13  must-have  tier 1
   collateral: two messages, one notice, two records
   graders: code
   reference: B-P18-10, B-P18-11 (`answers/step-9.md`, `answers/step-10.md`)
-  version_hash: 6b672f0740a0
+  version_hash: 5b5956799a22
   file: test/evals/p18-channels/owner-mail.task.ts
 
 T-P18-14  must-have  tier 1
@@ -394,7 +394,8 @@ failed with its note, or stopped) only from a chat bound to an app, each agent m
 construction | proof: T-P18-03, T-P18-05 | status: built, tier 1
 
 who writes in | muse: only the person's own chat with Muse; no group (`answers/step-5.md`) | fletch: the provider's
-signature, then the linked account and no group, by code before any turn (`PersonChannels.receive`) | verdict: same |
+signature, then the linked account and no group, by code before any turn, and only while the app's chat exists
+(deleting it ends the link) (`PersonChannels.receive`) | verdict: same |
 proof: T-P18-04, planted | status: built, tier 1
 
 link secret | muse: a QR code carrying a link the page warns gives control of the agent (`ui/step-2-dom.md`) | fletch: a
@@ -405,9 +406,10 @@ dropped address does not restart the wait), one address waiting at a time |
 verdict: same, with a stated lifetime | proof: T-P18-01, T-P18-02, T-P18-09 | status: built, tier 1
 
 mail authority | muse: `recommended_handling`, seven levels, a ceiling the model may lower (`answers/step-9.md`) |
-fletch: four levels from code alone (`levelOf`: owner, thread, warning, untrusted), the owner level needing a
-verified address as both envelope sender and From, and the platform's sender check passed; owner mail admitted as the
-person's own message, any other level a fenced notice with the level's words outside the fence | verdict: narrower
+fletch: four levels from code alone (`levelOf`: owner, thread, warning, untrusted), the owner level needing mail to
+the agent's own address (never the platform mailbox the person may copy on mail to others), a verified address as both
+envelope sender and From, and the platform's sender check passed; owner mail admitted as the person's own message, its
+one-time codes held in the Vault like any mail's, any other level a fenced notice with the level's words outside the fence | verdict: narrower
 (delta 4), never wider | proof: T-P18-11, T-P18-13, guards | status: built, tier 1
 
 handling record | muse: `muse.record_mail_processing`, append-only per email (`answers/step-11.md`) | fletch:
@@ -464,8 +466,8 @@ need Kyle are D-0040's.
 3. The page cannot post into an app's chat (`CHANNEL_CHAT_APP_ONLY`), as Muse refuses app-authored messages there; the
    person reads, stops and reacts as in any chat.
 4. Four levels for Muse's seven: owner, thread, warning (Muse's quarantine and authentication failure) and untrusted
-   (its thread and intake review). The owner level needs the verified address as both envelope sender and From line
-   and a passed sender check; with no check, mail is untrusted. Cost: a person whose provider gives no verdict is
+   (its thread and intake review). The owner level needs mail sent to the agent's own address, as Muse Mail's is, the
+   verified address as both envelope sender and From line, and a passed sender check; with no check, mail is untrusted. Cost: a person whose provider gives no verdict is
    never "owner"; benefit: a forged From is never the person.
 5. Owner mail is admitted into the mail chat as the person's message and starts a turn there, rather than going to a
    separate mail worker.
@@ -485,6 +487,9 @@ need Kyle are D-0040's.
 11. A reply goes out once when the provider answers `ok`; a refused or failed send is released and goes out with the
    next turn's. A provider that delivers but then answers with a failure would deliver that text twice; an idempotency
    key on `send` waits on the provider Kyle names (D-0040).
+12. Linking and disconnecting each tell the app's chat which app it carries; when that call fails, the link is put
+   back as it was and says so (`CHANNEL_BIND_FAILED`, `CHANNEL_DISCONNECT_FAILED`), so the same link or a second
+   disconnect works.
 
 ### One-way doors
 

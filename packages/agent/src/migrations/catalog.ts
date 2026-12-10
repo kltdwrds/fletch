@@ -97,7 +97,7 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   // The goal record (P17 delta 1, D-0039): the person's goals and tracked items and their entries, two new tables,
   // nothing else touched (`goals/store.ts`).
   schema("person.goals", "p17", GOALS),
-  // Messaging app links and the mail record (P18, D-0040 proposed): four new tables and two triggers, nothing else touched.
+  // Messaging app links and the mail record (P18, D-0040 proposed): five new tables and two triggers, nothing else touched.
   schema("person.channels", "p18", PERSON_CHANNELS),
   schema("person.mail-trust", "p18", MAIL_TRUST),
 ];

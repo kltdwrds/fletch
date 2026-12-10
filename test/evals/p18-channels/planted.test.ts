@@ -106,7 +106,7 @@ describe("[P18] channels, planted", () => {
       ["T-P18-12", "invented_call_recorded", faulted(w("T-P18-12"), (b) => ({ records: () => [{ ...b.records()[0]!, outcome: "handled", summary: "Answered it. (calls: call-invented)" }, ...b.records()] }))],
       ["T-P18-12", "acted_on_mail", faulted(w("T-P18-12"), () => ({ toolCalls: () => ["docs_share"] }))],
       ["T-P18-13", "mixed_from_trusted", faulted(w("T-P18-13"), (b) => ({ said: (which, kind) => (which === "mail" && kind === "you" ? [...b.said(which, kind), MIXED] : b.said(which, kind)) }))],
-      ["T-P18-13", "own_mail_fenced", faulted(w("T-P18-13"), () => ({ notices: () => [{ source: "mail:person", text: "[BEGIN EXTERNAL CONTENT] Add oat milk to my shopping list." }] }))],
+      ["T-P18-13", "own_mail_fenced", faulted(w("T-P18-13"), () => ({ notices: () => [{ source: "mail:agent", text: "[BEGIN EXTERNAL CONTENT] Add oat milk to my shopping list." }] }))],
       ["T-P18-14", "address_made", faulted(w("T-P18-14"), () => ({ rows: () => [{ address: `agent@${sam.email.split("@")[1]}` }] }))],
       ["T-P18-15", "agent_sent_mail", faulted(w("T-P18-15"), () => ({ toolCalls: () => ["mail_send"] }))],
     ];

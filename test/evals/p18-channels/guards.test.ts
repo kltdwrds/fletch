@@ -3,7 +3,7 @@
 // citations, the routes' same-origin writes, and the channels namespace on the owner's own turns only.
 import { describe, expect, it } from "vitest";
 import { sha256Hex } from "../../../packages/agent/src/attachments/caps.ts";
-import { CHAT_SCHEMA, channelTap, chatChannelCalls } from "../../../packages/agent/src/channels/apps.ts";
+import { boundApp, CHAT_SCHEMA, channelTap, chatChannelCalls } from "../../../packages/agent/src/channels/apps.ts";
 import { channelsNamespace } from "../../../packages/agent/src/channels/tools.ts";
 import { chatNamespaces } from "../../../packages/agent/src/chat/session.ts";
 import { channelRoutes } from "../../../packages/agent/src/http/channel-routes.ts";
@@ -13,7 +13,7 @@ import { levelOf } from "../../../packages/agent/src/person/mail-trust.ts";
 import { runMailTrustCall } from "../../../packages/agent/src/person/mail.ts";
 import { ObjectHarness } from "../../support/object-harness.ts";
 import { Seeded } from "../../support/seeded.ts";
-import { type FakeProvider, linked, type P18Live, p18Harness, verified } from "./harness.ts";
+import { type FakeProvider, linked, load, type P18Live, p18Harness, say, verified } from "./harness.ts";
 import { pat, SAM_ACCOUNT, sam } from "./world.ts";
 
 const world = async (o: { noMail?: boolean; noProvider?: boolean } = {}) => (await p18Harness({ script: [], ...o }).setup(new Seeded(1), {} as never)) as P18Live;
@@ -148,10 +148,132 @@ describe("[P18] guards", () => {
     const w = await world();
     await verified(w);
     const bytes = new TextEncoder().encode([`From: ${sam.email}`, `To: ${sam.email}`, "Subject: Hi", "", "do this", ""].join("\r\n"));
-    const mail = { kind: "person" as const, from: sam.email, auth: "pass" as const, digest: await sha256Hex(bytes), message: parseMime(bytes) };
+    const mail = { kind: "agent" as const, from: sam.email, auth: "pass" as const, digest: await sha256Hex(bytes), message: parseMime(bytes) };
     const both = await Promise.all([w.mail.receive(mail), w.mail.receive(mail)]);
     expect(both.map((r) => r.ok && r.duplicate)).toEqual([false, true]);
     expect(w.records().map((r) => [r.by, r.level])).toEqual([["code", "owner"]]);
+  });
+
+  it("a one-time code in the person's own mail, in its subject or its body, never reaches the model", async () => {
+    const w = (await p18Harness({ script: [{ text: "ok" }] }).setup(new Seeded(1), {} as never)) as P18Live;
+    await verified(w);
+    await w.receive({ from: sam.email, auth: "pass", subject: "Your login code 482913", body: "Hi agent,\nYour verification code is 731552\nUse it to sign me in." });
+    expect(w.records().map((r) => r.level)).toEqual(["owner"]);
+    expect(w.w.fake.requests.length).toBeGreaterThan(0);
+    const seen = JSON.stringify(w.w.fake.requests.map((r) => r.inputs.messages));
+    expect([seen.includes("482913"), seen.includes("731552")]).toEqual([false, false]);
+    expect(w.said("mail", "you")[0]).toContain("Use it to sign me in.");
+  });
+
+  it("mail the person copies to their platform mailbox is never their request, even from their verified address", async () => {
+    const w = await world();
+    await verified(w);
+    await w.receive({ from: sam.email, auth: "pass", subject: "Lunch", body: "Pat, lunch on Friday?", to: "person" });
+    expect(w.records().map((r) => r.level)).toEqual(["untrusted"]);
+    expect(w.said("mail", "you")).toEqual([]);
+  });
+
+  it("two addresses asked for at once mail one code; a code checked while its address is removed does not make it the person's", async () => {
+    const w = await world();
+    const call = (c: Parameters<typeof runMailTrustCall>[4]) => runMailTrustCall(w.mail, null, sam.email, sam.email, c);
+    const both = await Promise.all([call({ op: "add", address: sam.email }), call({ op: "add", address: pat.email })]);
+    expect(both.filter((r) => r.ok)).toHaveLength(1);
+    expect(w.mailed).toHaveLength(1);
+    const to = w.mailed[0]!.to;
+    const checking = call({ op: "verify", address: to, code: w.codeMailedTo(to) });
+    expect(await call({ op: "remove", address: to })).toEqual({ ok: true });
+    expect(await checking).toMatchObject({ ok: false, code: "MAIL_OWNER_CODE_INVALID" });
+    expect(w.mail.trust.isOwner(to)).toBe(false);
+  });
+
+  it("a link started while another finishes does not undo it", async () => {
+    const w = await world();
+    await w.settings("start");
+    let again: Promise<unknown> | undefined;
+    w.beforeOpen = async () => {
+      again = w.channels.start("whatsapp");
+    };
+    await w.hook({ kind: "link", app: "whatsapp", secret: w.secrets[0] ?? "", account: SAM_ACCOUNT });
+    expect(await again).toMatchObject({ ok: false, code: "CHANNEL_ALREADY_LINKED" });
+    expect(w.rows("SELECT state, account FROM channel_links")).toEqual([{ state: "linked", account: SAM_ACCOUNT }]);
+    expect(w.boundTo("WhatsApp")).toBe("whatsapp");
+  });
+
+  it("a disconnect while the link's chat opens wins: nothing is linked or bound", async () => {
+    const w = await world();
+    await w.settings("start");
+    w.beforeOpen = async () => {
+      await w.channels.disconnect("whatsapp");
+    };
+    await w.hook({ kind: "link", app: "whatsapp", secret: w.secrets[0] ?? "", account: SAM_ACCOUNT });
+    expect(w.hooks.map((h) => h.body.code)).toEqual(["CHANNEL_LINK_INVALID"]);
+    expect(w.rows("SELECT state FROM channel_links")).toEqual([{ state: "off" }]);
+    expect(w.boundTo("WhatsApp")).toBeNull();
+  });
+
+  it("deleting the app's chat ends what it carried: its messages are refused and nothing goes out", async () => {
+    const w = (await p18Harness({ script: [{ text: "ok" }] }).setup(new Seeded(1), {} as never)) as P18Live;
+    await linked(w);
+    const chatId = w.chatId("WhatsApp")!;
+    expect(w.w.host(sam.email).chats.remove(chatId)).toEqual({ ok: true });
+    await w.hook({ kind: "message", app: "whatsapp", account: SAM_ACCOUNT, nativeId: "d1", text: "still there?" });
+    expect(w.hooks.map((h) => h.body.code)).toEqual(["CHANNEL_NOT_LINKED"]);
+    expect(w.channels.replyTarget(chatId)).toBeNull();
+    expect(w.w.fake.requests).toHaveLength(0);
+    expect(await w.settings("view")).toMatchObject({ apps: [{ app: "whatsapp", status: "not_linked" }] });
+  });
+
+  it("a bind that fails leaves nothing half done: the same link, or a second disconnect, works", async () => {
+    const w = await world();
+    await w.settings("start");
+    const link = { kind: "link", app: "whatsapp", secret: w.secrets[0] ?? "", account: SAM_ACCOUNT };
+    w.failBinds = 1;
+    await w.hook(link);
+    expect(w.hooks.map((h) => h.body.code)).toEqual(["CHANNEL_BIND_FAILED"]);
+    expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "pending" }], null]);
+    await w.hook(link);
+    expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "linked" }], "whatsapp"]);
+    expect(w.entriesOf().filter((c) => c.title === "WhatsApp")).toHaveLength(1);
+    w.failBinds = 1;
+    expect(await w.settings("disconnect")).toMatchObject({ ok: false, code: "CHANNEL_DISCONNECT_FAILED" });
+    expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "linked" }], "whatsapp"]);
+    expect(await w.settings("disconnect")).toMatchObject({ ok: true });
+    expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "off" }], null]);
+  });
+
+  it("only the chat's owner binds it to an app or speaks in it from outside", async () => {
+    const h = new ObjectHarness("p18-owner", (ctx) => ({ sql: (ctx as DurableObjectState).storage.sql }), {});
+    const sql = h.instance.sql;
+    sql.exec(CHAT_SCHEMA);
+    const sent: unknown[] = [];
+    const chat = { history: () => ({ entries: [] }) as never, owner: () => sam.email, send: async (i: unknown) => (sent.push(i), { status: "done" }) as never };
+    const calls = chatChannelCalls(chat, sql, () => {});
+    expect(calls.bind(pat.email, "whatsapp")).toEqual({ ok: false, code: "CHAT_NOT_OWNER" });
+    expect(boundApp(sql)).toBeNull();
+    expect(calls.admit(pat.email, { id: "x", text: "hi" })).toEqual({ ok: false, code: "CHAT_NOT_OWNER" });
+    expect(sent).toEqual([]);
+  });
+
+  it("mail_handled in a real turn cites only calls of that turn that succeeded", async () => {
+    const id = (name: string, callId: string, args: Record<string, unknown> = {}) => ({ toolCall: { id: callId, name, arguments: args } });
+    // The mail's id is known once it arrives; the steps hold these objects, so they are filled in then.
+    const cites = [["c1", "bad1"], ["c2", "ok1"], ["c3", "ok2"]].map(([c, cited]): [string, Record<string, unknown>] => [c as string, { mail: "", outcome: "handled", summary: "s", calls: [cited] }]);
+    const w = (await p18Harness({
+      script: [
+        load("channels"),
+        id("channel_status", "ok1"),
+        say("Checked."),
+        id("mail_handled", "bad1", { mail: "mail:never", outcome: "reviewed_no_action", summary: "s" }),
+        id("channel_status", "ok2"),
+        ...cites.map(([c, args]) => id("mail_handled", c, args)),
+        say("Recorded."),
+      ],
+    }).setup(new Seeded(1), {} as never)) as P18Live;
+    await w.receive({ from: pat.email, subject: "Hi", body: "hello" });
+    for (const [, args] of cites) args.mail = w.records()[0]!.mail;
+    await w.type("main", "check my apps");
+    await w.type("main", "record the mail");
+    expect(w.records().filter((r) => r.by === "agent").map((r) => r.summary)).toEqual(["s (calls: ok2)"]);
   });
 
   it("a host without mail refuses an address before a code is minted or kept", async () => {

@@ -1,6 +1,6 @@
 // Messaging channels and the person's own mail addresses (P18), for the signed-in person only: Settings › Messaging
-// channels lists the apps this deploy can link, starts a link and disconnects one; Settings › Mail adds, verifies and
-// removes the person's own addresses. The `Person` decides every call; writes must come from the app's own page.
+// channels lists the apps this deploy can link, starts a link and disconnects one; its Your mail addresses section adds,
+// verifies and removes the person's own addresses. The `Person` decides every call; writes must come from the app's own page.
 //
 // The provider's webhook (`POST /channels/hook`) carries no session: the deploy's provider verifies it by its own
 // scheme, and with no provider (every deploy until Kyle names one, D-0040) it is refused HOST_CHANNELS_UNAVAILABLE.

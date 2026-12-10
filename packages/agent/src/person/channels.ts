@@ -60,8 +60,13 @@ export class PersonChannels {
     return this.sql.exec<Row>("SELECT app, state, secret_hash, expires_at, account, chat FROM channel_links WHERE app = ?", app).toArray()[0];
   }
 
+  /** A link whose side chat still exists: deleting that chat ends what it carried. */
+  private live(r: Row | undefined): r is Row & { chat: string } {
+    return r?.state === "linked" && !!r.chat && this.deps.ownsChat(r.chat);
+  }
+
   private statusOf(r: Row | undefined): ChannelStatus {
-    if (r?.state === "linked") return "linked";
+    if (this.live(r)) return "linked";
     if ((r?.state === "pending" || r?.state === "linking") && Number(r.expires_at) > this.deps.now()) return "link_pending";
     return "not_linked";
   }
@@ -77,47 +82,59 @@ export class PersonChannels {
   /** Starts a link: a fresh one-time secret, returned once and kept as its hash; an earlier unfinished one stops working. */
   async start(app: unknown): Promise<{ ok: true; secret: string; expiresAt: number } | ChannelRefused> {
     if (!isChannelApp(app)) return refused("CHANNEL_APP_UNKNOWN", "no such messaging app");
-    if (this.row(app)?.state === "linked") return refused("CHANNEL_ALREADY_LINKED", `${CHANNEL_APPS[app].name} is already linked; disconnect it first`);
     const secret = hex(crypto.getRandomValues(new Uint8Array(24)));
+    const hash = await sha256(secret);
+    // From here on nothing waits: a link finished meanwhile is seen, never overwritten.
+    if (this.statusOf(this.row(app)) === "linked") return refused("CHANNEL_ALREADY_LINKED", `${CHANNEL_APPS[app].name} is already linked; disconnect it first`);
     const now = this.deps.now();
     const expiresAt = now + LINK_TTL_MS;
     this.sql.exec(
       "INSERT INTO channel_links (app, state, secret_hash, expires_at, at) VALUES (?, 'pending', ?, ?, ?) ON CONFLICT(app) DO UPDATE SET state = 'pending', secret_hash = excluded.secret_hash, expires_at = excluded.expires_at, account = NULL, at = excluded.at",
-      app, await sha256(secret), expiresAt, now,
+      app, hash, expiresAt, now,
     );
     return { ok: true, secret, expiresAt };
   }
 
   /** The provider says the secret was opened in the app by `account`: links it once, while the secret is live. */
   async finish(app: ChannelApp, secret: string, account: string): Promise<{ ok: true; chatId: string } | ChannelRefused> {
+    const invalid = refused("CHANNEL_LINK_INVALID", "this link is not live; start a new one from settings");
+    const hash = await sha256(secret);
     const r = this.row(app);
-    if (r?.state !== "pending" || !r.secret_hash || Number(r.expires_at) <= this.deps.now()) return refused("CHANNEL_LINK_INVALID", "this link is not live; start a new one from settings");
-    if ((await sha256(secret)) !== r.secret_hash) return refused("CHANNEL_LINK_INVALID", "this link is not live; start a new one from settings");
+    if (r?.state !== "pending" || !r.secret_hash || r.secret_hash !== hash || Number(r.expires_at) <= this.deps.now()) return invalid;
     // The secret is spent before anything waits, so a second delivery of the same link finds it gone (one use, one chat).
-    if (this.row(app)?.secret_hash !== r.secret_hash) return refused("CHANNEL_LINK_INVALID", "this link is not live; start a new one from settings");
     this.sql.exec("UPDATE channel_links SET state = 'linking', secret_hash = NULL WHERE app = ?", app);
+    const reopen = () => this.sql.exec("UPDATE channel_links SET state = 'pending', secret_hash = ?, account = NULL WHERE app = ? AND state IN ('linking', 'linked')", hash, app);
     // One durable chat per app: a relink after a disconnect carries on in the chat it had (B-P18-01).
     let chatId = r.chat && this.deps.ownsChat(r.chat) ? r.chat : null;
     if (!chatId) {
       const opened = await this.deps.openChat(CHANNEL_APPS[app].name);
       if (!opened.ok) {
         // Nothing was linked: the same link works again while it is live.
-        this.sql.exec("UPDATE channel_links SET state = 'pending', secret_hash = ? WHERE app = ? AND state = 'linking'", r.secret_hash, app);
+        reopen();
         return refused(opened.code, "the app's chat could not be opened");
       }
       chatId = opened.chatId;
+      // The opened chat is the app's from now on, so a later link carries on in it rather than opening another.
+      this.sql.exec("UPDATE channel_links SET chat = ? WHERE app = ?", chatId, app);
     }
     // A new link started or a disconnect while the chat opened wins over this one.
-    if (this.row(app)?.state !== "linking") return refused("CHANNEL_LINK_INVALID", "this link is not live; start a new one from settings");
-    this.sql.exec("UPDATE channel_links SET state = 'linked', secret_hash = NULL, expires_at = NULL, account = ?, chat = ?, at = ? WHERE app = ?", account, chatId, this.deps.now(), app);
-    await this.deps.bindChat(chatId, app);
+    if (this.row(app)?.state !== "linking") return invalid;
+    this.sql.exec("UPDATE channel_links SET state = 'linked', account = ?, chat = ?, at = ? WHERE app = ?", account, chatId, this.deps.now(), app);
+    const bound = await this.deps.bindChat(chatId, app).then((b) => (b as { ok?: boolean } | undefined)?.ok !== false, () => false);
+    if (!bound) {
+      // The chat does not know it carries the app: nothing is linked, and the same link works again while it is live.
+      reopen();
+      await this.deps.bindChat(chatId, null).catch(() => undefined);
+      return refused("CHANNEL_BIND_FAILED", "the app's chat could not be set up; open the link again");
+    }
+    this.sql.exec("UPDATE channel_links SET expires_at = NULL WHERE app = ? AND state = 'linked'", app);
     return { ok: true, chatId };
   }
 
   /** A message the provider received: admitted into the app's chat only from the linked account, outside a group, once. */
   async receive(m: ChannelInbound): Promise<{ ok: true; chatId: string; duplicate: boolean } | ChannelRefused> {
     const r = isChannelApp(m.app) ? this.row(m.app) : undefined;
-    if (r?.state !== "linked" || !r.chat) return refused("CHANNEL_NOT_LINKED", "this app is not linked");
+    if (!this.live(r)) return refused("CHANNEL_NOT_LINKED", "this app is not linked");
     if (m.group) return refused("CHANNEL_GROUP_REFUSED", "a group's messages never reach the agent through a link");
     if (m.account !== r.account) return refused("CHANNEL_SENDER_REFUSED", "only the linked account's own messages reach the agent");
     const text = String(m.text ?? "").trim();
@@ -133,7 +150,7 @@ export class PersonChannels {
   /** Where a reply from `chatId` goes out: the linked account of the app that chat carries, or nowhere. */
   replyTarget(chatId: string): { app: ChannelApp; account: string } | null {
     const r = this.sql.exec<Row>("SELECT app, state, secret_hash, expires_at, account, chat FROM channel_links WHERE chat = ? AND state = 'linked'", chatId).toArray()[0];
-    return r && isChannelApp(r.app) && r.account ? { app: r.app, account: r.account } : null;
+    return r && isChannelApp(r.app) && r.account && this.live(r) ? { app: r.app, account: r.account } : null;
   }
 
   /** Ends the link; the chat and its history stay, and what the app sends after it is refused (B-P18-06). */
@@ -142,7 +159,12 @@ export class PersonChannels {
     const r = this.row(app);
     if (!r || this.statusOf(r) === "not_linked") return refused("CHANNEL_NOT_LINKED", `${CHANNEL_APPS[app].name} is not linked`);
     this.sql.exec("UPDATE channel_links SET state = 'off', secret_hash = NULL, expires_at = NULL, account = NULL, at = ? WHERE app = ?", this.deps.now(), app);
-    if (r.chat) await this.deps.bindChat(r.chat, null);
+    const unbound = !r.chat || (await this.deps.bindChat(r.chat, null).then((b) => (b as { ok?: boolean } | undefined)?.ok !== false, () => false));
+    if (!unbound) {
+      // The chat still carries the app: the link stays as it was, and disconnecting again tries once more.
+      this.sql.exec("UPDATE channel_links SET state = ?, secret_hash = ?, expires_at = ?, account = ? WHERE app = ? AND state = 'off'", r.state, r.secret_hash, r.expires_at, r.account, app);
+      return refused("CHANNEL_DISCONNECT_FAILED", "the app's chat could not be released; disconnect again");
+    }
     return { ok: true, status: "not_linked", chatId: r.chat };
   }
 }
