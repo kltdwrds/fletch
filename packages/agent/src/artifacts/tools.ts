@@ -188,8 +188,12 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     execute: async (_id, p) => {
       const r = (await run({ op: "inspect", ref: p.slug })) as { record: ArtifactRecord; inspection: Inspection };
       const i = r.inspection;
+      // A read that failed is not a result: the report says it is partial and names each one, so none reads as answered.
+      const failed = i.reads.filter((x) => x.failed);
       const lines = [
-        `INSPECTED ${r.record.slug} v${i.version} (${r.record.kind}), read against a copy: nothing was changed and no action call was recorded.`,
+        failed.length
+          ? `INSPECTED IN PART ${r.record.slug} v${i.version} (${r.record.kind}), read against a copy: nothing was changed and no action call was recorded, but ${failed.map((x) => `${x.action} could not be read (${x.failed})`).join(" and ")}, so what ${failed.length > 1 ? "they hold is" : "it holds is"} unknown; say so.`
+          : `INSPECTED ${r.record.slug} v${i.version} (${r.record.kind}), read against a copy: nothing was changed and no action call was recorded.`,
         `source text (read from the page's source, not rendered${i.scripted ? "; its scripts may show more once they run, which this does not include" : ""}): ${i.text || "(none)"}`,
         ...(i.actions.length ? [`actions: ${i.actions.map((a) => `${a.name} (${a.writes ? "writes" : "reads"}: ${a.about})`).join("; ")}`, `store tables: ${i.tables.map((t) => `${t.name} (${t.rows} row${t.rows === 1 ? "" : "s"}; fields ${t.fields.join(", ") || "none"})`).join("; ") || "none"}`, `reads over the copy: ${i.reads.map((x) => `${x.action} → ${x.result}`).join("; ") || "none"}`] : ["a web page: it saves nothing and has no actions"]),
         p.repair ? "repair: on. The person asked for a fix: make it with artifact_revise, passing their words." : "repair: off. Change nothing; say what you found, and ask whether they want it fixed.",

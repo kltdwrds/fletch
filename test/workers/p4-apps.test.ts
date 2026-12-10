@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { ACTION_RESULT_MAX, APP_SHIM, type AppSide, actionScript, CODE_MAX, checkApp, codeRunner, STORE_MAX, withShim } from "../../packages/agent/src/artifacts/apps.ts";
 import { SCRIPT_MAX, workerId } from "../../packages/agent/src/code/run.ts";
+import { artifactsNamespace } from "../../packages/agent/src/artifacts/tools.ts";
 import type { FakeStep } from "../support/fake-model.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
 
@@ -327,6 +328,17 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     const r = (await t.a.call({ op: "inspect", ref: "click-counter" }, sam.email, "agent")) as { inspection: { reads: Array<{ action: string; result: string }> } };
     expect(r.inspection.reads.find((x) => x.action === "tally")).toEqual({ action: "tally", result: JSON.stringify("APP_EGRESS_NONE") });
     expect(t.w.appNet).toEqual([]);
+  });
+
+  it("calls an inspection partial when a reading action fails, naming the read and its code", async () => {
+    const t = await app();
+    const BROKEN: AppSide = { ...COUNTER, actions: [...COUNTER.actions, { name: "broken", writes: false, about: "reads nothing" }], code: COUNTER.code.replace("};", `  broken: async () => { throw new Error("p4 test: no"); },\n};`) };
+    t.w.clock.now += 60_000;
+    await t.a.saveVersion(t.id, { request: "p4 test: a broken read", build: "b2", verifiedAt: t.w.clock.now, bytes: page("Counter two"), mediaType: "text/html", app: BROKEN }, "agent");
+    const tool = artifactsNamespace(t.a, sam.email).tools.find((x) => x.name === "artifact_inspect");
+    const said = JSON.stringify(await tool?.execute("i1", { slug: "click-counter", repair: false }));
+    expect(said).toMatch(/INSPECTED IN PART click-counter v2 .* broken could not be read \([A-Z_]+\)/);
+    expect(said).toContain("getcount → 0");
   });
 
   it("marks an inspection's report as outside content, so a card after it says so", async () => {

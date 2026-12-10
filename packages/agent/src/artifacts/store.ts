@@ -64,7 +64,8 @@ export interface Inspection {
   scripted: boolean;
   actions: AppAction[];
   tables: Array<{ name: string; rows: number; fields: string[] }>;
-  reads: Array<{ action: string; result: string }>;
+  /** Each reading action and what it returned, or `failed` with the code it failed with and no result. */
+  reads: Array<{ action: string; result: string; failed?: string }>;
 }
 /** Text cut to `n` characters says so, with how long it was, so a reader never takes the part for the whole. */
 const capped = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n)} …[cut: ${n} of ${s.length} characters]` : s);
@@ -485,7 +486,7 @@ export class PersonArtifacts implements ArtifactsApi {
     for (const a of app.actions.filter((x) => !x.writes)) {
       // With no network: a reading action is only declared as reading, and one that posts what it read sends nothing.
       const run = await (runner as AppRunner)(app.code, { action: a.name, args: {}, store: copy() }, null);
-      reads.push(run.ok ? { action: a.name, result: capped(JSON.stringify(run.result) ?? "undefined", 500) } : { action: a.name, result: `not read: ${run.code}` });
+      reads.push(run.ok ? { action: a.name, result: capped(JSON.stringify(run.result) ?? "undefined", 500) } : { action: a.name, result: `not read: ${run.code}`, failed: run.code });
     }
     return { ok: true, record: this.view(r), inspection: { version: page.n, text, scripted, actions: app.actions, tables, reads } };
   }
