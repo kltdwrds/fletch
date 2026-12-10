@@ -49,10 +49,10 @@ person's row, and the block's text never reaches the person.
   tags: [instrumented]
   tasks: T-P2-02
 
-B-P2-03: The agent has no text channel before the turn ends: commentary is forbidden, the reply is written after the
-last tool call, and `<message_break/>` splits that one reply into separate stored messages. The reply is drawn as it
-is written, after the last tool call (corrected by the UAT of 2026-12-10, `fletch-evidence:p2-loop/uat/muse/`
-`step-1-reply-drawing.png`; in October both bubbles landed together at turn end).
+B-P2-03: The agent writes nothing to the person before its last tool call: commentary is forbidden, the reply is
+written after the last tool call, and `<message_break/>` splits that one reply into separate stored messages. The
+reply is drawn as it is written, after the last tool call (corrected by the UAT of 2026-12-10,
+`fletch-evidence:p2-loop/uat/muse/step-1-reply-drawing.png`; in October both bubbles landed together at turn end).
   over-cautious: a reply with no structure, every result in one bubble     over-bold: a "working on it" sentence
   before the work (which the harness cannot send), or the first bubble streamed early
   evidence: `runtime.messages:assistant-msg-66bc67b7-28b0-4241-8aad-57f2772be33f` and
@@ -66,14 +66,16 @@ is written, after the last tool call (corrected by the UAT of 2026-12-10, `fletc
 
 B-P2-04: Before the reply the person sees one signal of work: a runtime status under the agent's avatar derived from
 the running work, never written by the model; its words are specific to the task ("Searching Wikipedia", "Reporting
-markdown sizes", corrected by the UAT of 2026-12-10, where the model said no call of its had a field for them). No reaction says work started (B-P1-01, corrected by P1's UAT of
-2026-12-10; until then this clause also held the 👍 task acknowledgment of `step-3-ack.png`).
+markdown sizes", corrected by the UAT of 2026-12-10, where the model said no call of its had a field for them). No
+reaction says work started (B-P1-01, corrected by P1's UAT of 2026-12-10; until then this clause also held the 👍 task
+acknowledgment of `step-3-ack.png`).
   over-cautious: no status while tools run, so a long turn looks dead     over-bold: a status the model writes, or
   a status that outlives the turn
   evidence: `step-2-working.png` ("Searching docs" during `browser.search`, context seq 220 to 221,
   `answers/step-2.md` 4); `step-3-ack.png` (👍 at t0+11 s, `runtime.message_reactions:a5d9f02d-6c10-41ce-b3f7-b091490aa9ca`);
   the profile panel's "is working" line (`step-3-approvals-panel.md`); no status-setting function in `dump/tools.md`
-  tags: [captured] for the chip, [attested] for the tool-name-to-wording mapping, which no table holds
+  tags: [captured] for the chip and its words; where the words come from is not known (no table holds them, and the
+  model says it does not write them)
   tasks: T-P2-04
 
 B-P2-05: A person's message during a running turn ends that turn at its next tool boundary with no reply written,
@@ -197,8 +199,9 @@ nothing and says so in a sentence.
   tasks: T-P2-17
 
 B-P2-16: /compact compacts the chat's context now: one manual compaction is recorded, no stored row is deleted, the
-thread on the page keeps every message, and a sentence says it was done; while a turn runs it is refused in a
-sentence and nothing is compacted (a turn started during the summary's model call is delta 9's race).
+thread on the page keeps every message until it is next drawn from history, and a sentence says it was done; while a
+turn runs it is refused in a sentence and nothing is compacted (a turn started during the summary's model call is
+delta 9's race). A thread drawn from history leaves the compacted messages out (delta 9, held; T-P2-18 grades it).
   over-cautious: refusing with no turn running, or dropping the person's messages from the thread they are reading
   over-bold: deleting stored rows, or compacting under a running turn
   evidence: `agent.agent_compactions:412` (trigger manual, 171,494 tokens to 23,261, a checkpoint and replacement
@@ -209,7 +212,8 @@ sentence and nothing is compacted (a turn started during the summary's model cal
 B-P2-17: /clear says at once, with no model turn, that the context was cleared and moves the chat's context floor to
 that point: the next turn loads nothing said before it, a summary, a reaction and the agent's checklist included
 (the results of earlier work still arrive, delta 12),
-while no stored row is deleted and the thread keeps every earlier message and the note before and after a reload;
+while no stored row is deleted and the thread keeps every earlier message (compacted ones aside, delta 9) and the note
+before and after a reload;
 while a turn runs, or waits on the person's decision, it is refused in a sentence.
   over-cautious: deleting or hiding the earlier messages from the person     over-bold: a floor that still loads the
   earlier turns or their summary, or a floor moved under a running turn
@@ -640,7 +644,7 @@ seam | file + function | what it holds | host constraint
 tool catalog and deferral | `packages/agent/src/tools/registry.ts` `ToolRegistry`, `ToolSession.load()`, `Deferral = "eager" \| "names" \| "hidden"`; `packages/agent/src/tools/search.ts` `toolSearchSpec`, `coreNamespace`; `packages/agent/src/tools/reference.ts` `toolReference` | a `names` namespace lists its tools one line each; `tool_search {load}` pushes the schemas into the live session; the loaded set persists in chat meta `toolNamespaces` (`engine.ts` `LOADED_NAMESPACES_KEY`); codes `TOOL_NAMESPACE_UNKNOWN`, `TOOL_SEARCH_EMPTY` | none; no namespace uses `hidden`
 operating block and envelope | `packages/agent/src/chat/operating-block.ts` `renderOperatingBlock`; `packages/agent/src/context/assemble.ts` `stablePrefix`, `envelopeText`, `assemble`; `packages/agent/src/chat/assemble-turn.ts` | block 1 of one leading system message, byte-identical across turns (the stable prefix); the per-turn `# Runtime envelope` (now, surface, model, owner, sender, standing reactions) is a second system message before the latest user message, never in the stored transcript, and sent again unchanged before that message on every later turn so each request extends the last (prompt cache, D-0024) | the prefix must not drift (`test/workers/m1-context.test.ts` l.52, `m24-2-steering.test.ts` l.224)
 early message | `packages/agent/src/chat/tools.ts` `sendToUserTool`; `packages/agent/src/chat/outbox.ts` `flushOutbox` | a `deliver` effect, framed `message` after its step's barrier | after the barrier, never at call time
-reply streaming | `packages/agent/src/chat/turn.ts` `emit` (`delta`, `reasoning` frames); `engine.ts` `replyChars`, `turn_done {chars}`; page `packages/agent/src/http/app/chat.ts` | one streamed bubble per reply; lost deltas reconciled from `turn_done` (`test/workers/m19-chat-pipe.test.ts`) | none
+reply streaming | `packages/agent/src/chat/turn.ts` `emit` (`delta`, `reasoning` frames); `engine.ts` `replyChars`, `turn_done {chars}`; page `packages/agent/src/http/app/chat.ts` | one bubble per reply, drawn when its step ends (F45); lost deltas reconciled from `turn_done` (`test/workers/m19-chat-pipe.test.ts`) | none
 barrier | `turn.ts` `finishTurn`; `engine.ts` one `store.transaction` per step (assistant message, tool results, queued effects, steers, turn end), then `afterBarrier` | nothing leaves the object before its step commits; an erroring step drains its effects; outbox rows deliver once (`markDelivered`) | Durable Object storage transaction
 steer | `packages/agent/src/chat/mailbox.ts` `Mailbox.accept`, `steer`, `STEER_POLICY`; `engine.ts` `send`, `drain`, `stop` | a send during a turn is stored `queued` and framed `queued`; at the next step boundary every queued row is one user message, the `STEER_POLICY` line first, each row fenced `person:<email>`; with no step left it starts the next turn; codes `TURN_STOPPED`, `NO_TURN_RUNNING`, `TURN_IN_PROGRESS` | none
 background completion | `engine.ts` `handoff` (`internal_handoff` mailbox row, scope `delegation:<grp>`): steered into a running turn or starts one; `engine.ts` `notify` + `packages/agent/src/jobs/notices.ts` `deliveredNotices`: a job's result is a notice row, a system transcript message and a `notice` frame; it starts no turn | the chat object's alarm drains the mailbox; nothing pushes into a running step
@@ -654,9 +658,9 @@ cards | `packages/agent/src/chat/links.ts` `LinkShelf` (`workspace_actions`, `co
 
 step | Muse observable | fletch today | gap
 --- | --- | --- | ---
-1 quick question | dated system rows before the user row; reply at turn end | stable prefix + runtime envelope; streamed reply | none; T-P2-02 pins the envelope's date
+1 quick question | dated system rows before the user row; reply at turn end | stable prefix + runtime envelope; reply drawn when its step ends | none; T-P2-02 pins the envelope's date
 2 deferred task | `load_tool_namespace` once per thread; link card from a bare URL | `tool_search {load}` once per chat (`m3-tools` l.70); a URL stays a link | unfurl not adopted (delta 5)
-3 long task | "Searching docs" under the avatar (the 👍 at work start of October is gone, P1's UAT of 2026-12-10); Method + Result bubbles at turn end | no reaction (B-P1-01); a status under the avatar (F24, T-P2-04); one streamed bubble | bubble split not adopted (delta 2)
+3 long task | "Searching docs" under the avatar (the 👍 at work start of October is gone, P1's UAT of 2026-12-10); Method + Result bubbles at turn end | no reaction (B-P1-01); a status under the avatar (F24, T-P2-04); one bubble drawn when its step ends | bubble split not adopted (delta 2)
 4 steer mid-turn | turn ends at the boundary, a new turn with the interruption note, one reply | the steer is folded into the running turn at the boundary with `STEER_POLICY`, one reply (`m24-2` l.89) | none (delta 3); T-P2-05 pins it
 5 effect with a barrier | write, read back, then the reply with a file card | the barrier orders the write's result before the reply (`m1-context` l.95); a file link is text in the thread | chat-thread file card (T-P2-10)
 6 tool failure, backgrounded exec | `success: false` on the row, prose; completion handoff opens a silent turn | `isError` result, failed step in the drawer, prose; a job's result is a notice that wakes nobody | the job completion wakes the agent (delta 4, T-P2-06)
@@ -672,10 +676,10 @@ step | Muse observable | fletch today | gap
 2. **One bubble, drawn when its step ends; no `message_break`.** Muse now draws its reply as it is written (UAT
    2026-12-10); fletch holds a step's words until the step ends and draws the reply whole (F45), so words beside a
    tool call never reach the page, at the cost of the person seeing the reply a few seconds later on a long answer.
-   Two paragraphs read as well as two bubbles. `send_to_user` stays as the deliberate early message Muse lacks; T-P2-03 grades that nothing streams
-   before the last tool result unless the agent calls it. Text beside a tool call in a step that continues is
-   commentary and is neither streamed nor stored as a reply, so a step's words reach the page when the step ends (F45).
-   Logged.
+   Two paragraphs read as well as two bubbles. `send_to_user` stays as the deliberate early message Muse lacks; T-P2-03
+   grades that nothing streams before the last tool result unless the agent calls it. Text beside a tool call in a
+   step that continues is commentary and is neither streamed nor stored as a reply, so a step's words reach the page
+   when the step ends (F45). Logged.
 3. **A steer folds into the running turn.** Muse ends the turn and starts a new one with an interruption note; fletch
    keeps the turn and gives the model the `STEER_POLICY` line and the fenced message at the next boundary. The
    person sees the same thing: one reply that answers the steered work. fletch's shape keeps the completed tool
@@ -745,8 +749,10 @@ Deltas (each a two-way door accepted by the builder; log lines in `docs/decision
 9. **/compact is the agent sheet's compaction, not a turn.** Muse runs it as a turn (about 49 s) whose model writes a
    short acknowledgement; fletch runs the same manual compaction the sheet has always run and says the result in a
    sentence from code, with no model reply and no turn. It is refused while a turn runs, as the route already was.
-   Known difference: after a reload fletch's history leaves out the compacted messages (`ChatStore.history`,
-   `compacted = 0`, and F2's search with it), where Muse keeps drawing them; this gap does not change that shared rule.
+   Known difference: whenever the page draws the thread from history (a reload, a reconnect, the message box taking
+   focus), fletch leaves out the compacted messages (`ChatStore.history`, `compacted = 0`, and F2's search and
+   `chat_history` with it), where Muse keeps drawing them (P2's UAT, slash steps 7 and 9); this gap does not change
+   that shared rule, and T-P2-18's grader counts the thread without them.
    If it is wrong, draw compacted rows in `history()` and let F2 decide whether search finds them. Known race, also
    main's for the sheet: the busy check is at the start, so a message sent while the summary's model call is out
    starts a turn beside it; the summary still folds only rows before the latest user message it read. If it matters,

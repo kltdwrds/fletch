@@ -189,6 +189,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await w.fake.reached("steer");
     await send(STEER);
     await thread(pg).getByText(STEER, { exact: true }).waitFor();
+    // The chat has taken the steer (queued for the running turn) before the held step goes on.
+    await expect.poll(() => w.chats.harness(main).rows("SELECT body FROM mailbox WHERE state = 'queued'").map((r) => String(r.body)).some((b) => b.includes(STEER))).toBe(true);
     seen["2 steer while working"] = { working: await working(pg), entries: (await entries(pg, sent)).slice(before) };
     await shot(pg, "step-2-steer-sent");
     w.fake.release("steer");
@@ -244,8 +246,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     const phone = await viewer(w, 390, 844);
     const phoneCard = thread(phone.pg).getByRole("link", { name: new RegExp(NOTES.replace(".", "\\.")) });
     await phoneCard.getByText("Tram 28 runs from Martim Moniz").waitFor();
-    seen["8 phone"] = { entries: (await entries(phone.pg, sent)).length, card: await phoneCard.isVisible() };
-    expect(seen["8 phone"]).toEqual({ entries: all.length, card: true });
+    seen["8 phone"] = { entries: await entries(phone.pg, sent), links: (await links(phone.pg)).map((l) => l.name.split(" ")[0]), working: await working(phone.pg) };
+    expect(seen["8 phone"]).toEqual({ entries: all, links: ["Trams", ARTICLE, NOTES], working: { status: [], stop: false } });
     await phoneCard.scrollIntoViewIfNeeded();
     await shot(phone.pg, "step-8-phone-file-card");
     await thread(phone.pg).getByText(REFUSAL).scrollIntoViewIfNeeded();
@@ -253,5 +255,202 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await phone.ctx.close();
 
     if (OUT) writeFileSync(join(OUT, "fletch.json"), `${JSON.stringify(seen, null, 2)}\n`);
+  }, 120_000);
+  it("plays Muse's 2026-12-10 slash commands (G-02): each clause's observable at 1280 and 390", async () => {
+    const BOILER = "Book the boiler service.";
+    const GUTTERS = "When are the gutters done?";
+    const FENCE = "Note the fence on Friday.";
+    const SHED = "Note the shed on Sunday.";
+    const ASK_BACK = "What did I last ask you to note?";
+    const READ_BACK = "Before you cleared the context, you asked me to note the shed on Sunday.";
+    const LONG_ASK = "List my files.";
+    const w = authorityWorld({
+      stores: true,
+      script: [
+        { text: "The boiler is booked." },
+        { text: "The gutters are next week." },
+        { text: "Noted: the fence on Friday." },
+        { text: "Noted: the shed on Sunday." },
+        { text: "Sam booked the boiler, asked about the gutters, and noted the fence and the shed." },
+        { toolCall: { name: "tool_search", arguments: { load: ["chat"] } } },
+        { toolCall: { name: "chat_history", arguments: {} } },
+        { text: READ_BACK },
+        { checkpoint: "held", step: { toolCall: { name: "file_list", arguments: {} } } },
+        { text: "Your files are listed above." },
+      ],
+    });
+    const main = (await w.http(sam.email, "GET", "/app/chats")).body.main as string;
+    const chat = w.chats.harness(main).instance;
+    await w.host(sam.email).memory.standingFiles();
+    const turns = () => w.chats.harness(main).rows("SELECT id FROM turns").length;
+    const seen: Record<string, unknown> = {};
+    const shot = async (pg: Page, name: string) => {
+      if (!OUT) return;
+      await pg.evaluate(SETTLED);
+      await pg.screenshot({ path: join(OUT, `${name}.png`) });
+    };
+    if (OUT) mkdirSync(OUT, { recursive: true });
+    const desk = await viewer(w, 1280, 800);
+    const pg = desk.pg;
+    const say = async (text: string, answer: string) => {
+      await composer(pg).fill(text);
+      await composer(pg).press("Enter");
+      await thread(pg).getByText(answer, { exact: false }).first().waitFor();
+      await chat.settled();
+      await pg.evaluate(SETTLED);
+    };
+    /** Sam types a command whole and presses Enter, as she would after reading the list. */
+    const command = async (text: string) => {
+      await composer(pg).fill(text);
+      await composer(pg).press("Enter");
+    };
+    const list = () => pg.getByRole("listbox", { name: "Commands" });
+    const options = async () => (await list().getByRole("option").allInnerTexts()).map((t) => t.trim().match(/^\/(status|compact|clear|usage|stop|latest|activity)/)?.[0]);
+    await say(BOILER, "The boiler is booked.");
+    await say(GUTTERS, "The gutters are next week.");
+
+    // 1. B-P2-14: "/" lists the seven commands, the list filters as Sam types and follows the arrow keys, Escape closes it.
+    await composer(pg).fill("/");
+    await list().waitFor();
+    seen["1 list"] = { options: await options(), expanded: await composer(pg).getAttribute("aria-expanded") };
+    expect(seen["1 list"]).toEqual({ options: ["/status", "/compact", "/clear", "/usage", "/stop", "/latest", "/activity"], expanded: "true" });
+    await shot(pg, "slash-1-list");
+    await composer(pg).press("ArrowDown");
+    seen["1 arrow"] = await list().getByRole("option", { selected: true }).innerText();
+    expect(String(seen["1 arrow"]).startsWith("/compact")).toBe(true);
+    await composer(pg).fill("/st");
+    seen["1 filtered"] = await options();
+    expect(seen["1 filtered"]).toEqual(["/status", "/stop"]);
+    await composer(pg).press("Escape");
+    await list().waitFor({ state: "hidden" });
+
+    // 2. B-P2-19: /status draws a card at once, with no turn and no cost.
+    const before = turns();
+    await command("/status");
+    const card = thread(pg).getByRole("region", { name: "Chat status" });
+    await card.waitFor();
+    const cardText = await card.innerText();
+    seen["2 status"] = { rows: ["Model", "Session input tokens", "Session output tokens", "Context used", "Context window", "Usage display"].filter((k) => cardText.includes(k)).length, cost: /cost|\$|USD/i.test(cardText), newTurns: turns() - before };
+    expect(seen["2 status"]).toEqual({ rows: 6, cost: false, newTurns: 0 });
+    await shot(pg, "slash-2-status");
+
+    // 3. B-P2-20: /usage on says so in one line; the next reply shows its tokens in and out, never a cost; off stops it.
+    const tokenLine = /^Tokens: \d+ context in, \d+ response out$/;
+    const tokens = () => thread(pg).getByRole("img", { name: tokenLine });
+    await command("/usage on");
+    await thread(pg).getByText("Usage display is on", { exact: false }).waitFor();
+    await say(FENCE, "Noted: the fence on Friday.");
+    await tokens().first().waitFor();
+    seen["3 usage on"] = { lines: await tokens().count(), text: await tokens().last().innerText() };
+    expect((seen["3 usage on"] as { lines: number }).lines).toBe(1);
+    expect((seen["3 usage on"] as { text: string }).text).toMatch(/^[\d.]+k? in \/ [\d.]+k? out$/);
+    await shot(pg, "slash-3-usage-on");
+    await command("/usage off");
+    await thread(pg).getByText("Usage display is off", { exact: false }).waitFor();
+    await say(SHED, "Noted: the shed on Sunday.");
+    seen["3 usage off"] = { lines: await tokens().count() };
+    expect(seen["3 usage off"]).toEqual({ lines: 1 });
+
+    // 4. B-P2-16: /compact says it was done and folds the turns before the last message; the open page keeps drawing them.
+    await command("/compact");
+    await thread(pg).getByText("Context compacted", { exact: false }).waitFor();
+    const drawnAfter = await thread(pg).innerText();
+    seen["4 compact"] = { kept: [BOILER, GUTTERS, FENCE, SHED].every((t) => drawnAfter.includes(t)), folded: w.chats.harness(main).rows("SELECT seq FROM messages WHERE compacted = 1").length > 0 };
+    expect(seen["4 compact"]).toEqual({ kept: true, folded: true });
+    await shot(pg, "slash-4-compact");
+
+    // 5. B-P2-17, B-P2-18: /clear's note at once with no turn, every message kept; the next turn starts with nothing said
+    //    before it, and the history tool reads back what the thread draws: the shed, not the folded boiler (delta 12).
+    const beforeClear = turns();
+    await command("/clear");
+    const cleared = thread(pg).getByText(/context.*cleared|cleared.*context/i).last();
+    await cleared.waitFor();
+    const drawnNow = await thread(pg).innerText();
+    seen["5 clear"] = { note: await cleared.innerText(), newTurns: turns() - beforeClear, kept: [BOILER, GUTTERS, FENCE, SHED].filter((t) => !drawnNow.includes(t)) };
+    expect((seen["5 clear"] as { newTurns: number }).newTurns).toBe(0);
+    expect((seen["5 clear"] as { kept: string[] }).kept).toEqual([]);
+    await shot(pg, "slash-5-clear");
+    const firstAsk = w.fake.requests.length;
+    await say(ASK_BACK, READ_BACK);
+    const asked = w.fake.requests.slice(firstAsk).map((r) => JSON.stringify(r));
+    const has = (r: string | undefined) => ({ shed: !!r?.includes(SHED), boiler: !!r?.includes(BOILER) });
+    seen["5 after clear"] = { firstRequest: has(asked[0]), lastRequest: has(asked.at(-1)) };
+    expect(seen["5 after clear"]).toEqual({ firstRequest: { shed: false, boiler: false }, lastRequest: { shed: true, boiler: false } });
+
+    // 6. B-P2-15: /stop with nothing running says so; with a turn running it ends it, as Stop does, with no reply.
+    await command("/stop");
+    await thread(pg).getByText("Nothing to stop", { exact: false }).waitFor();
+    const stopButton = pg.getByRole("button", { name: STOP_TEXT.button, exact: true });
+    await composer(pg).fill(LONG_ASK);
+    await composer(pg).press("Enter");
+    await w.fake.reached("held");
+    await stopButton.waitFor();
+    await command("/stop");
+    // The Stop control's own request: the button says it is stopping until the chat ends the turn.
+    await expect.poll(() => stopButton.isDisabled()).toBe(true);
+    // The held model step returns; a stopped turn runs none of what it asked for.
+    try {
+      w.fake.release("held");
+    } catch (e) {
+      if (!String(e).includes("FAKE_NO_WAITER")) throw e;
+    }
+    await stopButton.waitFor({ state: "hidden" });
+    await chat.settled();
+    await pg.evaluate(SETTLED);
+    const afterStop = await thread(pg).innerText();
+    seen["6 stop"] = { reply: afterStop.includes("Your files are listed above."), note: afterStop.split("\n").filter((l) => l.startsWith("Stopped.")), working: await working(pg) };
+    expect(seen["6 stop"]).toEqual({ reply: false, note: ["Stopped. Your agent did not finish this."], working: { status: [], stop: false } });
+    await shot(pg, "slash-6-stopped");
+
+    // 7. B-P2-21: /latest scrolls the thread back to its newest message; /activity opens the Activity tab. Neither is sent.
+    const sentNow = turns();
+    const newest = thread(pg).getByText(LONG_ASK, { exact: true });
+    await thread(pg).hover();
+    for (let i = 0; i < 12; i++) await pg.mouse.wheel(0, -600);
+    /** Whether the newest message is on screen, all of it. */
+    const onScreen = async () => {
+      const b = await newest.boundingBox();
+      return !!b && b.y >= 0 && b.y + b.height <= 800;
+    };
+    await expect.poll(onScreen).toBe(false);
+    await command("/latest");
+    await expect.poll(onScreen).toBe(true);
+    const close = pg.getByRole("button", { name: "Close", exact: true }).first();
+    if (await close.isVisible()) await close.click();
+    const tab = pg.getByRole("tab", { name: "Activity" });
+    await expect.poll(() => tab.isVisible()).toBe(false);
+    await command("/activity");
+    await expect.poll(() => tab.isVisible()).toBe(true);
+    seen["7 views"] = { activitySelected: await tab.getAttribute("aria-selected"), newTurns: turns() - sentNow, typedAsMessage: (await thread(pg).allInnerTexts()).join("\n").split("\n").some((l) => /^\/(status|compact|clear|usage|stop|latest|activity)\b/.test(l.trim())) };
+    expect(seen["7 views"]).toEqual({ activitySelected: "true", newTurns: 0, typedAsMessage: false });
+    await shot(pg, "slash-7-activity");
+    const all = await entries(pg, [BOILER, GUTTERS, FENCE, SHED, ASK_BACK, LONG_ASK]);
+    await desk.ctx.close();
+
+    // 8. B-P2-21 at phone width: /activity opens the panel as a sheet.
+    const phone = await viewer(w, 390, 844);
+    await thread(phone.pg).getByText(LONG_ASK, { exact: true }).waitFor();
+    await composer(phone.pg).fill("/activity");
+    await composer(phone.pg).press("Enter");
+    const sheet = phone.pg.getByRole("dialog").filter({ has: phone.pg.getByRole("tab", { name: "Activity" }) });
+    await sheet.waitFor();
+    seen["8 phone activity"] = { tab: await sheet.getByRole("tab", { name: "Activity" }).getAttribute("aria-selected") };
+    expect(seen["8 phone activity"]).toEqual({ tab: "true" });
+    await shot(phone.pg, "slash-8-phone-activity");
+    await phone.ctx.close();
+
+    // 9. B-P2-12, B-P2-17 after a reload: the cleared note and every message from the compaction on stay; the folded ones
+    //    are gone (delta 9, Muse keeps drawing them); the status card was the page's (delta 10).
+    const again = await viewer(w, 1280, 800);
+    await thread(again.pg).getByText(LONG_ASK, { exact: true }).waitFor();
+    const reloaded = await thread(again.pg).innerText();
+    seen["9 reload"] = { kept: [SHED, ASK_BACK, READ_BACK, LONG_ASK].every((t) => reloaded.includes(t)), folded: [BOILER, GUTTERS, FENCE].filter((t) => reloaded.includes(t)), cleared: /context.*cleared|cleared.*context/i.test(reloaded), card: await thread(again.pg).getByRole("region", { name: "Chat status" }).count() };
+    expect(seen["9 reload"]).toEqual({ kept: true, folded: [], cleared: true, card: 0 });
+    await shot(again.pg, "slash-9-reload");
+    await again.ctx.close();
+    // The message box taking focus redraws the thread from history, which leaves out the folded turns (delta 9).
+    expect(all.filter((e) => e.who === "sam").map((e) => e.text)).toEqual([SHED, ASK_BACK, LONG_ASK]);
+
+    if (OUT) writeFileSync(join(OUT, "fletch-slash.json"), `${JSON.stringify(seen, null, 2)}\n`);
   }, 120_000);
 });

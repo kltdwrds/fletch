@@ -130,19 +130,23 @@ function shareState(c, d, act, t, p) {
 // The agent's words with their links drawn (F24): an http(s) link an anchor, a stored file's a card where the link
 // stood, anything else left as written; a bare http(s) URL in the words is an anchor to itself, never unfurled (P2's
 // delta 5). A message with no link is left as it was drawn.
-const LINK = /\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)|(https?:\\/\\/[^\\s<>()\\[\\]"']+)/g;
+// A URL keeps one balanced pair of parentheses (a Wikipedia disambiguation) and drops a sentence's or markdown's
+// closing marks.
+const LINK = /\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)|(https?:\\/\\/(?:[^\\s<>()\\[\\]"'\`]|\\([^\\s<>()\\[\\]"'\`]*\\))+)/g;
+// The log is marked busy for the rest of the current task while what it holds is redrawn, not added.
+function quiet() { log.setAttribute("aria-busy", "true"); Promise.resolve().then(() => log.removeAttribute("aria-busy")); }
 ${CAPTURE_ITEM_SCRIPT}function linked(d) {
   const text = d.raw, b = d.bubble;
   // A capture link (F36) is drawn as its item after the words, whatever else the bubble holds.
   if (!b || typeof text !== "string" || !text.match(LINK)) return captureItems(d);
-  b.textContent = ""; b.replaceChildren(); delete b.dataset.flow;
+  quiet(); b.textContent = ""; b.replaceChildren(); delete b.dataset.flow;
   let at = 0;
   for (const m of text.matchAll(LINK)) {
     if (m.index > at) b.append(text.slice(at, m.index));
     at = m.index + m[0].length;
     if (m[3]) {
       // A sentence's closing punctuation stays words, not part of the address.
-      const url = m[3].replace(/[.,;:!?]+$/, ""); at = m.index + url.length;
+      const url = m[3].replace(/[.,;:!?*_~]+$/, ""); at = m.index + url.length;
       const a = el("a", url); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; b.append(a);
       continue;
     }

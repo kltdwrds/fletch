@@ -131,5 +131,6 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   a person finds long replies slow to appear.
 - 2026-12-10 P2 holds the status line worded by tool from the page's table (delta 6) though Muse's words are now
   specific to the task ("Searching Wikipedia", P2's UAT, steps 1 and 2): task words would need a model call per step
-  and could carry the model's text into a line B-P2-04 keeps the runtime's. A bare URL in a reply is now an anchor to
-  itself (delta 5), where it was plain text.
+  and could carry the model's text into a line B-P2-04 keeps the runtime's.
+- 2026-12-10 A bare URL in a reply is now an anchor to itself (P2 delta 5, P2's UAT step 1b), where it was plain text;
+  Muse unfurls it into a card, which fletch does not adopt.
