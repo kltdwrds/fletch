@@ -5,7 +5,7 @@
 // its address; an audio piece opens the Audio section, where its player and its removal are. A record's menu holds
 // Rename, Pin, Share and Delete: Rename and Pin are the record's own changes, journaled as the person's; Share on an
 // app is refused by name and raises no card (delta 7); Share on a page sends the person to ask in chat, where the
-// `files.share` card names what goes public; Delete arrives with P4's work item 7 and is said not available until then.
+// `files.share` card names what goes public; Delete asks first and moves the record to the trash (delta 8).
 //
 // The script runs inside the page's one script after the Library's and the viewer's, so it shares that scope (`$`,
 // `el`, `icon`, `go`, `post`, `coded`, `openMenu`, `closeMenu`, `libAgo`, `libSection`, `drawLib`, `library`,
@@ -19,7 +19,9 @@ export const LIBRARY_ARTIFACTS_TEXT = {
   shareApp: "An app has no public link: only a web page can be shared.",
   // Share on a page; the key keeps its name because T-P4-11's planted test swaps the expression that reads it.
   shareSoon: "To share this page publicly, ask in chat. You'll see what goes public on a card before anything is shared.",
-  deleteSoon: "Deleting an artifact isn't available yet.",
+  deleteTitle: "Delete this artifact?",
+  deleteBody: "It goes to the trash for 30 days with its versions and any saved data, and its public link ends. You can restore it until then.",
+  deleteBuilding: "It's still being built. Stop the build first, or delete it once it's done.",
   notDone: "That did not go through. Try again.",
   records: "your web artifacts and audio",
 };
@@ -93,7 +95,16 @@ async function artChange(what, body) {
 { const base = $("lib-rename").onclick; $("lib-rename").onclick = () => { if (!artPicked) return base(); $("lib-rename-form").hidden = false; $("lib-rename-to").value = artPicked.name; }; }
 { const base = $("lib-rename-form").onsubmit; $("lib-rename-form").onsubmit = (e) => { if (!artPicked) return base(e); if (e && e.preventDefault) e.preventDefault(); return artChange("rename", { name: $("lib-rename-to").value }); }; }
 { const base = $("lib-pin").onclick; $("lib-pin").onclick = () => (artPicked ? artChange("pin", { pinned: !artPicked.pinned }) : base()); }
-{ const base = $("lib-delete").onclick; $("lib-delete").onclick = () => (artPicked ? coded($("lib-menu-note"), LART.deleteSoon, "ARTIFACT_DELETE_UNAVAILABLE") : base()); }
+// Delete asks first, as a file's does, then moves the record to the trash (delta 8).
+{ const base = $("lib-delete").onclick; $("lib-delete").onclick = () => {
+  if (!artPicked) return base();
+  const r0 = artPicked; closeMenu();
+  confirmDialog(LART.deleteTitle, LART.deleteBody, { label: LIB.delete, run: async () => {
+    const r = await post("/app/artifacts/" + encodeURIComponent(r0.slug) + "/delete", {});
+    const b = await r.json().catch(() => ({}));
+    if (r.ok && b.ok !== false) library(); else coded($("lib-note"), b.code === "ARTIFACT_BUILDING" ? LART.deleteBuilding : LART.notDone, b.code || "HTTP_" + r.status);
+  } });
+}; }
 `;
 
 /** A record's picture fills its Card's thumbnail; its tile is coloured by kind, as a file's is, with its glyph on it. */

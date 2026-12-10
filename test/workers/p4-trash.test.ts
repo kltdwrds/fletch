@@ -117,7 +117,7 @@ describe("[P4 B-P4-16] delete to the trash", () => {
     await a.call({ op: "schedule", ref: "tally", job: "some-job" }, sam.email, "agent");
     await b.call({ op: "untrash", ref: "tally" }, sam.email, "agent");
     await a.call({ op: "schedule", ref: "tally", job: "other-job" }, sam.email, "agent");
-    a.jobs = { disable: async () => ({ ok: false, code: "JOB_UNAVAILABLE" }) };
+    a.jobs = { disable: async () => ({ ok: false, code: "JOB_UNAVAILABLE" }), remove: async () => ({ ok: true }) };
     const refused = await b.call({ op: "delete", ref: "tally" }, sam.email, "agent");
     expect(refused).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
     expect(!refused.ok && refused.reason).toMatch(/could not be turned off, so it was not deleted/);
@@ -283,7 +283,7 @@ describe("[P4 B-P4-16] delete to the trash", () => {
     expect(a.get("draft")).toBeDefined();
     await b.call({ op: "delete", ref: "tides" }, sam.email, "agent");
     w.clock.now += TRASH_MS;
-    expect(await b.call({ op: "untrash", ref: "tides" }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_NOT_FOUND" });
+    expect(await b.call({ op: "untrash", ref: "tides" }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_PURGED" });
     expect(await a.call({ op: "list" }, sam.email, "agent")).not.toHaveProperty("trash");
   });
 });

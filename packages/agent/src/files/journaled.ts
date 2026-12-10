@@ -104,7 +104,7 @@ export type HistoryCall =
   | { op: "empty" };
 
 /** Runs one history call for `requester`, every refusal the store's own code. A version opens as text only when it is text. */
-export async function historyCall(d: { files: PersonFiles; links: PersonLinks; journal?: JournalSink }, requester: string, call: HistoryCall, by: Actor) {
+export async function historyCall(d: { files: PersonFiles; links: PersonLinks; journal?: JournalSink; emptyArtifacts?: (requester: string) => Promise<unknown> }, requester: string, call: HistoryCall, by: Actor) {
   const h = d.files.history;
   switch (call?.op) {
     case "versions": {
@@ -125,8 +125,12 @@ export async function historyCall(d: { files: PersonFiles; links: PersonLinks; j
       return h.trash(requester);
     case "untrash":
       return journaledUntrash(d, { path: String(call.path ?? ""), ...(call.id ? { id: String(call.id) } : {}) }, requester, by);
-    case "empty":
-      return h.empty(requester);
+    case "empty": {
+      // One trash (D-0028): emptying it also purges the artifacts in it (P4 delta 8).
+      const r = await h.empty(requester);
+      if (r.ok) await d.emptyArtifacts?.(requester);
+      return r;
+    }
     default:
       return { ok: false as const, code: "FILES_PATH_INVALID" as const, reason: "no such history call" };
   }

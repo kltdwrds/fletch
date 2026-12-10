@@ -526,7 +526,7 @@ T-P4-17  must-have  tier 1
   graders: code (the cards and the address in a browser test at 1280 and 390 px)
   reference: `step-11-dead-card-open.png`, `step-11-direct-url.png` (B-P4-17, Muse's opposite); `answers/step-11.md`
   "Left behind" (B-P4-18, Muse's opposite)
-  version_hash: computed when the file is written
+  version_hash: fe84d49ea2c2
   file: test/evals/p4-artifacts-library/dead-card-says-deleted.task.ts
 
 T-P4-18  must-have  tier 2
@@ -788,7 +788,7 @@ B-P4-18's residue over the Person object and the person's R2 keys, not logs or t
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 10 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, T-P4-09, T-P4-11, T-P4-12, T-P4-15, T-P4-16, tier 1) | evidence: this contract;
+level 1 | must-have tasks passing: 11 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, T-P4-09, T-P4-11, T-P4-12, T-P4-15, T-P4-16, T-P4-17, tier 1) | evidence: this contract;
 `fletch-evidence:p4-artifacts-library/trace.json` (S-P4-01, 12 steps, validates); 115 files through `pnpm redact`;
 fletch keeps a record per artifact (D-0036) that the agent reads back, and builds a page off the turn with steer,
 stop and a relayed question, its card only on a verified result, and shows the builder's phase in the chat and on the
@@ -804,8 +804,10 @@ that state; an inspection reads the live version against a copy of the app's sto
 content goes stale has one refresh schedule per schedule asked for (one daily when none was named, said in the
 reply), each a P7 job registered off and turned on from its card, whose run calls the app's declared `refresh`
 action; an artifact is deleted on the person's ask into the trash for 30 days with its versions, store, call
-records and schedules, its link ended and its schedules off, refused while it builds, and brought back unshared;
-the Library's Delete, a deleted artifact's card and address, and emptying the trash are not built yet | 2026-12-09
+records and schedules, its link ended and its schedules off, refused while it builds, and brought back unshared, from
+the chat or the Library's Delete; a deleted artifact's card and address say so, with Restore while the trash holds
+it; emptying the trash or its 30 days purge it, leaving a content-free tombstone, its history and the chat's cards;
+T-P4-01, T-P4-02 and T-P4-18 (tier 2, the real model on a preview slot) are not run | 2026-12-09
 
 This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a
 ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the generated scorecard reads this file.

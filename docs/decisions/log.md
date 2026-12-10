@@ -161,6 +161,10 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   ends its public links and turns its refresh jobs off; a restore brings the jobs back off, to be turned on from their
   cards, since a schedule runs only on the person's decision. Rejected: a separate artifact trash table (a copy of
   rows that already say which artifact they are), and re-enabling the jobs on restore without a card.
+- 2026-12-09 A purged artifact (T-P4-17) keeps a tombstone `artifacts` row (id, owner, slug, kind, times, `purged_at`,
+  name blanked) so its old card and address say "deleted" rather than "not in your Library"; nothing of its content
+  stays. Emptying the Library's trash empties artifacts too, as D-0028 has one trash. The 30-day purge is journaled as
+  the agent's, as a file's cap drop is. Rejected: deleting the row (the address could not tell deleted from unknown).
 - 2026-12-10 A refresh runs under its job's purpose, so it has a P7 job's reach: a GET or HEAD to any public host with
   no credential (`publicHostFor`), and never a `cred://` reference or a surrogate. An action the person or the agent
   calls keeps the narrower reach of every caller, the Vault's public list. The refresh job's card says it may read

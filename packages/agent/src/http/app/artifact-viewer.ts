@@ -11,6 +11,9 @@
 // posts to this window: only a message from the open frame is taken, it is sent to the app's action route as the
 // person's, and the answer goes back to that frame alone (delta 9).
 //
+// A deleted artifact's address, and an old card that opens it, say it was deleted: with Restore while the trash holds
+// it, and with nothing to offer once it is purged (B-P4-17, delta 8); never "not ready" or Try again.
+//
 // The script runs inside the page's one script after the Library's, so it shares that scope (`$`, `el`, `icon`, `go`,
 // `hist`, `here`, `pageAt`, `getJson`, `coded`, `openMenu`, `closeMenu`, `drawOnce` and the Library's viewer).
 
@@ -23,6 +26,10 @@ export const ARTIFACT_TEXT = {
   notRestored: "That version couldn't be restored. Try again in a moment.",
   reading: "Opening…",
   notFound: "This artifact isn't in your Library.",
+  deleted: "This artifact was deleted. It's in the trash, so you can still restore it.",
+  purged: "This artifact was deleted, and it's no longer in the trash.",
+  undelete: "Restore",
+  notUndeleted: "It couldn't be restored. Try again in a moment.",
   noVersion: "This page has no finished version yet.",
   unreadable: "This page couldn't be opened. Try again in a moment.",
   shareAsk: "To share this page publicly, ask in chat. You'll see what goes public on a card before anything is shared.",
@@ -44,7 +51,21 @@ export const ARTIFACT_VIEWER_SCRIPT = `const ART = ${JSON.stringify(ARTIFACT_TEX
 let artOpened = null;
 const artPath = (slug) => ART_PATH + encodeURIComponent(slug);
 const isArt = (path) => { const p = pageAt(path.split(/[?#]/)[0]); return !!p && p.row.name === "artifacts"; };
-const artWords = (code) => code === "ARTIFACT_NOT_FOUND" ? ART.notFound : code === "ARTIFACT_VERSION_NOT_FOUND" ? ART.noVersion : ART.unreadable;
+const artWords = (code) => code === "ARTIFACT_NOT_FOUND" ? ART.notFound : code === "ARTIFACT_DELETED" ? ART.deleted : code === "ARTIFACT_PURGED" ? ART.purged : code === "ARTIFACT_VERSION_NOT_FOUND" ? ART.noVersion : ART.unreadable;
+// A deleted artifact's address (B-P4-17): it says so, and offers Restore only while the trash holds it.
+function artGone(slug, code) {
+  coded($("viewer-note"), artWords(code), code || "");
+  if (code !== "ARTIFACT_DELETED") return;
+  const b = el("button", ART.undelete); b.className = "qf-btn qf-btn--secondary"; b.id = "art-undelete";
+  b.onclick = async () => {
+    b.disabled = true;
+    const r = await post("/app/artifacts/" + encodeURIComponent(slug) + "/untrash", {});
+    const out = await r.json().catch(() => ({}));
+    if (artOpened !== slug) return;
+    if (r.ok && out.ok !== false) { $("viewer-body").replaceChildren(); artShow(slug); } else { b.disabled = false; coded($("viewer-note"), ART.notUndeleted, out.code || "HTTP_" + r.status); }
+  };
+  $("viewer-body").replaceChildren(b);
+}
 // More's items for an artifact: Versions, and Share, which raises no card here (delta 7). Share is made on first use, once the shell's script has run, with the link glyph the file viewer's Copy link carries.
 let artShare = null;
 function artMenu() {
@@ -94,7 +115,7 @@ async function artShow(slug) {
   if (!kept) { $("viewer-title").textContent = slug; coded($("viewer-note"), ART.reading, ""); body.replaceChildren(); }
   let s;
   try { s = (await getJson("/app/artifacts/" + encodeURIComponent(slug))).status; }
-  catch (e) { if (artOpened === slug) coded($("viewer-note"), artWords(e && e.code), (e && e.code) || ""); return; }
+  catch (e) { if (artOpened === slug) artGone(slug, e && e.code); return; }
   if (artOpened !== slug) return;
   $("viewer-title").textContent = s.name; $("viewer").dataset.kind = s.kind;
   if (s.liveVersion === null) { coded($("viewer-note"), ART.noVersion, "ARTIFACT_VERSION_NOT_FOUND"); return; }

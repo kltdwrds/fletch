@@ -8,7 +8,7 @@ import { COLUMNS as DELIVERY_COLUMNS, SCHEMA as DELIVERY } from "../delivery/ser
 import { SCHEMA as FILES } from "../files/store.ts";
 import { SCHEMA as LINKS } from "../files/links.ts";
 import { SCHEMA as FILE_VERSIONS } from "../files/versions.ts";
-import { SCHEMA as ARTIFACTS } from "../artifacts/store.ts";
+import { PURGED_COLUMNS as ARTIFACT_PURGED, SCHEMA as ARTIFACTS } from "../artifacts/store.ts";
 import { SCHEMA as GOALS } from "../goals/store.ts";
 import { BUILDS_SCHEMA as ARTIFACT_BUILDS } from "../artifacts/builds.ts";
 import { APP_SCHEMA as ARTIFACT_APPS, APP_VERSION_COLUMNS, SCHEDULES_SCHEMA as ARTIFACT_SCHEDULES } from "../artifacts/apps.ts";
@@ -104,6 +104,8 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   addColumns("person.artifact-version-app", "p4", "artifact_versions", APP_VERSION_COLUMNS),
   // An app's refresh schedules (P4 B-P4-20): which P7 job refreshes which app.
   schema("person.artifact-schedules", "p4", ARTIFACT_SCHEDULES),
+  // A purged artifact's tombstone (P4 delta 8): when the trash let it go, so its address says it was deleted.
+  addColumns("person.artifact-purged", "p4", "artifacts", ARTIFACT_PURGED),
 ];
 
 export const COMPANY_MIGRATIONS: readonly Migration[] = [

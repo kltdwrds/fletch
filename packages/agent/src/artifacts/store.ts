@@ -49,7 +49,9 @@ export interface ArtifactBucket {
   delete(key: string): Promise<unknown>;
 }
 
-type Row = { id: string; owner: string; slug: string; name: string; kind: WebKind; pinned: number; live_version: number | null; created_at: number; updated_at: number; removed_at: number | null; unjournaled: number };
+type Row = { id: string; owner: string; slug: string; name: string; kind: WebKind; pinned: number; live_version: number | null; created_at: number; updated_at: number; removed_at: number | null; purged_at: number | null; unjournaled: number };
+/** A purged artifact's tombstone (delta 8): only its id, owner, slug, kind and times stay, so its address says it was deleted. */
+export const PURGED_COLUMNS = { purged_at: "INTEGER" };
 type VRow = { artifact: string; n: number; request: string; build: string; verified_at: number; bytes_key: string; size: number; sha256: string; app: string | null };
 
 const refuse = (code: ArtifactCode, reason: string): ArtifactRefusal => ({ ok: false, code, reason });
@@ -100,7 +102,7 @@ export class PersonArtifacts implements ArtifactsApi {
   /** Runs an app's action on the Worker Loader (`apps.ts`); none on a deploy without one. */
   runner?: AppRunner;
   /** The owner's P7 jobs, so a delete stops an app's refresh schedules (delta 8); set by the Person. */
-  jobs?: { disable(id: string): Promise<unknown> };
+  jobs?: { disable(id: string): Promise<unknown>; remove(id: string): Promise<unknown> };
   /** P13's removal of an audio piece (delta 12): to the person's `trash/`, with no expiry; set by the Person. */
   removeAudio?: (id: string) => Promise<{ ok: true } | { ok: false; code: string; reason: string }>;
   /** Each app's calls in order, so two writes never read the same store. */
@@ -156,7 +158,15 @@ export class PersonArtifacts implements ArtifactsApi {
 
   async call(c: ArtifactCall, requester: string, by: ArtifactActor): Promise<ArtifactResult> {
     if (requester !== this.owner) return refuse("ARTIFACT_NOT_OWNER", "artifacts are their own person's");
+    // The trash's cap (D-0028): an artifact deleted `TRASH_DAYS` ago is purged before anything reads the record,
+    // journaled as the agent's, as a file's cap drop is (`files/versions.ts`).
+    const expired = this.sql.exec<Row>("SELECT * FROM artifacts WHERE removed_at IS NOT NULL AND removed_at <= ? AND purged_at IS NULL", this.now() - TRASH_MS).toArray();
+    if (expired.length) await this.purge(expired, "agent");
     switch (c?.op) {
+      case "empty": {
+        const rows = this.sql.exec<Row>("SELECT * FROM artifacts WHERE removed_at IS NOT NULL AND purged_at IS NULL").toArray().filter((r) => c.ref === undefined || r.id === c.ref || r.slug === c.ref);
+        return { ok: true, purged: await this.purge(rows, by) };
+      }
       case "list": {
         const trash = this.trashed();
         return { ok: true, artifacts: this.list(), ...(trash.length ? { trash } : {}) };
@@ -211,7 +221,7 @@ export class PersonArtifacts implements ArtifactsApi {
 
   /** The artifacts in the trash, most recently deleted first, each with the time it leaves the trash for good. */
   trashed(): TrashedRecord[] {
-    return this.sql.exec<Row>("SELECT * FROM artifacts WHERE removed_at IS NOT NULL AND removed_at > ? ORDER BY removed_at DESC, id", this.now() - TRASH_MS).toArray().map((r) => ({ ...this.view(r), until: (r.removed_at as number) + TRASH_MS }));
+    return this.sql.exec<Row>("SELECT * FROM artifacts WHERE removed_at IS NOT NULL AND removed_at > ? AND purged_at IS NULL ORDER BY removed_at DESC, id", this.now() - TRASH_MS).toArray().map((r) => ({ ...this.view(r), until: (r.removed_at as number) + TRASH_MS }));
   }
 
   private schedulesOf(id: string): string[] {
@@ -245,14 +255,6 @@ export class PersonArtifacts implements ArtifactsApi {
     return this.closing.has(id);
   }
 
-  /** Why a name finds no artifact: one in the trash says so, with until when it can be brought back, on every path. */
-  missing(ref: string): ArtifactRefusal {
-    const key = String(ref ?? "");
-    const r = this.sql.exec<Row>("SELECT * FROM artifacts WHERE (id = ? OR slug = ?) AND removed_at IS NOT NULL AND removed_at > ?", key, key, this.now() - TRASH_MS).toArray()[0];
-    if (r) return refuse("ARTIFACT_DELETED", `${r.slug} was already deleted; it is in the trash until ${new Date((r.removed_at as number) + TRASH_MS).toISOString()} and can be brought back until then`);
-    return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${key.slice(0, 80)}`);
-  }
-
   private async close(r: Row, by: ArtifactActor): Promise<ArtifactResult> {
     await this.running.get(r.id);
     let ended: string[] = [];
@@ -281,12 +283,46 @@ export class PersonArtifacts implements ArtifactsApi {
   /** Brings an artifact back from the trash while it lasts (delta 8): unshared (a link left from its delete ends first), its jobs off. */
   private async untrash(ref: string, by: ArtifactActor): Promise<ArtifactResult> {
     const key = String(ref ?? "");
-    const r = this.sql.exec<Row>("SELECT * FROM artifacts WHERE (id = ? OR slug = ?) AND removed_at IS NOT NULL AND removed_at > ?", key, key, this.now() - TRASH_MS).toArray()[0];
-    if (!r || this.closing.has(r.id)) return r ? refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is still being deleted; bring it back once that ends`) : refuse("ARTIFACT_NOT_FOUND", `nothing of the person's in the trash is called ${key.slice(0, 80)}`);
+    const r = this.sql.exec<Row>("SELECT * FROM artifacts WHERE (id = ? OR slug = ?) AND removed_at IS NOT NULL AND removed_at > ? AND purged_at IS NULL", key, key, this.now() - TRASH_MS).toArray()[0];
+    // Gone from the trash for good, or never deleted: said as the address says it.
+    if (!r) return this.missing(key);
+    if (this.closing.has(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is still being deleted; bring it back once that ends`);
     if (!((await this.shares?.endArtifactShares(r.id).then(() => true, () => false)) ?? true)) return refuse("ARTIFACT_UNAVAILABLE", `a public link of ${r.slug} could not be ended, so it was not brought back; try again`);
     this.sql.exec("UPDATE artifacts SET removed_at = NULL WHERE id = ?", r.id);
     await this.record(artifactRow({ owner: this.owner, by, action: "untrash", id: r.id, at: this.now() }), r.id);
     return { ok: true, record: this.view(this.find(r.id) as Row), trash: { until: null, sharesEnded: 0, schedules: this.schedulesOf(r.id) } };
+  }
+
+  /**
+   * Why a reference finds no live artifact, said for the address and the card (B-P4-17): deleted and in the trash until
+   * a time, which Restore can still undo; deleted for good once purged; or never the person's.
+   */
+  missing(ref: string): ArtifactRefusal {
+    const key = String(ref ?? "");
+    const r = this.sql.exec<Row>("SELECT * FROM artifacts WHERE (id = ? OR slug = ?) AND removed_at IS NOT NULL", key, key).toArray()[0];
+    if (r && r.purged_at === null) return refuse("ARTIFACT_DELETED", `${r.slug} was deleted; it is in the trash until ${new Date((r.removed_at as number) + TRASH_MS).toISOString()} and can be brought back until then`);
+    if (r) return refuse("ARTIFACT_PURGED", `${r.slug} was deleted, and the trash no longer holds it`);
+    return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${key.slice(0, 80)}`);
+  }
+
+  /**
+   * Purges artifacts from the trash for good (delta 8, B-P4-18): every version's bytes and preview, the app's store,
+   * call records and builds, and its refresh jobs removed. What stays is a tombstone with no content, so the address
+   * says it was deleted, and the journal's content-free history. Journaled `purge` as `by`. How many went.
+   */
+  private async purge(rows: Row[], by: ArtifactActor): Promise<number> {
+    const builds = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'artifact_builds'").one().n > 0;
+    for (const r of rows) {
+      for (const v of this.versions(r.id)) {
+        await this.bucket.delete(this.key(v.bytes_key));
+        await this.bucket.delete(`${this.key(v.bytes_key)}.png`);
+      }
+      for (const job of this.schedulesOf(r.id)) await this.jobs?.remove(job).catch(() => undefined);
+      for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", ...(builds ? ["artifact_builds"] : [])]) this.sql.exec(`DELETE FROM ${t} WHERE artifact = ?`, r.id);
+      this.sql.exec("UPDATE artifacts SET name = '', live_version = NULL, pinned = 0, purged_at = ? WHERE id = ?", this.now(), r.id);
+      await this.record(artifactRow({ owner: this.owner, by, action: "purge", id: r.id, at: this.now() }), r.id);
+    }
+    return rows.length;
   }
 
   /** One artifact's record, its versions newest first, and its history from the owner's journal, oldest first. */
@@ -475,7 +511,8 @@ export class PersonArtifacts implements ArtifactsApi {
   async preview(ref: string, requester: string): Promise<{ ok: true; n: number; png: Uint8Array } | ArtifactRefusal> {
     if (requester !== this.owner) return refuse("ARTIFACT_NOT_OWNER", "artifacts are their own person's");
     const r = this.find(ref);
-    const v = r ? this.versions(r.id).find((x) => x.n === r.live_version) : undefined;
+    if (!r) return this.missing(ref);
+    const v = this.versions(r.id).find((x) => x.n === r.live_version);
     const obj = v ? await this.bucket.get(`${this.key(v.bytes_key)}.png`) : null;
     if (!v || !obj) return refuse("ARTIFACT_VERSION_NOT_FOUND", `${String(ref).slice(0, 80)} has no preview of a live version`);
     return { ok: true, n: v.n, png: new Uint8Array(await obj.arrayBuffer()) };
