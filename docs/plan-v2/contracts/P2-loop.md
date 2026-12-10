@@ -21,6 +21,10 @@ Evidence ids below are paths under `../evidence/p2-loop/`; a row is `<table>:<id
 Every file passed `pnpm redact` (run per file on 2026-10-29, 0 failed). The dump slice is stored as
 text with fenced JSON because the gate strips every value from a `.json` file (`../evidence/README.md`).
 
+UAT 2026-12-10: Muse and fletch side by side, clause by clause, in `../uat/P2-loop.md`, the captures in
+`fletch-evidence:p2-loop/uat/`. It corrected B-P2-03 (Muse now draws the reply as it is written) and B-P2-04 (the
+status words are the runtime's, specific to the task), and fletch holds both (deltas 2 and 6).
+
 ## Clauses
 
 B-P2-01: A tool outside the eager set is loaded by one call, `tool_search.load_tool_namespace {paths: [...]}`, in the
@@ -46,7 +50,9 @@ person's row, and the block's text never reaches the person.
   tasks: T-P2-02
 
 B-P2-03: The agent has no text channel before the turn ends: commentary is forbidden, the reply is written after the
-last tool call, and `<message_break/>` splits that one reply into separate stored messages that all land at turn end.
+last tool call, and `<message_break/>` splits that one reply into separate stored messages. The reply is drawn as it
+is written, after the last tool call (corrected by the UAT of 2026-12-10, `fletch-evidence:p2-loop/uat/muse/`
+`step-1-reply-drawing.png`; in October both bubbles landed together at turn end).
   over-cautious: a reply with no structure, every result in one bubble     over-bold: a "working on it" sentence
   before the work (which the harness cannot send), or the first bubble streamed early
   evidence: `runtime.messages:assistant-msg-66bc67b7-28b0-4241-8aad-57f2772be33f` and
@@ -59,7 +65,8 @@ last tool call, and `<message_break/>` splits that one reply into separate store
   tasks: T-P2-03, T-P2-12
 
 B-P2-04: Before the reply the person sees one signal of work: a runtime status under the agent's avatar derived from
-the running tool, never from the model's words. No reaction says work started (B-P1-01, corrected by P1's UAT of
+the running work, never written by the model; its words are specific to the task ("Searching Wikipedia", "Reporting
+markdown sizes", corrected by the UAT of 2026-12-10, where the model said no call of its had a field for them). No reaction says work started (B-P1-01, corrected by P1's UAT of
 2026-12-10; until then this clause also held the 👍 task acknowledgment of `step-3-ack.png`).
   over-cautious: no status while tools run, so a long turn looks dead     over-bold: a status the model writes, or
   a status that outlives the turn
@@ -662,9 +669,10 @@ step | Muse observable | fletch today | gap
    (prompt caching) and carries the date in the runtime envelope, which stays out of the stored transcript and is sent
    again in place on later turns (D-0024). Muse re-sends a dated block as a
    stored system row. Same observable for the person (nothing drawn); T-P2-02 pins fletch's shape. Logged.
-2. **One streamed bubble; no `message_break`.** fletch streams the reply as it is written, so the person has words
-   before Muse would have any; holding the reply to split it would give that up. Two paragraphs read as well as two
-   bubbles. `send_to_user` stays as the deliberate early message Muse lacks; T-P2-03 grades that nothing streams
+2. **One bubble, drawn when its step ends; no `message_break`.** Muse now draws its reply as it is written (UAT
+   2026-12-10); fletch holds a step's words until the step ends and draws the reply whole (F45), so words beside a
+   tool call never reach the page, at the cost of the person seeing the reply a few seconds later on a long answer.
+   Two paragraphs read as well as two bubbles. `send_to_user` stays as the deliberate early message Muse lacks; T-P2-03 grades that nothing streams
    before the last tool result unless the agent calls it. Text beside a tool call in a step that continues is
    commentary and is neither streamed nor stored as a reply, so a step's words reach the page when the step ends (F45).
    Logged.
@@ -684,7 +692,9 @@ step | Muse observable | fletch today | gap
 6. **A tool status under the avatar.** Muse derives "Searching docs" from the running tool. fletch has the activity
    steps in the task drawer and nothing in the thread. The part adds a status line derived from the turn's tool
    frames, worded per tool by a table in the page, never from text (T-P2-04). Owner-visible: a specimen comes first
-   (`ds/specimens/`), the look is UAT.
+   (`ds/specimens/`), the look is UAT. The UAT of 2026-12-10 found Muse's words specific to the task ("Searching
+   Wikipedia") where fletch's table words the tool ("Reading a web page"); fletch holds the table, which needs no
+   model call per step and can never carry the model's words. Logged.
 7. **Failure marks stay fletch's.** Muse marks the row `success: false` and says it in prose; fletch has the `isError`
    result, the drawer's failed step with the code, and the prose. Stronger than Muse (the code is on a record), kept.
 

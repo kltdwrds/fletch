@@ -126,3 +126,10 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   start at the boundary row; the thread draws every message, and the agent reads them with `chat_history` (deferred
   namespace `chat`, owner turns only). Rejected: marking the earlier rows compacted (the thread would lose them on
   reload, as a compaction's do).
+- 2026-12-10 P2 holds the reply drawn whole when its step ends (F45, delta 2) though Muse now draws it as it is
+  written (P2's UAT, step 1): streaming would need commentary retracted from the page once a call follows. Reopen if
+  a person finds long replies slow to appear.
+- 2026-12-10 P2 holds the status line worded by tool from the page's table (delta 6) though Muse's words are now
+  specific to the task ("Searching Wikipedia", P2's UAT, steps 1 and 2): task words would need a model call per step
+  and could carry the model's text into a line B-P2-04 keeps the runtime's. A bare URL in a reply is now an anchor to
+  itself (delta 5), where it was plain text.
