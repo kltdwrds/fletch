@@ -2,8 +2,8 @@ name: deploy-staging
 # Every push to main redeploys main to the staging slot, fletch-pv-1 (docs/runbooks/preview.md, Staging): the slot the
 # inventory marks "staging": true, whose lease row says staging once `pnpm preview staging convert` ran on Kyle's
 # login. A redeploy keeps the slot's secrets, Durable Objects, bucket and index, so the owner's passkey and workspace
-# stay. After the deploy it proves /health names the run's commit, and a failed run opens or updates a trunk-watch
-# issue. Dispatch it by hand from main to redeploy without a merge:
+# stay. After the deploy it proves /health names the run's commit, and a failed deploy opens or updates a trunk-watch
+# issue (the report job). Dispatch it by hand from main to redeploy without a merge:
 #   gh workflow run deploy-staging.yml --ref main
 on:
   push:
@@ -24,14 +24,17 @@ jobs:
     # Staging serves main alone; `pnpm preview staging deploy` refuses any other branch too.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # issues: write is the failure step's alone, to open or update the trunk-watch issue.
+    # The job that holds the Cloudflare secrets can write nothing to the repository: its token reads, and checkout
+    # leaves no credential in git config. The report job below holds the one token that writes issues.
     permissions:
       contents: read
-      issues: write
+    outputs:
+      report: ${{ steps.quote.outputs.report }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -69,19 +72,41 @@ jobs:
         env:
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
         run: pnpm preview staging prove "$GITHUB_SHA" 2>&1 | tee -a "$RUNNER_TEMP/deploy-staging.log"
-      # A failed run opens one trunk-watch issue, or comments on the open one tracking the same step and code
-      # (scripts/trunk-watch-issue.mjs). The log it quotes is redacted first: the secrets' values, any workers.dev host,
-      # setup links and bearer tokens never reach the public issue. It needs node alone, no install.
-      - name: Report the failure as a trunk-watch issue
+      # On failure, the lines of the log that say why, redacted here, where the secrets are, so no secret leaves this
+      # job: their values, any workers.dev host, setup and bearer tokens (scripts/trunk-watch-issue.mjs quote). One
+      # line of JSON for the report job; GitHub withholds an output it finds a secret in. It needs node alone.
+      - name: Quote the failure, redacted
+        id: quote
         if: failure()
         env:
-          GH_TOKEN: ${{ github.token }}
           STEP: ${{ steps.check.outcome == 'failure' && 'Check (pnpm check)' || steps.deploy.outcome == 'failure' && 'Deploy main to the staging slot (pnpm preview staging deploy --render)' || steps.prove.outcome == 'failure' && 'Prove staging serves this commit (pnpm preview staging prove)' || 'Set up (checkout, pnpm, node or install)' }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
-        run: >-
-          node scripts/trunk-watch-issue.mjs --workflow deploy-staging --step "$STEP"
-          --log "$RUNNER_TEMP/deploy-staging.log" --run "$RUN_URL" --sha "$GITHUB_SHA"
-          --redact-env CLOUDFLARE_API_TOKEN --redact-env CLOUDFLARE_ACCOUNT_ID --redact-env FLETCH_PREVIEW_SUBDOMAIN
+        run: |
+          report="$(node scripts/trunk-watch-issue.mjs quote --step "$STEP" --log "$RUNNER_TEMP/deploy-staging.log" \
+            --redact-env CLOUDFLARE_API_TOKEN --redact-env CLOUDFLARE_ACCOUNT_ID --redact-env FLETCH_PREVIEW_SUBDOMAIN)"
+          echo "report=$report" >> "$GITHUB_OUTPUT"
+
+  # A failed deploy opens one trunk-watch issue, or comments on the open one tracking the same step and code
+  # (scripts/trunk-watch-issue.mjs file). This job holds the only token that writes issues, and no secret: it reads
+  # the deploy job's redacted quote, and when there is none (the job failed before it) files the setup step alone.
+  report:
+    needs: deploy
+    if: failure() && needs.deploy.result == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/trunk-watch-issue.mjs
+          sparse-checkout-cone-mode: false
+      - name: Open or update the trunk-watch issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ needs.deploy.outputs.report }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/trunk-watch-issue.mjs file --workflow deploy-staging --run "$RUN_URL" --sha "$GITHUB_SHA"

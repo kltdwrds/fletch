@@ -114,9 +114,11 @@ run it again, which rolls it.
 `.github/workflows/deploy-staging.yml` runs on every push to main, and by hand:
 `gh workflow run deploy-staging.yml --ref main`. It installs, runs `pnpm check`, then `pnpm preview staging deploy --render`
 on the scoped token (`FLETCH_PREVIEW_AUTH=token`), then `pnpm preview staging prove "$GITHUB_SHA"`: the run is green only
-once staging's `/health` names its commit. A failed run opens one `trunk-watch` issue naming the failing step and its
-first error lines, or comments on the open one tracking the same step and refusal code (`scripts/trunk-watch-issue.mjs`);
-what it quotes is redacted of the secrets' values, workers.dev hosts, setup links and bearer tokens. Two merges queue and the newest waiting one wins; a deploy running
+once staging's `/health` names its commit. A failed run opens one `trunk-watch` issue naming the failing step and the
+lines that say why (a refusal code first), or comments on the open one tracking the same step and refusal code
+(`scripts/trunk-watch-issue.mjs`). The deploy job quotes and redacts its own log (the secrets' values, workers.dev
+hosts, setup and bearer tokens, token-shaped strings), and a separate report job, which holds no secret, is the only
+one whose token can write issues; neither leaves a credential in git config. Two merges queue and the newest waiting one wins; a deploy running
 is never cancelled. A failure fails the job; it never deploys another slot. It reads three repository secrets:
 `CLOUDFLARE_API_TOKEN` (the `fletch-staging-deploy` token, set by `pnpm preview staging secrets`), `CLOUDFLARE_ACCOUNT_ID` and `FLETCH_PREVIEW_SUBDOMAIN`.
 No lease key: the token already deploys every slot Worker, so a key would prove nothing more, and the deploy does no
