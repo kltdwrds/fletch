@@ -191,7 +191,7 @@ nothing and says so in a sentence.
 
 B-P2-16: /compact compacts the chat's context now: one manual compaction is recorded, no stored row is deleted, the
 thread on the page keeps every message, and a sentence says it was done; while a turn runs it is refused in a
-sentence and nothing is compacted.
+sentence and nothing is compacted (a turn started during the summary's model call is delta 9's race).
   over-cautious: refusing with no turn running, or dropping the person's messages from the thread they are reading
   over-bold: deleting stored rows, or compacting under a running turn
   evidence: `agent.agent_compactions:412` (trigger manual, 171,494 tokens to 23,261, a checkpoint and replacement
@@ -200,7 +200,8 @@ sentence and nothing is compacted.
   tasks: T-P2-18
 
 B-P2-17: /clear says at once, with no model turn, that the context was cleared and moves the chat's context floor to
-that point: the next turn loads nothing said before it, a summary, a reaction and the agent's checklist included,
+that point: the next turn loads nothing said before it, a summary, a reaction and the agent's checklist included
+(the results of earlier work still arrive, delta 12),
 while no stored row is deleted and the thread keeps every earlier message and the note before and after a reload;
 while a turn runs, or waits on the person's decision, it is refused in a sentence.
   over-cautious: deleting or hiding the earlier messages from the person     over-bold: a floor that still loads the
