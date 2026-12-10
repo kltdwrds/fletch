@@ -1,7 +1,8 @@
 // `pnpm preview staging secrets` (Kyle's Mac, on his 1Password and gh logins): the one command that gives the staging
 // workflow (.github/workflows/deploy-staging.yml) its credentials. It reads the Cloudflare admin token from 1Password,
-// mints (or rolls) `fletch-staging-deploy`, an account-owned token that may edit the staging slot's Worker and nothing
-// else, reads its policy back and tries it, stores its value in 1Password, sets the three repository secrets the
+// mints (or rolls) `fletch-staging-deploy`, an account-owned token that may edit the staging slot's Worker and write
+// the account's containers (the workflow deploys with `--render`, D-0031) and nothing else, reads its policy back and
+// tries it, stores its value in 1Password, sets the three repository secrets the
 // workflow reads, and dispatches the workflow (docs/runbooks/preview.md, Staging). No value is ever printed, written to
 // disk, put in a child's environment or passed as an argument: a value reaches `op` and `gh` on stdin alone, and the
 // Cloudflare API in the one Authorization header that needs it. What it prints is names, ids and refusal codes.
@@ -42,10 +43,21 @@ function must(io, file, args, opts, code, what) {
   return r.stdout;
 }
 
-/** The policy is exactly one allow on the staging Worker through the one Editor group, or it is refused. */
-export function policyExact(stored, resources, groupId) {
-  const p = stored?.policies?.length === 1 ? stored.policies[0] : null;
-  return Boolean(p && p.effect === 'allow' && same(p.resources, resources) && p.permission_groups?.length === 1 && p.permission_groups[0].id === groupId);
+/** The group a `--render` deploy needs beside Editor: it is account-wide, containers have no narrower scope (D-0031). */
+export const CONTAINERS_GROUP = 'Workers Containers Write';
+
+/** The account's one group of that name, or a refusal before anything is minted. */
+export function containersGroup(groups) {
+  const hits = groups.filter((g) => g.name === CONTAINERS_GROUP);
+  if (hits.length !== 1) throw refusal('PREVIEW_SECRETS_CONTAINERS_GROUP', `${hits.length === 0 ? 'no' : 'more than one'} permission group is named ${CONTAINERS_GROUP}; nothing was minted`);
+  return { id: hits[0].id, name: hits[0].name };
+}
+
+/** The stored policies are exactly the wanted allows (`{ resources, groupId }` each, one group a policy), in any order. */
+export function policyExact(stored, want) {
+  const policies = stored?.policies ?? [];
+  const is = (p, w) => p.effect === 'allow' && same(p.resources, w.resources) && p.permission_groups?.length === 1 && p.permission_groups[0].id === w.groupId;
+  return policies.length === want.length && want.every((w) => policies.filter((p) => is(p, w)).length === 1);
 }
 
 /** Stores the value as the item's `credential`: created if missing, else edited; the JSON goes on stdin. */
@@ -86,9 +98,14 @@ export async function stagingSecrets({ inv, subdomain, io = realIo, log }) {
   if (!admin) throw refusal('PREVIEW_SECRETS_OP_READ', `${ADMIN_REF} is empty`);
   const cf = cfClient(io.fetch, admin);
   const base = `accounts/${inv.accountId}/tokens`;
-  const group = editorGroup(await cf('GET', `${base}/permission_groups?per_page=1000`));
-  const resources = resourceShapes(group.scope, inv.accountId)[0].resources([worker]);
-  const body = { name: TOKEN_NAME, policies: [{ effect: 'allow', resources, permission_groups: [{ id: group.id }] }] };
+  const groups = await cf('GET', `${base}/permission_groups?per_page=1000`);
+  const group = editorGroup(groups);
+  const containers = containersGroup(groups);
+  const want = [
+    { resources: resourceShapes(group.scope, inv.accountId)[0].resources([worker]), groupId: group.id },
+    { resources: { [`com.cloudflare.api.account.${inv.accountId}`]: '*' }, groupId: containers.id },
+  ];
+  const body = { name: TOKEN_NAME, policies: want.map((w) => ({ effect: 'allow', resources: w.resources, permission_groups: [{ id: w.groupId }] })) };
   const existing = (await cf('GET', `${base}?per_page=100`)).find((t) => t.name === TOKEN_NAME);
   let id;
   let value;
@@ -101,9 +118,9 @@ export async function stagingSecrets({ inv, subdomain, io = realIo, log }) {
     if (!existing) await cf('DELETE', `${base}/${id}`);
   };
   if (typeof value !== 'string' || value === '') throw refusal('PREVIEW_SECRETS_NO_VALUE', `Cloudflare returned no value for ${TOKEN_NAME} (${id})`);
-  if (!policyExact(await cf('GET', `${base}/${id}`), resources, group.id)) {
+  if (!policyExact(await cf('GET', `${base}/${id}`), want)) {
     await drop();
-    throw refusal('PREVIEW_SECRETS_POLICY_WIDE', `${TOKEN_NAME} (${id})'s stored policy is not exactly Editor on ${worker.name}${existing ? '; the token is left as stored, roll or delete it in the dashboard' : '; the token was deleted'}`);
+    throw refusal('PREVIEW_SECRETS_POLICY_WIDE', `${TOKEN_NAME} (${id})'s stored policy is not exactly Editor on ${worker.name} and ${containers.name} on the account${existing ? '; the token is left as stored, roll or delete it in the dashboard' : '; the token was deleted'}`);
   }
   const check = await liveCheck(io.fetch, inv.accountId, value, [worker.name], { sleep: io.sleep });
   for (const n of others) {
@@ -114,7 +131,7 @@ export async function stagingSecrets({ inv, subdomain, io = realIo, log }) {
     await drop();
     throw refusal('PREVIEW_SECRETS_POLICY_WIDE', `${TOKEN_NAME} (${id}) ${check.problems.join('; ')}`);
   }
-  log(`preview: ${existing ? 'rolled' : 'created'} ${TOKEN_NAME} (${id}): ${group.name} on ${worker.name} alone; refused on ${[...others, ...Object.keys(check.denied)].join(', ')}`);
+  log(`preview: ${existing ? 'rolled' : 'created'} ${TOKEN_NAME} (${id}): ${group.name} on ${worker.name} alone, and ${containers.name} on the account; refused on ${[...others, ...Object.keys(check.denied)].join(', ')}`);
 
   const stored = store(io, value);
   log(`preview: ${stored} ${ITEM_REF}`);

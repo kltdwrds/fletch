@@ -50,7 +50,7 @@ lease row says `staging` and never expires. The code is `scripts/preview-staging
 | `pnpm preview list` | `staging (main, deployed on merge; serving …)`, or `staging, not converted yet: …` before the conversion. |
 | `pnpm preview staging status` | Its lease, what it serves and its `/health`. |
 | `pnpm preview staging deploy` | Redeploys main: refused unless the checkout is the `main` branch or detached at `origin/main`, with no change to a tracked file and the lease says staging (`PREVIEW_STAGING_NOT_CONVERTED`). It is one `wrangler deploy` of the agent: every secret, Durable Object, the bucket and the index stay. `--render` (the workflow's) adds the Renderer's container (D-0031), after checking that the credential reaches the account's containers: without Account > Workers Containers > Write it refuses with `PREVIEW_RENDER_TOKEN` before any upload. |
-| `pnpm preview staging secrets` | Kyle's Mac, on his `op` and `gh` logins: mints or rolls `fletch-staging-deploy` (Editor on slot 1's Worker alone), stores it in 1Password, sets the workflow's three secrets and dispatches it (below). |
+| `pnpm preview staging secrets` | Kyle's Mac, on his `op` and `gh` logins: mints or rolls `fletch-staging-deploy` (Editor on slot 1's Worker alone, and Workers Containers Write on the account for `--render`), stores it in 1Password, sets the workflow's three secrets and dispatches it (below). |
 
 The lease protects the slot from code that predates staging too: no claim takes a staging lease, its expiry (2100) is
 past any `gc`, and the slot's ops reset it only for `down --slot 1 --force`, which says `unstage`.
@@ -91,8 +91,10 @@ It needs 1Password's CLI signed in (`op whoami`) and gh logged in (`gh auth stat
 1. Refuses unless `op` and `gh` are logged in (`PREVIEW_SECRETS_OP_LOGIN`, `PREVIEW_SECRETS_GH_LOGIN`) and slot 1's
    lease says staging (`PREVIEW_STAGING_NOT_CONVERTED`): convert first.
 2. Reads the admin token from `op://qyvr-prod/Cloudflare admin/credential` (`PREVIEW_SECRETS_OP_READ`).
-3. Mints `fletch-staging-deploy`, an account-owned token with Workers Editor on `fletch-pv-1` alone, or, if it exists,
-   narrows its policy to that and rolls its value. It reads the policy back and tries the token: it must read
+3. Mints `fletch-staging-deploy`, an account-owned token with Workers Editor on `fletch-pv-1` alone and Workers
+   Containers Write on the account (the workflow's `--render` needs it, and containers have no narrower scope; D-0031),
+   or, if it exists, sets its policy to exactly those two and rolls its value. With no one group of that name it refuses
+   before minting (`PREVIEW_SECRETS_CONTAINERS_GROUP`). It reads the policy back and tries the token: it must read
    `fletch-pv-1` and neither slot 2 or 3, production's Workers, R2, Vectorize nor D1, or it is refused
    (`PREVIEW_SECRETS_POLICY_WIDE`) and a token this run made is deleted.
 4. Stores the value as the `credential` of `Cloudflare fletch-staging-deploy` in the `qyvr-staging` vault
@@ -117,8 +119,9 @@ No lease key: the token already deploys every slot Worker, so a key would prove 
 keyed op. Until the conversion has run, each run fails with `PREVIEW_STAGING_NOT_CONVERTED`.
 `--render` deploys the Renderer's pandoc container (D-0031), so `fletch-staging-deploy` needs Account > Workers
 Containers > Write beside its Workers Editor on `fletch-pv-1`: `wrangler deploy` activates the Worker before it creates
-the container application, so the command checks first (`wrangler containers list`). Until Kyle adds that permission,
-each run fails with `PREVIEW_RENDER_TOKEN` before any upload and the slot keeps serving the previous main.
+the container application, so the command checks first (`wrangler containers list`). Kyle added that permission in the
+dashboard on 2026-12-10, and `pnpm preview staging secrets` mints both, so a roll keeps it. A token without it fails
+each run with `PREVIEW_RENDER_TOKEN` before any upload, and the slot keeps serving the previous main.
 
 ## Credentials
 

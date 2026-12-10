@@ -30,9 +30,13 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   deploy workflow, so it waits for the `gate-change` label once its review fixes are in.
 - **The copy the ops watcher signs in on** (credential: a Cloudflare token's scope): the watcher
   (`docs/runbooks/ops-watcher.md`) signs in on a private copy of staging's code every five minutes. Nothing in CI can
-  point that copy at a new deploy, because the staging token edits the staging Worker alone (D-0008), so it is
-  refreshed by hand (the runbook's step 7) and `/status` says when it lags. Either leave it until tier 2 in CI
-  (D-0015) walks a leased slot signed in after each deploy, or let the staging token edit the copy too.
+  point that copy at a new deploy, because the staging Worker is the one Worker the staging token may edit (D-0008), so it is
+  refreshed by hand (the runbook's step 7) and `/status` says when it lags. Either leave it, and let a job after each
+  staging deploy walk a leased slot signed in instead (#209 proposes that job, a wider trigger than D-0015 as written,
+  which runs on PRs touching the agent; it would not refresh the copy), or let the staging token edit the copy too.
+- **D-0031, the renderer's container on staging** (money, credential): you added Workers Containers Write to
+  `fletch-staging-deploy` on 2026-12-10 and staging deploys with the container since. The record still says
+  `proposed`; confirm or reverse it. `pnpm preview staging secrets` now mints that permission too, so a roll keeps it.
 - **A real-model turn in the watcher's signed-in check** (money): the check opens a chat but sends no turn to a
   model, so it spends nothing. One short turn after each deploy would prove the model path on staging's code.
 - **Product doors held behind refusals:** P8 rooms with outsiders (D-0025, four doors); P13 speech, door 1 a `speech`
