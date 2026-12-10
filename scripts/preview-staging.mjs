@@ -5,9 +5,9 @@
 // deploy the agent over what is there, and neither deploys the placeholder, resets the bucket or index, or writes
 // MASTER_KEY or SETUP_TOKEN, so the owner's passkey, workspace and data stay. The lease commands are scripts/preview.mjs.
 import { randomBytes } from 'node:crypto';
+import { dropKeys, keyAccepted, must, op, planOf, release, renderPreflight, waitReady } from './preview.mjs';
 import { origin, ownerTag, refusal, stagingSlots } from './preview-plan.mjs';
 import { account, deploySlot, needInventory } from './preview-pool.mjs';
-import { dropKeys, keyAccepted, must, op, planOf, release, renderPreflight, waitReady } from './preview.mjs';
 
 /** How many times `convert` reads the lease before refusing, and the wait between reads: two minutes. */
 export const LEASE_CODE_READS = 24;
@@ -120,6 +120,37 @@ export async function deployStaging(ctx, { paid = false, render = false, vars = 
   return { plan, deploy: d.deploy };
 }
 
+/** How many times `prove` reads the staging slot's /health before refusing, and the wait between reads: five minutes. */
+export const PROVE_READS = 30;
+export const PROVE_WAIT_MS = 10_000;
+
+/**
+ * Proves the staging slot serves commit `sha` (the workflow's GITHUB_SHA, after its deploy): reads /health until it
+ * answers ok for the staging tenant with `deploy` equal to `sha`, PROVE_READS times PROVE_WAIT_MS apart while a new
+ * deploy reaches every location. Refuses with PREVIEW_STAGING_NOT_PROVEN, naming the last answer, never the host: a
+ * green deploy step is not a proven deploy until /health names the commit.
+ */
+export async function proveStaging(ctx, sha) {
+  if (!/^[0-9a-f]{40}$/.test(sha ?? '')) throw refusal('PREVIEW_STAGING_PROVE_USAGE', `\`staging prove\` takes the full 40-hex commit (GITHUB_SHA); got ${JSON.stringify(sha ?? null)}`);
+  const plan = planOf(ctx, stagingSlot(needInventory(ctx)));
+  const hide = (text) => String(text).replaceAll(plan.host, 'the staging host');
+  let last = '';
+  for (let i = 1; i <= PROVE_READS; i++) {
+    const h = await ctx.fetch(`${origin(plan)}/health`).then(
+      async (r) => ({ status: r.status, body: await r.json().catch(() => null) }),
+      (e) => ({ status: 0, body: null, error: e.message }),
+    );
+    if (h.status === 200 && h.body?.ok === true && h.body.tenant === plan.name && h.body.deploy === sha) {
+      ctx.log(`preview: slot ${plan.n} (staging) /health names ${sha} (read ${i} of at most ${PROVE_READS})`);
+      return { plan, reads: i, health: h.body };
+    }
+    last = hide(h.status === 0 ? `no answer: ${h.error}` : `${h.status}, tenant ${h.body?.tenant ?? 'none'}, deploy ${h.body?.deploy ?? 'none'}`);
+    ctx.log(`preview: slot ${plan.n} (staging) /health does not name ${sha} yet (read ${i} of ${PROVE_READS}: ${last})`);
+    if (i < PROVE_READS) await ctx.sleep(PROVE_WAIT_MS);
+  }
+  throw refusal('PREVIEW_STAGING_NOT_PROVEN', `staging's /health did not name ${sha} after ${PROVE_READS} reads ${PROVE_WAIT_MS / 1000} s apart; last: ${last}`);
+}
+
 /**
  * `down --slot n --force`: unstages the staging slot and releases it as `down` does (the placeholder, new secrets, the
  * bucket and index emptied, every key gone): its data is wiped. Kyle's login only; without `--force` it is refused.
@@ -138,8 +169,12 @@ export async function unstage(ctx, n, { force = false } = {}) {
   return plan;
 }
 
-/** `pnpm preview staging <convert|deploy|status>`. */
+/** `pnpm preview staging <convert|deploy|prove <sha>|status>`. */
 export async function stagingCommand(ctx, sub, opts) {
+  if (sub === 'prove') {
+    await proveStaging(ctx, opts.sha);
+    return;
+  }
   if (sub === 'convert') {
     const { plan, already, setupToken } = await convert(ctx, opts);
     if (already) return;
@@ -153,6 +188,6 @@ export async function stagingCommand(ctx, sub, opts) {
     const health = await ctx.fetch(`${origin(plan)}/health`).then(async (r) => `${r.status} ${await r.text()}`, (e) => `no answer: ${e.message}`);
     ctx.log(`preview: slot ${plan.n}: ${lease.staging ? 'staging' : 'marked staging in the inventory, NOT converted yet'}\n  serving ${lease.serving} (deploy ${lease.deploy})\n  app     ${origin(plan)}: /health ${health}`);
   } else {
-    throw new Error('usage: pnpm preview staging <convert|deploy|status|secrets> [--paid] [--render] [--var K=V]...');
+    throw new Error('usage: pnpm preview staging <convert|deploy|prove <sha>|status|secrets> [--paid] [--render] [--var K=V]...');
   }
 }
