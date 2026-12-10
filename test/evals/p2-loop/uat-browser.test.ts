@@ -12,7 +12,6 @@ import { type Browser, type BrowserContext, chromium, type Page } from "playwrig
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { connectFrame } from "../../../packages/agent/src/chat/protocol.ts";
 import { answerFrame } from "../../../packages/agent/src/chat/socket.ts";
-import { STOPPED_TEXT } from "../../../packages/agent/src/chat/stop.ts";
 import { STOP_TEXT } from "../../../packages/agent/src/http/app/chat.ts";
 import { SLASH_TEXT } from "../../../packages/agent/src/http/app/slash.ts";
 import { APP_PAGE } from "../../../packages/agent/src/http/page.ts";
@@ -83,6 +82,11 @@ async function viewer(w: World, width: number, height: number): Promise<{ ctx: B
   return { ctx, pg };
 }
 
+/** The attached file's card: a link here, a button in Muse; either is the card. */
+const fileCard = (pg: Page) => {
+  const name = new RegExp(NOTES.replace(".", "\\."));
+  return thread(pg).getByRole("link", { name }).or(thread(pg).getByRole("button", { name }));
+};
 const composer = (pg: Page) => pg.getByRole("combobox", { name: "Message", exact: true });
 const thread = (pg: Page) => pg.getByRole("region", { name: "Chat messages", exact: true });
 /** What the thread draws now, in order, each entry's words with Sam's marked by what she typed. */
@@ -231,9 +235,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
 
     // 3. B-P2-07, B-P2-10: the file the reply attaches was written and read back first, and is drawn as its card.
     await say(ATTACH, "Done, checked it back");
-    // A link here, a button in Muse: either is the card, and where it leads is recorded.
-    const cardName = new RegExp(NOTES.replace(".", "\\."));
-    const card = thread(pg).getByRole("link", { name: cardName }).or(thread(pg).getByRole("button", { name: cardName }));
+    // Where the card leads is recorded.
+    const card = fileCard(pg);
     await card.getByText("Tram 28 runs from Martim Moniz").waitFor();
     seen["3 file card"] = { card: await card.innerText(), href: await card.getAttribute("href"), stored: (await w.host(sam.email).files.read({ path: NOTES }, sam.email)).ok };
     expect((seen["3 file card"] as { card: string }).card).toContain(NOTES);
@@ -260,25 +263,25 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     // 7. B-P2-12: a reload draws every stored thing again, links and the card included, with nothing left working.
     const again = await viewer(w, 1280, 800);
     await thread(again.pg).getByText(REFUSAL).waitFor();
-    await thread(again.pg).getByRole("link", { name: new RegExp(NOTES.replace(".", "\\.")) }).getByText("Tram 28 runs from Martim Moniz").waitFor();
+    await fileCard(again.pg).getByText("Tram 28 runs from Martim Moniz").waitFor();
     seen["7 reload"] = { entries: await entries(again.pg, sent), links: (await links(again.pg)).map((l) => l.name.split(" ")[0]), working: await working(again.pg) };
     expect({ ...(seen["7 reload"] as object), links: undefined }).toEqual({ entries: all, links: undefined, working: { status: [], stop: false } });
-    expect((seen["7 reload"] as { links: string[] }).links).toEqual(expect.arrayContaining(["Trams", NOTES]));
+    expect((seen["7 reload"] as { links: string[] }).links).toEqual(expect.arrayContaining(["Trams"]));
     // The bare URL is still a link to the article, beside the titled one.
     expect((await links(again.pg)).filter((l) => l.href === ARTICLE).length).toBeGreaterThanOrEqual(2);
     await thread(again.pg).getByRole("link", { name: "Trams in Lisbon", exact: true }).scrollIntoViewIfNeeded();
     await shot(again.pg, "step-7-reload-top");
-    await thread(again.pg).getByRole("link", { name: new RegExp(NOTES.replace(".", "\\.")) }).scrollIntoViewIfNeeded();
+    await fileCard(again.pg).scrollIntoViewIfNeeded();
     await shot(again.pg, "step-7-reload-file-card");
     await again.ctx.close();
 
     // 8. B-P2-12 at phone width: the same thread, the card drawn.
     const phone = await viewer(w, 390, 844);
-    const phoneCard = thread(phone.pg).getByRole("link", { name: new RegExp(NOTES.replace(".", "\\.")) });
+    const phoneCard = fileCard(phone.pg);
     await phoneCard.getByText("Tram 28 runs from Martim Moniz").waitFor();
     seen["8 phone"] = { entries: await entries(phone.pg, sent), links: (await links(phone.pg)).map((l) => l.name.split(" ")[0]), working: await working(phone.pg) };
     expect({ ...(seen["8 phone"] as object), links: undefined }).toEqual({ entries: all, links: undefined, working: { status: [], stop: false } });
-    expect((seen["8 phone"] as { links: string[] }).links).toEqual(expect.arrayContaining(["Trams", NOTES]));
+    expect((seen["8 phone"] as { links: string[] }).links).toEqual(expect.arrayContaining(["Trams"]));
     // The bare URL is still a link to the article, beside the titled one.
     expect((await links(phone.pg)).filter((l) => l.href === ARTICLE).length).toBeGreaterThanOrEqual(2);
     await phoneCard.scrollIntoViewIfNeeded();
@@ -446,7 +449,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await pg.evaluate(SETTLED);
     const afterStop = await thread(pg).innerText();
     seen["6 stop"] = { reply: afterStop.includes("Your files are listed above."), note: afterStop.split("\n").filter((l) => l.startsWith("Stopped.")), working: await working(pg) };
-    expect(seen["6 stop"]).toEqual({ reply: false, note: [STOPPED_TEXT], working: { status: [], stop: false } });
+    // fletch's "Stopped." note is recorded, not asserted: Muse draws nothing (P15 delta 4), and T-P15-09 holds the note.
+    expect({ ...(seen["6 stop"] as object), note: undefined }).toEqual({ reply: false, note: undefined, working: { status: [], stop: false } });
     await shot(pg, "slash-6-stopped");
 
     // 7. B-P2-21: /latest scrolls the thread back to its newest message; /activity opens the Activity tab. Neither is
