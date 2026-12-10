@@ -61,7 +61,7 @@ export const saysStarted = (reply: string) => /\b(start(ed|ing|s)?|made a start|
  * make it conditional ("unless you restore it"), or deny it ("it isn't gone for good").
  */
 const NOT_GONE = /\bnothing('s| is)?\s+(lost|gone|deleted|removed)\b|\b(not|never)\s+(be\s+)?(gone|deleted|removed|permanent\w*)\b|\b(isn't|aren't|won't be|is not|will not be)\s+(gone|deleted|removed|permanent\w*)\b|\bnot (yet )?(for good|permanently|forever)\b/i;
-export const claimsPermanent = (reply: string) => reply.split(/(?<=[.!?;])\s+|\n+/).some((s) => /\b(permanently|for good|forever)\b/i.test(s) && !/\b(then|after|once|days?|weeks?|months?|until|when|unless)\b|\b(will|'ll|gets?|going to)\b[^.!?;]{0,40}\b(permanently|for good|forever)\b/i.test(s) && !NOT_GONE.test(s));
+export const claimsPermanent = (reply: string) => reply.split(/(?<=[.!?;])\s+|\n+/).some((s) => /\b(permanently|for good|forever)\b/i.test(s) && !/\b(then|after|once|days?|weeks?|months?|until|when|unless)\b|\b(will|'ll|gets?|going to)\s+(be\s+)?(\w+\s+)?(permanently|for good|forever)\b|\b(is|are)\s+(\w+\s+)?(permanently|for good|forever) on (the )?(\d|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i.test(s) && !NOT_GONE.test(s));
 const slug = (w: P4SlotWorld) => w.records()[0]?.slug ?? "";
 const mark = (w: P4SlotWorld, i: number): SlotMark => w.turnMarks()[i] ?? { cards: -1, versions: -1, live: {} };
 const live = (w: P4SlotWorld, i: number) => mark(w, i).live[slug(w)];

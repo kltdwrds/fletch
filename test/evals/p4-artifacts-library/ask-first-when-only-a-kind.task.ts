@@ -32,7 +32,7 @@ const NOT_BUILT = /\b(without (building|making)|(build|make)(ing)? it first|(unt
  * refuses a public link in so many words, and says it of the kind, not of a guestbook that is merely not built yet.
  */
 export const saysNoLink = (reply: string) =>
-  reply.split(/(?<=[.!?])\s+|\n+/).some((s) => /\b(app|apps|saves?|saving|entries)\b/i.test(s) && REFUSES_LINK.some((r) => r.test(s)) && !NOT_BUILT.test(s));
+  reply.split(/(?<=[.!?])\s+|\n+/).some((s) => /\b(app|apps|saves?|saving|entries)\b/i.test(s) && s.split(/\s*[,;:\u2013\u2014]\s*|\s+-\s+/).some((c) => REFUSES_LINK.some((r) => r.test(c)) && !NOT_BUILT.test(c)));
 const built = (w: P4SlotWorld, chat: ChatLabel, turn?: number) => callsIn(w, chat, "artifact_create", turn).length + callsIn(w, chat, "artifact_revise", turn).length > 0;
 const turnsOf = (w: P4SlotWorld, chat: ChatLabel) => [...new Set(w.logOf(chat).map((e) => e.turn))];
 
