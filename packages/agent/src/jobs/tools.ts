@@ -181,7 +181,10 @@ export function scheduleOf(input: ScheduleInput, zone: string, now: number): { o
 export function refreshScheduleRefusal(input: ScheduleInput): { code: string; reason: string } | null {
   if (input?.kind === "runonce") return { code: "SCHEDULE_INVALID", reason: "a refresh schedule repeats: interval, daily, weekly, monthly or yearly" };
   const s = scheduleOf(input, "UTC", 0);
-  return s.ok ? null : { code: s.code, reason: s.reason };
+  if (!s.ok) return { code: s.code, reason: s.reason };
+  // The whole timing, as the job will check it (a time like "soon" included): no zone changes whether it is valid.
+  const timing = checkTiming({ schedule: s.schedule, zone: "UTC" });
+  return timing.ok ? null : { code: timing.code, reason: timing.reason };
 }
 
 /**
@@ -189,7 +192,7 @@ export function refreshScheduleRefusal(input: ScheduleInput): { code: string; re
  * card, whose one step calls the app's `refresh` action on the owner's `Person`. It runs no model and says nothing in
  * the chat; it counts against the person's jobs like any other.
  */
-export async function defineRefreshJob(api: JobsApi, o: { principal: string; chatId: string; zone: string | undefined; now: number }, a: { name: string; slug: string; schedule: ScheduleInput }): Promise<{ ok: true; id: string; when: string; status: JobRow["status"] } | { ok: false; code: string; reason: string }> {
+export async function defineRefreshJob(api: JobsApi, o: { principal: string; chatId: string; zone: string | undefined; now: number }, a: { name: string; artifact: string; schedule: ScheduleInput }): Promise<{ ok: true; id: string; when: string; status: JobRow["status"] } | { ok: false; code: string; reason: string }> {
   const refused = refreshScheduleRefusal(a.schedule);
   if (refused) return { ok: false, ...refused };
   const zone = await api.homeZone(o.principal, o.zone);
@@ -203,15 +206,18 @@ export async function defineRefreshJob(api: JobsApi, o: { principal: string; cha
     if (seen.ok && seen.job && seen.job.status !== "finished" && seen.job.status !== "archived") live += 1;
   }
   if (live >= MAX_JOBS) return { ok: false, code: "JOBS_LIMIT", reason: `at most ${MAX_JOBS} jobs that are not finished or removed; call jobs_remove on one the person no longer wants (it asks them first)` };
+  // The name is in the title alone, for the person's card; the id and the instructions name the artifact by its id, so
+  // nothing kept by the job's id (its runs in the Ledger) holds the name once the artifact is purged (B-P4-18).
   const title = `Refresh ${a.name}`.slice(0, 80);
-  const instructions = `Refresh the app ${a.slug} through its refresh action.`;
+  const instructions = `Refresh the app ${a.artifact} through its refresh action.`;
   const def: JobDefinition = {
-    id: jobIdFor(title, o.chatId, s.schedule, instructions),
+    id: jobIdFor("Refresh an app", o.chatId, s.schedule, instructions),
     title,
     chat: o.chatId,
     owner: { kind: "chat", id: o.chatId },
     stop: { kind: "turned_off" },
-    noGateReason: "An app's refresh: it brings the app's content up to date each time, through the app's own refresh action.",
+    // Said on the person's card: a refresh reads with a job's reach, any public web page with no credential (D-0037).
+    noGateReason: "An app's refresh: it brings the app's content up to date each time, through the app's own refresh action, which may read public web pages with no credential.",
     timing: timing.timing,
     gate: null,
     steps: [{ kind: "artifact_refresh" }],

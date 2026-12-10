@@ -588,7 +588,8 @@ vault-at-egress | muse: an app's connectors and public web reads are declared as
 (`dump/tools.md`); a public link per share, revocable | fletch: an app's `fetch()` reaches only the Vault's egress
 module through its own outbound (`AppEgress`, `packages/agent/src/code/egress.ts`), which refuses any request that
 names a `cred://` reference or a surrogate, so an app's code holds none of the person's credentials, and an action
-reaches only the public hosts every caller reaches (the Vault's own list), never a host the app names; a page's public
+reaches only the public hosts every caller reaches (the Vault's own list), never a host the app names; a refresh, run as
+its P7 job, may also GET any public host with no credential, as its card says; a page's public
 link only through the `files.share` card, revocable | verdict: weaker (an app cannot declare its own public reads;
 whether it may is Kyle's, `docs/loop/KYLE.md`) | proof: T-P4-12, T-P4-15 | status: open
 

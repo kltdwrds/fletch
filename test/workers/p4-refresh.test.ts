@@ -79,6 +79,33 @@ describe("[P4 B-P4-20] an app's refresh schedule", () => {
     expect(JSON.parse(String(rows("SELECT store FROM artifact_stores")[0]?.store))).toEqual({ tides: [{ id: 1, day: 2 }] });
   });
 
+  it("refuses a schedule whose time is not one before anything is built, keeps the name out of a job's id, and adds no second schedule on a re-create", async () => {
+    const w = authorityWorld({ stores: true, artifacts: true, apps: true, jobs: true, seed: [sam], script: [] });
+    w.fake.enqueue(
+      call("tool_search", { load: ["artifacts"] }, "l1"),
+      call("artifact_create", { name: "Beach tides", kind: "web_fullstack", request: "p4 test: tides", refresh: [{ kind: "daily", at: "soon" }] }, "c1"),
+      call("artifact_create", { name: "Beach tides", kind: "web_fullstack", request: "p4 test: tides", refresh: [{ kind: "daily", at: "06:00" }] }, "c2"),
+      { text: "Started." },
+    );
+    const { chatId } = await w.say(sam.email, "p4 test: a tide table every morning");
+    const a = w.host(sam.email).artifacts;
+    expect(w.transcriptOf(sam.email).filter((m) => m.includes('"toolResult"') && m.includes("SCHEDULE_INVALID") && m.includes("nothing was built"))).toHaveLength(1);
+    expect(a.list().map((r) => r.slug)).toEqual(["beach-tides"]);
+    const [id] = w.jobIds(sam.email);
+    expect(id).not.toMatch(/beach|tides/);
+    expect(w.jobOf(sam.email, id as string).instance.status()?.def.noGateReason).toContain("may read public web pages with no credential");
+    expect(JSON.stringify(w.jobOf(sam.email, id as string).instance.status()?.def.instructions)).not.toMatch(/beach|tides/);
+    // The first build is stopped; a create from another chat finishes the same record and registers nothing more.
+    const b = w.host(sam.email).builds;
+    await b.call({ op: "stop", ref: "beach-tides" }, sam.email, "agent");
+    w.fake.enqueue(call("tool_search", { load: ["artifacts"] }, "l2"), call("artifact_create", { name: "Beach tides", kind: "web_fullstack", request: "p4 test: tides", refresh: [{ kind: "daily", at: "07:00" }] }, "c3"), { text: "Started again." });
+    const other = await w.say(sam.email, "p4 test: try the tide table again");
+    expect(other.chatId).not.toBe(chatId);
+    expect(a.list().map((r) => r.slug)).toEqual(["beach-tides"]);
+    expect(w.jobIds(sam.email)).toEqual([id]);
+    expect(JSON.stringify(w.transcriptOf(sam.email))).toContain("refresh schedules from the first ask stay");
+  });
+
   it("keeps the asked refresh on the first build before any schedule is recorded, and takes back a job the app could not record", async () => {
     const w = authorityWorld({ stores: true, artifacts: true, apps: true, jobs: true, seed: [sam], script: [] });
     const b = w.host(sam.email).builds;

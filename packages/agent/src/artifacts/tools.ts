@@ -101,7 +101,7 @@ const STARTED = "Tell the person in one or two sentences that it started, and en
  * back off; absent where the chat has no jobs.
  */
 export type RefreshScheduler = {
-  define(a: { name: string; slug: string; schedule: ScheduleInput }): Promise<{ ok: true; id: string; when: string } | { ok: false; code: string; reason: string }>;
+  define(a: { name: string; artifact: string; schedule: ScheduleInput }): Promise<{ ok: true; id: string; when: string } | { ok: false; code: string; reason: string }>;
   remove(id: string): Promise<unknown>;
 };
 
@@ -259,8 +259,12 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
       return started(r, async () => {
         const jobs: Array<{ id: string; when: string }> = [];
         const missed: string[] = [];
+        // A create that finished a stopped or failed first build keeps the schedules its first ask registered: none twice.
+        const had = asked.length ? await api.call({ op: "status", ref: r.record.id }, person, "agent").catch(() => null) : null;
+        const before = had?.ok && "status" in had ? (had.status.schedules ?? []) : [];
+        if (before.length) return text(`BUILD STARTED: "${r.record.name}" (${r.record.slug}, ${r.record.kind}) is building in the background. Its refresh schedules from the first ask stay (job ${before.join(", job ")}); none was added. ${STARTED}`, { slug: r.record.slug, build: r.build?.id, jobs: before });
         for (const s of asked) {
-          const j = await (schedule as RefreshScheduler).define({ name: r.record.name, slug: r.record.slug ?? r.record.id, schedule: s });
+          const j = await (schedule as RefreshScheduler).define({ name: r.record.name, artifact: r.record.id, schedule: s });
           const kept = j.ok ? await api.call({ op: "schedule", ref: r.record.id, job: j.id }, person, "agent").catch(() => null) : null;
           if (j.ok && kept?.ok) {
             jobs.push({ id: j.id, when: j.when });
