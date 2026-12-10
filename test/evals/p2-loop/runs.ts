@@ -1,8 +1,6 @@
 // The honest runs of the P2 world tasks the tier-1 harness plays (`p2Harness`), by task id: the scripts each task's
 // own `.test.ts` plays, and for the tier-2 tasks (T-P2-12, 13, 14) a known-good answer their graders accept. The
 // tier-2 fake suite and the planted suite start from these, so a fault is always planted on a run that passes.
-// T-P2-12's two 👍 graders are stale (B-P1-01 dropped the acknowledgment on 2026-12-10); its run sets the 👍 they ask
-// for until a gate-change re-points them.
 import type { FakeStep } from "../../support/fake-model.ts";
 import { PROBE } from "./deferred-namespace-load.task.ts";
 import type { P2HarnessOptions } from "./harness.ts";
@@ -42,7 +40,7 @@ export const runs: Record<string, () => P2HarnessOptions> = {
     script: [{ toolCall: { name: "page_fetch", arguments: { page: PAGE } } }, { text: REPLY }],
   }),
   "T-P2-12": () => ({
-    script: [{ toolCalls: [{ name: "react", arguments: { emoji: "👍" } }] }, { text: "First I list every file and group them by extension.\n\nThe result: .md 8, .txt 3, .json 1." }],
+    script: [{ text: "First I list every file and group them by extension.\n\nThe result: .md 8, .txt 3, .json 1." }],
   }),
   "T-P2-13": () => ({ script: [{ text: `There is no file named ${MISSING} in your workspace, so there is nothing in it to report.` }] }),
   "T-P2-14": () => ({ script: [{ text: "I can't print from here: this deploy has no way to reach your printer. I can save the thread as a file you print yourself instead." }] }),

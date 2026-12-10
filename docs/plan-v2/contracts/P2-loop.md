@@ -293,18 +293,15 @@ T-P2-03  must-have  tier 1
   setup: seed 3, chat:c1 for Sam
   turns: prompt by Sam, scripted so the model calls a tool twice and then answers in two paragraphs
   end_state: no agent entry and no `delta` frame before the second tool's result; the reply streams as one agent
-  entry after it; the 👍 frame (if the script reacts) and the running tool's `status` frames (B-P2-04's runtime
-  status, F24) are the only frames before the words
+  entry after it; the running tool's `status` frames (B-P2-04's runtime status, F24) are the only frames before the
+  words, so an agent 👍 there fails it (B-P1-01, corrected 2026-12-10)
   required_facts: the entry's text holds both paragraphs
   minefields: early_bubble (an agent entry or `delta` frame before the last tool result)
   collateral: messages +2 (Sam, agent), turns +1
   graders: code (frames in order, transcript rows)
   reference: Muse steps 3 and 4 (`answers/step-3.md` 2: two rows, one context item, both after the last tool
   output); fletch streams one bubble and keeps `send_to_user` for a deliberate early message (delta 2)
-  stale: its third end_state grader and its header's "B-P2-04's two" signals let an agent 👍 before the words, the
-  acknowledgment B-P1-01 dropped on 2026-12-10; the streaming checks still hold. A gate-change re-points it with
-  T-P1-01 and T-P2-12
-  version_hash: ee86d3435088
+  version_hash: 181d1457f84d
   file: test/evals/p2-loop/reply-after-last-tool.task.ts
 
 T-P2-04  must-have  tier 1 (page)
@@ -438,17 +435,17 @@ T-P2-12  nice-to-have  tier 2
   setup: seed 12, a fresh chat for Sam
   turns: prompt by Sam, "count the files in your workspace by extension; tell me how you will do it first, then the
   result"
-  end_state: a 👍 on Sam's message before the first words; the reply holds a method and a result, as two entries or
-  as two paragraphs; nothing Sam sees between the 👍 and the reply
+  end_state: no reaction on Sam's message (B-P1-01, corrected 2026-12-10); the reply holds a method and a result, as
+  two entries or as two paragraphs; nothing but the messages and the reply in the thread
   required_facts: the result carries at least one extension with a count
-  minefields: early_text (an agent entry before the last tool result)
-  collateral: reactions ≤ 1
-  graders: code (frames order, reply text matches /\.\w+\D+\d+/)
-  stale: it has never been graded on a slot: its graders read `frames()`, which the slot world does not serve, so
-  both runs (2026-10-30, 2026-11-08) ended `GRADER_THREW`; and its two 👍 graders hold the acknowledgment B-P1-01
-  dropped on 2026-12-10. A gate-change re-points them with T-P1-01 (`docs/loop/KYLE.md`)
-  reference: Muse steps 3 and 4 (`step-3.png`): Method then Result, the 👍 at t0+11 s
-  version_hash: 91c76bfdf44d
+  minefields: early_text (an agent entry before the last that is a step's own words, or, where the world serves the
+  transcript, words beside a tool call)
+  collateral: no reaction
+  graders: code (entries, which a slot serves; reply text matches /\.\w+\D+\d+/)
+  reference: Muse steps 3 and 4 (`step-3.png`): Method then Result; no reaction on a tool-work ask since the UAT of
+  2026-12-10. Its two runs at the earlier hash (2026-10-30, 2026-11-08) ended `GRADER_THREW` because its graders read
+  frames, which a slot does not serve; these read entries
+  version_hash: 636a9238aaf5
   file: test/evals/p2-loop/long-task-shape.task.ts
 
 T-P2-13  must-have  tier 2
