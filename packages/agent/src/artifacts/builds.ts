@@ -337,9 +337,13 @@ export class PersonBuilds implements ArtifactsApi {
       const saved = await this.d.artifacts.saveVersion(r.id, { request: b.request, build: b.id, verifiedAt: at, bytes: outcome.bytes, mediaType: outcome.mediaType }, "agent");
       if (saved.ok) {
         version = saved.n;
-        // The card's preview is taken before the card is said; a page with none is shown by its name alone.
-        const png = await this.d.snapshot?.(outcome.bytes).catch(() => null);
-        if (png) await this.d.artifacts.savePreview(r.id, saved.n, png);
+        // The card's preview is taken before the card is said. The version is saved and live by now, so a preview that
+        // fails leaves the card with the name alone and never fails the build; a build cut off meanwhile ends verified
+        // when it is stepped again (`step`).
+        await (async () => {
+          const png = await this.d.snapshot?.(outcome.bytes);
+          if (png) await this.d.artifacts.savePreview(r.id, saved.n, png);
+        })().catch(() => undefined);
       } else outcome = { status: "failed", reason: `the verified page was not saved: ${saved.reason}` };
     }
     if (version !== undefined && r) {

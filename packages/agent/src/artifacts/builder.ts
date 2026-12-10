@@ -116,22 +116,34 @@ export function modelBuilder(deps: BuilderDeps): Builder {
  */
 export const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; form-action 'none'; base-uri 'none'";
 
-/** The page with `PAGE_CSP` as its first rule, for a browser that draws it outside the viewer's frame. */
+/**
+ * The page with `PAGE_CSP` as its first rule, for a browser that draws it outside the viewer's frame: first in the
+ * document, after a leading doctype alone (which keeps the page in standards mode), so nothing the page puts ahead of
+ * its `<head>`, or a page with none, runs before it.
+ */
 export function underCsp(page: Uint8Array): string {
   const html = new TextDecoder().decode(page);
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">`;
-  const at = /<head[^>]*>/i.exec(html) ?? /<html[^>]*>/i.exec(html);
-  return at ? html.slice(0, at.index + at[0].length) + meta + html.slice(at.index + at[0].length) : meta + html;
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(html)?.[0] ?? "";
+  return `${doctype}<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">${html.slice(doctype.length)}`;
 }
 
+/** Every request Browser Run would make for a drawn page, its own `data:` and `blob:` URLs aside: all refused. */
+export const OFF_THE_NETWORK = "/^(?!data:|blob:)/";
+/** How long a card's preview may take before the card goes without one. */
+export const PREVIEW_WAIT_MS = 20_000;
+
 /**
- * The card's preview (delta 10): Browser Run's screenshot of a verified page, drawn under `PAGE_CSP` so the page
- * reaches no network while it is drawn; null when the deploy has no `BROWSER` binding or the screenshot fails.
+ * The card's preview (delta 10): Browser Run's screenshot of a verified page, drawn under `PAGE_CSP` with every request
+ * refused, so the page reaches no network while it is drawn; null when the deploy has no `BROWSER` binding, or the
+ * screenshot fails or takes longer than `waitMs`.
  */
-export function snapshotWith(browser: Pick<BrowserBinding, "quickAction"> | undefined): (page: Uint8Array) => Promise<Uint8Array | null> {
+export function snapshotWith(browser: Pick<BrowserBinding, "quickAction"> | undefined, waitMs = PREVIEW_WAIT_MS): (page: Uint8Array) => Promise<Uint8Array | null> {
   return async (page) => {
     if (!browser) return null;
-    const res = await browser.quickAction("screenshot", { html: underCsp(page), viewport: { width: 1200, height: 750 } });
-    return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+    const shot = (async () => {
+      const res = await browser.quickAction("screenshot", { html: underCsp(page), viewport: { width: 1200, height: 750 }, rejectRequestPattern: [OFF_THE_NETWORK] });
+      return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
+    })();
+    return Promise.race([shot, new Promise<null>((r) => setTimeout(() => r(null), waitMs))]);
   };
 }

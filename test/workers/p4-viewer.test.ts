@@ -4,6 +4,7 @@
 // with no browser leaves no preview, and a restore from the viewer moves the live pointer with no new version.
 
 import { describe, expect, it } from "vitest";
+import { OFF_THE_NETWORK, snapshotWith, underCsp } from "../../packages/agent/src/artifacts/builder.ts";
 import type { BuildOutcome } from "../../packages/agent/src/artifacts/builds.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
 
@@ -61,6 +62,40 @@ describe("[P4] the viewer's routes (delta 4, 6, 10)", () => {
     expect(r.headers.get("content-type")).toBe("image/png");
     const none = await built();
     expect((await none.w.http(sam.email, "GET", "/app/artifacts/how-tides-work/preview")).body).toMatchObject({ ok: false, code: "ARTIFACT_VERSION_NOT_FOUND" });
+  });
+
+  it("puts the preview's CSP ahead of everything a page could run, with a <head> or none", () => {
+    const enc = (h: string) => new TextEncoder().encode(h);
+    for (const page of ["<!doctype html><script>fetch('https://x.test')</script><header>Tides</header>", "<!DOCTYPE html>\n<html><body><header>Tides</header><script>1</script></body></html>", "<script>fetch('https://x.test')</script><html><head></head><body></body></html>"]) {
+      const out = underCsp(enc(page));
+      for (const tag of ["<script", "<header"]) if (page.includes(tag)) expect(out.indexOf("Content-Security-Policy"), `${tag} in ${page}`).toBeLessThan(out.indexOf(tag));
+      expect(out.replace(/^<!doctype html>\n?/i, ""), page).toMatch(/^<meta http-equiv="Content-Security-Policy"/);
+    }
+  });
+
+  it("takes the preview with every network request refused, and goes without one that takes too long", async () => {
+    const asked: Array<Record<string, unknown>> = [];
+    const png = await snapshotWith({ quickAction: async (_n, o) => (asked.push(o), new Response(PNG)) })(new TextEncoder().encode("<p>Tides</p>"));
+    expect(png).toEqual(PNG);
+    const refused = (url: string) => ((asked[0]?.rejectRequestPattern ?? []) as string[]).some((p) => new RegExp(p.slice(1, -1)).test(url));
+    for (const url of ["https://x.test/a.png", "http://x.test", "wss://x.test", "//x.test/a.js"]) expect(refused(url), url).toBe(true);
+    for (const url of ["data:image/png;base64,AA==", "blob:null/1"]) expect(refused(url), url).toBe(false);
+    expect(await snapshotWith({ quickAction: () => new Promise<Response>(() => {}) }, 10)(new TextEncoder().encode("<p>Tides</p>"))).toBeNull();
+  });
+
+  it("keeps a verified version and its card when the preview could not be stored", async () => {
+    const w = authorityWorld({ stores: true, artifacts: true, seed: [sam] });
+    const { chatId } = (await w.host(sam.email).chats.open(w.clock.now)) as { chatId: string };
+    const b = w.host(sam.email).builds;
+    w.buildPort.snapshot = async () => PNG;
+    w.host(sam.email).artifacts.savePreview = async () => {
+      throw new Error("the bucket could not be reached");
+    };
+    w.buildPort.builder = async () => page("Tides one");
+    await b.call({ op: "create", name: "How tides work", kind: "web_static", request: "p4 test: a page on tides", chatId }, sam.email, "agent");
+    await b.step(w.buildPort.armed.at(-1) as string);
+    expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ status: { liveVersion: 1, build: { state: "verified" } } });
+    expect(w.chats.harness(chatId).instance.linksFor(sam.email)?.map((c) => c.href)).toEqual(["/library/artifacts/how-tides-work"]);
   });
 
   it("restores an older version from the viewer: the frame shows it and no version is added", async () => {
