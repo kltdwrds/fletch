@@ -277,7 +277,7 @@ T-P17-08  must-have  tier 1
   collateral: the goal is untouched by the item's tick
   graders: code over the rendered DOM and the goal rows
   reference: `goals-dom.md`, `step-9a-tick.png`, `answers/step-9a.md`
-  version_hash: 694dc259d801
+  version_hash: 1fdfd79937ec
   file: test/evals/p17-goals/goals-tab.task.ts
 
 T-P17-09  must-have  tier 1

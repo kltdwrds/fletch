@@ -3,7 +3,8 @@
 // socket held in the test, every other origin aborted. Turn `page` (payload `width`, 1280 or 390): the record set
 // seeded fresh (one active goal with two entries, one active tracked item, one completed goal), `/goals` drawn, the
 // item's checkbox ticked, the page reloaded, the goal's row opened, Rename given a new title, Delete chosen and its
-// confirmation dismissed, then Completed goals opened; each step read from the rendered DOM into a `TabRead`.
+// confirmation dismissed, then Completed goals opened; then the goal's Complete, and a Delete of it confirmed; each step
+// read from the rendered DOM and the store into a `TabRead`. A browser-native dialog during the tick counts as a dialog.
 // `plant` alters the page's markup as served, for `planted-tab.test.ts`; `shot` receives a capture of each step.
 import { type Browser, chromium, type Page as Tab } from "playwright-core";
 import { APP_PAGE } from "../../../packages/agent/src/http/page.ts";
@@ -59,14 +60,20 @@ export class P17BrowserWorld extends P17Tier1 implements P17TabWorld {
     const shot = async (pg: Tab, name: string) => this.o.shot?.(`${width}-${name}`, await pg.screenshot());
     try {
       const pg = await ctx.newPage();
+      let native = false;
+      pg.on("dialog", (d) => {
+        native = true;
+        d.dismiss().catch(() => {});
+      });
       await pg.goto(`${PAGE_ORIGIN}/goals`);
       await pg.waitForFunction(DRAWN);
       const first = { tracking: (await pg.evaluate(ROWS("goals-tracking"))) as DrawnRow[], goals: (await pg.evaluate(ROWS("goals-goals"))) as DrawnRow[] };
       await shot(pg, "lists");
       // The tick: the item's checkbox, then whatever the page drew right after it.
+      native = false;
       await pg.locator(`#goals-tracking [data-goal="${item}"] input`).click();
       await pg.waitForFunction(`!document.querySelector('#goals-tracking [data-goal="${item}"]')`, undefined, { timeout: 5000 }).catch(() => {});
-      const dialogOnTick = (await pg.evaluate(ANY_DIALOG)) as boolean;
+      const dialogOnTick = ((await pg.evaluate(ANY_DIALOG)) as boolean) || native;
       await pg.reload();
       await pg.waitForFunction(DRAWN);
       const reloaded = { tracking: (await pg.evaluate(ROWS("goals-tracking"))) as DrawnRow[], goals: (await pg.evaluate(ROWS("goals-goals"))) as DrawnRow[] };
@@ -101,6 +108,28 @@ export class P17BrowserWorld extends P17Tier1 implements P17TabWorld {
       const completed = (await pg.evaluate(ROWS("goals-done-list"))) as DrawnRow[];
       await shot(pg, "completed");
       const byId = (id: string) => this.goals().find((g) => g.id === id);
+      const rows = { goal: byId(goal), item: byId(item), goalEntries: this.goalEntries().filter((e) => e.goal === goal).length, seededGoalEntries, itemEntries: this.goalEntries().filter((e) => e.goal === item) };
+      await pg.locator("#goals-done-close").click();
+      await pg.waitForFunction(`!${visible("goals-done-dialog")}`);
+      // The goal's Complete, from its details: the store's row and closing entry after it, and whether it left Goals. A
+      // run that already lost the active goal (a planted defect earlier on) cannot reach it, and reads as both failing.
+      let completedByButton = { status: "unreached", author: "", listed: true };
+      let deletedByConfirm = { gone: false, othersKept: false, closed: false };
+      if (((await pg.evaluate(ROWS("goals-goals"))) as DrawnRow[]).some((r) => r.id === goal)) {
+        await pg.locator(`#goals-goals [data-goal="${goal}"] .goal-text`).click();
+        await pg.waitForFunction(visible("goal-dialog"));
+        await pg.locator("#goal-complete").click();
+        await pg.waitForFunction(`document.getElementById("goal-complete").hidden`, undefined, { timeout: 5000 }).catch(() => {});
+        await pg.waitForFunction(`!document.querySelector('#goals-goals [data-goal="${goal}"]')`, undefined, { timeout: 5000 }).catch(() => {});
+        const closed = this.goalEntries().filter((e) => e.goal === goal).at(-1);
+        completedByButton = { status: byId(goal)?.status ?? "missing", author: closed?.author ?? "", listed: ((await pg.evaluate(ROWS("goals-goals"))) as DrawnRow[]).some((r) => r.id === goal) };
+        // Delete, confirmed: the record gone from the store with its entries, the others kept, and the details closed.
+        await pg.locator("#goal-delete").click();
+        const asked = await pg.waitForFunction(visible("confirm"), undefined, { timeout: 3000 }).then(() => true, () => false);
+        if (asked) await pg.locator("#confirm-ok").click();
+        await pg.waitForFunction(`!${visible("goal-dialog")}`, undefined, { timeout: 5000 }).catch(() => {});
+        deletedByConfirm = { gone: !byId(goal) && this.goalEntries().every((e) => e.goal !== goal), othersKept: !!byId(item) && !!byId(done), closed: !(await pg.evaluate(visible("goal-dialog"))) };
+      }
       this.reads.push({
         width,
         ids: { goal, item, done },
@@ -113,7 +142,9 @@ export class P17BrowserWorld extends P17Tier1 implements P17TabWorld {
         deleteAsked,
         listedAfterCancel,
         completed,
-        rows: { goal: byId(goal), item: byId(item), goalEntries: this.goalEntries().filter((e) => e.goal === goal).length, seededGoalEntries, itemEntries: this.goalEntries().filter((e) => e.goal === item) },
+        rows,
+        completedByButton,
+        deletedByConfirm,
       });
     } finally {
       await ctx.close();

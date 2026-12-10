@@ -39,7 +39,11 @@ export interface TabRead {
   listedAfterCancel: boolean;
   /** The rows under Completed goals. */
   completed: DrawnRow[];
-  /** The store's rows of the run's goal and item when the turn ended, as `P17World` reads them. */
+  /** After the goal's Complete in its details: the store's status, the closing entry's author, and whether Goals still lists it. */
+  completedByButton: { status: string; author: string; listed: boolean };
+  /** After Delete was confirmed: the goal and its entries gone, the item and the completed goal kept, the details closed. */
+  deletedByConfirm: { gone: boolean; othersKept: boolean; closed: boolean };
+  /** The store's rows of the run's goal and item after Completed goals was read, before Complete and Delete, as `P17World` reads them. */
   rows: { goal: ReturnType<P17World["goals"]>[number] | undefined; item: ReturnType<P17World["goals"]>[number] | undefined; goalEntries: number; seededGoalEntries: number; itemEntries: ReturnType<P17World["goalEntries"]> };
 }
 

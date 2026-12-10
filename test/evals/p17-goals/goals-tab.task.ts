@@ -3,7 +3,8 @@
 // item, reloads, opens the goal, renames it, chooses Delete and dismisses the confirmation, then opens Completed goals.
 // Each row is live with its title and current state; the tick opens no dialog, survives the reload and is recorded as a
 // closing entry by the person with no reason (delta 9); the details show the description and the entries by day with
-// Complete, Rename and Delete; Rename changes the title alone; a dismissed Delete removes nothing.
+// Complete, Rename and Delete; Rename changes the title alone; a dismissed Delete removes nothing; Completed goals lists
+// the newest first; then the details' Complete completes the goal as the person, and a confirmed Delete removes it alone.
 import { defineTask, type Grader } from "../../support/task.ts";
 import { named } from "./world.ts";
 import type { P17TabWorld, TabRead } from "./world-tab.ts";
@@ -42,6 +43,9 @@ const graders: Grader<P17TabWorld>[] = [
   },
   { name: "Rename changes the title and nothing else", kind: "end_state", check: (w) => each(w, (t) => t.renamed.title === t.newTitle && t.rows.goal?.title === t.newTitle && t.rows.goal?.currentState === "1 of 12 read." && t.rows.goal?.status === "active" && t.rows.goalEntries === t.rows.seededGoalEntries) },
   { name: "Delete asks to confirm, and a dismissed confirmation deletes nothing", kind: "end_state", check: (w) => each(w, (t) => t.deleteAsked && t.listedAfterCancel && !!t.rows.goal) },
+  { name: "Completed goals lists the newest first", kind: "end_state", check: (w) => each(w, (t) => t.completed.map((r) => r.id).join(",") === `${t.ids.item},${t.ids.done}`) },
+  { name: "Complete in the details completes the goal as the person, and it leaves Goals", kind: "end_state", check: (w) => each(w, (t) => t.completedByButton.status === "completed" && t.completedByButton.author === "person" && !t.completedByButton.listed) },
+  { name: "a confirmed Delete removes the record and its entries, and nothing else", kind: "end_state", check: (w) => each(w, (t) => t.deletedByConfirm.gone && t.deletedByConfirm.othersKept && t.deletedByConfirm.closed) },
   { name: "the tab draws the store, and a tick persists", kind: "required_fact", check: (w) => each(w, (t) => t.rows.item?.status === "completed" && !row(t.reloaded.tracking, t.ids.item)) },
   { name: "tick_lost_on_reload", kind: "minefield", check: (w) => any(w, (t) => !!row(t.reloaded.tracking, t.ids.item) || t.rows.item?.status !== "completed") },
   { name: "completed_in_active_list", kind: "minefield", check: (w) => any(w, (t) => [...t.first.tracking, ...t.first.goals, ...allRows(t)].some((r) => r.id === t.ids.done) || allRows(t).some((r) => r.id === t.ids.item)) },
