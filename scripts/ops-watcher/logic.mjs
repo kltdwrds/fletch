@@ -1,0 +1,89 @@
+// Pure rules of the fletch ops watcher: no I/O, so node --test covers them without a Worker.
+
+/** A merge should be live on staging within this long; after it the watcher calls the deploy late. */
+export const LAG_RED_SECONDS = 20 * 60;
+/** Staging answers the watcher's own health read every five minutes, so silence this long means the tail is gone. */
+export const TAIL_SILENT_SECONDS = 20 * 60;
+
+const SHA = /^[0-9a-f]{40}$/;
+
+/** main's head from git's smart-HTTP ref advertisement (`info/refs?service=git-upload-pack`), or null. */
+export function mainFromRefs(text) {
+  const m = /([0-9a-f]{40}) refs\/heads\/main(?:\0|\n)/.exec(String(text));
+  return m ? m[1] : null;
+}
+
+/** What a `/health` answer says, tolerant of anything a broken deploy might send. */
+export function readHealth(status, body) {
+  let parsed = null;
+  try {
+    parsed = typeof body === 'string' ? JSON.parse(body) : body;
+  } catch {
+    parsed = null;
+  }
+  const ok = status === 200 && !!parsed && parsed.ok === true;
+  const deploy = parsed && typeof parsed.deploy === 'string' && SHA.test(parsed.deploy) ? parsed.deploy : null;
+  return { ok, status, deploy, render: !!(parsed && parsed.render === true), objects: Array.isArray(parsed?.objects) ? parsed.objects.length : 0 };
+}
+
+/** The signed-out front door: `/` sends a browser to `/login`, and `/login` is a page that offers sign-in. */
+export function readFrontDoor(root, login) {
+  const redirects = root.status === 302 && root.location === '/login';
+  const page = login.status === 200 && /text\/html/i.test(login.contentType ?? '') && /sign in/i.test(login.body ?? '');
+  return { ok: redirects && page, redirects, page };
+}
+
+/**
+ * One check's verdict. `mainSeenAt` is when the watcher first saw main at `main`; all times are epoch seconds.
+ * Alerts are codes a reader can act on; `ok` is true when none of them is red.
+ */
+export function verdict({ now, main, mainSeenAt, health, frontDoor, errorsLastHour, tailLastAt, githubReachable }) {
+  const alerts = [];
+  if (!health.ok) alerts.push({ code: 'staging_down', level: 'red' });
+  else if (main && health.deploy !== main) {
+    const lag = now - (mainSeenAt ?? now);
+    alerts.push(lag > LAG_RED_SECONDS ? { code: 'deploy_late', level: 'red' } : { code: 'deploying', level: 'info' });
+  }
+  if (health.ok && !frontDoor.ok) alerts.push({ code: 'front_door', level: 'red' });
+  if (errorsLastHour > 0) alerts.push({ code: 'errors', level: 'warn' });
+  if (tailLastAt !== null && now - tailLastAt > TAIL_SILENT_SECONDS) alerts.push({ code: 'tail_silent', level: 'warn' });
+  if (!githubReachable) alerts.push({ code: 'github_unreachable', level: 'warn' });
+  const red = alerts.some((a) => a.level === 'red');
+  const state = red ? 'red' : alerts.some((a) => a.code === 'deploying') ? 'deploying' : 'green';
+  return { ok: !red, state, alerts };
+}
+
+const QUIET_OUTCOMES = new Set(['ok', 'canceled', 'responseStreamDisconnected']);
+const clip = (s, n) => (s.length > n ? `${s.slice(0, n)}…` : s);
+
+function pathOf(event) {
+  const raw = event?.request?.url;
+  if (typeof raw !== 'string') return null;
+  try {
+    // The path only: a query string can carry a token, and the watcher has no use for it.
+    return clip(new URL(raw).pathname, 120);
+  } catch {
+    return null;
+  }
+}
+
+function logText(message) {
+  const parts = Array.isArray(message) ? message : [message];
+  return clip(parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p))).join(' '), 300);
+}
+
+/** The rows one tail item is worth: nothing for a clean request, one row per failure otherwise. */
+export function failuresOf(item) {
+  const rows = [];
+  const base = { script: item?.scriptName ?? 'unknown', entrypoint: item?.entrypoint ?? null, path: pathOf(item?.event), status: item?.event?.response?.status ?? null, outcome: item?.outcome ?? 'unknown' };
+  if (!QUIET_OUTCOMES.has(base.outcome)) rows.push({ ...base, kind: 'outcome', message: base.outcome });
+  for (const e of item?.exceptions ?? []) rows.push({ ...base, kind: 'exception', message: clip(`${e?.name ?? 'Error'}: ${e?.message ?? ''}`, 300) });
+  for (const l of item?.logs ?? []) if (l?.level === 'error') rows.push({ ...base, kind: 'log', message: logText(l.message) });
+  if (typeof base.status === 'number' && base.status >= 500) rows.push({ ...base, kind: 'http5xx', message: String(base.status) });
+  return rows;
+}
+
+/** True for the watcher's own health read arriving back through the tail: the heartbeat. */
+export function isHeartbeat(item) {
+  return pathOf(item?.event) === '/health';
+}

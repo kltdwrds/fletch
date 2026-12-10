@@ -1,0 +1,13 @@
+// fletch-ops: the watcher beside a staging deploy (docs/runbooks/ops-watcher.md). It holds no secret. A deploy
+// fills in its own D1 database id, the name of the staging Worker it watches, and a route if it wants one.
+{
+  "name": "fletch-ops",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-10",
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "workers_dev": false,
+  "d1_databases": [{ "binding": "DB", "database_name": "fletch-ops", "database_id": "<the deploy's database id>" }],
+  "services": [{ "binding": "STAGING", "service": "fletch-pv-1" }],
+  "vars": { "REPO": "kltdwrds/fletch" },
+  "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "invocation_logs": true }, "traces": { "enabled": true, "head_sampling_rate": 1 } }
+}

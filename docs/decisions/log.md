@@ -87,3 +87,9 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   same day); D-0014 keeps what it says about this repository and is superseded by the next PR that may touch the frozen
   tier-2 runner, which cites it. Interrogation uses Kyle's own Muse account with one throwaway thread per interview
   (his ruling the same day). Rejected: an R2 bucket, a private Artifact store.
+- 2026-12-10 A watcher Worker, `fletch-ops`, sits beside the staging slot (`scripts/ops-watcher/`,
+  `docs/runbooks/ops-watcher.md`): a five-minute cron compares staging's `/health` commit with main's head over a
+  service binding, reads the signed-out front door, and counts failures as staging's tail consumer. It holds no
+  credential and publishes counts, commits and times only; failure text stays in its D1 database. Rejected: a GitHub
+  token in the Worker to open issues itself (a credential), Browser Rendering for a page that only offers a passkey,
+  and reading Workers observability through an API token (a credential again).
