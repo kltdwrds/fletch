@@ -69,7 +69,7 @@ export const SLASH_CSS = `
 #log .slash-card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; font: 400 13px/18px var(--font-sans); }
 #log .slash-card dt { color: var(--text-secondary); }
 #log .slash-card dd { margin: 0; font-family: var(--font-mono, ui-monospace, monospace); text-align: right; }
-#log .usage-line { margin: 2px 0 0 12px; font: 400 12px/16px var(--font-mono, ui-monospace, monospace); color: var(--text-tertiary); }
+#log .usage-line { margin: 2px 0 0 12px; font: 400 12px/16px var(--font-mono, ui-monospace, monospace); color: var(--text-secondary); }
 `;
 
 /** The list, empty until "/" is typed, and the live region the commands speak through. */
