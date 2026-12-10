@@ -29,9 +29,9 @@ const stoppedResult = (stop: StopMark) => ({ content: [{ type: "text" as const, 
 
 /**
  * `tool` with its calls cut by `cut`: a running call fails at once with `CUT_TEXT`, a later one with `NOT_RUN_TEXT`,
- * each marked in `details.stop`. The turn stops waiting for a cut call. The tool is handed the signal for work that
- * can honour it; work that does not may still finish, which its result says. What it would commit does not: a stopped
- * step's effects never leave the object.
+ * each marked in `details.stop`. The turn stops waiting for a cut call. The tool is handed the signal, but no tool
+ * honours it yet, so its own work (a navigation, a memory write) may still complete, which its result says; only the
+ * effects the step queued are dropped, because a stopped step commits nothing.
  */
 export function cutOnStop<T extends AgentTool<never>>(tool: T, cut?: AbortSignal): T {
   if (!cut) return tool;

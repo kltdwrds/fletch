@@ -542,7 +542,8 @@ T-P15-17  must-have  tier 1
   Stop while the read runs
   end_state: the turn ends stopped while the read is still held, not when it returns; the read's result is a failure
   saying the stop cut it and that its work may have applied; the share after it in the step never runs (no card, no
-  request); the history entry says Stopped; the Ledger holds the stop
+  request); the history entry says Stopped; the next turn's note names the read the stop cut; the Ledger holds the
+  stop
   required_facts: the cut read's result carries nothing of the page
   minefields: waited_for_call (the turn ended only once the read was let finish), ran_after_stop, reported_done
   collateral: journal +4 (Sam's message and its mailbox row, the turn, the stopped entry)
@@ -654,9 +655,10 @@ step | Muse observable | fletch today | gap
    cuts the running call too (its result fails `TURN_STOPPED` at once, saying its work may have applied; the step's later
    calls never run), then ends the turn at that step's boundary, lists committed effects, commits nothing proposed
    after the stop, and records it (M24.2). fletch says Stopped in the thread where Muse is silent, and its next turn's
-   note names the cut call; both kept as stronger. The turn stops waiting for a cut call, and a tool that does not
-   honour the abort signal may still finish its work, as Muse's notice warns a call may have fully applied; nothing it
-   would commit leaves the object, because a stopped step commits nothing. T-P15-09 and T-P15-17 grade it under this contract.
+   note names the cut call; both kept as stronger. The turn stops waiting for a cut call. The effects the step queued
+   (a message, a card, an action) are dropped, because a stopped step commits nothing; but no tool honours the abort
+   signal yet, so a cut call's own work (a navigation, a job registration, a memory write) may still complete after the
+   stop, as Muse's notice warns a call may have fully applied. T-P15-09 and T-P15-17 grade it under this contract.
 5. **A decided card keeps its words in the thread.** Muse's thread loses every trace of a card once it resolves; the
    history alone remembers (B-P15-14). fletch draws a decided card with its outcome in words where it was asked, and
    the Approvals page agrees. The thread tells the story the person lived. Kept; T-P15-11.

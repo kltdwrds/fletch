@@ -16,8 +16,8 @@ const T0 = Date.UTC(2026, 11, 10, 9, 0, 0);
 type Frame = Record<string, unknown>;
 
 describe("[P15] a Stop while the turn is starting", () => {
-  it("cuts the first step's calls: none runs, nothing is sent, and the turn ends stopped", async () => {
-    const fake = new FakeModel([{ toolCall: { name: "send_to_user", arguments: { text: "On it." } } }, { text: "Done." }]);
+  it("cuts the first step's calls: none runs, nothing is sent, and the turn ends stopped; the next turn runs its calls", async () => {
+    const fake = new FakeModel([{ toolCall: { name: "send_to_user", arguments: { text: "On it." } } }]);
     let reached = () => {};
     let release = () => {};
     const assembling = new Promise<void>((r) => (reached = r));
@@ -56,6 +56,11 @@ describe("[P15] a Stop while the turn is starting", () => {
     expect(frames.filter((f) => f.type === "message")).toEqual([]);
     expect(chat.rows("SELECT COUNT(*) AS n FROM outbox")).toEqual([{ n: 0 }]);
     expect(chat.rows("SELECT status, code FROM turns")).toEqual([{ status: "stopped", code: "TURN_STOPPED" }]);
-    expect(fake.requests).toHaveLength(1);
+        expect(fake.requests).toHaveLength(1);
+
+    // The next turn has its own controller: its calls run and its message is sent.
+    fake.enqueue({ toolCall: { name: "send_to_user", arguments: { text: "Starting now." } } }, { text: "Started." });
+    expect(await chat.instance.send({ person: ada.email, text: "Go ahead." })).toMatchObject({ status: "done" });
+    expect(frames.filter((f) => f.type === "message").map((f) => f.text)).toEqual(["Starting now."]);
   });
 });
