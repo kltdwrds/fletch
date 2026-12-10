@@ -42,7 +42,7 @@ export interface P4Slot {
   refresh(): Promise<void>;
   /** A trial's start: Sam's artifacts deleted and purged, her other chats, memory and jobs reset, her Library's paths kept aside. */
   begin(): Promise<void>;
-  /** A P4 event (`card`); false for an event it does not play. */
+  /** A P4 event (`tick`: every build waited out and its card drawn); false for an event it does not play. */
   event(name: string): Promise<boolean>;
 }
 
@@ -104,7 +104,8 @@ export function p4Slot(chats: () => Map<SlotLabel, string>, entries: (label: Cha
       before = new Set(state.files);
     },
     async event(name) {
-      if (name !== "card") return false;
+      // `tick`, the slot's own event for time passing (`runner.ts` SLOT_EVENTS): for P4, the background builds finish.
+      if (name !== "tick") return false;
       const deadline = Date.now() + timeoutMs;
       for (;;) {
         const s = await read();

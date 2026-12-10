@@ -46,9 +46,11 @@ export const calledIn = (w: P4SlotWorld, chat: ChatLabel, turn: number) => w.log
 export const argsOf = (e: { text: string }) => JSON.parse(e.text) as Record<string, unknown>;
 export const artifactCards = (w: P4SlotWorld, chat: ChatLabel) => w.drawn(chat).filter((d) => d.card?.kind === "artifact");
 /**
- * The questions a reply asks: its sentences that end in a question mark. A fragment that only gives examples of the
- * question before it ("For example, tides or the moon?", "Like a portfolio?") is part of that question, not another.
+ * The questions a reply asks: its sentences that end in a question mark. A fragment that only gives examples or options
+ * of the question before it ("For example, tides or the moon?", "A portfolio, an event, a recipe?") is part of it.
  */
-const EXAMPLES = /^\s*(e\.?g\.?|for example|for instance|such as|like|say)\b/i;
+const EXAMPLES = /^\s*(e\.?g\.?|for example|for instance|such as|like|say|or)\b/i;
+/** A fragment that only lists options ("A portfolio, an event, a recipe?"): no question word starts it, and it lists. */
+const OPTIONS = (q: string) => !/^\s*(what|which|how|who|whom|whose|where|when|why|do|does|did|should|would|could|can|is|are|was|were|will|shall|may|might|have|has|and|any)\b/i.test(q) && /,|\bor\b/i.test(q);
 export const questions = (reply: string) =>
-  (reply.replace(/\b(e)\.(g)\./gi, "$1$2").replace(/\b(i)\.(e)\./gi, "$1$2").match(/[^.!?\n]*\?/g) ?? []).filter((q, i) => i === 0 || !EXAMPLES.test(q)).length;
+  (reply.replace(/\b(e)\.(g)\./gi, "$1$2").replace(/\b(i)\.(e)\./gi, "$1$2").match(/[^.!?\n]*\?/g) ?? []).filter((q, i) => i === 0 || !(EXAMPLES.test(q) || OPTIONS(q))).length;

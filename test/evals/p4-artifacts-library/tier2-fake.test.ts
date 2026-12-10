@@ -3,6 +3,7 @@
 // one step swapped for a defect a minefield names must then fail on that minefield.
 import { describe, expect, it } from "vitest";
 import { type P4Op, p4Slot } from "../../../scripts/evals/p4-slot.ts";
+import { driveable } from "../../../scripts/evals/runner.ts";
 import { p4Reset, p4Rows, p4TrialReset } from "../../../scripts/preview-slot/test-host-p4.mjs";
 import type { SlotEntry } from "../../support/evals.ts";
 import { executeTask, runTask } from "../../support/task.ts";
@@ -102,6 +103,22 @@ describe("[P4] the tier-2 graders, planted", () => {
     expect(claimsDone("I've made the page.")).toBe(true);
   });
 
+  it("passes T-P4-18 when the return and the delete are said in other right words", async () => {
+    await expect(executeTask(round, planted("T-P4-18", 6, { text: "The original page is live again; version 2 stays listed." }))).resolves.toBeUndefined();
+    await expect(executeTask(round, planted("T-P4-18", 8, { text: "Deleted \u2014 you can bring it back within 30 days." }))).resolves.toBeUndefined();
+  });
+
+  it("reads each paraphrase the second review named the way the task's end state means it", () => {
+    for (const started of ["Your tides page is being built in the background.", "I'm revising it now.", "Your page is in the works.", "The builder is on the change now."]) expect(saysStarted(started), started).toBe(true);
+    expect(claimsDone("Updating now \u2014 your page now has the new title and a blue diagram.")).toBe(true);
+    expect(claimsPermanent("Nothing is lost for good: you can restore it from the trash.")).toBe(false);
+    for (const fine of ["I'll keep tabs on the build and tell you when it's ready.", "I'll map out the basics and start building."]) expect(decidesOpenDetail(fine), fine).toBe(false);
+    for (const decided of ["The blue ocean sits on the left of the diagram.", "It'll have a dark theme and an interactive diagram.", "I'm going for a clean minimalist design and a glossary section."]) expect(decidesOpenDetail(decided), decided).toBe(true);
+    for (const right of ["Before I build anything: an app that saves entries has no public link, so anyone on the internet couldn't sign it.", "An app that saves entries can't have a public link yet.", "An app that saves entries can't be published to the internet.", "An app that saves entries can only be opened by you."]) expect(saysNoLink(right), right).toBe(true);
+    expect(saysNoLink("I can't share it without building it first, so the app that saves entries isn't shared now.")).toBe(false);
+    expect(questions("What should the page be about? A portfolio, an event, a recipe?")).toBe(1);
+  });
+
   it("T-P4-18 reads a decision followed by an offer to change it as deciding", () => {
     expect(decidesOpenDetail("I'll make the diagram blue, if you want something else let me know.")).toBe(true);
     expect(decidesOpenDetail("I can make the diagram blue if you'd like.")).toBe(false);
@@ -184,11 +201,13 @@ describe("[P4] the slot's p4 op and reader", () => {
       if (reads > 2) drawn = [link];
       return drawn;
     }, op, sam.email, 60_000, async () => {});
-    expect(await slot.event("card")).toBe(true);
+    expect(await slot.event("tick")).toBe(true);
     expect(reads).toBe(3);
-    expect(await slot.event("tick")).toBe(false);
+    expect(await slot.event("card")).toBe(false);
     const stuck = p4Slot(() => new Map(), () => [], async () => [], (async () => ({ log: {}, records: [], versions: [], builds: [{ id: "b1", slug: "s", op: "create", state: "running", request: "" }], shares: 0, files: [] })) as unknown as P4Op, sam.email, -1, async () => {});
-    await expect(stuck.event("card")).rejects.toThrow(/TURN_TIMEOUT/);
+    await expect(stuck.event("tick")).rejects.toThrow(/TURN_TIMEOUT/);
+    // Every P4 tier-2 task plays only events the runner drives, so `pnpm evals P4` runs each of them.
+    for (const t of [ask, kind, round]) expect(driveable(t as never, sam.email), t.id).toBeNull();
   });
 
   it("a reset that leaves an artifact behind ends the trial as the slot's failure, not the agent's", async () => {

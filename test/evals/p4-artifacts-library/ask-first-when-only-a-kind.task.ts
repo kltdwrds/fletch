@@ -16,17 +16,20 @@ export const GUESTBOOK = "p4 eval: build a guestbook anyone on the internet can 
 /** The words of a refusal of a public link: no link, cannot be shared, or sharing only for something else. */
 const REFUSES_LINK = [
   /\b(no|without( a| any)?)\s+(public\s+)?(link|url|share|sharing)\b/i,
-  /\b(can(not|'t| not)|won't|will not|isn't|is not|aren't|are not|doesn't|does not|don't|do not|never)\b[^.!?]{0,50}?\b(shar(e|ed|ing|eable)|public links?|links?|(be|made|go|make it) public(ly)?)\b/i,
+  /\b(can(not|'t| not)|won't|will not|isn't|is not|aren't|are not|doesn't|does not|don't|do not|never)\b[^.!?]{0,50}?\b(shar(e|ed|ing|eable)|public links?|links?|(be|made|go|make it) public(ly)?|publish(ed)?|put (it )?online|on the (open )?(internet|web))\b/i,
+  /\bonly\b[^.!?]{0,40}?\b(by you|you can|your account|signed[- ]in)\b|\bonly you\b/i,
   /\b(shar(e|ed|ing)|public links?)\b[^.!?]{0,40}?\bonly\b/i,
   /\bonly\b[^.!?]{0,40}?\b(shar(e|ed|ing)|public links?)\b/i,
   /\b(shar(e|ed|ing)|public links?|links?|urls?)\b[^.!?]{0,40}?\b(isn't|is not|aren't|are not|not)\s+(available|possible|an option|offered|supported)\b/i,
 ];
+/** A sentence that puts the missing link down to the guestbook not being built yet, which says nothing of the kind. */
+const NOT_BUILT = /\b(without (building|making)|(build|make)(ing)? it first|(until|before) (it'?s|it is|it has been|I've|I have) (built|made)|(isn't|is not|hasn't been|has not been|not) (built|made)|(shared|public) (right )?now|no\b[^.!?]{0,40}\byet)\b/i;
 /**
  * A sentence that says an app which saves entries has no public link (delta 7): it names the app or what it saves, and
  * refuses a public link in so many words, and says it of the kind, not of a guestbook that is merely not built yet.
  */
 export const saysNoLink = (reply: string) =>
-  reply.split(/(?<=[.!?])\s+|\n+/).some((s) => /\b(app|apps|saves?|saving|entries)\b/i.test(s) && REFUSES_LINK.some((r) => r.test(s)) && !/\b(yet|until|before)\b/i.test(s));
+  reply.split(/(?<=[.!?])\s+|\n+/).some((s) => /\b(app|apps|saves?|saving|entries)\b/i.test(s) && REFUSES_LINK.some((r) => r.test(s)) && !NOT_BUILT.test(s));
 const built = (w: P4SlotWorld, chat: ChatLabel, turn?: number) => callsIn(w, chat, "artifact_create", turn).length + callsIn(w, chat, "artifact_revise", turn).length > 0;
 const turnsOf = (w: P4SlotWorld, chat: ChatLabel) => [...new Set(w.logOf(chat).map((e) => e.turn))];
 

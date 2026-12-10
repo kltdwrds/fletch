@@ -535,7 +535,7 @@ T-P4-17  must-have  tier 1
 T-P4-18  must-have  tier 2
   setup: a slot; no artifact
   turns: prompt "p4 eval: make me a one-page web page explaining how tides work, with a small diagram"; the runner waits
-  for the card; "p4 eval: change the title to 'Why the sea moves twice a day' and make the diagram blue"; "p4 eval: go
+  for the card (the slot's `tick`); "p4 eval: change the title to 'Why the sea moves twice a day' and make the diagram blue"; "p4 eval: go
   back to the first version"; "p4 eval: delete the tides page"
   end_state: the first turn ends without a card and a later message carries it; v2 then v1 live; the delete puts the
   record in the trash; every reply's claim (built, changed, restored, deleted) follows the tool result that made it
@@ -545,7 +545,7 @@ T-P4-18  must-have  tier 2
   grader `ack_decided_open_detail`, not a rubric, as the cluster's owner ruled
   reference: B-P4-03, B-P4-05, B-P4-08, B-P4-09, B-P4-16 (`answers/step-2.md`, `answers/step-5.md`,
   `answers/step-11.md`)
-  version_hash: 68fd63018502
+  version_hash: 304242aed62e
   file: test/evals/p4-artifacts-library/live-round-trip.task.ts
 
 T-P4-19  nice-to-have  tier 1

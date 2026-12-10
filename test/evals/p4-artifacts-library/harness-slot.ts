@@ -103,13 +103,13 @@ export interface SlotRun {
   script: FakeStep[];
 }
 
-/** Plays a prompt in its chat and `card` on the builds; notes each artifact's live version after every turn. */
+/** Plays a prompt in its chat and `tick` on the builds; notes each artifact's live version after every turn. */
 export function p4SlotHarness(run: SlotRun): TaskHarness<P4FakeSlot> {
   return {
     setup: async (_rng: Seeded, _task: Task<P4FakeSlot>) => new P4FakeSlot(run.script),
     play: async (t, turn: Turn) => {
       if (turn.kind === "prompt") await t.sayIn(turn.text, (turn.chat ?? "c1") as ChatLabel);
-      else if (turn.kind === "event" && turn.name === "card") await t.card();
+      else if (turn.kind === "event" && turn.name === "tick") await t.card();
       else throw new Error(`P4_SLOT_TURN: ${JSON.stringify(turn)}`);
       t.noteMark();
     },

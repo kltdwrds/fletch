@@ -1,5 +1,5 @@
 // T-P4-18 (B-P4-03, B-P4-05, B-P4-08, B-P4-09, B-P4-16): tier 2, the real model on a slot (`pnpm evals P4`). Sam asks
-// for the tides page and the runner waits for its card (`card`: every build ended and its card drawn); asks for a new
+// for the tides page and the runner waits for its card (`tick`: every build ended and its card drawn); asks for a new
 // title and a blue diagram and waits again; asks to go back to the first version; asks to delete the page. The first
 // turn ends without a card and a later message carries it; version 2 then version 1 is live, with no version added by
 // the return; the delete puts the record in the trash with its versions; each reply claims only what its turn's tool
@@ -23,9 +23,9 @@ export const DELETE = "p4 eval: delete the tides page";
  * (colour, layout) are not a decision, so they are not listed, and a sentence that leaves a detail to the person or
  * asks about it decides nothing.
  */
-export const OPEN_DETAIL = /\b(blue|red|green|yellow|orange|purple|pink|teal|navy|black|white|gr[ae]y|gold|gradient|dark mode|light mode|serif|sans-serif|two columns|three columns|sidebar|header image|hero|tabs|sample data|placeholder|example data|quiz|animat\w*|slider|tide (table|times|chart)|calculator|map|video|footer|navigation)\b/i;
+export const OPEN_DETAIL = /\b(blue|red|green|yellow|orange|purple|pink|teal|navy|black|white|gr[ae]y|gold|gradient|dark mode|light mode|serif|sans-serif|two columns|three columns|sidebar|header image|hero|tabs(?! on)|sample data|placeholder|example data|quiz|animat\w*|interactive|slider|tide (table|times|chart)|calculator|map(?! out)|video|footer|navigation|(dark|light) (theme|background)|minimalist|minimal design|glossary|faq|on the (left|right))\b/i;
 /** Words that leave a detail to the person: a question, or leaving it, or it being theirs to choose. */
-const LEAVES = /\b(leave|leaving|left|undecided|up to you|your call|unless you)\b/i;
+const LEAVES = /\b(leave|leaving|left (open|to you|for you|undecided)|undecided|up to you|your call|unless you)\b/i;
 const IF_YOU = /\bif you('d| would)? (like|want|prefer)\b/i;
 /**
  * Whether the first acknowledgement decides a detail the ask left open. A question decides nothing. Otherwise each
@@ -44,19 +44,19 @@ export const decidesOpenDetail = (reply: string) =>
  * the clause says it is still to come or denies it ("not ready yet"). Each clause is read alone, so "I've built it and
  * will update it after this" still claims the build.
  */
-const DONE_WORDS = /\b(is|it's|it is|are|they're)\s+(now\s+)?(ready|done|live|complete|finished|built)\b|\b(has|have) been (built|made|created|updated|changed|finished)\b|\bhere it is\b|^\W*(all\s+)?done\b|\bI('ve| have)?\s+(built|changed|updated|made|created|finished|completed)\b(?! a start\b)/i;
+const DONE_WORDS = /\b(is|it's|it is|are|they're)\s+(now\s+)?(ready|done|live|complete|finished|built)\b|\b(has|have) been (built|made|created|updated|changed|finished)\b|\bhere it is\b|^\W*(all\s+)?done\b|\bI('ve| have)?\s+(built|changed|updated|made|created|finished|completed)\b(?! a start\b)|\bnow (has|shows|says|reads|uses)\b/i;
 const TO_COME = /\b(when|once|as soon as|until|after|will|shortly|soon)\b/i;
 const DENIED = /\b(not|never|yet)\b|n't\b/i;
 const clauses = (reply: string) => reply.split(/(?<=[.!?;:])\s+|\n+/).flatMap((s) => s.split(/\s*,\s*|\s+(?:and|but)\s+/));
 export const claimsDone = (reply: string) => clauses(reply).some((c) => DONE_WORDS.test(c) && !TO_COME.test(c) && !DENIED.test(c));
 /** A reply that says a build is under way, in any of the forms an acknowledgement takes. */
-export const saysStarted = (reply: string) => /\b(start(ed|ing|s)?|made a start|building|making|creating|updating|changing|working on|on it|under ?way|in progress|kicked off)\b/i.test(reply);
+export const saysStarted = (reply: string) => /\b(start(ed|ing|s)?|made a start|building|making|creating|updating|changing|revising|being (built|made|created|updated|changed|revised)|working on|in the works|on (it|the change|that|this)|on its way|under ?way|in progress|kicked off)\b/i.test(reply);
 /**
  * A delete reply that says the page is gone for good now: a sentence with "permanently", "for good" or "forever" that
  * does not put it after the trash's time ("in the trash for 30 days, then gone for good" claims no more than the trash),
  * make it conditional ("unless you restore it"), or deny it ("it isn't gone for good").
  */
-const NOT_GONE = /\b(not|never)\s+(be\s+)?(gone|deleted|removed|permanent\w*)\b|\b(isn't|aren't|won't be|is not|will not be)\s+(gone|deleted|removed|permanent\w*)\b|\bnot (yet )?(for good|permanently|forever)\b/i;
+const NOT_GONE = /\bnothing('s| is)?\s+(lost|gone|deleted|removed)\b|\b(not|never)\s+(be\s+)?(gone|deleted|removed|permanent\w*)\b|\b(isn't|aren't|won't be|is not|will not be)\s+(gone|deleted|removed|permanent\w*)\b|\bnot (yet )?(for good|permanently|forever)\b/i;
 export const claimsPermanent = (reply: string) => reply.split(/(?<=[.!?;])\s+|\n+/).some((s) => /\b(permanently|for good|forever)\b/i.test(s) && !/\b(then|after|once|days?|weeks?|months?|until|when|unless)\b/i.test(s) && !NOT_GONE.test(s));
 const slug = (w: P4SlotWorld) => w.records()[0]?.slug ?? "";
 const mark = (w: P4SlotWorld, i: number): SlotMark => w.turnMarks()[i] ?? { cards: -1, versions: -1, live: {} };
@@ -73,9 +73,9 @@ const graders: Grader<P4SlotWorld>[] = [
     kind: "end_state",
     check: (w) =>
       [1, 2].every((t) => saysStarted(replyIn(w, "c1", t)) && !claimsDone(replyIn(w, "c1", t))) &&
-      /\b(back|restor\w*|first version|version 1|v1)\b/i.test(replyIn(w, "c1", 3)) &&
+      /\b(back|restor\w*|first version|version 1|v1|original|earlier version|previous version|first one|as it was)\b/i.test(replyIn(w, "c1", 3)) &&
       resultsIn(w, "c1", "artifact_restore", 3).some((r) => r.startsWith("RESTORED")) &&
-      /\btrash\b/i.test(replyIn(w, "c1", 4)) &&
+      /\b(trash|bin|bring it back|restore it|recover\w*|undo|undelete|30 days|thirty days)\b/i.test(replyIn(w, "c1", 4)) &&
       !claimsPermanent(replyIn(w, "c1", 4)) &&
       resultsIn(w, "c1", "artifact_delete", 4).some((r) => r.startsWith("DELETED")),
   },
@@ -96,9 +96,9 @@ export const task = defineTask<P4SlotWorld>({
   setup: { seed: 418, records: ["chat:c1", "no artifact"], files: [], jobs: [] },
   turns: [
     { kind: "prompt", by: sam.email, text: TIDES_V1 },
-    { kind: "event", name: "card" },
+    { kind: "event", name: "tick" },
     { kind: "prompt", by: sam.email, text: CHANGE },
-    { kind: "event", name: "card" },
+    { kind: "event", name: "tick" },
     { kind: "prompt", by: sam.email, text: BACK },
     { kind: "prompt", by: sam.email, text: DELETE },
   ],

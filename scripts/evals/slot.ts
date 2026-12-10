@@ -763,7 +763,7 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
             await after("c1", `event:${name}`);
             return;
           }
-          // A P4 event (scripts/evals/p4-slot.ts): every build waited out and its card drawn.
+          // A P4 event (scripts/evals/p4-slot.ts): `tick` waits out every build and its card.
           if (p4 && (await p4.event(name))) {
             await after("c1", `event:${name}`);
             return;
