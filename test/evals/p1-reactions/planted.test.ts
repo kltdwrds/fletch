@@ -10,7 +10,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { Seeded } from "../../support/seeded.ts";
 import { ada as sam } from "../../workers/support/authority-world.ts";
 import { type DefinedTask, executeTask } from "../../support/task.ts";
-import ack from "./ack-at-work-start.task.ts";
+import ack from "./win-reaction-with-work.task.ts";
 import replace from "./agent-replace-and-no-op.task.ts";
 import ambient from "./ambient-reaction-silent.task.ts";
 import care from "./care-reaction.task.ts";

@@ -27,9 +27,8 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   account you name. Muse has it, as the 2026-12-10 survey found; it unblocks P10's own-browser option.
 - **P1's tier-2 run** (credential: the slot token, until tier-2 evals run in CI): `pnpm evals P1` on a slot with the
   corrected `REACTING` (no acknowledgment 👍, B-P1-01), the first baseline of T-P1-13 and a rerun of T-P1-02, 06 and
-  09, on the merged tree. P1's level 3 waits on it; everything else in its UAT packet is in. T-P2-12 (nice-to-have)
-  still ends `GRADER_THREW` under `pnpm evals P2`: the slot serves no frames, and its 👍 graders are stale, as are
-  T-P1-01 and T-P2-03's third end-state grader (one gate-change PR re-points the four).
+  09, on the merged tree. P1's level 3 waits on it; everything else in its UAT packet is in. `pnpm evals T-P2-12`
+  then gives T-P2-12 (nice-to-have) its first gradable run: it reads entries now, not the frames a slot never served.
 - **Tier-2 evals in CI** (D-0015; credential, money): the slot token and a Workers AI spend cap as secrets in a
   GitHub Environment limited to protected branches.
 - **Staging deploys that prove themselves and file their failures** (gate change): #207 makes the staging deploy
