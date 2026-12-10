@@ -54,6 +54,7 @@ export const MESSAGE_CSS = `/* Message actions (M29.4): with a mouse, the canvas
 @keyframes qf-found { from { box-shadow: 0 0 0 3px var(--accent); } }
 @media (prefers-reduced-motion: reduce) { #log > .m.is-found .qf-bubble { animation: none; } }
 #log > .m .reaction-pill { margin-top: -10px; padding: 2px 8px; border-radius: 9999px; background: var(--fill-primary); box-shadow: var(--elevation-1); font-size: 14px; }
+#log > .m .reaction-pill + .reaction-pill { margin-top: 0; }
 #log > .m button.reaction-pill { border: 0; font-family: inherit; color: inherit; line-height: inherit; cursor: pointer; }
 #log > .m button.reaction-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #log > .m .qf-react { position: absolute; bottom: 32px; left: 0; z-index: 55; }

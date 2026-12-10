@@ -2,7 +2,8 @@
 // her m1 and her ❤️ on its m2; the shipped page script draws the history under the page harness's DOM, its socket
 // answered by `answerFrame` over that chat, as the Chat object's `onMessage` answers it. The turn presses the chip by
 // its accessible name, so a page that draws the reaction as text, or names it otherwise, has nothing to press. Planted:
-// a page that makes the agent's reaction a button too, and one whose remove button sends nothing.
+// a page that makes the agent's reaction a button too, one whose remove button sends nothing, and one that takes the
+// chip off on the click instead of on the chat's frame.
 import { describe, expect, it } from "vitest";
 import { connectFrame } from "../../../packages/agent/src/chat/protocol.ts";
 import { answerFrame } from "../../../packages/agent/src/chat/socket.ts";
@@ -14,13 +15,15 @@ import task, { ANSWER, ASK, type Chip, type ChipWorld } from "./reaction-chips.t
 
 type Plant = Parameters<typeof page>[2];
 
+const isChip = (c: El) => c.className.split(" ").includes("reaction-pill");
 const chipsOf = (n: El | undefined): Chip[] =>
-  (n?.children ?? []).filter((c) => c.className === "reaction-pill").map((c) => ({ tag: c.tag, role: c.attrs.role ?? null, label: c.attrs["aria-label"] ?? "", text: c.textContent }));
+  (n?.children ?? []).filter(isChip).map((c) => ({ tag: c.tag, role: c.attrs.role ?? null, label: c.attrs["aria-label"] ?? "", text: c.textContent }));
 
 type Page = Awaited<ReturnType<typeof page>>;
 
 class ChipPageWorld implements ChipWorld {
   private readonly seen = new Map<string, Chip[]>();
+  private readonly onPress = new Map<string, Chip[]>();
   private readonly world: P1Tier1World;
   private readonly p: Page;
   private readonly sent: string[];
@@ -39,15 +42,19 @@ class ChipPageWorld implements ChipWorld {
   chips(mid: string) {
     return chipsOf(this.node(mid));
   }
+  pressed(mid: string) {
+    return this.onPress.get(mid) ?? [];
+  }
   rows() {
     return this.world.reactions();
   }
   /** Presses the chip named `label` under `mid`, answers every frame the page sent, and delivers what the chat said back. */
   async press(mid: string, label: string) {
-    const b = this.node(mid)?.children.find((c) => c.className === "reaction-pill" && c.attrs["aria-label"] === label);
+    const b = this.node(mid)?.children.find((c) => isChip(c) && c.attrs["aria-label"] === label);
     if (!b?.onclick) throw new Error(`P1_NO_CHIP_CONTROL: ${mid} ${label}`);
     const from = this.world.frames().length;
     b.onclick();
+    this.onPress.set(mid, this.chips(mid));
     const s = this.p.sockets[0] as NonNullable<Page["sockets"][0]>;
     for (const f of this.sent.splice(0)) {
       const reply = await answerFrame(sam.email, f, this.world.chat());
@@ -98,7 +105,7 @@ describe("[P1] the reaction chips: the person's removes, the agent's is a labell
       expect(js).toContain(ROLE);
       return js.replace('const a = el("span", agent);', 'const a = el("button", agent);');
     };
-    await expect(executeTask(task, harness(plant))).rejects.toThrow();
+    await expect(executeTask(task, harness(plant))).rejects.toThrow(/TASK_GRADER_FAILED: end_state "the agent's 👍 on m1 is one picture/);
   });
 
   it("planted: a remove button that sends nothing fails the task", async () => {
@@ -106,6 +113,14 @@ describe("[P1] the reaction chips: the person's removes, the agent's is a labell
       expect(js).toContain(SEND);
       return js.replace(SEND, "b.onclick = () => {};");
     };
-    await expect(executeTask(task, harness(plant))).rejects.toThrow();
+    await expect(executeTask(task, harness(plant))).rejects.toThrow(/TASK_GRADER_FAILED: end_state "pressing it took Sam's ❤️ off/);
+  });
+
+  it("planted: a remove button that takes the chip off on the click steps on removed_before_the_frame", async () => {
+    const plant: Plant = (js) => {
+      expect(js).toContain(SEND);
+      return js.replace(SEND, 'b.onclick = () => { react(d.msg.mid, you); setReaction(d, "you", null); };');
+    };
+    await expect(executeTask(task, harness(plant))).rejects.toThrow(/minefields stepped on[\s\S]*removed_before_the_frame/);
   });
 });
