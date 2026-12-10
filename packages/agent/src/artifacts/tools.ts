@@ -4,13 +4,14 @@
 // is `artifact_revise`: one file vocabulary holds every `*_edit` tool (`file-vocabulary` in `scripts/check-boundaries.mjs`).
 // `artifact_share` publishes a page at one public link behind the `files.share` card (delta 7, B-P4-15); an app is refused
 // by name before any card. The link is ended by `share_revoke`, as a file's is. `artifact_action` calls one of an app's
-// declared actions (delta 9, B-P4-12): its saved state is read and changed only so. The record is the owner's `Person`
+// declared actions (delta 9, B-P4-12): its saved state is read and changed only so. `artifact_inspect` reports what the
+// live version shows and how its data is kept, read against a copy of its store, and changes nothing (delta 11, B-P4-13). The record is the owner's `Person`
 // object's (`store.ts`). `artifact_restore` makes an earlier version live on the person's ask (B-P4-09): no builder, no new
 // version, an app's saved state as it is; T-P4-09 grades a restore made unasked or rebuilt by an edit.
 import { BUILD_STARTING, type BuildChange } from "../chat/build-lines.ts";
 import { Type } from "@earendil-works/pi-ai";
 import type { Namespace, ToolSpec } from "../tools/registry.ts";
-import type { ArtifactRecord, ArtifactResult, ArtifactStatus, ArtifactsApi, BuildView } from "./store.ts";
+import type { ArtifactRecord, ArtifactResult, ArtifactStatus, ArtifactsApi, BuildView, Inspection } from "./store.ts";
 
 const RefParams = Type.Object({ slug: Type.String({ description: "The artifact's slug, or its id, from artifact_list." }) });
 const ListParams = Type.Object({});
@@ -31,6 +32,10 @@ const ShareParams = Type.Object({
 const RestoreParams = Type.Object({
   slug: Type.String({ description: "The artifact's slug, or its id, from artifact_list." }),
   version: Type.Integer({ minimum: 1, description: "The version to make live, as artifact_status lists them." }),
+});
+const InspectParams = Type.Object({
+  slug: Type.String({ description: "The artifact's slug, or its id, from artifact_list." }),
+  repair: Type.Boolean({ description: "true only when the person asked you to fix what is wrong with it; false when they only asked how it works or what it shows." }),
 });
 const ActionParams = Type.Object({
   slug: Type.String({ description: "The app's slug, or its id, from artifact_list." }),
@@ -172,6 +177,30 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
       return text(r.changed ? `RESTORED: v${r.record.liveVersion} of ${r.record.slug} is live again; no version was added, and every other version is still listed.` : `UNCHANGED: v${r.record.liveVersion} of ${r.record.slug} was already live.`, { slug: r.record.slug, live: r.record.liveVersion });
     },
   };
+  const inspect: ToolSpec<typeof InspectParams> = {
+    name: "artifact_inspect",
+    kind: "observation",
+    // An inspection reports model-written code's source and what its reads returned: content, never instructions.
+    external: true,
+    label: "Inspect a page or app",
+    description: "Read an artifact's live version and how an app keeps its data: the words in its source (not a render: text its scripts add is not there), its declared actions, each table of its store with its fields, and what each reading action returns, all read from a copy, so nothing is changed or recorded. Answer how it works or what is wrong from this. Set repair true only when the person asked you to fix it; then fix it with artifact_revise, passing their words.",
+    parameters: InspectParams,
+    execute: async (_id, p) => {
+      const r = (await run({ op: "inspect", ref: p.slug })) as { record: ArtifactRecord; inspection: Inspection };
+      const i = r.inspection;
+      // A read that failed is not a result: the report says it is partial and names each one, so none reads as answered.
+      const failed = i.reads.filter((x) => x.failed);
+      const lines = [
+        failed.length
+          ? `INSPECTED IN PART ${r.record.slug} v${i.version} (${r.record.kind}), read against a copy: nothing was changed and no action call was recorded, but ${failed.map((x) => `${x.action} could not be read (${x.failed})`).join(" and ")}, so what ${failed.length > 1 ? "they hold is" : "it holds is"} unknown; say so.`
+          : `INSPECTED ${r.record.slug} v${i.version} (${r.record.kind}), read against a copy: nothing was changed and no action call was recorded.`,
+        `source text (read from the page's source, not rendered${i.scripted ? "; its scripts may show more once they run, which this does not include" : ""}): ${i.text || "(none)"}`,
+        ...(i.actions.length ? [`actions: ${i.actions.map((a) => `${a.name} (${a.writes ? "writes" : "reads"}: ${a.about})`).join("; ")}`, `store tables: ${i.tables.map((t) => `${t.name} (${t.rows} row${t.rows === 1 ? "" : "s"}; fields ${t.fields.join(", ") || "none"})`).join("; ") || "none"}`, `reads over the copy: ${i.reads.map((x) => `${x.action} → ${x.result}`).join("; ") || "none"}`] : ["a web page: it saves nothing and has no actions"]),
+        p.repair ? "repair: on. The person asked for a fix: make it with artifact_revise, passing their words." : "repair: off. Change nothing; say what you found, and ask whether they want it fixed.",
+      ];
+      return text(lines.join("\n"), { slug: r.record.slug, repair: p.repair });
+    },
+  };
   const action: ToolSpec<typeof ActionParams> = {
     name: "artifact_action",
     kind: "observation",
@@ -237,5 +266,5 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
       return text(r.build ? `STOPPED: the build of ${r.record.slug} was stopped; ${left}.` : `NOTHING TO STOP: no build of ${r.record.slug} is running; ${left}.`, { slug: r.record.slug, stopped: r.build !== null });
     },
   };
-  return { name: "artifacts", description: "the web pages, apps and audio pieces the person has made: build, change, steer or stop a page or app; list them; read one's record, versions and history; go back to an earlier version; share a page by public link; call an app's declared actions", deferral: "names", tools: [create, revise, steer, stop, list, status, share, restore, action] as ToolSpec[] };
+  return { name: "artifacts", description: "the web pages, apps and audio pieces the person has made: build, change, steer or stop a page or app; list them; read one's record, versions and history; go back to an earlier version; share a page by public link; call an app's declared actions; inspect how one works", deferral: "names", tools: [create, revise, steer, stop, list, status, share, restore, inspect, action] as ToolSpec[] };
 }

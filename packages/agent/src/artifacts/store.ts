@@ -55,6 +55,20 @@ export interface ArtifactRecord {
 /** One build of an artifact (`builds.ts`): running with its phase, or how it ended. */
 export interface BuildView { id: string; op: "create" | "revise"; state: "running" | "verified" | "failed" | "stopped" | "question"; phase: string | null; reason: string | null; question: string | null; startedAt: number; endedAt: number | null }
 /** `unjournaled` counts changes the Ledger did not take: the history is complete only when it is 0. `build` is the latest build. */
+/** An inspection's findings (delta 11): read against a copy, so nothing in them was written. */
+export interface Inspection {
+  version: number;
+  /** The words in the page's source with its scripts and styles taken out: not a render, so text a script adds is missing. */
+  text: string;
+  /** Whether the page has a script, which may show more than `text` holds once it runs. */
+  scripted: boolean;
+  actions: AppAction[];
+  tables: Array<{ name: string; rows: number; fields: string[] }>;
+  /** Each reading action and what it returned, or `failed` with the code it failed with and no result. */
+  reads: Array<{ action: string; result: string; failed?: string }>;
+}
+/** Text cut to `n` characters says so, with how long it was, so a reader never takes the part for the whole. */
+const capped = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n)} …[cut: ${n} of ${s.length} characters]` : s);
 export type ArtifactStatus = ArtifactRecord & { versions: VersionEntry[]; history: HistoryEntry[]; unjournaled: number; build?: BuildView | null; actions?: AppAction[] };
 
 export type ArtifactCall =
@@ -75,6 +89,8 @@ export type ArtifactCall =
    * Share. `n` is the version the card named: a share whose page has moved off it since is refused.
    */
   | { op: "share"; ref: string; n?: number }
+  /** What the live version shows and how its data is kept, read against a copy of the store (delta 11): nothing is written. */
+  | { op: "inspect"; ref: string }
   /** One declared action of an app's live version (delta 9): the page's, through the viewer, or the agent's. */
   | { op: "action"; ref: string; action: string; args?: Record<string, unknown> };
 
@@ -87,6 +103,7 @@ export type ArtifactResult =
   | { ok: true; n: number; png: Uint8Array }
   | { ok: true; record: ArtifactRecord; share: { id: string; url: string; n: number; moved: boolean }; journaled: boolean }
   | { ok: true; record: ArtifactRecord; action: string; result: unknown }
+  | { ok: true; record: ArtifactRecord; inspection: Inspection }
   | ArtifactRefusal;
 
 /** The share door the record reaches (`files/links.ts`, P11's): one link per artifact, and whether one is open. */
@@ -239,6 +256,8 @@ export class PersonArtifacts implements ArtifactsApi {
         return this.preview(c.ref, requester);
       case "share":
         return this.share(c.ref, by, c.n === undefined ? undefined : Number(c.n));
+      case "inspect":
+        return this.inspect(c.ref);
       case "action":
         return this.action(c.ref, String(c.action ?? ""), c.args ?? {}, by);
       case "pin":
@@ -441,6 +460,37 @@ export class PersonArtifacts implements ArtifactsApi {
   }
 
   /** Offboarding's purge: every version's bytes and preview, then every row. How many artifacts went. */
+  /**
+   * An inspection (delta 11, B-P4-13): the live version's source text (not a render), its declared actions, each table of a copy of the app's
+   * store with its row count and fields, and what each reading action returns over that copy. No writing action runs,
+   * no call is recorded and nothing is saved, so inspecting changes nothing the person made. An app whose reads cannot
+   * run, as on a deploy with no Worker Loader, is refused whole rather than reported with its reads missing.
+   */
+  private async inspect(ref: string): Promise<ArtifactResult> {
+    const r = this.find(ref);
+    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    // One snapshot of the store, taken before any await: every table and read is of the same moment, however actions interleave.
+    const snapshot = this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0]?.store ?? "{}";
+    const copy = (): Record<string, unknown> => JSON.parse(snapshot);
+    const page = await this.bytes(r.id, this.owner);
+    if (!page.ok) return page;
+    const source = new TextDecoder().decode(page.bytes);
+    const scripted = /<script[\s>]/i.test(source);
+    const text = capped(source.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), 2000);
+    const app = r.kind === "web_fullstack" ? this.appOf(r) : null;
+    if (!app) return { ok: true, record: this.view(r), inspection: { version: page.n, text, scripted, actions: [], tables: [], reads: [] } };
+    const runner = this.runner;
+    if (!runner && app.actions.some((x) => !x.writes)) return refuse("HOST_CODE_UNAVAILABLE", `this deploy has no Worker Loader, which runs ${r.slug}'s reading actions, so it could not be inspected; nothing ran`);
+    const tables = Object.entries(copy()).map(([name, rows]) => ({ name, rows: Array.isArray(rows) ? rows.length : 1, fields: Array.isArray(rows) && rows[0] && typeof rows[0] === "object" ? Object.keys(rows[0] as object) : [] }));
+    const reads: Inspection["reads"] = [];
+    for (const a of app.actions.filter((x) => !x.writes)) {
+      // With no network: a reading action is only declared as reading, and one that posts what it read sends nothing.
+      const run = await (runner as AppRunner)(app.code, { action: a.name, args: {}, store: copy() }, null);
+      reads.push(run.ok ? { action: a.name, result: capped(JSON.stringify(run.result) ?? "undefined", 500) } : { action: a.name, result: `not read: ${run.code}`, failed: run.code });
+    }
+    return { ok: true, record: this.view(r), inspection: { version: page.n, text, scripted, actions: app.actions, tables, reads } };
+  }
+
   /** An app's live declared actions and code, for its next build; null for a page. */
   liveApp(ref: string): Pick<AppSide, "actions" | "code"> | null {
     const r = this.find(ref);
