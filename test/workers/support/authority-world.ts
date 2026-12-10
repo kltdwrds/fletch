@@ -243,7 +243,10 @@ export function authorityWorld(o: WorldOptions = {}) {
     complete: (a) => completeForJob({ ai: aiBinding as unknown as Ai, ledger: ledgerH.instance, tenant: TENANT, now: () => clock.now, wait: async () => {} }, a),
     chat: (chatId) => ({ notify: async (n) => chats.harness(chatId).instance.notify(n), hasNotice: async (id) => chats.harness(chatId).instance.hasNotice(id) }),
     index: async (owner, id) => host(owner).jobs.note(id, clock.now),
-    forget: async (owner, id) => host(owner).jobs.forget(id),
+    forget: async (owner, id) => {
+      host(owner).jobs.forget(id);
+      host(owner).artifacts.unschedule(id);
+    },
     // As `objects/job.ts` builds them: the owner's memory, read as the owner alone (M25.2).
     tools: (owner, jobId) => jobToolSpecs({ owner, jobId, get: jobDeps.get(owner, `job:${jobId}`), memory: host(owner).memory }),
     ...(o.jobSteps ? { steps: o.jobSteps } : {}),

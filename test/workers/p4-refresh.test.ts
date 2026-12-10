@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { AppSide } from "../../packages/agent/src/artifacts/apps.ts";
 import type { BuildInput } from "../../packages/agent/src/artifacts/builds.ts";
 import type { FakeStep } from "../support/fake-model.ts";
+import { publicHostFor } from "../../packages/agent/src/vault/hosts.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
 
 const sam = person("sam-solo");
@@ -69,5 +70,40 @@ describe("[P4 B-P4-20] an app's refresh schedule", () => {
     expect(rows("SELECT action, actor, outcome FROM artifact_calls")).toEqual([{ action: "refresh", actor: "job", outcome: "DONE" }]);
     expect(job.store.runs()).toEqual([expect.objectContaining({ phase: "done", signal: "nothing_to_report" })]);
     expect(w.noticesOf(sam.email)).toHaveLength(notices);
+  });
+
+  it("refreshes nothing before the first version, then reaches public hosts as the job with no credential, refuses a restore that would drop refresh, and unschedules with the job", async () => {
+    const w = authorityWorld({ stores: true, artifacts: true, apps: true, jobs: true, seed: [sam], script: [] });
+    w.fake.enqueue(call("tool_search", { load: ["artifacts"] }, "l1"), call("artifact_create", { name: "Beach tides", kind: "web_fullstack", request: "p4 test: a fresh tide table every morning", refresh: [{ kind: "daily", at: "06:00" }] }, "c1"), { text: "Started." });
+    await w.say(sam.email, "p4 test: a page with a fresh tide table for my beach every morning");
+    const a = w.host(sam.email).artifacts;
+    const [id] = w.jobIds(sam.email) as [string];
+    const job = w.jobOf(sam.email, id).instance;
+    const rows = (q: string) => w.personHarness(sam.email)?.rows(q) ?? [];
+    // Turned on before the first build verified: the run refreshes nothing, says why, and does not fail.
+    expect(await job.enable(sam.email)).toMatchObject({ ok: true });
+    await w.fireJob(sam.email, id);
+    expect(job.store.runs().at(-1)).toMatchObject({ phase: "done", signal: "nothing_to_report", code: null });
+    expect(rows("SELECT action FROM artifact_calls")).toEqual([]);
+
+    // v1 declares no refresh (saved as a restore target), v2 is the build that does and fetches today's table.
+    const NET: AppSide = { ...TIDES, code: `const actions = { gettides: async (s) => s.tides[0].day, refresh: async (s) => { const r = await fetch("https://tides.example.com/today"); s.tides[0].day = r.status; return r.status; } };` };
+    const made = a.get("beach-tides") as { id: string };
+    await a.saveVersion(made.id, { request: "p4 test: no refresh", build: "b1", verifiedAt: w.clock.now, bytes: page("Tides one"), mediaType: "text/html", app: { ...TIDES, actions: [TIDES.actions[0] as AppSide["actions"][0]] } }, "agent");
+    await a.saveVersion(made.id, { request: "p4 test: with refresh", build: "b2", verifiedAt: w.clock.now, bytes: page("Tides two"), mediaType: "text/html", app: NET }, "agent");
+    await w.fireJob(sam.email, id);
+    expect(rows("SELECT action, actor, outcome FROM artifact_calls")).toEqual([{ action: "refresh", actor: "job", outcome: "DONE" }]);
+    const sent = w.appNet.at(-1);
+    expect(sent).toMatchObject({ url: "https://tides.example.com/today", purpose: `job:${id}` });
+    // The job's purpose is one the Vault lets reach a public host by GET with no credential.
+    expect(publicHostFor(sent?.purpose as string)).toBeDefined();
+
+    expect(await a.call({ op: "restore", ref: "beach-tides", n: 1 }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_REFRESH_DROPPED" });
+    expect(a.get("beach-tides")?.liveVersion).toBe(2);
+    // With the job removed, the app has no schedule, and the restore goes through.
+    expect(await job.remove(sam.email)).toMatchObject({ ok: true });
+    expect(a.scheduled(made.id)).toBe(false);
+    expect((await a.call({ op: "status", ref: "beach-tides" }, sam.email, "agent")) as unknown).not.toMatchObject({ status: { schedules: expect.anything() } });
+    expect(await a.call({ op: "restore", ref: "beach-tides", n: 1 }, sam.email, "agent")).toMatchObject({ ok: true, changed: true });
   });
 });

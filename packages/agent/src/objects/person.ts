@@ -499,7 +499,10 @@ export class Person extends Agent<Env> {
   }
 
   /** A removed job leaves the list; its object says so (M25.6). */
-  async forgetJob(id: string): Promise<void> { new PersonJobIndex(this.ctx.storage).forget(id); }
+  async forgetJob(id: string): Promise<void> {
+    new PersonJobIndex(this.ctx.storage).forget(id);
+    this.artifacts.unschedule(id); // a removed refresh job no longer schedules its app (P4 B-P4-20)
+  }
   async jobIds(requester: string): Promise<string[] | null> { return requester === this.name ? new PersonJobIndex(this.ctx.storage).list() : null; }
 
   /** The saved home zone a job is set in (M25.2); only the person's own chat asks. */

@@ -34,7 +34,7 @@ export const REQUEST_MAX = 4000;
 /** Who changed an artifact: the agent, the person in the app, or a refresh schedule's job (B-P4-20). */
 export type ArtifactActor = "agent" | "person" | "job";
 
-export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE" | "ARTIFACT_SHARE_STATIC_ONLY" | "ARTIFACT_VERSION_NOT_LIVE" | "ARTIFACT_ACTION_UNDECLARED" | "ARTIFACT_ACTION_FAILED";
+export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE" | "ARTIFACT_SHARE_STATIC_ONLY" | "ARTIFACT_VERSION_NOT_LIVE" | "ARTIFACT_ACTION_UNDECLARED" | "ARTIFACT_ACTION_FAILED" | "ARTIFACT_NOT_BUILT" | "ARTIFACT_REFRESH_DROPPED";
 export type ArtifactRefusal = { ok: false; code: ArtifactCode; reason: string };
 
 export interface VersionEntry { n: number; live: boolean; request: string; build: string; verifiedAt: number; size: number; sha256: string }
@@ -268,9 +268,13 @@ export class PersonArtifacts implements ArtifactsApi {
       case "schedule":
         return this.schedule(c.ref, String(c.job ?? ""));
       case "refresh": {
-        const row = this.sql.exec<{ artifact: string }>("SELECT artifact FROM artifact_schedules WHERE job = ?", String(c.job ?? "")).toArray()[0];
-        if (!row) return refuse("ARTIFACT_NOT_FOUND", `no app of the person's is refreshed by job ${String(c.job).slice(0, 80)}`);
-        return this.action(row.artifact, REFRESH_ACTION, {}, "job");
+        const job = String(c.job ?? "");
+        const row = this.sql.exec<{ artifact: string }>("SELECT artifact FROM artifact_schedules WHERE job = ?", job).toArray()[0];
+        if (!row) return refuse("ARTIFACT_NOT_FOUND", `no app of the person's is refreshed by job ${job.slice(0, 80)}`);
+        // A job registered with the app's create runs before its first build may have verified: nothing to refresh yet.
+        if (this.find(row.artifact)?.live_version === null) return refuse("ARTIFACT_NOT_BUILT", "the app has no finished version yet, so there was nothing to refresh");
+        // Under the job's own purpose (`job:<id>`), which reaches public hosts by GET with no credential, as a job's reads do.
+        return this.action(row.artifact, REFRESH_ACTION, {}, "job", `job:${job}`);
       }
       case "pin":
         return this.change(c.ref, by, "pin", (r) => (r.pinned === 1) !== Boolean(c.pinned), (r) => this.sql.exec("UPDATE artifacts SET pinned = ?, updated_at = ? WHERE id = ?", c.pinned ? 1 : 0, this.now(), r.id));
@@ -330,6 +334,10 @@ export class PersonArtifacts implements ArtifactsApi {
     // A version whose bytes are gone or changed is never made live: the pointer would name a page that cannot be served.
     const kept = await this.bytes(r.id, this.owner, n);
     if (!kept.ok) return refuse(kept.code, `${kept.reason}, so it was not restored`);
+    // A scheduled app is refreshed through its `refresh` action (B-P4-20): a version without one is never made live under it.
+    const target = this.versions(r.id).find((v) => v.n === n);
+    const app = target?.app ? (JSON.parse(target.app) as Pick<AppSide, "actions">) : null;
+    if (this.scheduled(r.id) && !app?.actions.some((a) => a.name === REFRESH_ACTION && a.writes)) return refuse("ARTIFACT_REFRESH_DROPPED", `${r.slug} version ${n} has no refresh action, and the app has a refresh schedule that calls it, so it was not restored; remove the schedule with jobs_remove first, or restore a version that has one`);
     this.sql.exec("UPDATE artifacts SET live_version = ?, updated_at = ? WHERE id = ?", n, this.now(), r.id);
     const journaled = await this.record(artifactRow({ owner: this.owner, by, action: "restore", id: r.id, at: this.now() }), r.id);
     return { ok: true, record: this.view(this.find(r.id) as Row), journaled, changed: true };
@@ -514,6 +522,11 @@ export class PersonArtifacts implements ArtifactsApi {
     return { ok: true, record: this.view(r), journaled: false, changed: true };
   }
 
+  /** A removed job refreshes nothing: its schedule row goes with it, so the app no longer counts as scheduled. */
+  unschedule(job: string): void {
+    this.sql.exec("DELETE FROM artifact_schedules WHERE job = ?", job);
+  }
+
   /** Whether an app has a refresh schedule, so its build must declare `refresh`. */
   scheduled(ref: string): boolean {
     const r = this.find(ref);
@@ -537,7 +550,7 @@ export class PersonArtifacts implements ArtifactsApi {
    * hands back is kept only for an action declared as writing (B-P4-12). Each call is one call record, with its action,
    * actor, time and outcome and none of its arguments. An undeclared name is refused and runs nothing.
    */
-  private async action(ref: string, name: string, args: Record<string, unknown>, by: ArtifactActor): Promise<ArtifactResult> {
+  private async action(ref: string, name: string, args: Record<string, unknown>, by: ArtifactActor, purpose: string = APP_PURPOSE): Promise<ArtifactResult> {
     const r = this.find(ref);
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
     const app = r.kind === "web_fullstack" ? this.appOf(r) : null;
@@ -553,7 +566,7 @@ export class PersonArtifacts implements ArtifactsApi {
       const decl = live?.actions.find((a) => a.name === name);
       if (!live || !decl) return refuse("ARTIFACT_ACTION_UNDECLARED", `${r.slug}'s live version declares no action ${name.slice(0, 40)}, and nothing ran`);
       const row = this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0];
-      const run = await runner(live.code, { action: name, args, store: JSON.parse(row?.store ?? "{}") }, APP_PURPOSE);
+      const run = await runner(live.code, { action: name, args, store: JSON.parse(row?.store ?? "{}") }, purpose);
       const kept = run.ok && decl.writes ? JSON.stringify(run.store) : null;
       const outcome = !run.ok ? run.code : kept !== null && kept.length > STORE_MAX ? "ARTIFACT_STORE_TOO_LARGE" : "DONE";
       if (outcome === "DONE" && kept !== null) this.sql.exec("INSERT INTO artifact_stores (artifact, store, updated_at) VALUES (?, ?, ?) ON CONFLICT (artifact) DO UPDATE SET store = excluded.store, updated_at = excluded.updated_at", r.id, kept, this.now());
