@@ -197,6 +197,7 @@ function usageLine(f, node) {
   if (!at || [...at.children].some((c) => c.className === "usage-line")) return;
   const line = el("p", tokensK(f.usage.input) + " in / " + tokensK(f.usage.output) + " out"); line.className = "usage-line";
   line.setAttribute("aria-label", "Tokens: " + f.usage.input + " context in, " + f.usage.output + " response out");
-  at.append(line);
+  // Right under the bubble, above the message's actions.
+  at.insertBefore(line, at.bubble ? at.bubble.nextSibling : null);
 }
 `;
