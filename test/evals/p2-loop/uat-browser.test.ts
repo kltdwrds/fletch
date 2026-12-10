@@ -332,7 +332,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     const card = thread(pg).getByRole("region", { name: "Chat status" });
     await card.waitFor();
     const cardText = await card.innerText();
-    seen["2 status"] = { rows: ["Model", "Session input tokens", "Session output tokens", "Model calls", "Context used", "Context window", "Context usage", "Usage display"].filter((k) => cardText.includes(k)).length, cost: /cost|\$|USD/i.test(cardText), newTurns: turns() - before };
+    const terms = await card.getByRole("term").allInnerTexts();
+    seen["2 status"] = { rows: ["Model", "Session input tokens", "Session output tokens", "Model calls", "Context used", "Context window", "Context usage", "Usage display"].filter((k) => terms.includes(k)).length, cost: /cost|\$|USD/i.test(cardText), newTurns: turns() - before };
     expect(seen["2 status"]).toEqual({ rows: 8, cost: false, newTurns: 0 });
     await shot(pg, "slash-2-status");
 
@@ -376,8 +377,10 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await say(ASK_BACK, READ_BACK);
     const asked = w.fake.requests.slice(firstAsk).map((r) => JSON.stringify(r));
     const has = (r: string | undefined) => ({ shed: !!r?.includes(SHED), boiler: !!r?.includes(BOILER) });
+    // Whether the last request carries the compacted boiler is recorded, not asserted: it is delta 9's gap (Muse's agent
+    // reads turns from before a compaction), and closing it must not need this file changed.
     seen["5 after clear"] = { firstRequest: has(asked[0]), lastRequest: has(asked.at(-1)) };
-    expect(seen["5 after clear"]).toEqual({ firstRequest: { shed: false, boiler: false }, lastRequest: { shed: true, boiler: false } });
+    expect({ first: has(asked[0]), shed: has(asked.at(-1)).shed }).toEqual({ first: { shed: false, boiler: false }, shed: true });
 
     // 6. B-P2-15: /stop with nothing running says so; with a turn running it ends it, as Stop does, with no reply.
     await command("/stop");
@@ -441,13 +444,14 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await phone.ctx.close();
 
     // 9. B-P2-12, B-P2-17 after a reload: the cleared note and every message from the compaction on stay; the status card
-    //    was the page's (delta 10). Which compacted messages are drawn is recorded, not asserted: fletch drops them
-    //    (delta 9, held) where Muse keeps them, and closing that difference must not need this file changed.
+    //    was the page's (delta 10). Which compacted messages are drawn, and whether the status card is, are recorded,
+    //    not asserted: fletch drops both (deltas 9 and 10, held) where Muse keeps them, and closing either difference
+    //    must not need this file changed.
     const again = await viewer(w, 1280, 800);
     await thread(again.pg).getByText(LONG_ASK, { exact: true }).waitFor();
     const reloaded = await thread(again.pg).innerText();
     seen["9 reload"] = { kept: [SHED, ASK_BACK, READ_BACK, LONG_ASK].every((t) => reloaded.includes(t)), folded: [BOILER, GUTTERS, FENCE].filter((t) => reloaded.includes(t)), cleared: /context.*cleared|cleared.*context/i.test(reloaded), card: await thread(again.pg).getByRole("region", { name: "Chat status" }).count() };
-    expect({ ...(seen["9 reload"] as object), folded: undefined }).toEqual({ kept: true, folded: undefined, cleared: true, card: 0 });
+    expect({ ...(seen["9 reload"] as object), folded: undefined, card: undefined }).toEqual({ kept: true, folded: undefined, cleared: true, card: undefined });
     await shot(again.pg, "slash-9-reload");
     await again.ctx.close();
 
@@ -466,6 +470,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
       ["\u00abhttps://example.com/g\u00bb", "https://example.com/g"],
       ["https://example.com/h\u2014then", "https://example.com/h"],
       ["\u2018https://example.com/i\u2019", "https://example.com/i"],
+      ["\u8bf7\u770bhttps://example.com/j\u3002\u8c22\u8c22", "https://example.com/j"],
+      ["\uff08https://example.com/k\uff09", "https://example.com/k"],
     ];
     const w = authorityWorld({ stores: true, script: urls.map(([text]) => ({ text })) });
     const desk = await viewer(w, 1280, 800);
@@ -474,6 +480,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
       await composer(desk.pg).press("Enter");
       await thread(desk.pg).getByText(text.slice(-6), { exact: false }).first().waitFor();
     }
+    // A reply's anchors are drawn when its turn ends, a little after its words.
+    await thread(desk.pg).getByRole("link").nth(urls.length - 1).waitFor();
     const drawn = await thread(desk.pg).getByRole("link").evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute("href")]));
     expect(drawn).toEqual(urls.map(([, href]) => [href, href]));
     await desk.ctx.close();

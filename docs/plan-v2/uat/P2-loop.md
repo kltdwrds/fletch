@@ -1,14 +1,15 @@
 # P2 the agent loop: UAT packet
 
-**P2 matches Muse on every clause a person can see but B-P2-12, 16 and 17, with three differences held and one gap
+**P2 matches Muse on every clause a person can see but B-P2-12, 16, 17 and 18, with three differences held and one gap
 closed.** Muse now draws its reply as it is written and words its status line for the task ("Searching Wikipedia");
 fletch keeps drawing a step's reply whole when the step ends (delta 2, F45) and wording the status by tool (delta 6).
 After a /compact, Muse keeps drawing every message; fletch leaves the compacted ones out the next time it draws the
-thread from history, which happens on a reload, a reconnect, and whenever the message box or the window takes focus
-(delta 9, held). A bare URL in a reply was plain text in fletch; it is now an anchor, which is delta 5's promise (Muse
-unfurls it into a card). With this packet P2 meets level 3 on top of its level 2 (T-P2-13, the must-have tier-2 task, on
-a slot). One nice-to-have, T-P2-12, still waits: its graders are stale until #228 (Kyle's `gate-change` label), and it
-has never been graded on a slot (`docs/loop/KYLE.md`).
+thread from history, which happens on a reload, a reconnect, and whenever the message box or the window takes focus, and
+its agent cannot read them back (delta 9, held). A bare URL in a reply was plain text in fletch; it is now an anchor,
+which is delta 5's promise (Muse unfurls it into a card). With this packet P2 meets level 3 on top of its level 2
+(T-P2-13, the must-have tier-2 task, on a slot). Two tasks still wait on #228 (Kyle's `gate-change` label): T-P2-03, a
+tier-1 must-have whose third grader still lets an agent 👍 before its words, and the nice-to-have T-P2-12, whose graders
+are stale and which has never been graded on a slot (`docs/loop/KYLE.md`).
 
 Played on 2026-12-10. Muse: one throwaway side chat on Kyle's account in Chrome, at 1280 x 800 and 390 x 844; the
 folder it made in its workspace and then the chat were deleted afterwards; answers in [`muse/answers.md`][m]. The
@@ -40,7 +41,7 @@ differ from every tier-2 prompt (T-P2-12, 13, 14).
 | B-P2-15 /stop ends the turn as Stop does; with nothing running, says so | both attempts ended the turn `interrupted` with no reply and nothing drawn, before and after a reload ([`step-2-stopped.png`][s], `answers/step-2.md`); not asked with nothing running | "Nothing to stop" with nothing running; during a held step, Stop is disabled while the turn stops, then it ends with no reply and "Stopped. Your agent did not finish this." (slash step 6, [`slash-6-stopped.png`][f]; T-P2-17) | same, except fletch says Stopped where Muse is silent (P15 delta 4, kept as stronger) |
 | B-P2-16 /compact now, recorded, nothing deleted, said in a sentence | a turn of about 49 s with a short model reply; a manual compaction row; every message still drawn, also after a reload ([`step-5.png`][s], [`step-5-reload.png`][s]) | "Context compacted…" at once, no turn; the earlier turns marked compacted, no row deleted; the open page keeps drawing them until it next draws from history, and Activity still lists their turns (slash steps 4, 7, 9, [`slash-4-compact.png`][f], [`slash-9-reload.png`][f]; T-P2-18) | differs: no turn (delta 9), and the compacted messages leave the thread at the next redraw (delta 9, held) |
 | B-P2-17 /clear at once, no turn, the floor moved, every message kept | "Conversation cleared." at once as an assistant-side bubble; every earlier message kept at both widths and after a reload ([`step-6.png`][s], [`step-6-reload.png`][s]) | "Context cleared. Your agent starts fresh from here; the messages above stay in this chat." at once as a centred note, no turn; the next request holds nothing from before it; the note and the messages after the compaction kept after a reload (slash steps 5, 9, [`slash-5-clear.png`][f], [`slash-9-reload.png`][f]; T-P2-19) | same, under delta 12 (a note, not a bubble), except compacted messages (delta 9), about which the note's "the messages above stay" is then wrong ([`slash-9-reload.png`][f]) |
-| B-P2-18 the agent still reads the earlier chat on request | asked what it knew, it read the whole side chat back with `chat.read_messages` (`answers/step-6.md`) | asked "What did I last ask you to note?", the scripted agent loads `chat` and calls `chat_history`, whose result holds the shed and not the compacted boiler (slash step 5; T-P2-19) | same for what the thread draws; compacted messages are not readable (delta 12) |
+| B-P2-18 the agent still reads the earlier chat on request | asked what it knew, it read the whole side chat back with `chat.read_messages` (`answers/step-6.md`) | asked "What did I last ask you to note?", the scripted agent loads `chat` and calls `chat_history`, whose result holds the shed and not the compacted boiler (slash step 5; T-P2-19) | differs: the agent cannot read compacted messages back, where Muse's could (deltas 9 and 12) |
 | B-P2-19 /status: a card at once, no turn, no cost | a card under the message within 0.3 s with the model, token totals, context of a 350k window and the usage setting; it survives a reload ([`step-3.png`][s], [`step-3-reload.png`][s]) | a region "Chat status" with its eight rows, no cost, no turn; gone after a reload (slash steps 2, 9, [`slash-2-status.png`][f]; T-P2-20) | same, under delta 10 (the card is the page's) |
 | B-P2-20 /usage on or off, one line, tokens in and out, never a cost | one notice; "<n>k in / <n> out" under each reply; off stops new lines, drawn ones stay until a reload ([`step-4-usage-on.png`][s], [`step-8-usage-off.png`][s]) | "Usage display is on…"; one line "12.6k in / 8 out" under the next reply, named with its exact tokens; off adds no line to the next reply and the drawn one stays (slash step 3, [`slash-3-usage-on.png`][f]; T-P2-21) | same, under delta 11 |
 | B-P2-21 /activity and /latest are the page's alone | Activity opens (a bottom sheet at 390); /latest scrolls to the newest message; no event, message or row ([`step-7-activity.png`][s], [`step-7-activity-phone.png`][s], [`step-7-latest.png`][s]) | /latest brings the newest message back on screen; /activity opens the panel on Activity, a sheet at 390; no turn and no message drawn (slash steps 7, 8, [`slash-7-activity.png`][f], [`slash-8-phone-activity.png`][f]; T-P2-22) | same |
@@ -62,7 +63,8 @@ checks name each one). The graders of T-P2-03 (tier 1) and T-P2-12 still hold th
 and T-P2-12's read frames a slot does not serve; #228 re-points them and waits on Kyle's label. The slash commands'
 tasks T-P2-16 to 22 run in CI with their plants (`test/evals/p2-slash/`). Drawing compacted messages again, as Muse
 does, would change T-P2-18's grader and F2's search test, so it is a gate change of its own if wanted; the UAT test
-records which compacted messages it sees without asserting it.
+records which compacted messages the thread draws and the agent is sent, and whether the status card outlives a reload,
+without asserting either.
 
 [m]: https://github.com/kltdwrds/fletch-evidence/tree/main/p2-loop/uat/muse
 [f]: https://github.com/kltdwrds/fletch-evidence/tree/main/p2-loop/uat/fletch

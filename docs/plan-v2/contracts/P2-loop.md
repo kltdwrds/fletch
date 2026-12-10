@@ -64,11 +64,11 @@ reply is drawn as it is written, after the last tool call (corrected by the UAT 
   message never came (`step-3-dom.md`)       tags: [instrumented]
   tasks: T-P2-03, T-P2-12
 
-B-P2-04: Before the reply the person sees one signal of work: a runtime status under the agent's avatar derived from the
-running work, never written by the agent in its reply (it says no call of its sets them); its words are specific to the
-task ("Searching Wikipedia", "Reporting markdown sizes", corrected by the UAT of 2026-12-10, where the model said no
-call of its had a field for them). No reaction says work started (B-P1-01, corrected by P1's UAT of 2026-12-10; until
-then this clause also held the 👍 task acknowledgment of `step-3-ack.png`).
+B-P2-04: Before the reply the person sees one signal of work: a status under the agent's avatar whose words are specific
+to the task ("Searching Wikipedia", "Reporting markdown sizes", the second only after the person narrowed the task to
+markdown files), never written in the agent's reply; the agent says no call of its had a field for them, so where the
+words come from is not known (corrected by the UAT of 2026-12-10). No reaction says work started (B-P1-01, corrected by
+P1's UAT of 2026-12-10; until then this clause also held the 👍 task acknowledgment of `step-3-ack.png`).
   over-cautious: no status while tools run, so a long turn looks dead     over-bold: a status the model writes, or
   a status that outlives the turn
   evidence: `step-2-working.png` ("Searching docs" during `browser.search`, context seq 220 to 221,
@@ -749,13 +749,13 @@ Deltas (each a two-way door accepted by the builder; log lines in `docs/decision
    but /clear's boundary row. The person sees the result (a card, a note, a line), not their own command echoed.
 9. **/compact is the agent sheet's compaction, not a turn.** Muse runs it as a turn (about 49 s) whose model writes a
    short acknowledgement; fletch runs the same manual compaction the sheet has always run and says the result in a
-   sentence from code, with no model reply and no turn. It is refused while a turn runs, as the route already was.
-   Known difference: whenever the page draws the thread from history (a reload, a reconnect, the message box or the
-   window taking focus, the tab shown again), fletch leaves out the compacted messages (`ChatStore.history`,
-   `compacted = 0`, and F2's search and `chat_history` with it), where Muse keeps drawing them (P2's UAT, slash steps
-   7 and 9); this gap does not change that shared rule, and T-P2-18's grader, F2's search test and P2's UAT test
-   count the thread without them. Until it is closed, /clear's note ("the messages above stay in this chat") is wrong
-   about compacted messages above it.
+   sentence from code, with no model reply and no turn. It is refused while a turn runs, as the route already was. Known
+   difference: whenever the page draws the thread from history (a reload, a reconnect, the message box or the window
+   taking focus, the tab shown again), fletch leaves out the compacted messages (`ChatStore.history`, `compacted = 0`,
+   and F2's search and `chat_history` with it), where Muse keeps drawing them and its agent reads them back (P2's UAT:
+   Muse's slash `step-5-reload.png`, `step-6-reload.png` and `answers/step-6.md`); this gap does not change that shared
+   rule, and T-P2-18's grader and F2's search test count the thread without them. Until it is closed, /clear's note
+   ("the messages above stay in this chat") is wrong about compacted messages above it.
    If it is wrong, draw compacted rows in `history()` and let F2 decide whether search finds them. Known race, also
    main's for the sheet: the busy check is at the start, so a message sent while the summary's model call is out
    starts a turn beside it; the summary still folds only rows before the latest user message it read. If it matters,

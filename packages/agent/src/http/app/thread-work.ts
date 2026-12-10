@@ -131,8 +131,8 @@ function shareState(c, d, act, t, p) {
 // stood, anything else left as written; a bare http(s) URL in the words is an anchor to itself, never unfurled (P2's
 // delta 5). A message with no link is left as it was drawn.
 // A bare URL keeps one balanced pair of parentheses (a Wikipedia disambiguation) and drops a sentence's, a quote's or
-// markdown's closing marks.
-const LINK = /\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)|(https?:\\/\\/(?:[^\\s<>()\\[\\]"\`\u201c\u201d\u00ab\u00bb\u2014]|\\([^\\s<>()\\[\\]"\`\u201c\u201d\u00ab\u00bb\u2014]*\\))+)/gi;
+// markdown's closing marks; CJK punctuation and full-width forms end it, as a space does.
+const LINK = /\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)|(https?:\\/\\/(?:[^\\s<>()\\[\\]"\`\u201c\u201d\u00ab\u00bb\u2014\u3000-\u303f\uff00-\uffef]|\\([^\\s<>()\\[\\]"\`\u201c\u201d\u00ab\u00bb\u2014\u3000-\u303f\uff00-\uffef]*\\))+)/gi;
 ${CAPTURE_ITEM_SCRIPT}function linked(d) {
   const text = d.raw, b = d.bubble;
   // A capture link (F36) is drawn as its item after the words, whatever else the bubble holds.
