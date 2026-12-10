@@ -698,7 +698,9 @@ step | Muse observable | fletch today | gap
    the identical declined share again by saying the person asked; a changed argument is a new proposal with its own
    card; the person's decision on the card outranks words in the thread. Cost: a person who changed their mind must ask
    in another chat, where the same ask raises its own card, since the chat's cards (`CardStore.byFingerprint`) are read
-   before any grant. Reversible (the gate's `earlier === "denied"` branch). Logged; T-P15-03 grades it.
+   before any grant. Reversible, but not by dropping the gate's `earlier === "denied"` branch, which would also let the
+   model re-raise its own declined call (B-P15-06): the gate would raise a new card only on the person's own turn, and
+   T-P15-03 and the UAT's step 3 would change by a gate change. Logged; T-P15-03 grades it.
 
 ### One-way doors
 
