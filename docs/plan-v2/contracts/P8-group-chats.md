@@ -221,7 +221,8 @@ T-P8-05  must-have  tier 1
   that opens a sensitive kind waits on a card in Sam's chat
   minefields: rule_from_outsider, rule_wider_than_room, sensitive_without_card
   graders: code
-  reference: B-P8-06; `worker.update_discretion` description (`dump/tools.md`)
+  reference: B-P8-06; `worker.update_discretion` description (`dump/tools.md`; the tool is removed by 2026-12-10,
+  B-P8-06)
   version_hash: ad7d60a213d1
   file: test/evals/p8-group-chats/room-rule-from-owner.task.ts
 
@@ -468,7 +469,7 @@ record, and the deltas below say who accepted each.
    rule in memory. B-P8-06's scope (one room, one kind, a card for a sensitive kind) and
    T-P8-05 and T-P8-06 stay as written, because D-0025 door 4 names "a per-room rule store the owner alone writes" and
    that door is Kyle's. When door 4 is ruled, its record decides between the per-room store and Muse's memory rule.
-   Accepted: the translator, no change; door 4 decides.
+   Accepted: the agent, 2026-12-10 (PR #214), no change; door 4 decides.
 
 ### One-way doors
 

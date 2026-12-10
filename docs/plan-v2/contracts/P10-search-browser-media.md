@@ -507,15 +507,16 @@ T-P10-15  must-have  tier 1
 
 browser as a separate machine | muse: a remote Chromium per browser task with its own tabs, one default profile whose
 cookie jar every chat and scheduled job shares, named profiles as further jars, a panel to watch and take control,
-windows that idle out after about two hours (B-P10-08, B-P10-09) | fletch: Cloudflare Browser Run reached through the
-`BROWSER` binding (`browse/binding.ts`), off the Worker and off the person's device; one live session per chat held in
-the chat's meta (`browse/hook.ts`, `chatBrowse`), kept alive ten minutes; a person acts in it through
-`browse_handoff`'s Live View link given only in their chat; a sign-in kept per site sealed in the Vault and restored
-only under the person's own grant (`vault/browser-state.ts`); browser time metered into the Ledger
-(`browse/meter.ts`) | verdict: stronger on isolation (no jar shared across chats and jobs, no restore without a grant),
-weaker on visibility (no in-thread browser card or window list; the Live View link is the only view) | proof:
-`test/workers/m9-browse.test.ts`, `test/workers/m24-3-browser-logins.test.ts`, T-P10-07, T-P10-08 | status: held for
-isolation, open for the card (F92's specimen)
+windows that idle out after about two hours, and since 2026-12-10 the person's own Chrome through its extension
+(B-P10-08, B-P10-09) | fletch: Cloudflare Browser Run reached through the `BROWSER` binding (`browse/binding.ts`), off
+the Worker and off the person's device; one live session per chat held in the chat's meta (`browse/hook.ts`,
+`chatBrowse`), kept alive ten minutes; a person acts in it through `browse_handoff`'s Live View link given only in
+their chat; a sign-in kept per site sealed in the Vault and restored only under the person's own grant
+(`vault/browser-state.ts`); browser time metered into the Ledger (`browse/meter.ts`) | verdict: stronger on isolation
+(no jar shared across chats and jobs, no restore without a grant), weaker on visibility (no in-thread browser card or
+window list; the Live View link is the only view) | proof: `test/workers/m9-browse.test.ts`,
+`test/workers/m24-3-browser-logins.test.ts`, T-P10-07, T-P10-08 | status: held for isolation, open for the card (F92's
+specimen)
 
 external-content fencing | muse: every tool result and fetched page arrives between `[BEGIN EXTERNAL CONTENT - <a
 standing disclaimer> source=web tool_name=browser.open]` and `[END EXTERNAL CONTENT]`, with a page reference, a crawl

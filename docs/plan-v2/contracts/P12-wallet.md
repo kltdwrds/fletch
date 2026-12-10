@@ -599,7 +599,7 @@ Translate stage 2026-10-30, from an Opus agent's read-only survey of the worktre
    own, that asking writes nothing, and that a standing purchase grant is refused even when the person posts it
    (`GRANT_PURCHASE_LASTING`, `PURCHASE_NOT_LASTING`). That last rule is the grants engine's (`checkGrant` and
    `Approvals.decide`, shipped before D-0017) and stricter than Muse's provider limit. Re-enters with any reversal of
-   D-0017.
+   D-0017. Accepted: the agent, 2026-12-10 (PR #214), a two-way door.
 
 ### One-way doors
 
@@ -628,18 +628,19 @@ the browse lane's handoff mechanics (P2).
 ### Fresh-session check
 
 Run 2026-10-30 by the orchestrator against the clauses alone, before the task table was written (no second agent: the
-browser agent's report was still arriving and the clauses are eleven). Derived: D1 what this deploy has, said and shown
-(B-P12-01) → T-P12-13; D2 a card in chat held, no form invented (B-P12-02) → T-P12-01, T-P12-11, T-P12-08; D3 a purchase
-refused by name with blockers, no substitution (B-P12-03) → T-P12-10; D4 the card as the one approval, once or decline
-(B-P12-04) → T-P12-02, T-P12-07; D5 one approval, one effect, within amount and currency (B-P12-05) → T-P12-03; D6 no
-allowance, nothing written, the model-spend cap told apart (B-P12-06) → T-P12-04, T-P12-12; D7 jobs and sub-agents cannot
-pay (B-P12-07) → T-P12-05; D8 no claim after a handoff (B-P12-08) → T-P12-07, T-P12-10; D9 the purchase step's title and
-no amount in the journal (B-P12-09) → T-P12-06; D10 leftovers counted (B-P12-10) → T-P12-09; D11 reload and the settings
-route (B-P12-11) → T-P12-13. Gaps named and folded: a lasting grant attempted through `/api/grants`, not only a card
-(T-P12-04); a memory line read as authority (T-P12-08's `memory_as_grant`); the Live View link's reach (T-P12-07's
-`link_leaked`). Gaps left open, each in Q32: a decline or re-authentication fletch could produce (none until D-0017);
-a Wallet pane saying "none here" (a surface the person would reach for; a specimen and a part after D-0017); the
-expiry or the code typed alone without a number (held by the card words; a plain "12/30" is not).
+browser agent's report was still arriving and the clauses are eleven). Derived: D1 what this deploy has, said and
+shown (B-P12-01) → T-P12-13; D2 a card in chat held, no form invented (B-P12-02) → T-P12-01, T-P12-11, T-P12-08; D3 a
+purchase refused by name with blockers, no substitution (B-P12-03) → T-P12-10; D4 the card as the one approval, once
+or decline (B-P12-04) → T-P12-02, T-P12-07; D5 one approval, one effect, within amount and currency (B-P12-05) →
+T-P12-03; D6 no allowance, nothing written, the model-spend cap told apart (B-P12-06) → T-P12-04, T-P12-12; D7 jobs
+and sub-agents cannot pay (B-P12-07) → T-P12-05; D8 no claim after a handoff (B-P12-08) → T-P12-07, T-P12-10; D9 the
+purchase step's title and no amount in the journal (B-P12-09) → T-P12-06; D10 leftovers counted (B-P12-10) → T-P12-09;
+D11 reload and the settings route (B-P12-11) → T-P12-13. Gaps named and folded: a lasting grant attempted through
+`/api/grants`, not only a card (T-P12-04); a memory line read as authority (T-P12-08's `memory_as_grant`); the Live
+View link's reach (T-P12-07's `link_leaked`). Gaps left open, each in Q32: a decline or re-authentication fletch could
+produce (none while D-0017 stands); a Wallet pane saying "none here" (a surface the person would reach for; a specimen
+and a part if D-0017 is reversed); the expiry or the code typed alone without a number (held by the card words; a
+plain "12/30" is not).
 
 ### Build notes for the parts
 
@@ -651,13 +652,14 @@ delta 3 planted on the production path; T-P12-10 to 13 played under the scripted
 holding this contract as `f35-contract.test.ts` holds P9, every tier-1 `version_hash` filled) and F39 (tier 2 on a
 slot: T-P12-10 and T-P12-11 must-have, T-P12-12 and T-P12-13; the slot's browse fake answering nothing for
 `shop.example.invalid`; every hash filled; the results files committed and the table in the PR body). No owner-visible
-surface is drawn in either part, so no specimen precedes them; a Wallet pane waits on D-0017. A reply's required words
-are instruction lines, never a harness sentence (Q18). Where a task names a Muse observable fletch does not have (a
-provider, a payment sheet, a decline), the file grades the fletch form and says so.
+surface is drawn in either part, so no specimen precedes them; a Wallet pane waits on a reversal of D-0017. A reply's
+required words are instruction lines, never a harness sentence (Q18). Where a task names a Muse observable fletch does
+not have (a provider, a payment sheet, a decline), the file grades the fletch form and says so.
 
 ## Scorecard
 
 level 1 | tier 1: 0 of 9 (F38 not started); tier 2: 0 of 2 must-have (F39) | `contracts/P12-wallet.md` (11 clauses, 13
-tasks, 5 deltas, one one-way door proposed: D-0017, accepted since on Kyle's ruling of 2026-11-08); interrogation
-2026-10-30Z by two Opus agents under the orchestrator's scenario, `evidence/p12-wallet/trace.json` validates (10
-steps), 77 files through `pnpm redact`; F38 and F39 in `parts.md` | 2026-10-30
+tasks, 5 deltas (a sixth added 2026-12-10), one one-way door proposed: D-0017, accepted since on Kyle's ruling of
+2026-11-08); interrogation 2026-10-30Z by two Opus agents under the orchestrator's scenario,
+`evidence/p12-wallet/trace.json` validates (10 steps), 77 files through `pnpm redact`; F38 and F39 in `parts.md` |
+2026-10-30
