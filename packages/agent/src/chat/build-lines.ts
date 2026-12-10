@@ -137,7 +137,7 @@ export class ChatBuilds {
   forget(person: string, artifact: string, builds: string[], slug?: string): { ok: boolean } {
     if (this.d.owner() !== person) return { ok: true };
     const store = this.d.store();
-    for (const c of slug ? (this.d.cards?.().forgetArtifact(slug, artifact) ?? []) : []) store.rewriteQueued(c.id, (e) => ({ ...e, args: c.args, descriptor: c.descriptor, decision: c.decision, detail: c.detail }));
+    if (slug) this.d.cards?.().forgetArtifact(slug, artifact);
     store.transaction(() => {
       for (const id of builds) {
         store.setLink({ id: `artifact:${id}`, kind: "artifact", title: PURGED_WORDS, text: PURGED_WORDS, href: `/library/artifacts/${artifact}` });

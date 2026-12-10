@@ -12,6 +12,10 @@
 import { needsFreshCard } from "../grants/engine.ts";
 import type { CardEffect, Effect } from "./tools.ts";
 import type { Decision, Descriptor, Grant } from "../grants/types.ts";
+import { tombSlug } from "../artifacts/purge.ts";
+
+/** The `chat_meta` key that remembers a page purged here, by a hash of its old slug that holds no name (B-P4-18). */
+const purgedKey = (slug: string) => `purged-artifact:${tombSlug("", slug)}`;
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS cards (
@@ -98,13 +102,19 @@ export class CardStore {
     return this.storage.sql;
   }
 
-  /** Records a card once per effect id; false when it was already here. */
+  /**
+   * Records a card once per effect id; false when it was already here. A share of a page purged here before its card
+   * landed (checked, then purged, then committed) is cleared as it lands, so its name never stays (B-P4-18).
+   */
   add(turnId: string, e: CardEffect, at: number): boolean {
     if (this.get(e.id)) return false;
     this.sql.exec(
       "INSERT INTO cards (id, turn_id, tool, args, descriptor, decision, simulated, flag, fingerprint, state, created_at, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
       e.id, turnId, e.tool, JSON.stringify(e.args), JSON.stringify(e.descriptor), JSON.stringify(e.decision), e.simulated ? 1 : 0, e.flag, e.fingerprint, at, e.detail?.length ? JSON.stringify(e.detail) : null,
     );
+    const slug = e.tool === "artifact_share" ? String((e.args as { slug?: unknown }).slug ?? "") : "";
+    const purged = slug ? this.sql.exec<{ value: string }>("SELECT value FROM chat_meta WHERE key = ?", purgedKey(slug)).toArray()[0]?.value : undefined;
+    if (purged) this.forgetArtifact(slug, purged);
     return true;
   }
 
@@ -156,19 +166,25 @@ export class CardStore {
   }
 
   /**
-   * A purged artifact's share cards (P4, B-P4-18): each naming it by `slug` keeps only its `id`, in its arguments and
-   * subject, and says the page was deleted in place of its name and version. The cards as they now are.
+   * A purged artifact's share cards and their queued effects (P4, B-P4-18): each naming it by `slug` keeps only its
+   * `id`, in its arguments and subject, and says the page was deleted in place of its name and version. A hash of the
+   * slug is remembered, so a share card that lands later is cleared as it lands.
    */
-  forgetArtifact(slug: string, id: string): CardRow[] {
+  forgetArtifact(slug: string, id: string): void {
     const to = (s: string | null) => s?.replaceAll(`artifact:${slug}`, `artifact:${id}`) ?? null;
-    const cleared: string[] = [];
+    const gone = JSON.stringify(["Page: a deleted page"]);
+    this.sql.exec("INSERT INTO chat_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", purgedKey(slug), id);
     for (const c of this.sql.exec<Row>("SELECT * FROM cards WHERE tool = 'artifact_share'").toArray()) {
       const args = JSON.parse(c.args) as { slug?: unknown };
       if (args.slug !== slug && args.slug !== id) continue;
-      this.sql.exec("UPDATE cards SET args = ?, descriptor = ?, decision = ?, outcome = ?, detail = ? WHERE id = ?", JSON.stringify({ ...args, slug: id }), to(c.descriptor), to(c.decision), to(c.outcome), JSON.stringify(["Page: a deleted page"]), c.id);
-      cleared.push(c.id);
+      this.sql.exec("UPDATE cards SET args = ?, descriptor = ?, decision = ?, outcome = ?, detail = ? WHERE id = ?", JSON.stringify({ ...args, slug: id }), to(c.descriptor), to(c.decision), to(c.outcome), gone, c.id);
     }
-    return cleared.flatMap((c) => this.get(c) ?? []);
+    for (const o of this.sql.exec<{ id: string; payload: string }>("SELECT id, payload FROM outbox").toArray()) {
+      const e = JSON.parse(o.payload) as { tool?: unknown; args?: { slug?: unknown }; detail?: unknown };
+      if (e.tool !== "artifact_share" || (e.args?.slug !== slug && e.args?.slug !== id)) continue;
+      const kept = { ...e, args: { ...e.args, slug: id }, ...(e.detail === undefined ? {} : { detail: JSON.parse(gone) }) };
+      this.sql.exec("UPDATE outbox SET payload = ? WHERE id = ?", to(JSON.stringify(kept)), o.id);
+    }
   }
 
   decide(id: string, d: { state: CardState; choice: Choice; by: string; at: number; grantId: string | null; outcome: string }): void {

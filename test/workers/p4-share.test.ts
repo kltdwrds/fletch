@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { artifactsNamespace } from "../../packages/agent/src/artifacts/tools.ts";
+import type { CardStore } from "../../packages/agent/src/chat/cards.ts";
 import { serve } from "../../packages/agent/src/http/serve.ts";
 import type { FakeStep } from "../support/fake-model.ts";
 import { authorityWorld, person, TENANT } from "./support/authority-world.ts";
@@ -192,6 +193,26 @@ describe("[P4] sharing a page (B-P4-15, delta 7)", () => {
     await t.a.call({ op: "delete", ref: "how-tides-work" }, sam.email, "agent");
     expect(await t.a.call({ op: "empty" }, sam.email, "person")).toMatchObject({ ok: true, purged: 1 });
     const left = JSON.stringify(["cards", "outbox"].map((n) => t.w.chats.harness(chatId).rows(`SELECT * FROM ${n}`)));
+    expect(left).not.toMatch(/how-tides-work|How tides work/);
+    expect(left).toContain(`artifact:${t.tides}`);
+  });
+
+  it("clears a share card that lands in its chat after the page's purge, checked before it and committed after (B-P4-18)", async () => {
+    const t = await world([load(["artifacts"], "l1"), SHARE, { text: "Shared once you allow it." }]);
+    const { chatId } = await t.w.say(sam.email, "share the tides page publicly");
+    const h = t.w.chats.harness(chatId);
+    // The card and its effect, held back as if the turn had not committed them yet when the purge came.
+    const [card] = h.rows("SELECT * FROM cards WHERE tool = 'artifact_share'") as Array<Record<string, string>>;
+    const [queued] = h.rows("SELECT * FROM outbox WHERE id = ?", card?.id as string) as Array<Record<string, string | number | null>>;
+    h.db.prepare("DELETE FROM cards WHERE id = ?").run(card?.id as string);
+    h.db.prepare("DELETE FROM outbox WHERE id = ?").run(card?.id as string);
+    await t.a.call({ op: "delete", ref: "how-tides-work" }, sam.email, "agent");
+    expect(await t.a.call({ op: "empty" }, sam.email, "person")).toMatchObject({ ok: true, purged: 1 });
+    h.db.prepare("INSERT INTO outbox (id, turn_id, payload, delivered_at) VALUES (?, ?, ?, ?)").run(queued?.id as string, queued?.turn_id as string, queued?.payload as string, queued?.delivered_at ?? null);
+    const cards = (h.instance as unknown as { cards: CardStore }).cards;
+    const parse = (k: string) => JSON.parse(String(card?.[k] ?? "null"));
+    cards.add(String(card?.turn_id), { kind: "card", id: String(card?.id), tool: "artifact_share", args: parse("args"), descriptor: parse("descriptor"), decision: parse("decision"), simulated: false, flag: null, fingerprint: String(card?.fingerprint), detail: parse("detail") ?? undefined }, t.w.clock.now);
+    const left = JSON.stringify(["cards", "outbox"].map((n) => h.rows(`SELECT * FROM ${n}`)));
     expect(left).not.toMatch(/how-tides-work|How tides work/);
     expect(left).toContain(`artifact:${t.tides}`);
   });
