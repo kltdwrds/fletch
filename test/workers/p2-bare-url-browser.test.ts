@@ -51,7 +51,8 @@ async function viewer(w: World, width: number, height: number): Promise<{ ctx: B
 }
 
 const composer = (pg: Page) => pg.getByRole("combobox", { name: "Message", exact: true });
-const thread = (pg: Page) => pg.getByRole("region", { name: "Chat messages", exact: true });
+/** The thread: a region here, a live log in Muse; either is it. */
+const thread = (pg: Page) => pg.getByRole("region", { name: "Chat messages", exact: true }).or(pg.getByRole("log", { name: "Chat messages", exact: true }));
 
 describe("[P2] a bare URL in a reply, in Chromium", () => {
   it("draws a bare URL in a reply as an anchor to itself, its closing marks left as words", async () => {

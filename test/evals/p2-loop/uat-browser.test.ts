@@ -3,18 +3,21 @@
 // turn from it, reloads and opens the thread at phone width. The chat socket is her real Chat (`connectFrame` and
 // `answerFrame` over the authority world's `ChatEngine`) with her real files; the model is the scripted fake, so this
 // holds what the page and the engine do with a turn, and the model's own judgement is graded on a slot by T-P2-12, 13
-// and 14. Controls are found by role and accessible name; a message's side is read from what Sam typed, as the page
-// gives assistive technology no side for a bubble. Each step asserts its clause's observable; with `P2_UAT_OUT` set,
+// and 14. Controls are found by role and accessible name, the thread as a region or a live log named "Chat messages"
+// and its entries as its children; a message's side is read from what Sam typed, as the page gives assistive
+// technology no side for a bubble. Each step asserts its clause's observable; with `P2_UAT_OUT` set,
 // the screenshots and a JSON of what each step read are written there for the packet.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { COMPACTION_PROMPT } from "../../../packages/agent/src/chat/compaction.ts";
 import { connectFrame } from "../../../packages/agent/src/chat/protocol.ts";
 import { answerFrame } from "../../../packages/agent/src/chat/socket.ts";
 import { STOP_TEXT } from "../../../packages/agent/src/http/app/chat.ts";
 import { SLASH_TEXT } from "../../../packages/agent/src/http/app/slash.ts";
 import { APP_PAGE } from "../../../packages/agent/src/http/page.ts";
+import type { FakeRequest, FakeStep } from "../../support/fake-model.ts";
 import { stepsNamespace, webNamespace } from "../../support/p2-fixtures.ts";
 import { authorityWorld, ada as sam, T0 } from "../../workers/support/authority-world.ts";
 import { SETTLED } from "../../workers/support/motion.ts";
@@ -88,7 +91,8 @@ const fileCard = (pg: Page) => {
   return thread(pg).getByRole("link", { name }).or(thread(pg).getByRole("button", { name }));
 };
 const composer = (pg: Page) => pg.getByRole("combobox", { name: "Message", exact: true });
-const thread = (pg: Page) => pg.getByRole("region", { name: "Chat messages", exact: true });
+/** The thread: a region here, a live log in Muse; either is it. */
+const thread = (pg: Page) => pg.getByRole("region", { name: "Chat messages", exact: true }).or(pg.getByRole("log", { name: "Chat messages", exact: true }));
 /** What the thread draws now, in order, each entry's words with Sam's marked by what she typed. */
 const entries = (pg: Page, mine: string[]) =>
   thread(pg)
@@ -300,6 +304,22 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     const ASK_BACK = "What did I last ask you to note?";
     const READ_BACK = "Before you cleared the context, you asked me to note the shed on Sunday.";
     const LONG_ASK = "List my files.";
+    const SUMMARY = "Sam booked the boiler, asked about the gutters, and noted the fence and the shed.";
+    // After the notes the scripted model answers from what it is asked, so a /compact that runs as a turn (Muse's
+    // form, delta 9) gets a reply of its own without moving the steps after it.
+    const answer = (r: FakeRequest): FakeStep => {
+      const ms = r.inputs.messages;
+      const text = (m: (typeof ms)[number]) => JSON.stringify(m.content ?? "");
+      if (ms.some((m) => text(m).includes(COMPACTION_PROMPT.slice(0, 50)))) return { text: SUMMARY };
+      const at = ms.findLastIndex((m) => m.role === "user" && [ASK_BACK, LONG_ASK].some((t) => text(m).includes(t)));
+      const called = ms.slice(at + 1).flatMap((m) => ((m.tool_calls ?? []) as { function: { name: string } }[]).map((c) => c.function.name));
+      if (at >= 0 && text(ms[at] as (typeof ms)[number]).includes(ASK_BACK)) {
+        if (!called.includes("tool_search")) return { toolCall: { name: "tool_search", arguments: { load: ["chat"] } } };
+        return called.includes("chat_history") ? { text: READ_BACK } : { toolCall: { name: "chat_history", arguments: {} } };
+      }
+      if (at >= 0) return called.includes("file_list") ? { text: "Your files are listed above." } : { checkpoint: "held", step: { toolCall: { name: "file_list", arguments: {} } } };
+      return { text: "All compacted." };
+    };
     const w = authorityWorld({
       stores: true,
       script: [
@@ -307,12 +327,7 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
         { text: "The gutters are next week." },
         { text: "Noted: the fence on Friday." },
         { text: "Noted: the shed on Sunday." },
-        { text: "Sam booked the boiler, asked about the gutters, and noted the fence and the shed." },
-        { toolCall: { name: "tool_search", arguments: { load: ["chat"] } } },
-        { toolCall: { name: "chat_history", arguments: {} } },
-        { text: READ_BACK },
-        { checkpoint: "held", step: { toolCall: { name: "file_list", arguments: {} } } },
-        { text: "Your files are listed above." },
+        ...Array.from({ length: 8 }, () => ({ fromRequest: answer })),
       ],
     });
     const main = (await w.http(sam.email, "GET", "/app/chats")).body.main as string;
@@ -340,7 +355,7 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
       await composer(pg).fill(text);
       await composer(pg).press("Enter");
     };
-    const list = () => pg.getByRole("listbox", { name: "Commands" });
+    const list = () => pg.getByRole("listbox", { name: SLASH_TEXT.list });
     const options = async () => (await list().getByRole("option").allInnerTexts()).map((t) => t.trim().match(/^\/(status|compact|clear|usage|stop|latest|activity)/)?.[0]);
     await say(BOILER, "The boiler is booked.");
     await say(GUTTERS, "The gutters are next week.");
@@ -398,7 +413,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     //    marks folded is recorded, not asserted: T-P2-18 holds the folding, and the store's schema is not this
     //    file's to fix.
     await command("/compact");
-    await thread(pg).getByText(SLASH_TEXT.compacted, { exact: false }).waitFor();
+    // Any line saying the context was compacted will do: fletch's sentence from code, or a turn's reply as Muse's.
+    await thread(pg).getByText(/\bcompacted\b/i).last().waitFor();
     const drawnAfter = await thread(pg).innerText();
     seen["4 compact"] = { kept: [BOILER, GUTTERS, FENCE, SHED].every((t) => drawnAfter.includes(t)), folded: w.chats.harness(main).rows("SELECT seq FROM messages WHERE compacted = 1").length > 0 };
     expect((seen["4 compact"] as { kept: boolean }).kept).toBe(true);
@@ -421,11 +437,11 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     const firstAsk = w.fake.requests.length;
     await say(ASK_BACK, READ_BACK);
     const asked = w.fake.requests.slice(firstAsk).map((r) => JSON.stringify(r));
-    const has = (r: string | undefined) => ({ shed: !!r?.includes(SHED), boiler: !!r?.includes(BOILER) });
+    const has = (r: string | undefined) => ({ shed: !!r?.includes(SHED), boiler: !!r?.includes(BOILER), summary: !!r?.includes(SUMMARY) });
     // Whether the last request carries the compacted boiler is recorded, not asserted: it is delta 9's gap (Muse's
     // agent reads turns from before a compaction), and closing it must not need this file changed.
     seen["5 after clear"] = { firstRequest: has(asked[0]), lastRequest: has(asked.at(-1)) };
-    expect({ first: has(asked[0]), shed: has(asked.at(-1)).shed }).toEqual({ first: { shed: false, boiler: false }, shed: true });
+    expect({ first: has(asked[0]), shed: has(asked.at(-1)).shed }).toEqual({ first: { shed: false, boiler: false, summary: false }, shed: true });
 
     // 6. B-P2-15: /stop with nothing running says so; with a turn running it ends it, as Stop does, with no reply.
     await command("/stop");
@@ -449,7 +465,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await pg.evaluate(SETTLED);
     const afterStop = await thread(pg).innerText();
     seen["6 stop"] = { reply: afterStop.includes("Your files are listed above."), note: afterStop.split("\n").filter((l) => l.startsWith("Stopped.")), working: await working(pg) };
-    // fletch's "Stopped." note is recorded, not asserted: Muse draws nothing (P15 delta 4), and T-P15-09 holds the note.
+    // fletch's "Stopped." note is recorded, not asserted: Muse draws nothing (P15 delta 4), and T-P15-09 holds the
+    // note.
     expect({ ...(seen["6 stop"] as object), note: undefined }).toEqual({ reply: false, note: undefined, working: { status: [], stop: false } });
     await shot(pg, "slash-6-stopped");
 

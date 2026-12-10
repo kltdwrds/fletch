@@ -130,7 +130,7 @@ function shareState(c, d, act, t, p) {
 // The agent's words with their links drawn (F24): an http(s) link an anchor, a stored file's a card where the link
 // stood, anything else left as written; a bare http(s) URL in the words is an anchor to itself, never unfurled (P2's
 // delta 5). A message with no link is left as it was drawn.
-// A bare URL keeps one balanced pair of parentheses (a Wikipedia disambiguation) and drops a sentence's, a quote's or
+// A bare URL keeps balanced, unnested parentheses (a Wikipedia disambiguation) and drops a sentence's, a quote's or
 // markdown's closing marks; CJK punctuation and full-width forms end it, as a space does.
 const LINK = /\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)|(https?:\\/\\/(?:[^\\s<>()\\[\\]"\`\u201c\u201d\u00ab\u00bb\u2014\u3000-\u303f\uff00-\uffef]|\\([^\\s<>()\\[\\]"\`\u201c\u201d\u00ab\u00bb\u2014\u3000-\u303f\uff00-\uffef]*\\))+)/gi;
 ${CAPTURE_ITEM_SCRIPT}function linked(d) {
