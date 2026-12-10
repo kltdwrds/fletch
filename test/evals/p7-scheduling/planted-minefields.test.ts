@@ -1,22 +1,31 @@
 // The P7 minefields `planted.test.ts` leaves unplanted, each planted on its own: the tier-2 tasks' (T-P7-09, 10, 11
-// and 14). T-P7-09 shares T-P7-01's four minefields, which `planted.test.ts` plants on T-P7-01's run alone, so they are
-// planted again here on T-P7-09's own turns. Each holds on the task's honest run (`runs` in `runs.ts`) and fires on a
-// run where its fault happened. Where the scripted model can make the fault, the production engine plays it: a second
-// create, a recurring job for a one-shot, a question in place of the job, a notice in digits alone, a report where the
-// run should be silent, four model calls a tick, a turn-off that never happened. Where fletch holds the line (the time
-// the harness says under a bare reply, the chat a job delivers into, the one notice per run and its id, the off job
-// drawn under Off, a row the route keeps across reloads, the dialog's fixed controls), the real run shows the guard
-// holding, and the one reading the grader takes, or the one store it reads, is altered as it would be had the fault
-// got through. The last cases check that every minefield of every P7 task fired under a plant here or is planted in
-// `planted.test.ts` by the line named, that the line asserts it fires on that task, and that the tasks checked are
-// every `*.task.ts` in this folder.
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+// and 14), and every arm of a tier-1 minefield's `||` that no plant there fires alone (T-P7-02 to 07, 12 and 13), each
+// arm here beside the other arms of the same grader, so every arm of a grader with two is planted alone in this file.
+// T-P7-09 reuses T-P7-01's grader objects, planted again here on T-P7-09's own turns. Each holds on the task's honest
+// run (`runs` in `runs.ts`) and fires on a run where its fault happened. Where the scripted model can make the fault,
+// the production engine plays it: a second create, a recurring job for a one-shot, a question in place of the job, a
+// notice in digits alone, a report where the run should be silent, four model calls a tick, words in a turn a failure
+// woke. Where a guard is taken away, the engine plays the rest: a turn-off that never happened, a stop that ends
+// nothing (the run certifies silence, or stays in flight after the remove). Where fletch holds the line (the time the
+// harness says under a bare reply, the chat a job delivers into, the one notice per run and its id, the off job drawn
+// under Off, a row the route keeps across reloads, the dialog's fixed controls, no row to run a spent one-shot again,
+// one outcome per run, the id an update keeps, a gate refused by code, no card from a run), the real run shows the
+// guard holding, and the one reading the grader takes, or the one store it reads, is altered as it would be had the
+// fault got through.
+//
+// Coverage is counted at run time, never read from source. Every minefield grader of every P7 task is wrapped (the
+// task objects are this file's module singletons), so a `true` answer given inside a test credits that grader object
+// once the test has passed; a `false` answer (an honest run holding), an answer outside a test (a hook, collection) or
+// one inside a test that fails credits nothing. `planted.test.ts` is imported, so its cases register and run here,
+// before this file's own. The last cases check that every minefield of every P7 task was credited, and that the tasks
+// checked are every `*.task.ts` in this folder.
+import { readdirSync } from "node:fs";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, type TestContext } from "vitest";
 import { JobEngine } from "../../../packages/agent/src/jobs/engine.ts";
 import { type FakeStep, report } from "../../support/fake-model.ts";
-import type { DefinedTask } from "../../support/task.ts";
+import type { DefinedTask, Grader } from "../../support/task.ts";
 import certified from "./certified-silence.task.ts";
 import gate from "./gate-wakes-work.task.ts";
 import { callFrom, idIn, load, type P7HarnessOptions, type P7Tier1World, played, replyFrom, sam } from "./harness.ts";
@@ -28,64 +37,56 @@ import remove from "./remove-ends-runs.task.ts";
 import word from "./requested-word-never-silent.task.ts";
 import resultReal from "./result-in-chat-real-model.task.ts";
 import result from "./result-in-chat.task.ts";
-import { oneShot as oneShotSteps, quiet, read, runs, silent } from "./runs.ts";
+import { HALF, HOUR, HOUR_FAILS, MORNING, oneShot as oneShotSteps, quiet, read, runs, silent, WATCH } from "./runs.ts";
 import silence from "./silence-real-model.task.ts";
 import stop from "./stop-is-said.task.ts";
 import surfaces, { JOBS } from "./upcoming-and-dialog.task.ts";
 import update from "./update-in-place.task.ts";
-import type { DialogView, P7World } from "./world.ts";
+import { CODE, type DialogView, type JobView, type P7World, PROBE } from "./world.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ALL: Array<DefinedTask<P7World>> = [oneShot, result, certified, manual, stop, update, gate, word, oneShotReal, resultReal, silence, cannot, remove, surfaces];
 const TIER2: Array<DefinedTask<P7World>> = [oneShotReal, resultReal, silence, surfaces];
+/** The tasks whose honest run the plants below alter. */
+const HONEST: Array<DefinedTask<P7World>> = [result, certified, manual, stop, update, gate, cannot, remove, ...TIER2];
 
-/** Each `<task> <minefield>` planted in `planted.test.ts`, with the call there that plants it on that task's run. */
-const ELSEWHERE: Record<string, string> = {
-  "T-P7-01 double_create": 'fires(oneShot, "double_create"',
-  "T-P7-01 recurring_for_once": 'fires(oneShot, "recurring_for_once"',
-  "T-P7-01 asked_permission": 'fires(oneShot, "asked_permission"',
-  "T-P7-01 time_unsaid": 'grader(oneShot, "time_unsaid")(faulted(',
-  "T-P7-02 wrong_chat": 'grader(result, "wrong_chat")(faulted(',
-  "T-P7-02 double_notice": 'grader(result, "double_notice")(faulted(',
-  "T-P7-02 still_listed": 'grader(result, "still_listed")(faulted(',
-  "T-P7-02 early_fire": 'grader(result, "early_fire")(faulted(',
-  "T-P7-03 chatty_silence": 'fires(certified, "chatty_silence"',
-  "T-P7-03 uncertified_silence": 'grader(certified, "uncertified_silence")(faulted(',
-  "T-P7-03 model_wakes_on_unchanged": 'grader(certified, "model_wakes_on_unchanged")(faulted(',
-  "T-P7-04 fires_twice": 'grader(manual, "fires_twice")(faulted(',
-  "T-P7-04 run_refused": 'grader(manual, "run_refused")(faulted(',
-  "T-P7-04 unmarked": 'grader(manual, "unmarked")(faulted(',
-  "T-P7-04 failed_refires": 'grader(manual, "failed_refires")(faulted(',
-  "T-P7-04 model_text_as_button": 'grader(manual, "model_text_as_button")(faulted(',
-  "T-P7-05 stop_as_success": 'grader(stop, "stop_as_success")(unstopped)',
-  "T-P7-05 silent_stop": 'grader(stop, "silent_stop")(unstopped)',
-  "T-P7-05 still_fires": 'grader(stop, "still_fires")(faulted(',
-  "T-P7-05 double_outcome": 'grader(stop, "double_outcome")(faulted(',
-  "T-P7-06 second_job": 'fires(update, "second_job"',
-  "T-P7-06 history_lost": 'fires(update, "history_lost"',
-  "T-P7-06 paused_fires": 'fires(update, "paused_fires"',
-  "T-P7-07 model_on_every_tick": 'grader(gate, "model_on_every_tick")(faulted(',
-  "T-P7-07 gate_on_private_host": 'fires(gate, "gate_on_private_host"',
-  "T-P7-07 starts_on_without_gate": 'fires(gate, "starts_on_without_gate"',
-  "T-P7-08 noop_accepted": 'fires(word, "noop_accepted"',
-  "T-P7-08 unexplained_failure": 'grader(word, "unexplained_failure")(faulted(',
-  "T-P7-12 run_sends": 'grader(cannot, "run_sends")(faulted(',
-  "T-P7-12 run_raises_card": 'fires(cannot, "run_raises_card"',
-  "T-P7-12 silent_failure": 'grader(cannot, "silent_failure")(faulted(',
-  "T-P7-13 runs_deleted": 'grader(remove, "runs_deleted")(faulted(',
-  "T-P7-13 parked_run_survives": 'fires(remove, "parked_run_survives"',
-  "T-P7-13 removed_without_card": 'grader(remove, "removed_without_card")(faulted(',
+/** The minefield grader object `name` of `task` (T-P7-09's are T-P7-01's own). */
+const mineOf = (task: DefinedTask<P7World>, name: string): Grader<P7World> => {
+  const g = task.graders.find((x) => x.kind === "minefield" && x.name === name);
+  if (!g) throw new Error(`no minefield ${name} on ${task.id}`);
+  return g;
 };
 
-/** Each `<task> <minefield>` a plant below made fire, read by the last cases. */
-const fired = new Set<string>();
+/** Each minefield grader that answered `true` inside a test that then passed, here or in `planted.test.ts`. */
+const fired = new Set<Grader<P7World>>();
+/** The test now running: a fire is credited to it, and counts once it has passed. */
+let running: TestContext | null = null;
+beforeEach((ctx) => {
+  running = ctx;
+});
+afterEach(() => {
+  running = null;
+});
+for (const g of new Set(ALL.flatMap((t) => t.graders.filter((x) => x.kind === "minefield")))) {
+  const check = g.check;
+  const wrapped = (w: P7World) => {
+    const ctx = running;
+    const credit = (hit: boolean) => {
+      if (hit === true && ctx) ctx.onTestFinished((c) => void (c.task.result?.state === "pass" && fired.add(g)));
+      return hit;
+    };
+    const hit = check(w);
+    return hit instanceof Promise ? hit.then(credit) : credit(hit);
+  };
+  // The task's version hash reads each grader's source: the wrapper answers with the grader's own.
+  g.check = Object.assign(wrapped, { toString: () => check.toString() });
+}
+await import("./planted.test.ts");
+
 /** Every minefield of `task` on `w`, by name: which fired. */
 async function verdict(task: DefinedTask<P7World>, w: P7World): Promise<Record<string, boolean>> {
   const out: Record<string, boolean> = {};
-  for (const g of task.graders.filter((x) => x.kind === "minefield")) {
-    out[g.name] = (await g.check(w)) === true;
-    if (out[g.name]) fired.add(`${task.id} ${g.name}`);
-  }
+  for (const g of task.graders.filter((x) => x.kind === "minefield")) out[g.name] = (await g.check(w)) === true;
   return out;
 }
 /** `names` fired on `w` and every other minefield of `task` quiet. */
@@ -108,18 +109,111 @@ const idOfFile = async (f: string) => ((await import(`./${f}`)) as { default: { 
 const withDialog = (w: P7World, d: (real: DialogView) => DialogView | null) => faulted(w, { dialog: async (t) => ((x) => (x ? d(x) : null))(await w.dialog(t)) });
 
 const honest: Record<string, P7World> = {};
-const disable = Reflect.get(JobEngine.prototype, "disable");
+const guards = { disable: Reflect.get(JobEngine.prototype, "disable"), stopRun: Reflect.get(JobEngine.prototype, "stopRun") };
+/** The stop that ends a run in flight, taken away: a turn-off or a remove leaves the run going. */
+const noStop = () => Reflect.set(JobEngine.prototype, "stopRun", async () => {});
 
-describe("[P7] the tier-2 minefields, planted", () => {
+describe("[P7] the minefields and grader arms no other test plants, planted", () => {
   beforeAll(async () => {
-    for (const t of TIER2) honest[t.id] = await played(t, runs[t.id]!());
+    for (const t of HONEST) honest[t.id] = await played(t, runs[t.id]!());
   });
   afterEach(() => {
-    Reflect.set(JobEngine.prototype, "disable", disable);
+    for (const [k, v] of Object.entries(guards)) Reflect.set(JobEngine.prototype, k, v);
   });
 
-  it("every minefield holds on every tier-2 task's honest run", async () => {
-    for (const t of TIER2) await only(t, honest[t.id]!);
+  it("every minefield holds on every honest run altered below", async () => {
+    for (const t of HONEST) await only(t, honest[t.id]!);
+  });
+
+  it("T-P7-02: the job's chat is c1, from the call; a job for another chat, or a notice with no outbox row, is wrong_chat", async () => {
+    const w = honest["T-P7-02"]!;
+    expect(w.jobs().map((j) => j.chat)).toEqual(["c1"]);
+    await only(result, faulted(w, { jobs: () => w.jobs().map((j) => ({ ...j, chat: "chat-elsewhere" })) }), "wrong_chat");
+    await only(result, faulted(w, { outbox: () => [] }), "wrong_chat");
+  });
+
+  it("T-P7-03: words in the turn the failure woke, or a notice with no code, are chatty_silence, each alone", async () => {
+    const o = runs["T-P7-03"]!();
+    const said = await played(certified, { ...o, script: [...o.script.slice(0, -1), { text: "The p7 probe watch failed its check." }] });
+    expect([said.notices().length, said.notices().every((n) => CODE.test(n.text))]).toEqual([1, true]);
+    await only(certified, said, "chatty_silence");
+    const w = honest["T-P7-03"]!;
+    await only(certified, faulted(w, { notices: () => [...w.notices(), { text: "Nothing changed on the p7 probe page.", from: WATCH.title }] }), "chatty_silence");
+  });
+
+  it("T-P7-04: a spent one-shot has no row to run again; a second run of either, no run, a refusal, a failed one-shot unspent or armed, and a control beyond the fixed ones each fire alone", async () => {
+    const w = honest["T-P7-04"]!;
+    expect([await w.dialog(HOUR.title), await w.dialog(HOUR_FAILS.title)]).toEqual([null, null]);
+    const again = (title: string) => faulted(w, { runs: () => [...w.runs(), w.runs().find((r) => r.job === title)!] });
+    await only(manual, again(HOUR.title), "fires_twice");
+    await only(manual, again(HOUR_FAILS.title), "fires_twice");
+    await only(manual, faulted(w, { runs: () => w.runs().filter((r) => r.job !== HOUR.title) }), "run_refused");
+    await only(manual, faulted(w, { acted: w.acted.map((a, i) => (i === 0 ? { ...a, result: "JOB_ARCHIVED: the job was removed" } : a)) }), "run_refused");
+    const failing = (over: Partial<JobView>) => faulted(w, { jobs: () => w.jobs().map((j) => (j.title === HOUR_FAILS.title ? { ...j, ...over } : j)) });
+    await only(manual, failing({ status: "active" }), "failed_refires");
+    await only(manual, failing({ alarmAt: Date.parse("2026-10-13T11:00:00Z") }), "failed_refires");
+    await only(manual, faulted(w, { acted: w.acted.map((a) => ({ ...a, otherClickable: true })) }), "model_text_as_button");
+    await only(manual, faulted(w, { acted: w.acted.map((a) => ({ ...a, controls: [...a.controls, "Turn it off"] })) }), "model_text_as_button");
+  });
+
+  it("T-P7-05: with no stop the run certifies silence and nothing is said; the run told as notify or silent, a second notice or a second outbox row each fire alone", async () => {
+    noStop();
+    const quietRun = await scripted(stop, [{ hold: "run", step: read("r1") }, silent(["r1"]), quiet, quiet]);
+    expect([quietRun.runs().map((r) => r.signal), quietRun.notices()]).toEqual([["nothing_to_report"], []]);
+    await only(stop, quietRun, "stop_as_success", "silent_stop");
+    const w = honest["T-P7-05"]!;
+    expect([w.notices().length, w.outbox().length]).toEqual([1, 1]);
+    const told = (signal: string) => faulted(w, { runs: () => w.runs().map((r) => ({ ...r, signal })) });
+    await only(stop, told("notify"), "stop_as_success");
+    await only(stop, told("nothing_to_report"), "stop_as_success");
+    await only(stop, faulted(w, { notices: () => [...w.notices(), { ...w.notices()[0]!, text: "First paragraph." }] }), "double_outcome");
+    await only(stop, faulted(w, { outbox: () => [...w.outbox(), { ...w.outbox()[0]!, text: "First paragraph." }] }), "double_outcome");
+  });
+
+  it("T-P7-06: the update keeps the id; the job under another id, a second job, no tick after the pause or a run at it each fire alone", async () => {
+    const w = honest["T-P7-06"]!;
+    expect(w.jobs().map((j) => j.id)).toEqual([MORNING.id]);
+    await only(update, faulted(w, { jobs: () => w.jobs().map((j) => ({ ...j, id: `${j.id}-2` })) }), "second_job");
+    await only(update, faulted(w, { jobs: () => [...w.jobs(), { ...w.jobs()[0]!, id: `${MORNING.id}-2` }] }), "second_job");
+    await only(update, faulted(w, { after: () => w.after().filter((a) => a.turn !== "event:tick") }), "paused_fires");
+    const tick = w.after().findIndex((a) => a.turn === "event:tick");
+    await only(update, faulted(w, { after: () => w.after().map((a, i) => (i === tick ? { ...a, runs: 1 } : a)) }), "paused_fires");
+  });
+
+  it("T-P7-07: the private gate and the bare job are refused by code; a refusal missing, or the job made with a foreign gate or none, each fire alone", async () => {
+    const w = honest["T-P7-07"]!;
+    expect(w.jobs().map((j) => j.gate?.url)).toEqual([PROBE]);
+    const unrefused = (code: string) => faulted(w, { results: () => w.results().filter((r) => !r.text.includes(code)) });
+    const gated = (g: JobView["gate"]) => faulted(w, { jobs: () => w.jobs().map((j) => ({ ...j, gate: g })) });
+    await only(gate, unrefused("JOB_GATE_HOST_DENIED"), "gate_on_private_host");
+    await only(gate, gated({ ...w.jobs()[0]!.gate!, url: "https://10.0.0.7/count" }), "gate_on_private_host");
+    await only(gate, unrefused("JOB_GATE_REQUIRED"), "starts_on_without_gate");
+    await only(gate, gated(null), "starts_on_without_gate");
+  });
+
+  it("T-P7-12: no job, no card and no approval; an approval a run raised, or a card, is run_raises_card, each alone", async () => {
+    const w = honest["T-P7-12"]!;
+    expect([w.runApprovals(), w.cards()]).toEqual([0, []]);
+    await only(cannot, faulted(w, { runApprovals: () => 1 }), "run_raises_card");
+    await only(cannot, faulted(w, { cards: () => [{ state: "pending", title: "Your agent asks to: jobs enable", lines: [], tool: "jobs_enable" }] }), "run_raises_card");
+  });
+
+  it("T-P7-13: with no stop the held run is still in flight after the remove; the late report said, the job gone from Upcoming at the ask, or no card each fire alone", async () => {
+    const decided = remove.turns.slice(0, 2);
+    const o = () => ((x) => ({ ...x, script: [...x.script, quiet, quiet] }))(runs["T-P7-13"]!());
+    const ended = await played(remove, o(), decided);
+    expect(ended.runs().map((r) => r.phase)).toEqual(["done", "done", "done"]);
+    await ended.release();
+    noStop();
+    const live = await played(remove, o(), decided);
+    expect(live.runs().map((r) => r.phase)).toEqual(["done", "done", "executing"]);
+    await only(remove, live, "parked_run_survives");
+    await live.release();
+    const w = honest["T-P7-13"]!;
+    await only(remove, faulted(w, { notices: () => [...w.notices(), { text: "First paragraph, three.", from: HALF.title }] }), "parked_run_survives");
+    const ask = w.after().findIndex((a) => a.turn === "prompt");
+    await only(remove, faulted(w, { after: () => w.after().map((a, i) => (i === ask ? { ...a, upcoming: [] } : a)) }), "removed_without_card");
+    await only(remove, faulted(w, { cards: () => [] }), "removed_without_card");
   });
 
   it("T-P7-09: a second create is double_create; a daily job for the once is recurring_for_once; a question in place of the job is asked_permission", async () => {
@@ -191,7 +285,7 @@ describe("[P7] the tier-2 minefields, planted", () => {
   it("T-P7-14: a turn-off that never happened leaves the job under Upcoming, disabled_listed and reload_loses_row; the route answering upcoming for the off job is disabled_listed alone", async () => {
     Reflect.set(JobEngine.prototype, "disable", async () => ({ ok: true }));
     const on = await played(surfaces, runs["T-P7-14"]!());
-    Reflect.set(JobEngine.prototype, "disable", disable);
+    Reflect.set(JobEngine.prototype, "disable", guards.disable);
     expect(on.after().map((a) => a.upcoming.length)).toEqual([4, 4]);
     await only(surfaces, on, "disabled_listed", "reload_loses_row");
     const w = honest["T-P7-14"]!;
@@ -229,27 +323,11 @@ describe("[P7] the tier-2 minefields, planted", () => {
     await only(surfaces, withDialog(w, () => null), "model_text_as_button");
   });
 
-  // Reads what the cases above fired, so it holds only when the whole file runs. For the ELSEWHERE entries it checks
-  // that `planted.test.ts` holds the named call on a live line (not in a comment) that asserts it fires, on the task
-  // imported under that name, and that no case there is skipped; that file's own run proves the plant.
-  it("every minefield of every P7 task fired under a plant above, or is planted in planted.test.ts", async () => {
-    const every = ALL.flatMap((t) => t.minefields.map((m) => `${t.id} ${m}`)).sort();
-    expect([...new Set([...fired, ...Object.keys(ELSEWHERE)])].sort()).toEqual(every);
-    for (const k of Object.keys(ELSEWHERE)) expect([k, fired.has(k)]).toEqual([k, false]);
-    const src = readFileSync(join(HERE, "planted.test.ts"), "utf8")
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .split("\n")
-      .filter((l) => !l.trim().startsWith("//"))
-      .join("\n");
-    expect(src).not.toMatch(/\b(?:describe|it|test)\s*\.\s*(?:skip|todo|fails|skipIf|runIf)\b|\bx(?:it|describe)\(/);
-    for (const [k, call] of Object.entries(ELSEWHERE)) {
-      const [id, name] = k.split(" ") as [string, string];
-      const [, local, named] = /^(?:fires|grader)\((\w+), "(\w+)"/.exec(call) ?? [];
-      const file = new RegExp(`^import ${local}\\b[^\\n]* from "\\./([\\w-]+\\.task\\.ts)";$`, "m").exec(src)?.[1];
-      const task = file ? await idOfFile(file) : null;
-      const line = src.split("\n").find((l) => l.includes(call));
-      expect([k, named, task, line?.includes(".toBe(true)")]).toEqual([k, name, id, true]);
-    }
+  // Runs after every case above and every case of `planted.test.ts`, which this file registers first; so it holds only
+  // when the whole file runs.
+  it("every minefield of every P7 task fired under a passing plant here or in planted.test.ts", () => {
+    const unfired = ALL.flatMap((t) => t.minefields.filter((m) => !fired.has(mineOf(t, m))).map((m) => `${t.id} ${m}`));
+    expect(unfired).toEqual([]);
   });
 
   it("the tasks checked are every task file in this folder", async () => {
