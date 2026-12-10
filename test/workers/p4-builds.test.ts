@@ -552,7 +552,8 @@ describe("[P4] a build's line in the asking chat (B-P4-04)", () => {
     release();
     await said.catch(() => undefined);
     expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "person")).toMatchObject({ status: { build: { state: "stopped" } } });
-    expect(JSON.stringify(w.transcriptOf(sam.email))).toContain("STOPPED: the person stopped this task as the build of how-tides-work started");
+    // The Stop cuts the running tool call (P15 G-02), so the agent is told to check before trying again.
+    expect(JSON.stringify(w.transcriptOf(sam.email))).toContain("TURN_STOPPED: the person stopped the turn while this call ran");
     expect(chat.history().builds).toEqual([]);
 
     // A build whose line the tool held, with its result not kept yet, is found by its turn and stopped by its id.
