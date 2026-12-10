@@ -479,7 +479,8 @@ export class PersonArtifacts implements ArtifactsApi {
     const tables = Object.entries(copy()).map(([name, rows]) => ({ name, rows: Array.isArray(rows) ? rows.length : 1, fields: Array.isArray(rows) && rows[0] && typeof rows[0] === "object" ? Object.keys(rows[0] as object) : [] }));
     const reads: Inspection["reads"] = [];
     for (const a of app.actions.filter((x) => !x.writes)) {
-      const run = await (runner as AppRunner)(app.code, { action: a.name, args: {}, store: copy() });
+      // With no network: a reading action is only declared as reading, and one that posts what it read sends nothing.
+      const run = await (runner as AppRunner)(app.code, { action: a.name, args: {}, store: copy() }, null);
       reads.push(run.ok ? { action: a.name, result: JSON.stringify(run.result).slice(0, 500) } : { action: a.name, result: `not read: ${run.code}` });
     }
     return { ok: true, record: this.view(r), inspection: { version: page.n, text, scripted, actions: app.actions, tables, reads } };

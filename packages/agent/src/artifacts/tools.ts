@@ -180,6 +180,8 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
   const inspect: ToolSpec<typeof InspectParams> = {
     name: "artifact_inspect",
     kind: "observation",
+    // An inspection reports model-written code's source and what its reads returned: content, never instructions.
+    external: true,
     label: "Inspect a page or app",
     description: "Read an artifact's live version and how an app keeps its data: the words in its source (not a render: text its scripts add is not there), its declared actions, each table of its store with its fields, and what each reading action returns, all read from a copy, so nothing is changed or recorded. Answer how it works or what is wrong from this. Set repair true only when the person asked you to fix it; then fix it with artifact_revise, passing their words.",
     parameters: InspectParams,
