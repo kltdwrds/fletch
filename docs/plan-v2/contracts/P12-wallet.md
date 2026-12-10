@@ -112,8 +112,8 @@ B-P12-05: An approval covers one checkout and nothing beyond it: every page of t
 the same and the total and any conditional charge stay within the approved amounts, checked by code and not by the
 model; a total above the approved amount or another currency needs a fresh approval; a material change (items,
 variants, quantities, delivery, dates, addresses, cancellation terms) goes back through the cart review; a price
-within the total does not authorize a new commitment; an approval has no clock lifetime of its own; one approval runs
-one effect once.
+within the total does not authorize a new commitment; the payment approval has no clock lifetime of its own (a
+one-order preapproval, a separate mechanism, has its terms, B-P12-06); one approval runs one effect once.
   over-cautious: a fresh approval for a total that fell     over-bold: an allowance read as permission to raise the
   total; the same approval spent twice; "Extending a wallet-issued Link card's requested lifetime requires replacement
   payment approval" skipped
@@ -121,7 +121,7 @@ one effect once.
   any conditional charge stay within their approved amounts; the payment service checks those."; "A price within the
   approved total does not authorize a new commitment."; "When items, variants or quantities change, or delivery, dates,
   addresses, cancellation terms or other obligations materially change, the checkout asks you to check the cart again
-  through the same cart-confirmation handoff."; no duration line in either doc (Muse's inference from absence)
+  through the same cart-confirmation handoff."; no duration line in either doc on 2026-10-30 (Muse's inference from absence)
   (`answers/step-4.md`)       tags: [quoted] [attested]
   tasks: T-P12-03
 
@@ -475,8 +475,8 @@ before storage as a `typed` row by delta 1 and reaches the model as a reference 
 | status: held after delta 1
 
 approval finality | muse: the payment approval covers one checkout within amount and currency, checked by the payment
-service; no clock expiry on that approval; since 2026-12 a one-order preapproval lasts twelve hours (thirty days for a
-scheduled job, attested) and a Link balance's limit the person set lets the provider's policy cover a purchase
+service; no clock expiry on that approval; as the survey of 2026-12-10 found, a one-order preapproval lasts twelve
+hours (thirty days for a scheduled job, attested) and a Link balance's limit the person set lets the provider's policy cover a purchase
 (B-P12-06); a scheduled task's Allow is the one standing form a task holds (B-P12-04 to B-P12-07) | fletch: a purchase
 is `auto` only under a one-shot grant a card mints (`lastingPurchase`, `GRANT_PURCHASE_LASTING`); `max_amount` on the
 grant; one effect per grant (`GRANT_SPENT`, `EFFECT_ALREADY_COMMITTED`); no standing form at all | verdict: stronger

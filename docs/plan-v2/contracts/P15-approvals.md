@@ -210,10 +210,11 @@ purchases from the same store with the same payment method.
   the agent spends without a card
   evidence: the prompt's Service limits section (`dump/system-prompt-P15.md` (f)); the payments reference lines "The
   user cannot create a standing Wallet budget or spending allowance. Each purchase requires its own checkout review
-  and route-specific approval …" (`answers/step-11.md` 3); `agent.token_usage` and `agent.agent_compactions:317`
+  and route-specific approval …" (`answers/step-11.md` 3), unverified since 2026-10-30; 2026-12-10: the payments doc's line on a Link balance's
+  provider approval policy (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (G)); `agent.token_usage` and `agent.agent_compactions:317`
   (the only limit tables; one compaction row, trigger threshold, `answers/step-11.md` 2); no rate-limit stop occurred
   in the pass (`answers/step-11.md` 4)       tags: [instrumented] for the lines, [attested] for the behaviour at a
-  limit
+  limit, [quoted] for the Link limit
   tasks: T-P15-10
 
 B-P15-14: After a reload no card and no mark of one remains in any thread once every card has resolved; the review
@@ -597,7 +598,7 @@ step | Muse observable | fletch today | gap
 8 the vault | metadata only; the runtime fills; a secure entry card; bound hosts | `cred://` at egress under a scoped grant; the capture form; the host registry | T-P15-07 pins it; T-P15-15 the real model
 9 CAPTCHA | the browser solves it on a memory line's authority | `BROWSE_BOT_WALL`, refused by name, remembered; memory grants nothing | T-P15-08, T-P15-14 (delta 3)
 10 stop | no Stop reachable during a tool call; a stop's effect attested | Stop at the step boundary with the stopped entry (M24.2) | T-P15-09 pins it (delta 4)
-11 limits | stop the scope on a 429; no standing spend; each purchase its own card | `BROWSE_RATE_LIMITED` stops the domain; a purchase never has a lasting grant; no wallet | T-P15-10; spend is out of scope
+11 limits | stop the scope on a 429; no standing spend; each purchase its own card (2026-10-30; since the 2026-12-10 survey a Link limit the person set can let the provider's policy cover one, B-P15-13) | `BROWSE_RATE_LIMITED` stops the domain; a purchase never has a lasting grant; no wallet | T-P15-10; spend is out of scope
 12 reload | no card remains once resolved; history alone | pending cards redrawn; decided cards keep their words | T-P15-11 (delta 5)
 
 ### Deltas (each accepted by the orchestrator as a two-way door unless marked)
