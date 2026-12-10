@@ -198,6 +198,32 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     expect(await t.a.call({ op: "inspect", ref: "quote" }, sam.email, "agent")).toMatchObject({ ok: true, inspection: { text: "", scripted: true } });
   });
 
+  it("reads every table and action of an inspection from one snapshot, and says where it cut long text", async () => {
+    const t = await app();
+    await t.act("increment");
+    const run = t.a.runner;
+    if (!run) throw new Error("no runner");
+    const seen: unknown[] = [];
+    // An increment lands while the first read runs: the reads after it still see the snapshot the inspection began with.
+    t.a.runner = async (code, input, net) => {
+      seen.push(input.store);
+      if (seen.length === 1) t.w.personHarness(sam.email)?.rows("UPDATE artifact_stores SET store = ?", JSON.stringify({ counter: [{ id: 1, count: 9 }], extra: [] }));
+      return run(code, input, net);
+    };
+    const r = (await t.a.call({ op: "inspect", ref: "click-counter" }, sam.email, "agent")) as { inspection: { tables: Array<{ name: string }>; reads: unknown } };
+    expect(seen).toEqual([{ counter: [{ id: 1, count: 1 }] }, { counter: [{ id: 1, count: 1 }] }]);
+    expect(r.inspection.tables.map((x) => x.name)).toEqual(["counter"]);
+    t.a.runner = async () => ({ ok: true, result: "r".repeat(600), store: {} });
+    const words = "word ".repeat(500);
+    const made = t.a.create({ name: "Long page", kind: "web_static" });
+    if (!("id" in made)) throw new Error(made.code);
+    await t.a.saveVersion(made.id, { request: "p4 test: a long page", build: "b1", verifiedAt: t.w.clock.now, bytes: page(words), mediaType: "text/html" }, "agent");
+    const long = (await t.a.call({ op: "inspect", ref: "long-page" }, sam.email, "agent")) as { inspection: { text: string } };
+    expect(long.inspection.text).toBe(`${words.trim().slice(0, 2000)} …[cut: 2000 of ${words.trim().length} characters]`);
+    const read = (await t.a.call({ op: "inspect", ref: "click-counter" }, sam.email, "agent")) as { inspection: { reads: Array<{ result: string }> } };
+    expect(read.inspection.reads[0]?.result).toBe(`"${"r".repeat(499)} …[cut: 500 of 602 characters]`);
+  });
+
   it("lets the agent read the count through artifact_action, and lists the app's actions in its record", async () => {
     const t = await app({
       script: [

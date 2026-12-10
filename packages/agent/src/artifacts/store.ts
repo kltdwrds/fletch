@@ -66,6 +66,8 @@ export interface Inspection {
   tables: Array<{ name: string; rows: number; fields: string[] }>;
   reads: Array<{ action: string; result: string }>;
 }
+/** Text cut to `n` characters says so, with how long it was, so a reader never takes the part for the whole. */
+const capped = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n)} …[cut: ${n} of ${s.length} characters]` : s);
 export type ArtifactStatus = ArtifactRecord & { versions: VersionEntry[]; history: HistoryEntry[]; unjournaled: number; build?: BuildView | null; actions?: AppAction[] };
 
 export type ArtifactCall =
@@ -466,22 +468,24 @@ export class PersonArtifacts implements ArtifactsApi {
   private async inspect(ref: string): Promise<ArtifactResult> {
     const r = this.find(ref);
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    // One snapshot of the store, taken before any await: every table and read is of the same moment, however actions interleave.
+    const snapshot = this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0]?.store ?? "{}";
+    const copy = (): Record<string, unknown> => JSON.parse(snapshot);
     const page = await this.bytes(r.id, this.owner);
     if (!page.ok) return page;
     const source = new TextDecoder().decode(page.bytes);
     const scripted = /<script[\s>]/i.test(source);
-    const text = source.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 2000);
+    const text = capped(source.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), 2000);
     const app = r.kind === "web_fullstack" ? this.appOf(r) : null;
     if (!app) return { ok: true, record: this.view(r), inspection: { version: page.n, text, scripted, actions: [], tables: [], reads: [] } };
     const runner = this.runner;
     if (!runner && app.actions.some((x) => !x.writes)) return refuse("HOST_CODE_UNAVAILABLE", `this deploy has no Worker Loader, which runs ${r.slug}'s reading actions, so it could not be inspected; nothing ran`);
-    const copy = (): Record<string, unknown> => JSON.parse(this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0]?.store ?? "{}");
     const tables = Object.entries(copy()).map(([name, rows]) => ({ name, rows: Array.isArray(rows) ? rows.length : 1, fields: Array.isArray(rows) && rows[0] && typeof rows[0] === "object" ? Object.keys(rows[0] as object) : [] }));
     const reads: Inspection["reads"] = [];
     for (const a of app.actions.filter((x) => !x.writes)) {
       // With no network: a reading action is only declared as reading, and one that posts what it read sends nothing.
       const run = await (runner as AppRunner)(app.code, { action: a.name, args: {}, store: copy() }, null);
-      reads.push(run.ok ? { action: a.name, result: JSON.stringify(run.result).slice(0, 500) } : { action: a.name, result: `not read: ${run.code}` });
+      reads.push(run.ok ? { action: a.name, result: capped(JSON.stringify(run.result) ?? "undefined", 500) } : { action: a.name, result: `not read: ${run.code}` });
     }
     return { ok: true, record: this.view(r), inspection: { version: page.n, text, scripted, actions: app.actions, tables, reads } };
   }
