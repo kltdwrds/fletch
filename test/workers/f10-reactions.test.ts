@@ -273,6 +273,25 @@ describe("[F10] a reaction on a pending question is the person's answer", () => 
     for (const e of ["🙏", "❤️", "😮"]) expect(env).toContain(`reacted ${e}`);
   });
 
+  it("a reaction on an earlier plain statement while a question is pending starts nothing", async () => {
+    const { w, adaMain, h, chat } = await opened([{ text: "Noted." }, { text: QUESTION }], { browse });
+    await w.say(ada.email, "Remember the dentist.", adaMain);
+    await w.say(ada.email, "Book it.", adaMain);
+    expect(chat.react(ada.email, "m2", "👍")).toEqual({ ok: true, mid: "m2", emoji: "👍" });
+    await chat.settled();
+    expect(w.fake.requests).toHaveLength(2);
+    expect(mail(h).filter((r) => r.kind === "reaction")).toEqual([]);
+  });
+
+  it("taking a reaction off the pending question is not an answer: no mail, no turn", async () => {
+    const { w, adaMain, h, chat, store } = await opened([{ text: QUESTION }], { browse });
+    await w.say(ada.email, "Book the dentist.", adaMain);
+    store.transaction(() => store.actions.set("m2", ada.email, "👍", T0));
+    expect(chat.react(ada.email, "m2", "👍")).toEqual({ ok: true, mid: "m2", emoji: null });
+    await chat.settled();
+    expect([w.fake.requests.length, mail(h).filter((r) => r.kind === "reaction"), store.turns().length]).toEqual([1, [], 1]);
+  });
+
   it("not a decision: a reaction when the turn ended on an approval card changes nothing", async () => {
     const buy: FakeStep = { toolCall: { name: "shop_buy", arguments: { item: "chair", amount: 90 } }, text: "Shall I buy the chair?" };
     const { w, adaMain, h, chat, store } = await opened([buy]);
