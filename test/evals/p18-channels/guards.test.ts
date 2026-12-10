@@ -188,37 +188,73 @@ describe("[P18] guards", () => {
     expect(w.mail.trust.isOwner(to)).toBe(false);
   });
 
-  it("a link started while another finishes leaves one consistent state: the chat carries the app only when the link is linked", async () => {
+  it("link operations for an app run one at a time: a Link, a second finish or a Disconnect sent while a link finishes waits for it", async () => {
     for (const during of ["open", "bind"] as const) {
-      const w = await world();
-      await w.settings("start");
-      let again: Promise<{ ok: boolean }> | undefined;
-      const restart = async () => {
-        again ??= w.channels.start("whatsapp") as Promise<{ ok: boolean }>;
-        await again;
-      };
-      if (during === "open") w.beforeOpen = restart;
-      else w.beforeBind = restart;
-      await w.hook({ kind: "link", app: "whatsapp", secret: w.secrets[0] ?? "", account: SAM_ACCOUNT });
-      const [row] = w.rows("SELECT state, account FROM channel_links");
-      expect([during, row?.state === "linked", w.boundTo("WhatsApp") === "whatsapp"]).toEqual([during, (await again)?.ok === false, (await again)?.ok === false]);
-      if (row?.state === "linked") expect(row.account).toBe(SAM_ACCOUNT);
+      for (const then of ["relink", "disconnect"] as const) {
+        const w = await world();
+        await w.settings("start");
+        let after: Promise<unknown> | undefined;
+        const fire = async () => {
+          // Fired, not awaited, as another request arriving while this one waits on the chat.
+          after ??=
+            then === "relink"
+              ? w.channels.start("whatsapp").then((r) => (r.ok ? w.channels.finish("whatsapp", r.secret, "acct-other") : r))
+              : w.channels.disconnect("whatsapp");
+        };
+        if (during === "open") w.beforeOpen = fire;
+        else w.beforeBind = fire;
+        await w.hook({ kind: "link", app: "whatsapp", secret: w.secrets[0] ?? "", account: SAM_ACCOUNT });
+        const second = await after;
+        const state = w.rows("SELECT state, account FROM channel_links");
+        expect([during, then, w.hooks.map((h) => h.status), second, state, w.boundTo("WhatsApp")]).toEqual(
+          then === "relink"
+            ? [during, then, [200], expect.objectContaining({ code: "CHANNEL_ALREADY_LINKED" }), [{ state: "linked", account: SAM_ACCOUNT }], "whatsapp"]
+            : [during, then, [200], expect.objectContaining({ ok: true }), [{ state: "off", account: null }], null],
+        );
+        expect(w.entriesOf().filter((c) => c.title === "WhatsApp")).toHaveLength(1);
+      }
     }
   });
 
-  it("while the app's chat is being bound nothing is linked yet, and a disconnect then wins and releases the chat", async () => {
+  it("while the app's chat is being bound nothing is linked yet: no message gets in and no reply goes out", async () => {
     const w = await world();
     await w.settings("start");
     const seen: unknown[] = [];
     w.beforeBind = async () => {
       w.beforeBind = undefined;
-      seen.push((await w.settings("view")).apps, await w.channels.receive({ app: "whatsapp", account: SAM_ACCOUNT, nativeId: "early", text: "hi" }));
-      seen.push(await w.channels.disconnect("whatsapp"));
+      seen.push((await w.settings("view")).apps, await w.channels.receive({ app: "whatsapp", account: SAM_ACCOUNT, nativeId: "early", text: "hi" }), w.channels.replyTarget(w.chatId("WhatsApp")!));
     };
     await w.hook({ kind: "link", app: "whatsapp", secret: w.secrets[0] ?? "", account: SAM_ACCOUNT });
-    expect(seen).toMatchObject([[{ status: "link_pending" }], { ok: false, code: "CHANNEL_NOT_LINKED" }, { ok: true }]);
-    expect(w.hooks.map((h) => h.body.code)).toEqual(["CHANNEL_LINK_INVALID"]);
-    expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "off" }], null]);
+    expect(seen).toMatchObject([[{ status: "link_pending" }], { ok: false, code: "CHANNEL_NOT_LINKED" }, null]);
+    expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "linked" }], "whatsapp"]);
+  });
+
+  it("Link while linked is refused and leaves the link as it was", async () => {
+    const w = await world();
+    await linked(w);
+    expect(await w.settings("start")).toMatchObject({ ok: false, code: "CHANNEL_ALREADY_LINKED" });
+    expect([w.rows("SELECT state, account FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "linked", account: SAM_ACCOUNT }], "whatsapp"]);
+  });
+
+  it("a bind whose answer is lost after it reached the chat releases the chat, and the same link works again", async () => {
+    const w = await world();
+    await w.settings("start");
+    const link = { kind: "link", app: "whatsapp", secret: w.secrets[0] ?? "", account: SAM_ACCOUNT };
+    w.loseBindAnswers = 1;
+    await w.hook(link);
+    expect(w.hooks.map((h) => h.body.code)).toEqual(["CHANNEL_BIND_FAILED"]);
+    expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "pending" }], null]);
+    await w.hook(link);
+    expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "linked" }], "whatsapp"]);
+  });
+
+  it("a code mail platform mail refuses leaves no address waiting and no minute to wait", async () => {
+    const w = await world();
+    const call = (c: Parameters<typeof runMailTrustCall>[4]) => runMailTrustCall(w.mail, null, sam.email, sam.email, c);
+    w.failMail = 1;
+    expect(await call({ op: "add", address: sam.email })).toMatchObject({ ok: false, code: "FAKE_MAIL_DOWN" });
+    expect(w.rows("SELECT address FROM mail_owners")).toEqual([]);
+    expect(await call({ op: "add", address: sam.email })).toMatchObject({ ok: true });
   });
 
   it("a disconnect under way admits nothing and still shows linked, so one cut short can be run again", async () => {
@@ -227,10 +263,10 @@ describe("[P18] guards", () => {
     const seen: unknown[] = [];
     w.beforeBind = async () => {
       w.beforeBind = undefined;
-      seen.push((await w.settings("view")).apps, await w.channels.receive({ app: "whatsapp", account: SAM_ACCOUNT, nativeId: "late", text: "hi" }));
+      seen.push((await w.settings("view")).apps, await w.channels.receive({ app: "whatsapp", account: SAM_ACCOUNT, nativeId: "late", text: "hi" }), w.channels.replyTarget(w.chatId("WhatsApp")!));
     };
     expect(await w.settings("disconnect")).toMatchObject({ ok: true });
-    expect(seen).toMatchObject([[{ status: "linked" }], { ok: false, code: "CHANNEL_NOT_LINKED" }]);
+    expect(seen).toMatchObject([[{ status: "linked" }], { ok: false, code: "CHANNEL_NOT_LINKED" }, null]);
     expect([w.rows("SELECT state FROM channel_links"), w.boundTo("WhatsApp")]).toEqual([[{ state: "off" }], null]);
   });
 
@@ -261,18 +297,6 @@ describe("[P18] guards", () => {
     p.deliver(s, { type: "refused", code: "CHANNEL_CHAT_APP_ONLY", id: sent.id });
     expect([p.log.children.at(-1)?.text(), p.log.children.at(-1)?.dataset.code]).toEqual([NOT_SENT_TEXT.CHANNEL_CHAT_APP_ONLY, "CHANNEL_CHAT_APP_ONLY"]);
     expect(NOT_SENT_TEXT.CHANNEL_CHAT_APP_ONLY).not.toBe(NOT_SENT_TEXT.OTHER);
-  });
-
-  it("a disconnect while the link's chat opens wins: nothing is linked or bound", async () => {
-    const w = await world();
-    await w.settings("start");
-    w.beforeOpen = async () => {
-      await w.channels.disconnect("whatsapp");
-    };
-    await w.hook({ kind: "link", app: "whatsapp", secret: w.secrets[0] ?? "", account: SAM_ACCOUNT });
-    expect(w.hooks.map((h) => h.body.code)).toEqual(["CHANNEL_LINK_INVALID"]);
-    expect(w.rows("SELECT state FROM channel_links")).toEqual([{ state: "off" }]);
-    expect(w.boundTo("WhatsApp")).toBeNull();
   });
 
   it("deleting the app's chat ends what it carried: its messages are refused and nothing goes out", async () => {

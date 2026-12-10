@@ -100,9 +100,10 @@ export class MailTrust {
     return { ok: true, address: a, code };
   }
 
-  /** The pending address dropped, when its code could not be mailed. */
+  /** The pending address dropped, when its code could not be mailed; no code went out, so the person need not wait. */
   drop(address: string): void {
     this.sql.exec("DELETE FROM mail_owners WHERE address = ? AND state = 'pending'", norm(address));
+    this.sql.exec("DELETE FROM mail_code_sent");
   }
 
   /** The person typed the code: the address is theirs, once, while the code is live. */

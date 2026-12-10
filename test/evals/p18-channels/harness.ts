@@ -95,6 +95,10 @@ export class P18Live implements P18World {
   beforeBind?: () => Promise<void>;
   /** Binds still to fail, as a call to the chat's object that does not arrive. */
   failBinds = 0;
+  /** Binds still to reach the chat and then fail, as a call whose answer is lost. */
+  loseBindAnswers = 0;
+  /** Code mails still to fail, as platform mail refusing a send. */
+  failMail = 0;
   /** The host's mail refusal, as `objects/person.ts` hands it to `runMailTrustCall`; null when the host has mail. */
   readonly hostMail: { ok: false; code: string; reason: string } | null;
 
@@ -129,7 +133,9 @@ export class P18Live implements P18World {
           bindChat: async (chatId, app) => {
             if (this.failBinds > 0 && this.failBinds--) throw new Error("P18_BIND_FAILED");
             await this.beforeBind?.();
-            return this.chatCalls(chatId).bind(sam.email, app);
+            const bound = this.chatCalls(chatId).bind(sam.email, app);
+            if (this.loseBindAnswers > 0 && this.loseBindAnswers--) throw new Error("P18_BIND_ANSWER_LOST");
+            return bound;
           },
           admit: async (chatId, m) => this.chatCalls(chatId).admit(sam.email, { id: `${m.app}:${m.nativeId}`, text: m.text }),
         }),
@@ -144,6 +150,7 @@ export class P18Live implements P18World {
           mailOut: {
             send: async (input) => {
               if (o.noMail) return NO_MAIL;
+              if (this.failMail > 0 && this.failMail--) return { ok: false, code: "FAKE_MAIL_DOWN", reason: "platform mail refused the send" };
               this.mailed.push({ to: input.to, subject: input.subject, text: input.text });
               return { ok: true, messageId: `m-${this.mailed.length}` };
             },

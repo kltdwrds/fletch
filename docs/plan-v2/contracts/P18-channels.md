@@ -464,7 +464,8 @@ need Kyle are D-0040's.
 2. The link is a URL with the secret, not a QR code: a phone opens the same link, and a code drawn from it is a
    client-side choice for a later pass. Ten minutes and one use are fletch's numbers; Muse's are not in evidence.
 3. The page cannot post into an app's chat (`CHANNEL_CHAT_APP_ONLY`), as Muse refuses app-authored messages there; the
-   person reads, stops and reacts as in any chat.
+   person reads, stops and reacts as in any chat; a reaction that starts a turn has its reply sent through the app,
+   like any reply in that chat.
 4. Four levels for Muse's seven: owner, thread, warning (Muse's quarantine and authentication failure) and untrusted
    (its thread and intake review). The owner level needs mail sent to the agent's own address, as Muse Mail's is, the
    verified address as both envelope sender and From line, and a passed sender check; with no check, mail is untrusted. Cost: a person whose provider gives no verdict is
@@ -481,19 +482,23 @@ need Kyle are D-0040's.
 9. A provider's webhook finishes a link only for the deploy's owner (`personFor` in `index.ts` reads the member seed),
    so on a company deploy a member's Link cannot finish. One agent for one person is the deploy's shape today; when a
    provider is named, `personFor` reads the pending link or linked account the event names.
-10. A message from the app is admitted when the chat accepts the send it defers; `ChatEngine.send` resolves only when
-   the turn ends, so a refusal the chat gives after acceptance (a typed secret the Vault cannot hold) is not reported
-   back and the message is marked seen. The same gap loses a message if the `Chat` object restarts after accepting
-   it and before storing it, since the provider was already answered. Splitting acceptance from the turn, so `admit`
+10. A message from the app, or owner mail, is admitted when the chat accepts the send it defers; `ChatEngine.send`
+   resolves only when the turn ends, so a refusal the chat gives after acceptance (a typed secret the Vault cannot
+   hold) is not reported back: the message is marked seen, and owner mail's record says `handed_to_chat`. The same
+   gap loses it if the `Chat` object restarts after accepting it and before storing it, since the provider or platform
+   mail was already answered. Splitting acceptance from the turn, so `admit`
    returns once the message is stored, is an engine change for a later pass.
 11. A reply goes out once when the provider answers `ok`; a refused or failed send is released and goes out with the
    next turn's. A provider that delivers but then answers with a failure would deliver that text twice; an idempotency
-   key on `send` waits on the provider Kyle names (D-0040).
+   key on `send` waits on the provider Kyle names (D-0040). A reply is claimed before the provider answers, so one
+   whose `Chat` object restarts mid-send is lost rather than sent twice.
 12. Linking and disconnecting each tell the app's chat which app it carries. A link stays `linking` until the chat is
    bound and a disconnect stays `unlinking` (shown as linked) until it is released; neither admits a message. When the
    call fails the link is put back as it was and says so (`CHANNEL_BIND_FAILED`, `CHANNEL_DISCONNECT_FAILED`), so the
-   same link or a second disconnect works. If the `Person` object restarts mid-link, the chat may stay bound with no
-   link until the person links again, which carries on in that chat.
+   same link or a second disconnect works. Starting, finishing and ending an app's link run one at a time in the
+   `Person`, so a second Link, a redelivered finish or a Disconnect waits for the one under way. If the `Person`
+   object restarts mid-link, the chat may stay bound with no link until the person links again, which carries on in
+   that chat.
 
 ### One-way doors
 
