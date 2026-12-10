@@ -153,8 +153,8 @@ export class PersonMail {
     // check vouches for the From header's domain, so the person's own needs both addresses to be the verified one.
     // Only mail to the agent's own address can be the person's request, as Muse's is: mail the person copies to their
     // platform mailbox on its way to someone else is never an instruction.
-    const headerFrom = (/<([^<>\s]+)>\s*$/.exec(msg.from ?? "")?.[1] ?? msg.from ?? "").trim().toLowerCase();
-    const level = levelOf({ ownerVerified: m.kind === "agent" && headerFrom === sender && this.trust.isOwner(sender), auth: m.auth, threadReply: verified });
+    // The From address is the reader's, taken from the raw header: an encoded word or a second address gives none.
+    const level = levelOf({ ownerVerified: m.kind === "agent" && msg.fromAddress === sender && this.trust.isOwner(sender), auth: m.auth, threadReply: verified });
     // Owner mail is admitted as the person's own message only where the host can admit it; one value decides both
     // the text codes are found in and the branch that shows it, so their offsets always land where they were found.
     const admit = level === "owner" ? this.deps.admit : undefined;

@@ -468,8 +468,10 @@ need Kyle are D-0040's.
    like any reply in that chat.
 4. Four levels for Muse's seven: owner, thread, warning (Muse's quarantine and authentication failure) and untrusted
    (its thread and intake review). The owner level needs mail sent to the agent's own address, as Muse Mail's is, the
-   verified address as both envelope sender and From line, and a passed sender check; with no check, mail is untrusted. Cost: a person whose provider gives no verdict is
-   never "owner"; benefit: a forged From is never the person.
+   verified address as both envelope sender and From line, and a passed sender check; with no check, mail is untrusted.
+   The From address is read from the raw header, and a From line with an encoded word or more than one address gives
+   none, so decoded display words never supply it. Cost: a person whose provider gives no verdict, or whose mail
+   client encodes their display name, is never "owner"; benefit: a forged From is never the person.
 5. Owner mail is admitted into the mail chat as the person's message and starts a turn there, rather than going to a
    separate mail worker.
 6. No address of the agent's own and no agent send (one-way, D-0040): a send would reach real people and needs the

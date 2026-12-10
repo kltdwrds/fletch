@@ -4,6 +4,9 @@
 
 export interface ParsedMail {
   from: string;
+  /** The From header's one address, read before any encoded word is decoded; absent when the raw header holds an
+   *  encoded word or not exactly one address, so decoded display words can never supply it (P18, delta 4). */
+  fromAddress?: string;
   subject: string;
   messageId: string | null;
   date: string | null;
@@ -78,6 +81,13 @@ function fromQuotedPrintable(text: string, underscoreSpace = false): Uint8Array 
     } else for (const b of new TextEncoder().encode(c)) bytes.push(b);
   }
   return new Uint8Array(bytes);
+}
+
+/** The raw From header's one address, lower-cased; null when it holds an encoded word or not exactly one address. */
+function soleAddress(raw: string): string | null {
+  if (raw.includes("=?")) return null;
+  const all = raw.match(/[^\s<>,;:"()@]+@[^\s<>,;:"()@]+/g) ?? [];
+  return all.length === 1 ? (all[0] as string).toLowerCase() : null;
 }
 
 /** RFC 2047 encoded words in a header value (`=?utf-8?B?...?=`, `=?utf-8?Q?...?=`). */
@@ -196,8 +206,10 @@ export function parseMime(raw: Uint8Array): ParsedMail {
   const files = { attachments: [] as MailAttachment[], dropped: [] as DroppedPart[] };
   attachmentsOf(h, body, 0, false, files);
   const text = (got?.text ?? "").replace(/\r\n/g, "\n").trim();
+  const fromAddress = soleAddress(h.get("from") ?? "");
   return {
     from: decodeWords(h.get("from") ?? ""),
+    ...(fromAddress ? { fromAddress } : {}),
     subject: decodeWords(h.get("subject") ?? ""),
     messageId: h.get("message-id") ?? null,
     date: h.get("date") ?? null,

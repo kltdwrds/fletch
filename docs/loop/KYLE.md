@@ -30,7 +30,8 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   `HOST_CHANNELS_UNAVAILABLE` and Settings › Messaging channels says no app can be linked here.
 - **Platform mail's sender verdict for P18** (D-0040; contract): the host's inbound mail carrying its SPF, DKIM and
   DMARC result, where `pass` means the From address itself was authenticated (DMARC alignment vouches only for its
-  domain). Without it no mail is ever the person's own request, so a verified address never instructs the agent.
+  domain), as read from the raw header: fletch takes no address from a From line with an encoded word or more than
+  one address, so the host must judge the same one. Without it no mail is ever the person's own request, so a verified address never instructs the agent.
 
 - **The person's own Chrome as the agent's browser** (D-0038; credential, outside): an extension published under an
   account you name. Muse has it, as the 2026-12-10 survey found; it unblocks P10's own-browser option.
