@@ -74,7 +74,7 @@ const bubble = (pg: Page, who: "you" | "agent", text: string) => pg.locator(`#lo
 /** The reactions drawn under a message, as assistive technology names them. */
 const chipsOf = (pg: Page, who: "you" | "agent", text: string) =>
   bubble(pg, who, text)
-    .locator(".reaction-pill")
+    .locator(".reaction-pill, .qf-reaction")
     .evaluateAll((ps) => ps.map((p) => ({ tag: p.tagName.toLowerCase(), role: p.getAttribute("role"), label: p.getAttribute("aria-label"), text: p.textContent, shown: p.checkVisibility() && p.getAttribute("aria-hidden") !== "true" })));
 
 describe("[P1] the UAT steps on the shipped page, in Chromium", () => {

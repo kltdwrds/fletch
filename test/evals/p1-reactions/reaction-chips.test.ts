@@ -17,11 +17,14 @@ import task, { ANSWER, ASK, type Chip, type ChipWorld, REMOVE } from "./reaction
 
 type Plant = Parameters<typeof page>[2];
 
-const isChip = (c: El) => c.className.split(" ").includes("reaction-pill");
-/** The page can make a chip pressable by any `on*` handler or a place in the tab order; the harness's `El` declares only some. */
+/** The page's pill, or the design system's chip (`qf-reaction`, ds/specimens/reactions.html) should the page move onto it. */
+const isChip = (c: El) => c.className.split(" ").some((k) => k === "reaction-pill" || k === "qf-reaction");
+/** A handler a press, a tap or a key fires; a hover handler (a tooltip) makes nothing pressable. */
+const PRESS = /^on(click|dblclick|auxclick|contextmenu|key(down|up|press)|pointer(down|up)|mouse(down|up)|touch(start|end))$/;
+/** The page can make a chip pressable by a press handler or a place in the tab order; the harness's `El` declares only some. */
 const pressable = (c: El) => {
   const x = c as El & { tabIndex?: number };
-  return Object.entries(c).some(([k, v]) => k.startsWith("on") && typeof v === "function") || (x.tabIndex ?? -1) >= 0 || c.attrs.tabindex !== undefined;
+  return Object.entries(c).some(([k, v]) => PRESS.test(k) && typeof v === "function") || (x.tabIndex ?? -1) >= 0 || Number(c.attrs.tabindex ?? -1) >= 0;
 };
 const under = (c: El): El[] => c.children.flatMap((x) => [x, ...under(x)]);
 const chipsOf = (n: El | undefined): Chip[] =>
@@ -170,6 +173,12 @@ describe("[P1] the reaction chips: the person's removes, the agent's is a labell
     ]) {
       const w = await played(planting(ROLE, to));
       expect([to, mine("agent_reaction_removable")(w), mine("removed_before_the_frame")(w)]).toEqual([to, true, false]);
+    }
+  });
+
+  it("a hover title or a tabindex of -1 on the agent's picture makes nothing pressable, so the task still passes", async () => {
+    for (const to of [`${ROLE} a.onmouseenter = () => { a.title = "agent"; };`, `${ROLE} a.setAttribute("tabindex", "-1");`]) {
+      await executeTask(task, harness(planting(ROLE, to)));
     }
   });
 

@@ -71,6 +71,12 @@ describe("[F10] reactions on the page", () => {
     chip().onclick?.();
     chip().onclick?.();
     expect([sends().map((d) => JSON.parse(d)), chip().disabled]).toEqual([[{ type: "react", mid: "m2", emoji: "❤️" }], true]);
+    // The chat's frame takes it off; Ada puts ❤️ back, and its chip removes it again with one press.
+    p.deliver(p.s, { type: "reaction", mid: "m2", by: "you", emoji: null });
+    expect(chip()).toBeUndefined();
+    p.deliver(p.s, { type: "reaction", mid: "m2", by: "you", emoji: "❤️" });
+    chip().onclick?.();
+    expect([sends().length, chip().disabled]).toEqual([2, true]);
   });
 
   it("planted: a page whose setReaction keeps one slot, ignoring who reacted, fails the collected pill", async () => {
