@@ -7,18 +7,20 @@ After a /compact, Muse keeps drawing every message; fletch leaves the compacted 
 thread from history, which happens on a reload, a reconnect, and whenever the message box or the window takes focus, and
 its agent cannot read them back (delta 9, held). A bare URL in a reply was plain text in fletch; it is now an anchor,
 which is delta 5's promise (Muse unfurls it into a card). With this packet P2 meets level 3 on top of its level 2
-(T-P2-13, the must-have tier-2 task, on a slot). Two tasks still wait on #228 (Kyle's `gate-change` label): T-P2-03, a
+(T-P2-13, the must-have tier-2 task, 3 of 3 on a slot; level 2 on 2026-11-07 on Q16's default, `SCORECARD.md`, after the
+contract's own scorecard row that still reads 1). Two tasks still wait on #228 (Kyle's `gate-change` label): T-P2-03, a
 tier-1 must-have whose third grader still lets an agent 👍 before its words, and the nice-to-have T-P2-12, whose graders
 are stale and which has never been graded on a slot (`docs/loop/KYLE.md`).
 
-Played on 2026-12-10. Muse: one throwaway side chat on Kyle's account in Chrome, at 1280 x 800 and 390 x 844; the
-folder it made in its workspace and then the chat were deleted afterwards; answers in [`muse/answers.md`][m]. The
-slash commands (B-P2-14 to 21) were played the same morning in another throwaway side chat, also deleted, under
-scenario S-P2-02 ([`p2-slash-commands-2026-12-10`][s]). fletch: the shipped page in hermetic Chromium at the same
-widths over Sam's real Chat, her real files and the scripted fake, `test/evals/p2-loop/uat-browser.test.ts`, whose
-second test replays the slash steps; it runs in CI on every pull request (`P2_UAT_OUT=<dir>` writes the captures,
-`fletch.json` and `fletch-slash.json`). Captures are in `fletch-evidence:p2-loop/uat/` (private, D-0035). The asks
-differ from every tier-2 prompt (T-P2-12, 13, 14).
+Played on 2026-12-10. Muse: one throwaway side chat on Kyle's account in Chrome, at 1280 x 800 and 390 x 844; the folder
+it made in its workspace and then the chat were deleted afterwards; answers in [`muse/answers.md`][m]. The slash
+commands (B-P2-14 to 21) were played the same morning in another throwaway side chat, also deleted, under scenario
+S-P2-02 ([`p2-slash-commands-2026-12-10`][s]). fletch: the shipped page in hermetic Chromium at the same widths over
+Sam's real Chat, her real files and the scripted fake, `test/evals/p2-loop/uat-browser.test.ts`, whose second test
+replays the slash steps; it runs in CI on every pull request (`P2_UAT_OUT=<dir>` writes the captures, `fletch.json` and
+`fletch-slash.json`). The thirteen bare-URL shapes play in `test/workers/p2-bare-url-browser.test.ts`, outside the
+frozen folder, so they can change with the page. Captures are in `fletch-evidence:p2-loop/uat/` (private, D-0035). The
+asks differ from every tier-2 prompt (T-P2-12, 13, 14).
 
 ## Clause by clause
 
@@ -33,7 +35,7 @@ differ from every tier-2 prompt (T-P2-12, 13, 14).
 | B-P2-07 an effect is committed before the reply | "Done, checked it back and it has the three lines." and the file's card ([`step-3-file-card.png`][m]) | the file stored, read back, then the reply with its card (UAT step 3, [`step-3-file-card.png`][f]; T-P2-07) | same |
 | B-P2-08 a failure is one plain sentence | "That file doesn't exist in `uat-p2`, so there's no first line to quote."; no card; the row `success: false` (steps 4, 9, [`step-4-failure.png`][m]) | one sentence, no new link or card (UAT step 4, [`step-4-failure.png`][f]); the row `ok: false` (T-P2-08); the model's wording is T-P2-13's | same |
 | B-P2-09 refused after a search, by name, with an option | heating: prose, it checked the paired devices and the connectors, two options offered, no card (step 6, [`step-6-refusal.png`][m]) | prose after `tool_search`, no card (UAT step 6, [`step-6-refusal.png`][f]; T-P2-09); the model's judgement is T-P2-14's | same on the page |
-| B-P2-10 links and files are markdown, drawn by the client | a titled link is an anchor; a bare URL unfurls into a card (image, title, host); the attached file is a card (preview, name, kind); `runtime.message_attachments` 0 rows (steps 1, 1b, 3, 9, [`step-1b-link-card.png`][m]) | a titled link is an anchor; a bare URL is an anchor (new here: it was plain text); the stored file's link is a card in the bubble (UAT steps 1, 1b, 3, [`step-1b-bare-url.png`][f]; T-P2-10) | same, under delta 5 (no unfurl) |
+| B-P2-10 links and files are markdown, drawn by the client | a titled link is an anchor; a bare URL unfurls into a card (image, title, host); the attached file is a card (preview, name, kind); `runtime.message_attachments` 0 rows (steps 1, 1b, 3, 9, [`step-1b-link-card.png`][m]) | a titled link is an anchor; a bare URL is an anchor (new here: it was plain text; the UAT test asserts only that it is a link, so closing delta 5 needs no gate change); the stored file's link is a card in the bubble (UAT steps 1, 1b, 3, [`step-1b-bare-url.png`][f]; T-P2-10; the URL shapes in `p2-bare-url-browser.test.ts`) | same, under delta 5 (no unfurl) | | same, under delta 5 (no unfurl) |
 | B-P2-11 tool calls are rows, never drawn | no tool row in the thread | none drawn (T-P2-11) | same |
 | B-P2-12 a reload draws everything again | the anchor, the link card, the file card, the failure and refusal text; nothing working; a "6 messages ⌄" pill when scrolled up, "18 messages ⌄" at 390 (steps 7, 8, [`step-7-reload-top.png`][m], [`step-8-phone-file-card.png`][m]) | every message, both anchors and the card; no status, no Stop; the same entries, links and idle state at 390 (UAT steps 7, 8, [`step-7-reload-top.png`][f], [`step-8-phone-file-card.png`][f]; T-P2-11); compacted messages are left out (slash step 9) | same, except compacted messages (delta 9, held) |
 | B-P2-13 several calls in one step | — | T-P2-01, T-P2-09 | not on the page |

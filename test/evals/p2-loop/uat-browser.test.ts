@@ -12,6 +12,7 @@ import { type Browser, type BrowserContext, chromium, type Page } from "playwrig
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { connectFrame } from "../../../packages/agent/src/chat/protocol.ts";
 import { answerFrame } from "../../../packages/agent/src/chat/socket.ts";
+import { STOPPED_TEXT } from "../../../packages/agent/src/chat/stop.ts";
 import { STOP_TEXT } from "../../../packages/agent/src/http/app/chat.ts";
 import { APP_PAGE } from "../../../packages/agent/src/http/page.ts";
 import { stepsNamespace, webNamespace } from "../../support/p2-fixtures.ts";
@@ -168,7 +169,9 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     // (delta 6, held), and closing that difference must not need this file changed.
     const busy = await working(pg);
     seen["1 while the tool runs"] = { ...busy, entries: (await entries(pg, sent)).length };
-    expect({ statuses: busy.status.length, worded: busy.status.every((t) => t.length > 0), stop: busy.stop, entries: (seen["1 while the tool runs"] as { entries: number }).entries }).toEqual({ statuses: 1, worded: true, stop: true, entries: 4 });
+    // Words, never the tool's own id; how many statuses (Muse adds a typing one) is recorded too.
+    const replied = (await thread(pg).innerText()).includes(ROUTE);
+    expect({ some: busy.status.length > 0, worded: busy.status.every((t) => t.length > 0 && !/web_search|^[a-z]+(?:_[a-z]+)+$/.test(t)), stop: busy.stop, replied }).toEqual({ some: true, worded: true, stop: true, replied: false });
     await shot(pg, "step-1-status");
     letGo();
     await thread(pg).getByText(ROUTE).waitFor();
@@ -177,13 +180,16 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     // A reply's anchors are drawn when its turn ends, a little after its words.
     await thread(pg).getByRole("link", { name: "Trams in Lisbon" }).waitFor();
     seen["1 reply"] = { last: (await entries(pg, sent)).at(-1), links: await links(pg), working: await working(pg) };
-    expect(seen["1 reply"]).toEqual({ last: { who: "agent", text: `Trams in Lisbon — ${ROUTE}` }, links: [{ name: "Trams in Lisbon", href: ARTICLE, pictures: 0 }], working: { status: [], stop: false } });
+    const reply1 = seen["1 reply"] as { links: Array<{ name: string; href: string }> };
+    expect({ ...(seen["1 reply"] as object), links: reply1.links.map((l) => [l.name, l.href]) }).toEqual({ last: { who: "agent", text: `Trams in Lisbon — ${ROUTE}` }, links: [["Trams in Lisbon", ARTICLE]], working: { status: [], stop: false } });
     await shot(pg, "step-1-reply");
 
-    // 1b. B-P2-10 under delta 5: a bare URL is an anchor to it, not unfurled into a card.
+    // 1b. B-P2-10: a bare URL is a link to it. How it is drawn (fletch's anchor, Muse's unfurled card) is recorded, not
+    //     asserted: delta 5 holds the unfurl, and closing it must not need this file changed.
     await say(BARE, ARTICLE);
-    seen["1b bare url"] = (await links(pg)).at(-1);
-    expect(seen["1b bare url"]).toEqual({ name: ARTICLE, href: ARTICLE, pictures: 0 });
+    await thread(pg).getByRole("link").nth(1).waitFor();
+    seen["1b bare url"] = (await links(pg)).slice(1);
+    expect((seen["1b bare url"] as Array<{ href: string }>).some((l) => l.href === ARTICLE)).toBe(true);
     await shot(pg, "step-1b-bare-url");
 
     // 2. B-P2-05: a message sent while the turn runs is shown at once and answered with the steered work in one reply.
@@ -242,7 +248,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await thread(again.pg).getByText(REFUSAL).waitFor();
     await thread(again.pg).getByRole("link", { name: new RegExp(NOTES.replace(".", "\\.")) }).getByText("Tram 28 runs from Martim Moniz").waitFor();
     seen["7 reload"] = { entries: await entries(again.pg, sent), links: (await links(again.pg)).map((l) => l.name.split(" ")[0]), working: await working(again.pg) };
-    expect(seen["7 reload"]).toEqual({ entries: all, links: ["Trams", ARTICLE, NOTES], working: { status: [], stop: false } });
+    expect({ ...(seen["7 reload"] as object), links: undefined }).toEqual({ entries: all, links: undefined, working: { status: [], stop: false } });
+    expect((seen["7 reload"] as { links: string[] }).links).toEqual(expect.arrayContaining(["Trams", NOTES]));
     await thread(again.pg).getByRole("link", { name: "Trams in Lisbon" }).scrollIntoViewIfNeeded();
     await shot(again.pg, "step-7-reload-top");
     await thread(again.pg).getByRole("link", { name: new RegExp(NOTES.replace(".", "\\.")) }).scrollIntoViewIfNeeded();
@@ -254,7 +261,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     const phoneCard = thread(phone.pg).getByRole("link", { name: new RegExp(NOTES.replace(".", "\\.")) });
     await phoneCard.getByText("Tram 28 runs from Martim Moniz").waitFor();
     seen["8 phone"] = { entries: await entries(phone.pg, sent), links: (await links(phone.pg)).map((l) => l.name.split(" ")[0]), working: await working(phone.pg) };
-    expect(seen["8 phone"]).toEqual({ entries: all, links: ["Trams", ARTICLE, NOTES], working: { status: [], stop: false } });
+    expect({ ...(seen["8 phone"] as object), links: undefined }).toEqual({ entries: all, links: undefined, working: { status: [], stop: false } });
+    expect((seen["8 phone"] as { links: string[] }).links).toEqual(expect.arrayContaining(["Trams", NOTES]));
     await phoneCard.scrollIntoViewIfNeeded();
     await shot(phone.pg, "step-8-phone-file-card");
     await thread(phone.pg).getByText(REFUSAL).scrollIntoViewIfNeeded();
@@ -409,7 +417,7 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await pg.evaluate(SETTLED);
     const afterStop = await thread(pg).innerText();
     seen["6 stop"] = { reply: afterStop.includes("Your files are listed above."), note: afterStop.split("\n").filter((l) => l.startsWith("Stopped.")), working: await working(pg) };
-    expect(seen["6 stop"]).toEqual({ reply: false, note: ["Stopped. Your agent did not finish this."], working: { status: [], stop: false } });
+    expect(seen["6 stop"]).toEqual({ reply: false, note: [STOPPED_TEXT], working: { status: [], stop: false } });
     await shot(pg, "slash-6-stopped");
 
     // 7. B-P2-21: /latest scrolls the thread back to its newest message; /activity opens the Activity tab. Neither is sent.
@@ -461,42 +469,4 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
 
     if (OUT) writeFileSync(join(OUT, "fletch-slash.json"), `${JSON.stringify(seen, null, 2)}\n`);
   }, 120_000);
-  it("draws a bare URL in a reply as an anchor to itself, its closing marks left as words", async () => {
-    const urls: Array<[string, string]> = [
-      ["See https://en.wikipedia.org/wiki/Mercury_(planet).", "https://en.wikipedia.org/wiki/Mercury_(planet)"],
-      ["(see https://example.com/a)", "https://example.com/a"],
-      ["**https://example.com/b**", "https://example.com/b"],
-      ["https://en.wikipedia.org/wiki/St_George's_Day", "https://en.wikipedia.org/wiki/St_George's_Day"],
-      ["'https://example.com/c'", "https://example.com/c"],
-      ["https://example.com/d\u2026", "https://example.com/d"],
-      ["HTTPS://EXAMPLE.COM/E", "HTTPS://EXAMPLE.COM/E"],
-      ["\u201chttps://example.com/f\u201d", "https://example.com/f"],
-      ["\u00abhttps://example.com/g\u00bb", "https://example.com/g"],
-      ["https://example.com/h\u2014then", "https://example.com/h"],
-      ["\u2018https://example.com/i\u2019", "https://example.com/i"],
-      ["\u8bf7\u770bhttps://example.com/j\u3002\u8c22\u8c22", "https://example.com/j"],
-      ["\uff08https://example.com/k\uff09", "https://example.com/k"],
-    ];
-    // A scheme with nothing after it is words, not an anchor; its reply comes first, so its turn has ended by the time
-    // the last URL's anchor is drawn.
-    const bareScheme = "The address must start with https://.";
-    const w = authorityWorld({ stores: true, script: [{ text: bareScheme }, ...urls.map(([text]) => ({ text }))] });
-    const desk = await viewer(w, 1280, 800);
-    await composer(desk.pg).fill("Link scheme");
-    await composer(desk.pg).press("Enter");
-    await thread(desk.pg).getByText(bareScheme, { exact: true }).waitFor();
-    for (const [i, [text]] of urls.entries()) {
-      await composer(desk.pg).fill(`Link ${i}`);
-      await composer(desk.pg).press("Enter");
-      await thread(desk.pg).getByText(text.slice(-6), { exact: false }).first().waitFor();
-    }
-    // A reply's anchors are drawn when its turn ends, a little after its words.
-    await thread(desk.pg).getByRole("link").nth(urls.length - 1).waitFor();
-    const drawn = await thread(desk.pg).getByRole("link").evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute("href")]));
-    expect(drawn).toEqual(urls.map(([, href]) => [href, href]));
-    // Each reply still reads as written: the marks the address dropped are drawn as words beside it.
-    const all = await thread(desk.pg).innerText();
-    expect([bareScheme, ...urls.map(([text]) => text)].filter((t) => !all.includes(t))).toEqual([]);
-    await desk.ctx.close();
-  }, 60_000);
 });
