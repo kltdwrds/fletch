@@ -125,7 +125,10 @@ export async function purge(d: PurgeDeps, rows: Trashed[], by: ArtifactActor): P
   const left: string[] = rows.filter((r) => !mine.includes(r)).map((r) => String(r.slug));
   try {
     for (const r of mine) {
-      if (!(await removeJobs(d, r.id)) || !(await forgetChats(d, r.id, builds))) {
+      // A build's end still on its way to its chat would land after the chat is cleared: the next empty or sweep purges it.
+      const owed = builds && d.sql.exec("SELECT 1 FROM artifact_builds WHERE artifact = ? AND delivered_at IS NULL AND (notice IS NOT NULL OR state = 'stopped') LIMIT 1", r.id).toArray().length > 0;
+      // The chats first: a job that then cannot go leaves the artifact restorable with its schedules, its cards named by id.
+      if (owed || !(await forgetChats(d, r.id, builds)) || !(await removeJobs(d, r.id))) {
         left.push(String(r.slug));
         continue;
       }
@@ -167,4 +170,27 @@ async function removeJobs(d: PurgeDeps, id: string): Promise<boolean> {
     d.sql.exec("DELETE FROM artifact_schedules WHERE job = ?", job);
   }
   return true;
+}
+
+/**
+ * Offboarding (`purgeWork`): every refresh job, version byte and preview, purged version's key still listed, and row of
+ * the record, its builds among them. A job or a key that cannot be removed fails it, rather than clearing the only list
+ * of what is left. How many artifacts there were.
+ */
+export async function offboard(d: PurgeDeps): Promise<number> {
+  // An app's refresh jobs go first: left, they would call into the emptied record on every run.
+  for (const job of d.sql.exec<{ job: string }>("SELECT job FROM artifact_schedules").toArray().map((r) => r.job)) {
+    const r = (await d.jobs?.remove(job)) as { ok?: boolean; code?: string } | undefined;
+    if (r && r.ok === false && r.code !== "JOB_UNKNOWN") throw new Error(`a refresh job could not be removed: ${r.code}`);
+  }
+  for (const v of d.sql.exec<{ bytes_key: string }>("SELECT bytes_key FROM artifact_versions").toArray()) {
+    await d.bucket.delete(d.key(v.bytes_key));
+    await d.bucket.delete(`${d.key(v.bytes_key)}.png`);
+  }
+  // A purged version's bytes a trash purge could not delete are listed only here: deleted before the list is cleared.
+  for (const { key } of d.sql.exec<{ key: string }>("SELECT key FROM artifact_purge_keys").toArray()) await d.bucket.delete(key);
+  const n = d.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM artifacts").one().n;
+  // A build keeps the person's ask and directions word for word: offboarding takes them with the record.
+  for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", "artifact_purge_keys", "artifact_card_chats", "artifacts", "artifact_builds"]) d.sql.exec(`DELETE FROM ${t}`);
+  return Number(n);
 }

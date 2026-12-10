@@ -15,7 +15,7 @@ import { homeKey } from "../memory/home.ts";
 import { TRASH_MS } from "../files/versions.ts";
 import { audioDelete, audioPieces, audioRecord } from "./audio-listing.ts";
 import { inspectVersion } from "./inspect.ts";
-import { cardIn, empty, formerSlug, IN_TRASH, missing, type PurgeDeps, sweep } from "./purge.ts";
+import { cardIn, empty, formerSlug, IN_TRASH, missing, offboard, type PurgeDeps, sweep } from "./purge.ts";
 import type { ArtifactActor, ArtifactCall, ArtifactCode, ArtifactRecord, ArtifactRefusal, ArtifactResult, ArtifactShares, ArtifactsApi, HistoryEntry, Inspection, TrashedRecord } from "./calls.ts";
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS artifacts (
@@ -176,8 +176,9 @@ export class PersonArtifacts implements ArtifactsApi {
 
   async call(c: ArtifactCall, requester: string, by: ArtifactActor): Promise<ArtifactResult> {
     if (requester !== this.owner) return refuse("ARTIFACT_NOT_OWNER", "artifacts are their own person's");
+    // A delete or a restore marks its artifact before any wait, as its caller's build check holds only until then.
     const due = sweep(this.ends);
-    if (due) await due;
+    if (due && c?.op !== "delete" && c?.op !== "restore") await due;
     switch (c?.op) {
       case "empty":
         return empty(this.ends, by, c.ref);
@@ -305,6 +306,8 @@ export class PersonArtifacts implements ArtifactsApi {
     if (this.closing.has(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is still being deleted; bring it back once that ends`);
     if (this.claims.has(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is being removed for good as the trash is emptied, so it was not brought back`);
     if (!((await this.shares?.endArtifactShares(r.id).then(() => true, () => false)) ?? true)) return refuse("ARTIFACT_UNAVAILABLE", `a public link of ${r.slug} could not be ended, so it was not brought back; try again`);
+    // An empty or a delete that began while the link was ended holds it now: it stays where they put it.
+    if (this.claims.has(r.id) || this.closing.has(r.id) || this.sql.exec(`SELECT id FROM artifacts WHERE id = ? AND ${IN_TRASH}`, r.id, this.now() - TRASH_MS).toArray().length === 0) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is being removed for good as the trash is emptied, so it was not brought back`);
     this.sql.exec("UPDATE artifacts SET removed_at = NULL WHERE id = ?", r.id);
     await this.record(artifactRow({ owner: this.owner, by, action: "untrash", id: r.id, at: this.now() }), r.id);
     return { ok: true, record: this.view(this.find(r.id) as Row), trash: { until: null, sharesEnded: 0, schedules: this.schedulesOf(r.id) } };
@@ -583,15 +586,6 @@ export class PersonArtifacts implements ArtifactsApi {
   }
 
   async purgeAll(): Promise<number> {
-    for (const v of this.sql.exec<{ bytes_key: string }>("SELECT bytes_key FROM artifact_versions").toArray()) {
-      await this.bucket.delete(this.key(v.bytes_key));
-      await this.bucket.delete(`${this.key(v.bytes_key)}.png`);
-    }
-    // A purged version's bytes a trash purge could not delete are listed only here: deleted before the list is cleared.
-    for (const { key } of this.sql.exec<{ key: string }>("SELECT key FROM artifact_purge_keys").toArray()) await this.bucket.delete(key);
-    const n = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM artifacts").one().n;
-    // A build keeps the person's ask and directions word for word: offboarding takes them with the record.
-    for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", "artifact_purge_keys", "artifact_card_chats", "artifacts", "artifact_builds"]) this.sql.exec(`DELETE FROM ${t}`);
-    return Number(n);
+    return offboard(this.ends);
   }
 }

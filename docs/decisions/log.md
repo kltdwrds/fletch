@@ -164,9 +164,11 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
 - 2026-12-09 A purged artifact (T-P4-17) keeps a tombstone `artifacts` row (id, owner, slug, kind, times, `purged_at`,
   name blanked) so its old card and address say "deleted" rather than "not in your Library"; nothing of its content
   stays. Emptying the Library's trash empties artifacts too, as D-0028 has one trash. The 30-day purge is journaled as
-  the agent's, as a file's cap drop is. A refresh job that cannot be removed leaves its artifact whole in the trash, and
-  the next empty or sweep tries again. Rejected: deleting the row (the address could not tell deleted from unknown).
-  the agent's, as a file's cap drop is. Rejected: deleting the row (the address could not tell deleted from unknown).
+  the agent's, as a file's cap drop is. A purge clears the artifact's chats before its refresh jobs, and waits for a
+  build's end notice still on its way: a chat or a job it cannot reach leaves the artifact restorable in the trash, with
+  its schedules, and the next empty or sweep tries again. The tombstone's slug is an unkeyed hash of the id and the old
+  slug, so whoever holds the rows can confirm a guessed name, though no store holds it. Rejected: deleting the row (the
+  address could not tell deleted from unknown), and a keyed hash (a per-person key to keep for a one-line row).
 - 2026-12-10 A refresh runs under its job's purpose, so it has a P7 job's reach: a GET or HEAD to any public host with
   no credential (`publicHostFor`), and never a `cred://` reference or a surrogate. An action the person or the agent
   calls keeps the narrower reach of every caller, the Vault's public list. The refresh job's card says it may read
