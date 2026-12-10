@@ -25,8 +25,16 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
 
 - **Tier-2 evals in CI** (D-0015; credential, money): the slot token and a Workers AI spend cap as secrets in a
   GitHub Environment limited to protected branches.
-- **Containers Write on the deploy token** (credential, money): staging has failed to deploy since 2026-11-09 without
-  it, and the renderer's tier 2 waits on it (D-0031). It starts container spend on every staging deploy.
+- **Staging deploys that prove themselves and file their failures** (gate change): #207 makes the staging deploy
+  read `/health` until it names the merged commit, and turns a failed run into one `trunk-watch` issue. It edits the
+  deploy workflow, so it waits for the `gate-change` label once its review fixes are in.
+- **The copy the ops watcher signs in on** (credential: a Cloudflare token's scope): the watcher
+  (`docs/runbooks/ops-watcher.md`) signs in on a private copy of staging's code every five minutes. Nothing in CI can
+  point that copy at a new deploy, because the staging token edits the staging Worker alone (D-0008), so it is
+  refreshed by hand (the runbook's step 7) and `/status` says when it lags. Either leave it until tier 2 in CI
+  (D-0015) walks a leased slot signed in after each deploy, or let the staging token edit the copy too.
+- **A real-model turn in the watcher's signed-in check** (money): the check opens a chat but sends no turn to a
+  model, so it spends nothing. One short turn after each deploy would prove the model path on staging's code.
 - **Product doors held behind refusals:** P8 rooms with outsiders (D-0025, four doors); P13 speech, door 1 a `speech`
   `HostFeature` and door 2 Workers AI spend (D-0026; door 3, a public feed, stays closed); P16 real purchases and
   bookings (D-0027, flag-only until then); image generation and the owner-connected search and places (D-0029, a
