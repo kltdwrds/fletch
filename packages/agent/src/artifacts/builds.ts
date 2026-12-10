@@ -208,6 +208,7 @@ export class PersonBuilds implements ArtifactsApi {
     const off = this.kindRefusal(r.kind);
     if (off) return off;
     if (this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running; steer it or stop it instead`);
+    if (this.d.artifacts.deleting(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is being deleted, so nothing was built`);
     return this.start(r, "revise", request, String(c.chatId));
   }
 
@@ -216,6 +217,7 @@ export class PersonBuilds implements ArtifactsApi {
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${clip(ref, 80)}`);
     const b = this.running(r.id);
     if (!b) return refuse("ARTIFACT_NOT_BUILDING", `no build of ${r.slug} is running; to change it, revise it`);
+    if (this.d.artifacts.deleting(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is being deleted, so the direction was not taken`);
     if (this.ending.has(b.id)) return refuse("ARTIFACT_NOT_BUILDING", `the build of ${r.slug} has finished and its result is being saved, so the direction was not taken; revise it to change it`);
     const text = words(direction, DIRECTION_MAX, "direction");
     if (typeof text !== "string") return text;

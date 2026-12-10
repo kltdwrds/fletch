@@ -7,7 +7,7 @@ import type { ArtifactKind } from "./store.ts";
 /** Who changed an artifact: the agent, the person in the app, or a refresh schedule's job (B-P4-20). */
 export type ArtifactActor = "agent" | "person" | "job";
 
-export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE" | "ARTIFACT_SHARE_STATIC_ONLY" | "ARTIFACT_VERSION_NOT_LIVE" | "ARTIFACT_ACTION_UNDECLARED" | "ARTIFACT_ACTION_FAILED" | "ARTIFACT_NOT_BUILT" | "ARTIFACT_REFRESH_DROPPED";
+export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE" | "ARTIFACT_SHARE_STATIC_ONLY" | "ARTIFACT_VERSION_NOT_LIVE" | "ARTIFACT_ACTION_UNDECLARED" | "ARTIFACT_ACTION_FAILED" | "ARTIFACT_NOT_BUILT" | "ARTIFACT_REFRESH_DROPPED" | "ARTIFACT_DELETED";
 export type ArtifactRefusal = { ok: false; code: ArtifactCode; reason: string };
 
 export interface VersionEntry { n: number; live: boolean; request: string; build: string; verifiedAt: number; size: number; sha256: string }

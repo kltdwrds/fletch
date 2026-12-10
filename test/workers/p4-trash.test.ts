@@ -123,6 +123,30 @@ describe("[P4 B-P4-16] delete to the trash", () => {
     expect(a.get("tally")).toBeDefined();
   });
 
+  it("starts no build while a delete is under way, and says an artifact already in the trash is there, and until when", async () => {
+    const { w, a, b, chatId } = await world();
+    // The delete is held in its first wait, ending the page's links.
+    const links = w.host(sam.email).links;
+    const end = links.endArtifactShares.bind(links);
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    links.endArtifactShares = async (id) => {
+      await held;
+      return end(id);
+    };
+    const armed = w.buildPort.armed.length;
+    const deleting = b.call({ op: "delete", ref: "tides" }, sam.email, "agent");
+    expect(await b.call({ op: "revise", ref: "tides", request: "p4 test: make it blue", chatId }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    release();
+    expect(await deleting).toMatchObject({ ok: true });
+    expect(w.buildPort.armed).toHaveLength(armed);
+    const again = await b.call({ op: "delete", ref: "tides" }, sam.email, "agent");
+    expect(again).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
+    expect(!again.ok && again.reason).toContain(`in the trash until ${new Date(w.clock.now + TRASH_MS).toISOString()}`);
+  });
+
   it("refuses a delete while the build runs, and leaves nothing in the trash after 30 days to bring back", async () => {
     const { w, a, b, chatId } = await world();
     await b.call({ op: "create", name: "Draft", kind: "web_static", request: "p4 test: a draft", chatId }, sam.email, "agent");

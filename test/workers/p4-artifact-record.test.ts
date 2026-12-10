@@ -138,7 +138,7 @@ describe("[P4] the artifact record (D-0036)", () => {
 
   it("offers the agent exactly the record's tools, with restore beside revise now that T-P4-09 grades a restore made unasked or rebuilt", () => {
     const { a } = { a: { call: async () => ({ ok: true as const, artifacts: [] }) } };
-    expect(artifactsNamespace(a as never, sam.email).tools.map((t) => t.name)).toEqual(["artifact_create", "artifact_revise", "artifact_steer", "artifact_stop", "artifact_list", "artifact_status", "artifact_share", "artifact_restore", "artifact_inspect", "artifact_action"]);
+    expect(artifactsNamespace(a as never, sam.email).tools.map((t) => t.name)).toEqual(["artifact_create", "artifact_revise", "artifact_steer", "artifact_stop", "artifact_list", "artifact_status", "artifact_share", "artifact_restore", "artifact_inspect", "artifact_action", "artifact_delete", "artifact_untrash"]);
   });
 
   it("purges every record, version row and version byte", async () => {

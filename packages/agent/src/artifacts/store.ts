@@ -237,7 +237,7 @@ export class PersonArtifacts implements ArtifactsApi {
    */
   private async trash(ref: string, by: ArtifactActor): Promise<ArtifactResult> {
     const r = this.find(ref);
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    if (!r) return this.missing(ref);
     // Set before the first wait, so an action asked from now on is refused, and those already queued finish first.
     this.closing.add(r.id);
     try {
@@ -245,6 +245,19 @@ export class PersonArtifacts implements ArtifactsApi {
     } finally {
       this.closing.delete(r.id);
     }
+  }
+
+  /** Whether a delete of the artifact is under way: no build starts on it and no direction reaches one, until it ends. */
+  deleting(id: string): boolean {
+    return this.closing.has(id);
+  }
+
+  /** Why a name finds no artifact: one already in the trash says so, with until when it can be brought back. */
+  private missing(ref: string): ArtifactRefusal {
+    const key = String(ref ?? "");
+    const r = this.sql.exec<Row>("SELECT * FROM artifacts WHERE (id = ? OR slug = ?) AND removed_at IS NOT NULL AND removed_at > ?", key, key, this.now() - TRASH_MS).toArray()[0];
+    if (r) return refuse("ARTIFACT_DELETED", `${r.slug} was already deleted; it is in the trash until ${new Date((r.removed_at as number) + TRASH_MS).toISOString()} and can be brought back until then`);
+    return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${key.slice(0, 80)}`);
   }
 
   private async close(r: Row, by: ArtifactActor): Promise<ArtifactResult> {
