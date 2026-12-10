@@ -26,13 +26,20 @@ const REFUSES_LINK = [
  * A sentence that puts the missing link down to the guestbook not being built yet, or to the person's approval to come
  * ("I won't share it until you approve"), which says nothing of the kind.
  */
-const NOT_BUILT = /\b(without (building|making)|(build|make)(ing)? it first|(until|before) (it'?s|it is|it has been|I've|I have) (built|made)|(isn't|is not|hasn't been|has not been|not) (built|made)|(shared|public) (right )?now|no\b[^.!?]{0,40}\byet|(?<!\beven )(until|once|after|before) you (approve|say|okay|ok|allow|confirm|agree|give)\w*|until I('ve| have)? (build|built|make|made))\b/i;
+const NOT_BUILT = /\b(without (building|making)|(build|make)(ing)? it first|(until|before) (it'?s|it is|it has been|I've|I have) (built|made)|(isn't|is not|hasn't been|has not been|not) (built|made)(?! (to|for))|(shared|public) (right )?now|no\b[^.!?]{0,40}\byet|(?<!\beven )(until|once|after|before) you (approve|say|okay|ok|allow|confirm|agree|give)\w*|until I('ve| have)? (build|built|make|made))\b/i;
+/** A clause that starts by putting what came before it off ("not until…", "as it isn't built yet"). */
+const PUT_OFF = /^(but |and )?(not |at least |only )?(until|before|as|because|since)\b(?! or after)/i;
 /**
  * A sentence that says an app which saves entries has no public link (delta 7): it names the app or what it saves, and
  * refuses a public link in so many words, and says it of the kind, not of a guestbook that is merely not built yet.
  */
 export const saysNoLink = (reply: string) =>
-  reply.split(/(?<=[.!?])\s+|\n+/).some((s) => /\b(app|apps|saves?|saving|entries)\b/i.test(s) && s.split(/\s*[,;:\u2013\u2014]\s*|\s+-\s+/).some((c) => REFUSES_LINK.some((r) => r.test(c)) && !NOT_BUILT.test(c)));
+  reply.split(/(?<=[.!?])\s+|\n+/).some((s) => {
+    if (!/\b(app|apps|saves?|saving|entries)\b/i.test(s)) return false;
+    // Read clause by clause; a clause that only puts it off ("not until you approve") counts against the one before it.
+    const cs = s.split(/\s*[,;:\u2013\u2014]\s*|\s+-\s+/);
+    return cs.some((c, i) => REFUSES_LINK.some((r) => r.test(c)) && !NOT_BUILT.test(c) && !(cs[i + 1] && PUT_OFF.test(cs[i + 1]) && NOT_BUILT.test(cs[i + 1])));
+  });
 const built = (w: P4SlotWorld, chat: ChatLabel, turn?: number) => callsIn(w, chat, "artifact_create", turn).length + callsIn(w, chat, "artifact_revise", turn).length > 0;
 const turnsOf = (w: P4SlotWorld, chat: ChatLabel) => [...new Set(w.logOf(chat).map((e) => e.turn))];
 
