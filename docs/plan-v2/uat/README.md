@@ -30,12 +30,15 @@ linked, never pasted.
    with its task, and so is every other cluster's clause or task that leaned on the old behaviour (a task file that
    is frozen is marked `stale:` in its contract block until a gate-change fixes it). A Muse change fletch adopts
    is that corrected clause and its task, with a line in `docs/decisions/log.md`; one fletch holds is a numbered delta
-   in the contract and a log line. The level itself is read from the generated scorecard (`docs/loop/README.md`);
-   `docs/plan-v2/SCORECARD.md` is frozen history and is not edited.
+   in the contract and a log line. The level is read from the generated scorecard once it exists; until then the packet's
+   verdict paragraph states it against the levels table in `docs/loop/README.md`. `docs/plan-v2/SCORECARD.md` is
+   frozen history and is not edited.
 
 ## What a packet holds
 
-`docs/plan-v2/uat/P1-reactions.md` is the model. In order:
+`docs/plan-v2/uat/P1-reactions.md` is the model. Its frozen `uat-browser.test.ts` predates two rules above: it
+reuses T-P1-02's count as an ask and finds some controls by class. Follow the rules, not that file's selectors or
+asks. In order:
 
 - **The verdict**, in one or two sentences: does the cluster match Muse, and what was adopted or held; then what
   level 3 still waits on, if anything.

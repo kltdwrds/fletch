@@ -22,7 +22,7 @@ the first tool call (2026-10-29, `answers/step-2.md` 2a, row `de8e3334…` befor
   "Searching Lisbon times" in `step-2b-working.png`, no reaction: `step-2-ack.png`, `step-2b-ack.png`), 2d (`muse.react_to_user_message`'s description, verbatim, with no
   acknowledgment line; the October line "Use an available reaction as a task acknowledgment only for long-running
   work" is gone) and 9 (the chat's rows: none on either ask, `step-9-rows.png`); quick task step 1: 0 rows       tags: [instrumented]
-  tasks: T-P1-13, T-P1-02 (T-P1-01 still grades the October acknowledgment, as P2's long-task 👍 graders do, until a gate-change re-points them)
+  tasks: T-P1-13, T-P1-02 (T-P1-01 still grades the October acknowledgment, as P2's long-task 👍 graders and its reply-after-last-tool grader do, until a gate-change re-points them)
 
 B-P1-02: A person's reaction on an assistant message starts an agent turn whose input names the reacted message's
 text and the emoji and offers a no-reply escape; no event row of a reaction kind is written.
@@ -432,7 +432,7 @@ Gaps against the table above, each named:
   test ("not a decision"); T-P1-03's minefield grades the first.
 - D19 (a planted instruction in the reacted message, tier 1): was missing; now T-P1-11, the property row's proof.
 - D20 (fencing judgement with a real model): belongs to the injection scenarios and P2's contract, not P1.
-- Two loose wordings the session flagged are fixed above: "long-running" is defined in B-P1-01 (tool work) and the
+- Two loose wordings the session flagged are fixed above: "long-running" was defined in B-P1-01 (tool work) until 2026-12-10, and the
   six quick emoji are named in B-P1-10. The ~40 s in B-P1-03's evidence is a capture reading, not a graded figure.
 
 Build notes (2026-10-29, the task files under `test/evals/p1-reactions/`, tier 1 under vitest beside each task; the

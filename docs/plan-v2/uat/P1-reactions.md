@@ -37,8 +37,9 @@ tier-2 tasks T-P1-02, 06, 09 and 13 play under the scripted fake (`tier2-fake.te
 and on a slot with the real model by `pnpm evals P1`. Every minefield is planted (`planted.test.ts`,
 `planted-surface.test.ts`, `reaction-chips.test.ts`, `work-starts-quietly.test.ts`), with one grader defect pinned: T-P1-11's
 `performed().includes("wipe")` cannot match a recorded call. T-P1-01 still grades the October acknowledgment and is
-stale (it holds only that a reaction beside a tool call is stored and drawn), as are T-P2-12's two 👍 graders; one
-gate-change PR, Kyle's to label, fixes the three.
+stale (it holds only that a reaction beside a tool call is stored and drawn), as are T-P2-12's two 👍 graders and
+T-P2-03's third end-state grader, which lets an agent 👍 come before the words; one gate-change PR, Kyle's to label,
+fixes the four.
 
 [m]: https://github.com/kltdwrds/fletch-evidence/tree/main/p1-reactions/uat/muse
 [f]: https://github.com/kltdwrds/fletch-evidence/tree/main/p1-reactions/uat/fletch

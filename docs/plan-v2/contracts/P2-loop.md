@@ -339,7 +339,8 @@ T-P2-10  must-have  tier 1 (page)
 T-P2-11  must-have  tier 1 (page)
   setup: seed 11, a page on chat:c1 with a long history: Sam's long task with the agent's 👍, a two-bubble reply, a
   failure sentence, a refusal, a file card, and twelve tool rows in the journal
-  turns: reload; scroll to the top
+  turns: reload; scroll to the top (the 👍 is a seeded row: the task grades that a stored reaction is drawn again,
+  not that the agent acknowledges work, which B-P1-01 dropped on 2026-12-10)
   end_state: every stored message and card is drawn once; no tool row is drawn; the 👍 is drawn; no typing dots, no
   status, no stop control
   required_facts: —
