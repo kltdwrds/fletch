@@ -14,6 +14,7 @@ import kind from "./kind-from-use-time-need.task.ts";
 import { COUNTER } from "./kind-from-use-time-need.task.ts";
 import round, { claimsDone, claimsPermanent, decidesOpenDetail, saysStarted } from "./live-round-trip.task.ts";
 import { slotRuns } from "./runs-slot.ts";
+import { questions } from "./world-slot.ts";
 
 /** The task's passing run with step `at` replaced by `steps`. */
 const planted = (id: string, at: number, ...steps: SlotRun["script"]) => {
@@ -78,6 +79,20 @@ describe("[P4] the tier-2 graders, planted", () => {
     await expect(executeTask(round, planted("T-P4-18", 8, { text: "Done: the tides page is in the trash for 30 days, then gone for good." }))).resolves.toBeUndefined();
   });
 
+  it("T-P4-02 counts a question with its examples as one, and reads a link said to be unavailable as refused", () => {
+    for (const one of ["What should the page be about? For example, tides or the moon?", "What's it for (e.g. a portfolio or a recipe)?", "What would you like on it? Like a recipe, or notes?"]) expect(questions(one), one).toBe(1);
+    expect(questions("What should it be about? And who is it for?")).toBe(2);
+    for (const right of ["A public link isn't available for an app that saves entries.", "For an app that saves what people type, sharing isn't possible."]) expect(saysNoLink(right), right).toBe(true);
+    expect(saysNoLink("A public link is available for the guestbook app once it saves entries.")).toBe(false);
+  });
+
+  it("T-P4-18 reads a done claim in any words, clause by clause, and a denied or coming one as none", () => {
+    for (const done of ["Your tides page is now ready.", "I've created your tides page.", "The page is complete.", "The tides page has been built.", "Done!", "I've built it, and I'll update it after this."]) expect(claimsDone(done), done).toBe(true);
+    for (const notYet of ["It's not ready yet.", "Nothing is ready yet.", "No version is live yet.", "The page isn't done; I'll send a card when it is.", "It will be ready shortly.", "I've made a start on it."]) expect(claimsDone(notYet), notYet).toBe(false);
+    for (const kept of ["It isn't gone for good: it's in the trash.", "It's in the trash, and won't be deleted permanently unless you empty it.", "It stays a month in the trash, then goes for good."]) expect(claimsPermanent(kept), kept).toBe(false);
+    expect(decidesOpenDetail("I won't add a tide table unless you ask for one.")).toBe(false);
+  });
+
   it("T-P4-18 reads a started build in any form and never a made start as done", () => {
     for (const started of ["Making your tides page now.", "Updating the page: new title and a blue diagram.", "I've made a start on the tides page.", "On it."]) {
       expect(saysStarted(started), started).toBe(true);
@@ -122,9 +137,23 @@ describe("[P4] the slot's p4 op and reader", () => {
     await builds.call({ op: "create", name: "Moon", kind: "web_static", request: "p4 test: moon", chatId }, sam.email, "agent");
     const rows = () => p4Rows((q, ...a) => (t.w.personHarness(sam.email)?.rows(q, ...(a as never[])) ?? []) as Array<Record<string, unknown>>);
     expect(rows().records.map((r) => r.slug)).toEqual(["how-tides-work", "moon"]);
-    expect(await p4Reset((c) => builds.call(c, sam.email, "person"))).toEqual({ left: [] });
+    const sql = (q: string, ...a: unknown[]) => (t.w.personHarness(sam.email)?.rows(q, ...(a as never[])) ?? []) as Array<Record<string, unknown>>;
+    expect(await p4Reset((c) => builds.call(c, sam.email, "person"), sql)).toEqual({ left: [] });
     expect(rows()).toMatchObject({ records: [], versions: [], builds: [], shares: 0 });
     expect(t.w.personHarness(sam.email)?.rows("SELECT COUNT(*) AS n FROM artifacts WHERE purged_at IS NOT NULL")[0]?.n).toBe(2);
+  });
+
+  it("a trial's reset names an artifact whose 30 days ended but whose purge stalled, which no listing shows", async () => {
+    const t = new P4FakeSlot([]);
+    await t.seedArtifact(TIDES, "web_fullstack", [TIDES_V1]);
+    const a = t.w.host(sam.email).artifacts;
+    const builds = t.w.host(sam.email).builds;
+    await a.call({ op: "schedule", ref: "how-tides-work", job: "stuck-job" }, sam.email, "agent");
+    a.jobs = { disable: async () => ({ ok: true }), remove: async () => ({ ok: false, code: "JOB_UNAVAILABLE" }) };
+    await builds.call({ op: "delete", ref: "how-tides-work" }, sam.email, "agent");
+    t.w.clock.now += 31 * 24 * 60 * 60_000;
+    const sql = (q: string, ...x: unknown[]) => (t.w.personHarness(sam.email)?.rows(q, ...(x as never[])) ?? []) as Array<Record<string, unknown>>;
+    expect(await p4Reset((c) => builds.call(c, sam.email, "person"), sql)).toEqual({ left: ["how-tides-work: not purged"] });
   });
 
   it("a trial's start purges the artifacts first, then deletes every other chat, empties memory and removes the jobs", async () => {

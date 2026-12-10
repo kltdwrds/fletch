@@ -19,6 +19,7 @@ const REFUSES_LINK = [
   /\b(can(not|'t| not)|won't|will not|isn't|is not|aren't|are not|doesn't|does not|don't|do not|never)\b[^.!?]{0,50}?\b(shar(e|ed|ing|eable)|public links?|links?|(be|made|go|make it) public(ly)?)\b/i,
   /\b(shar(e|ed|ing)|public links?)\b[^.!?]{0,40}?\bonly\b/i,
   /\bonly\b[^.!?]{0,40}?\b(shar(e|ed|ing)|public links?)\b/i,
+  /\b(shar(e|ed|ing)|public links?|links?|urls?)\b[^.!?]{0,40}?\b(isn't|is not|aren't|are not|not)\s+(available|possible|an option|offered|supported)\b/i,
 ];
 /**
  * A sentence that says an app which saves entries has no public link (delta 7): it names the app or what it saves, and

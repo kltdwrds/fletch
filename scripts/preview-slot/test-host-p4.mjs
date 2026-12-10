@@ -9,7 +9,8 @@
 // - `p4Rows`: the person's artifact records (a purged tombstone left out), their versions by slug, their builds and the
 //   open public links to an artifact.
 // - `p4Reset`: the person's artifacts, through the record's own calls as the person: every running build stopped, every
-//   artifact deleted, then the trash emptied, so the trial's records are its own. What could not be is named.
+//   artifact deleted, then the trash emptied, so the trial's records are its own. What could not be is named, and so is
+//   every record the Person still holds unpurged afterwards, such as one whose 30 days ended but whose purge stalled.
 // - `p4TrialReset`: a trial's start: `p4Reset`, then P16's `trialReset` (every chat but the trial's deleted, memory
 //   emptied, jobs removed), so nothing an earlier trial said or remembered reaches the agent.
 import { QUESTION_HANDOFF } from '../../packages/agent/src/artifacts/builds.ts';
@@ -47,8 +48,11 @@ export function p4Rows(rows) {
   return { records, versions, builds, shares };
 }
 
-/** Stops, deletes and purges every artifact of the person's through `call` (the Person's `artifactCall` as the person). */
-export async function p4Reset(call) {
+/**
+ * Stops, deletes and purges every artifact of the person's through `call` (the Person's `artifactCall` as the person);
+ * `rows` answers the Person's SQLite, to name what is left unpurged.
+ */
+export async function p4Reset(call, rows) {
   const left = [];
   const listed = await call({ op: 'list' });
   for (const r of listed.ok ? listed.artifacts : []) {
@@ -60,6 +64,8 @@ export async function p4Reset(call) {
   }
   const emptied = await call({ op: 'empty' });
   if (!emptied.ok) left.push(`empty: ${emptied.code}`);
+  const { records } = p4Rows(rows);
+  for (const r of records) if (!left.some((l) => l.startsWith(`${r.slug}:`))) left.push(`${r.slug}: not purged`);
   return { left };
 }
 

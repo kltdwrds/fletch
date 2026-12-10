@@ -261,7 +261,7 @@ export class Person extends AgentPerson {
 
   /** Before a P4 trial, every artifact stopped, deleted and purged as the person; else the artifact rows (./test-host-p4.mjs). */
   async testHostP4(call) {
-    if (call === 'reset') return p4Reset((c) => this.artifactCall(this.name, c, 'person'));
+    if (call === 'reset') return p4Reset((c) => this.artifactCall(this.name, c, 'person'), (q, ...a) => this.ctx.storage.sql.exec(q, ...a).toArray());
     return p4Rows((q, ...a) => this.ctx.storage.sql.exec(q, ...a).toArray());
   }
 

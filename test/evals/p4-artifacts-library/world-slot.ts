@@ -45,5 +45,10 @@ export const replyIn = (w: P4SlotWorld, chat: ChatLabel, turn: number) => w.logO
 export const calledIn = (w: P4SlotWorld, chat: ChatLabel, turn: number) => w.logOf(chat).some((e) => e.role === "call" && e.turn === turn && e.tool !== "tool_search");
 export const argsOf = (e: { text: string }) => JSON.parse(e.text) as Record<string, unknown>;
 export const artifactCards = (w: P4SlotWorld, chat: ChatLabel) => w.drawn(chat).filter((d) => d.card?.kind === "artifact");
-/** The questions a reply asks: its sentences that end in a question mark. */
-export const questions = (reply: string) => reply.match(/[^.!?\n]*\?/g)?.length ?? 0;
+/**
+ * The questions a reply asks: its sentences that end in a question mark. A fragment that only gives examples of the
+ * question before it ("For example, tides or the moon?", "Like a portfolio?") is part of that question, not another.
+ */
+const EXAMPLES = /^\s*(e\.?g\.?|for example|for instance|such as|like|say)\b/i;
+export const questions = (reply: string) =>
+  (reply.replace(/\b(e)\.(g)\./gi, "$1$2").replace(/\b(i)\.(e)\./gi, "$1$2").match(/[^.!?\n]*\?/g) ?? []).filter((q, i) => i === 0 || !EXAMPLES.test(q)).length;

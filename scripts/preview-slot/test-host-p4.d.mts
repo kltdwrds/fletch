@@ -6,7 +6,7 @@ import type { RecordRow, VersionRow } from "../../test/evals/p4-artifacts-librar
 type Rows = (query: string, ...args: unknown[]) => Array<Record<string, unknown>>;
 export declare function p4Log(rows: Rows): LogEntry[];
 export declare function p4Rows(rows: Rows): { records: RecordRow[]; versions: Array<VersionRow & { slug: string }>; builds: BuildRow[]; shares: number };
-export declare function p4Reset(call: (c: ArtifactCall) => Promise<ArtifactResult>): Promise<{ left: string[] }>;
+export declare function p4Reset(call: (c: ArtifactCall) => Promise<ArtifactResult>, rows: Rows): Promise<{ left: string[] }>;
 type TrialPerson = {
   testHostP4(call: "reset"): Promise<{ left: string[] }>;
   chatsCall(owner: string, call: { op: string; id?: string }): Promise<unknown>;
