@@ -142,7 +142,7 @@ ${MESSAGE_CSS}${CHATS_CSS}${SLASH_CSS}@container qf (max-width: 767px) {
  * drawn (M26.2: no control that does nothing).
  */
 export const CHAT_MARKUP = `<main id="chat">
-  <div id="chat-scroll"><div id="log"></div></div>
+  <div id="chat-scroll"><div id="log" role="region" aria-label="Chat messages"></div></div>
   <div class="composerwrap qf-composer-foot">
     <div id="status-row" hidden><span class="qf-dots" aria-hidden="true"><b></b><b></b><b></b></span><p id="busy" class="t-foot t-2" role="status" hidden>${WORKING_TEXT.background}</p><button id="stop" class="qf-btn qf-btn--secondary" hidden>${STOP_TEXT.button}</button></div>
     ${SLASH_MARKUP}
@@ -286,7 +286,7 @@ function card(c, where, chat) {
       hold(true); status.textContent = "Deciding…";
       let body = {}, r;
       try { body = await (await post("/chats/" + chat + "/cards/decide", { ids: [c.id], choice: ch.choice })).json(); r = (body.results || [])[0]; } catch (e) {}
-      if (r && r.ok && r.card) { card(r.card, d.parentNode || where, chat); refreshCount(); return; }
+      if (r && r.ok && r.card) { card(r.card, d.parentNode || where, chat); inTab(r.card, chat); refreshCount(); return; }
       hold(false);
       status.textContent = (r && r.text) || body.text || NOT_DECIDED;
       status.dataset.code = (r && r.code) || body.code || "";
@@ -296,6 +296,12 @@ function card(c, where, chat) {
   if (c.state === "pending") d.append(c.choices.length ? row : el("p", NO_CHOICES));
   d.append(status);
   drawOnce(d, where, "card", c.id);
+}
+// A card the Approvals tab shows is redrawn there too when it changes, so the tab never offers choices on a card the
+// thread says was decided.
+function inTab(c, chat) {
+  const list = $("approval-list");
+  if (list && [...list.children].some((n) => n.dataset && n.dataset.card === c.id)) card(c, list, chat);
 }
 // One drawing per card id in a list: a later one replaces it where it stands (QYVR-175).
 function drawOnce(d, where, key, id) {
@@ -409,7 +415,7 @@ function frame(e) {
   else if (f.type === "status") statusLine(f.tool);
   else if (f.type === "delta") { endThinking(); reply ??= add("agent", "", true); flow(reply, f.text); if (f.turn === current) drawn += f.text.length; }
   else if (f.type === "message") { endThinking(); add("agent", f.text, true); if (JOB_LINE.test(f.text)) jobButton(); if (f.turn === current) drawn += f.text.length; }
-  else if (f.type === "card") { card(f.card, log, chatId); refreshCount(); }
+  else if (f.type === "card") { card(f.card, log, chatId); inTab(f.card, chatId); refreshCount(); }
   else if (f.type === "link") linkCard(f.card, log);
   else if (f.type === "notice") feedback(add("note", f.text), f.id);
   // The chat's answer to a reaction (M29.4): drawn only now, on the message it names.

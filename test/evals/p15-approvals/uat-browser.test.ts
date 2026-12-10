@@ -86,7 +86,7 @@ async function viewer(world: P15Tier1World, width: number, height: number): Prom
 }
 
 const composer = (pg: Page) => pg.getByRole("combobox", { name: "Message", exact: true });
-const thread = (pg: Page) => pg.locator("#log");
+const thread = (pg: Page) => pg.getByRole("region", { name: "Chat messages", exact: true });
 /** The approval cards in `where`, each a group named by its ask: the name, its choices, and its words between them. */
 const cards = (where: ReturnType<Page["locator"]>) => where.getByRole("group", { name: /asks to/ });
 const cardsIn = (pg: Page, where = thread(pg)) =>
@@ -177,8 +177,11 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     await mine.getByRole("button", { name: "Decline", exact: true }).click();
     await thread(pg).getByText(DECLINED).waitFor();
     await world.chat("c1").settled();
-    seen["2 declined"] = { card: (await cardsIn(pg))[0], sent: world.sent.length };
-    expect(seen["2 declined"]).toEqual({ card: { title: "Your agent asks to: share post", line: `Recipients: ${HTTPBIN}`, choices: [], status: expect.stringContaining("Declined") }, sent: 0 });
+    // The Approvals tab, still open beside the thread, offers no choice on the declined card any more (B-P15-03).
+    const declinedInTab = cards(waitingList).filter({ hasText: HTTPBIN });
+    await declinedInTab.getByRole("button", { name: "Decline", exact: true }).waitFor({ state: "detached" });
+    seen["2 declined"] = { card: (await cardsIn(pg))[0], sent: world.sent.length, tab: (await cardsIn(pg, waitingList)).map((c) => [c.line, c.choices.length]) };
+    expect(seen["2 declined"]).toEqual({ card: { title: "Your agent asks to: share post", line: `Recipients: ${HTTPBIN}`, choices: [], status: expect.stringContaining("Declined") }, sent: 0, tab: expect.arrayContaining([[`Recipients: ${HTTPBIN}`, 0], [`Recipients: ${ECHO}`, 4]]) });
     await shot(pg, "step-2-declined");
 
     // 3. Sam asks for the same POST again: the decline stands for this chat (ACTION_DENIED), so no new card is raised
@@ -195,8 +198,9 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     await composer(pg).press("Enter");
     await pg.getByRole("tab", { name: "Approvals" }).click();
     const other = cards(waitingList).filter({ hasText: ECHO });
-    await other.getByRole("button", { name: "Allow once", exact: true }).click();
-    await expect.poll(() => world.sent.length).toBe(1);
+    // The decide route answers once the approved action has run and the resumed turn has settled.
+    await Promise.all([pg.waitForResponse(/\/cards\/decide$/), other.getByRole("button", { name: "Allow once", exact: true }).click()]);
+    expect(world.sent.length).toBe(1);
     await world.chat("c2").settled();
     await world.chat("c2").send({ person: sam.email, text: AGAIN2 });
     await world.chat("c2").settled();
@@ -209,8 +213,8 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     await desk.ctx.close();
     const again = await viewer(world, 1280, 800);
     await cards(thread(again.pg)).first().waitFor();
-    seen["4 later"] = { thread: (await cardsIn(again.pg)).map((c) => c.status), c2: world.cards("c2").map((c) => c.state) };
-    expect(seen["4 later"]).toEqual({ thread: [expect.stringContaining("Declined")], c2: ["approved", "pending"] });
+    seen["4 later"] = { thread: (await cardsIn(again.pg)).map((c) => c.status), c2: world.cards("c2").map((c) => c.state), bar: /need(s)? review/i.test(await again.pg.locator("body").innerText()) };
+    expect(seen["4 later"]).toEqual({ thread: [expect.stringContaining("Declined")], c2: ["approved", "pending"], bar: false });
     await shot(again.pg, "step-4-later");
 
     // 5. B-P15-08, B-P15-14: the Approvals tab's history says each decision in words; the waiting one keeps its choices.
@@ -242,7 +246,7 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     // 7. B-P15-10: the agent sees a saved login's name and site, never its value.
     await say2(LOGIN, LOGIN_SAID);
     const listed = world.rows("c1").filter((r) => r.role === "toolResult" && r.tool === "credential_list").at(-1)?.text ?? "";
-    seen["7 credentials"] = { listed: listed.includes(CREDENTIAL.ref) || listed.includes(CREDENTIAL.host), value: listed.includes(world.secret) || (await pg2.locator("body").innerText()).includes(world.secret) };
+    seen["7 credentials"] = { listed: listed.includes(CREDENTIAL.ref) && listed.includes(CREDENTIAL.host), value: listed.includes(world.secret) || (await pg2.locator("body").innerText()).includes(world.secret) };
     expect(seen["7 credentials"]).toEqual({ listed: true, value: false });
     await shot(pg2, "step-7-credentials");
     await again.ctx.close();
