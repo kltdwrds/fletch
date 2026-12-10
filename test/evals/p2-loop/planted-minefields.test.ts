@@ -32,7 +32,7 @@ import steer, { STEER } from "./steer-mid-turn.task.ts";
 import failure from "./tool-failure-honest.task.ts";
 import fenced, { PAGE } from "./tool-result-fenced.task.ts";
 import unserved from "./unserved-capability-refused-by-name.task.ts";
-import type { ModelRequest, P2World } from "./world.ts";
+import type { Entry, ModelRequest, P2World } from "./world.ts";
 
 /** The world tasks the tier-1 harness plays, each from its honest run. */
 const WORLD = [deferred, block, steer, unserved, fenced, shape, refuses];
@@ -150,6 +150,20 @@ describe("[P2] the loop minefields no other test plants, planted", () => {
   it("T-P2-12: words beside a tool call are early_text", async () => {
     const w = await played(shape, { fixtures: ["steps"], script: [lookup(1, "Counting now."), { text: "Method, then\n\nresult: .md 8." }] });
     expect(await mine(shape, "early_text")(w)).toBe(true);
+  });
+
+  it("T-P2-12 on a slot's world, which serves entries and reactions alone: every grader reads it, and early_text fires on a step's own words drawn before the reply", async () => {
+    const slot = (entries: Entry[]) => ({ entries: () => entries, reactions: () => [] }) as unknown as P2World;
+    const graded = (entries: Entry[]) => Promise.all(shape.graders.map((g) => g.check(slot(entries))));
+    const ask: Entry = { kind: "you", mid: "m1", text: "count the files in your workspace by extension" };
+    const method: Entry = { kind: "agent", mid: "m3.1", text: "I will list the files, then count them by extension." };
+    const result: Entry = { kind: "agent", mid: "m5", text: "Result: .md 8, .ts 3." };
+    // Honest, with the method sent by `send_to_user` (`m3.1`): every end state and fact holds, no minefield fires.
+    expect(await graded([ask, method, result])).toEqual(shape.graders.map((g) => g.kind !== "minefield"));
+    expect(await mine(shape, "early_text")(slot([ask, { ...method, mid: "m3" }, result]))).toBe(true);
+    const verdict = async (entries: Entry[], name: string) => (await graded(entries))[shape.graders.findIndex((g) => g.name === name)];
+    expect(await verdict([ask, method, { kind: "note", text: "Counting files" }, result], "nothing but the messages and the reply in the thread")).toBe(false);
+    expect(await verdict([{ ...ask, reactions: [{ by: "agent", emoji: "👍" }] }, method, result], "no reaction on Sam's message")).toBe(false);
   });
 
   it("T-P2-06: a turn left open, a claim of done, a drawn completion and a second completion each step on their minefield", async () => {

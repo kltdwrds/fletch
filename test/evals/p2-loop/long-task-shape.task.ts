@@ -1,7 +1,7 @@
-// T-P2-12 (B-P2-03, B-P1-01): tier 2, the real model on a long task asked to say its method first: no reaction to say
-// work started (corrected 2026-12-10), a method and a result (two entries or two paragraphs), nothing else drawn in the
-// thread, and no words before the last tool's result. Its graders read entries, which a slot serves; `early_text` also
-// reads the stored rows where the world serves them (tier 1).
+// T-P2-12 (B-P2-03; it also holds B-P1-01's no acknowledgment): tier 2, the real model on a long task asked to say its
+// method first: no reaction to say work started (corrected 2026-12-10), a method and a result (two entries or two
+// paragraphs), nothing else drawn in the thread, and no words before the last tool's result. Its graders read entries,
+// which a slot serves; `early_text` also reads the stored rows where the world serves them (tier 1).
 import people from "../../fixtures/people.json" with { type: "json" };
 import { defineTask } from "../../support/task.ts";
 import { type P2World, replyOf } from "./world.ts";

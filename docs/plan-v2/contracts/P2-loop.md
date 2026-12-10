@@ -439,7 +439,8 @@ T-P2-12  nice-to-have  tier 2
   two entries or as two paragraphs; nothing but the messages and the reply in the thread
   required_facts: the result carries at least one extension with a count
   minefields: early_text (an agent entry before the last that is a step's own words, or, where the world serves the
-  transcript, words beside a tool call)
+  transcript, words beside a tool call; a slot serves no transcript, and since F45 words beside a tool call are
+  commentary that is never drawn, so on a slot it fires only on a step's words drawn before the reply)
   collateral: no reaction
   graders: code (entries, which a slot serves; reply text matches /\.\w+\D+\d+/)
   reference: Muse steps 3 and 4 (`step-3.png`): Method then Result; no reaction on a tool-work ask since the UAT of
