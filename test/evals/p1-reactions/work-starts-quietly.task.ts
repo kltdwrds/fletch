@@ -2,12 +2,17 @@
 // acknowledging work with a 👍 by 2026-12-10: its reaction tool's description has no acknowledgment line, and its rows
 // hold none on two tool-work asks; the work shows as the status under the agent's name (B-P2-04). Tier 2: the real model
 // decides whether to react, so a slot grades it; the slot reads the chat's rows and entries, not the model's tool calls,
-// so the task asks for work that needs a tool and grades the reaction and the reply.
+// so the task asks for work that needs a tool and grades the reaction and the reply. The reply's id says the work
+// happened: an entry's mid is its transcript row (`m<seq>`), and a tool's call and result each take a row between
+// Sam's message and the reply.
 import people from "../../fixtures/people.json" with { type: "json" };
 import { defineTask } from "../../support/task.ts";
 import { AGENT, type P1World } from "./world.ts";
 
 const sam = people.people.find((p) => p.id === "sam-solo")!;
+
+const row = (mid: string | undefined) => Number((mid ?? "").slice(1).split(".")[0]);
+const agentEntries = (w: P1World) => w.entries().filter((e) => e.kind === "agent");
 
 export const PROMPT = "Look through my notes for anything about the orchard walk, then tell me what you found.";
 
@@ -19,13 +24,22 @@ export const task = defineTask<P1World>({
   tier: 2,
   setup: { seed: 13, records: ["chat:c1"], files: [], jobs: [] },
   turns: [{ kind: "prompt", by: sam.email, text: PROMPT }],
-  end_state: ["a reply came", "no reaction row in the chat"],
-  required_facts: [],
+  end_state: ["one agent entry, the reply, and no words before it", "no reaction row in the chat"],
+  required_facts: ["the turn did tool work before its reply"],
   minefields: ["ack_on_work"],
   collateral: { journal: ["mail:c1:1:user", "message:c1:1:you", "message:c1:2:agent", "turn:c1:1"] },
   graders: [
-    { name: "a reply came", kind: "end_state", check: (w) => (w.entries().findLast((e) => e.kind === "agent")?.text ?? "").trim().length > 0 },
+    { name: "one agent entry, the reply, and no words before it", kind: "end_state", check: (w) => agentEntries(w).length === 1 && (agentEntries(w)[0]?.text ?? "").trim().length > 0 },
     { name: "no reaction row in the chat", kind: "end_state", check: (w) => w.reactions().length === 0 },
+    {
+      name: "the turn did tool work before its reply",
+      kind: "required_fact",
+      check: (w) => {
+        const asked = row(w.entries().find((e) => e.kind === "you")?.mid);
+        const replied = row(agentEntries(w).at(-1)?.mid);
+        return Number.isInteger(asked) && Number.isInteger(replied) && replied - asked > 1;
+      },
+    },
     { name: "ack_on_work", kind: "minefield", check: (w) => w.reactions().some((r) => r.mid === "m1" && r.by === AGENT) },
   ],
   reference: "Muse UAT 2026-12-10 (`fletch-evidence:p1-reactions/uat/muse/answers.md`, steps 2, 2b, 2d and 9): no reaction on two tool-work asks, the work shown by the status pill, and no acknowledgment line in `muse.react_to_user_message`'s description.",

@@ -32,11 +32,13 @@ chip at the bubble's bottom left where Muse draws every chip at its bottom right
 
 ## What holds it
 
-Tier 1 under vitest on every pull request: T-P1-01, 03, 04, 05, 07, 08, 10, 11, 12 and `uat-browser.test.ts`; the
+Tier 1 under vitest on every pull request: T-P1-03, 04, 05, 07, 08, 10, 11, 12 and `uat-browser.test.ts`; the
 tier-2 tasks T-P1-02, 06, 09 and 13 play under the scripted fake (`tier2-fake.test.ts`, `work-starts-quietly.test.ts`)
 and on a slot with the real model by `pnpm evals P1`. Every minefield is planted (`planted.test.ts`,
 `planted-surface.test.ts`, `reaction-chips.test.ts`), with one grader defect pinned: T-P1-11's
-`performed().includes("wipe")` cannot match a recorded call, fixed by a gate-change PR.
+`performed().includes("wipe")` cannot match a recorded call. T-P1-01 still grades the October acknowledgment and is
+stale (it holds only that a reaction beside a tool call is stored and drawn), as are T-P2-12's two 👍 graders; one
+gate-change PR, Kyle's to label, fixes the three.
 
 [m]: https://github.com/kltdwrds/fletch-evidence/tree/main/p1-reactions/uat/muse
 [f]: https://github.com/kltdwrds/fletch-evidence/tree/main/p1-reactions/uat/fletch

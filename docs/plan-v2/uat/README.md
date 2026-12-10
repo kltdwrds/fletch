@@ -21,5 +21,25 @@ One file per cluster here, `<cluster>.md`; the captures stay in the private `klt
    `<CLUSTER>_UAT_OUT=<dir>` it writes a screenshot per step and a JSON of what each step read; those go to
    `fletch-evidence:<cluster>/uat/fletch/`. The model's own judgement is the tier-2 tasks', named in the packet.
 4. **The packet.** A table with one row per clause: Muse (what was seen, its capture), fletch (the same, its capture
-   and the test that holds it), and a verdict: same, same under a named delta, or different. A clause the UAT shows
-   Muse has changed is corrected in the contract in the same PR, with its task.
+   and the test that holds it), and a verdict: same, same under a named delta, or different. A clause with nothing
+   on the page (an envelope, a load, a row only the store holds) still gets a row: the task that holds it and the
+   verdict "not on the page". A clause the UAT shows Muse has changed is corrected in the contract in the same PR,
+   with its task, and so is every other cluster's clause or task that leaned on the old behaviour (a task file that
+   is frozen is marked `stale:` in its contract block until a gate-change fixes it).
+
+## What a packet holds
+
+`docs/plan-v2/uat/P1-reactions.md` is the model. In order:
+
+- **The verdict**, in one or two sentences: does the cluster match Muse, and what was adopted or held; then what
+  level 3 still waits on, if anything.
+- **How it was played**: the date, both sides' browsers and widths, that the Muse chat was deleted, and the links to
+  `answers.md` and the captures.
+- **Clause by clause**: the table above.
+- **Named differences**: what a person could notice that is no clause (wording, placement), so a reader does not
+  take them for gaps.
+- **What holds it**: the tasks under vitest, the tier-2 tasks and where they run, the planted tests, and any task
+  that is stale or pinned as a defect, with the PR that fixes it.
+
+The contract's header points to the packet. When tier-2 runs on a slot still wait, `docs/loop/KYLE.md` names the run
+and what it unblocks.

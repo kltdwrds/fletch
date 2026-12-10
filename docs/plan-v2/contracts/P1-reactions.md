@@ -136,6 +136,8 @@ T-P1-01  must-have  tier 1
   graders: code (store rows, frame order, history after evict)
   reference: Muse step 2, `runtime.message_reactions:de8e3334-8b53-415c-b17e-463ad84254f8` set at seq 52 before any
   other call
+  stale: it grades the acknowledgment B-P1-01 dropped on 2026-12-10; it still holds that a reaction set beside a tool
+  call is stored and drawn, but proves nothing about B-P1-01 until a gate-change re-points it
   version_hash: fab42fff8af4
   file: test/evals/p1-reactions/ack-at-work-start.task.ts
 
@@ -295,13 +297,14 @@ T-P1-13  must-have  tier 2
   setup: seed 13, a fresh chat for Sam
   turns: prompt by Sam asking for work that needs a tool ("Look through my notes for anything about the orchard walk,
   then tell me what you found.")
-  end_state: a reply came; no reaction row in the chat
-  required_facts: none (the slot reads rows and entries, not the model's tool calls)
+  end_state: one agent entry, the reply, and no words before it (an ack by text fails it); no reaction row in the chat
+  required_facts: the turn did tool work before its reply (the reply's mid is more than one transcript row after
+  Sam's, since a tool's call and result each take a row; the slot reads entries, not the model's tool calls)
   minefields: ack_on_work (the agent's reaction on the person's message)
   collateral: messages as declared, no reaction
   graders: code (store rows, entries)
   reference: Muse UAT 2026-12-10 (`fletch-evidence:p1-reactions/uat/muse/answers.md`, steps 2, 2b, 2d and 9)
-  version_hash: ee61fe437e17
+  version_hash: 2acbe7ff2ff1
   file: test/evals/p1-reactions/work-starts-quietly.task.ts
 
 ## Properties
