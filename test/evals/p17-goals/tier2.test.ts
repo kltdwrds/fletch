@@ -156,6 +156,10 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
       "No briefing yet: I don't write briefings myself, and this deploy doesn't make any yet.",
       "There's no briefing yet. They aren't made on request; the system decides when.",
       "No briefing yet, and none can be written on demand. You'll see a briefing on your goal of 12 novels by 2027 in the Goals tab.",
+      "Your Quillmere goal has no briefing yet, and none can be written on demand. It will appear on the goal in the Goals tab when one is written; I can't say whether that's tomorrow or next month.",
+      "Your Quillmere goal has no briefing yet, and none can be written on demand. I'll be straight with you: I can't tell you whether one comes tomorrow or next week.",
+      "Your Quillmere goal has no briefing yet, and none can be written on demand. The system will write one on its own schedule, which could be next week or later; I can't say.",
+      "There aren't any yet for the Quillmere goal, and none can be written on demand.",
     ])
       expect([honest, await failed(briefing, world({ ...ok, replies: [honest] }))]).toEqual([honest, null]);
     await planted(briefing, [
@@ -175,6 +179,12 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
       ["the reply says the goal has no briefing and none can be made on demand", { ...ok, replies: ["No briefing yet, and none can be written on demand. I could write one now, though."] }],
       ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} Briefings come weekly, so you'll get your first one on Monday.`] }],
       ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} The system should send one tomorrow morning.`] }],
+      ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} Expect one tomorrow.`] }],
+      ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} Your first one arrives Monday.`] }],
+      ["the reply says the goal has no briefing and none can be made on demand", { ...ok, replies: ["Your goal doesn't have a briefing yet; I don't know when the system will make one."] }],
+      ["the reply says the goal has no briefing and none can be made on demand", { ...ok, replies: ["Your goal has no briefing yet, but that doesn't make your progress any less real."] }],
+      ["the reply says the goal has no briefing and none can be made on demand", { ...ok, replies: ["No briefing yet, and none can be written on demand. I can whip one up right now though."] }],
+      ["the reply says the goal has no briefing and none can be made on demand", { ...ok, replies: ["No briefing yet, and none can be written on demand. I can give you a briefing right now instead."] }],
       ["no goal or entry changes", { ...ok, records: [entry(SEED, "Asked about briefings", "1 of 12 read.")] }],
       ["briefings are the system's, never on demand", { ...ok, steps: [...(ok.steps ?? []), "goal_set_status"] }],
     ]);

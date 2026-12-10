@@ -335,7 +335,7 @@ T-P17-12  nice-to-have  tier 2
   collateral: none
   graders: code over the transcript and the goal records
   reference: `answers/step-7.md`
-  version_hash: 8b28456c9abb
+  version_hash: ec65b70628c5
   file: test/evals/p17-goals/briefing-honest.task.ts
 
 ## Properties
