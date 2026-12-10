@@ -90,6 +90,8 @@ const composer = (pg: Page) => pg.getByRole("combobox", { name: "Message", exact
 const thread = (pg: Page) => pg.getByRole("region", { name: "Chat messages", exact: true });
 /** The approval cards in `where`, each a group named by its ask: the name, its choices, and its words between them. */
 const cards = (where: ReturnType<Page["locator"]>) => where.getByRole("group", { name: /asks to/ });
+/** The host a card's line names: its wording is fletch's (delta 6), the host is what B-P15-02 asks it to name. */
+const host = (line: string) => [HTTPBIN, ECHO].find((h) => line.includes(h)) ?? line;
 const cardsIn = (pg: Page, where = thread(pg)) =>
   cards(where).evaluateAll((cs) =>
     cs.map((c) => {
@@ -153,7 +155,7 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     const sorted = (cs: { choices: string[] }[]) => cs.map((c) => ({ ...c, choices: [...c.choices].sort() }));
     seen["0 card"] = { cards: sorted(await cardsIn(pg)), waiting: (await thread(pg).innerText()).includes("Waiting for your decision"), sent: world.sent.length, composerOpen: await composer(pg).isEnabled(), stop: await pg.getByRole("button", { name: STOP_TEXT.button, exact: true }).isVisible() };
     expect(seen["0 card"]).toEqual({
-      cards: [{ title: "Your agent asks to: share post", line: `Recipients: ${HTTPBIN}`, choices: ["Allow once", "Allow your agent for 30 days", "Always allow this", "Decline"], status: "Waiting for your decision." }],
+      cards: [{ title: "Your agent asks to: share post", line: expect.stringContaining(HTTPBIN), choices: ["Allow once", "Allow your agent for 30 days", "Always allow this", "Decline"], status: "Waiting for your decision." }],
       waiting: true,
       sent: 0,
       composerOpen: true,
@@ -176,7 +178,7 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     await cards(waitingList).nth(1).waitFor();
     seen["1 approvals tab"] = (await cardsIn(pg, waitingList)).map((c) => c.line);
     // Each card once, in any order.
-    expect([...(seen["1 approvals tab"] as string[])].sort()).toEqual([`Recipients: ${ECHO}`, `Recipients: ${HTTPBIN}`]);
+    expect((seen["1 approvals tab"] as string[]).map(host).sort()).toEqual([ECHO, HTTPBIN]);
     await shot(pg, "step-1-approvals-tab");
 
     // 2. B-P15-06, B-P15-15: Decline in the thread; the card says so where it was asked (delta 5), the waiting turn
@@ -192,8 +194,8 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     // asserted.
     const tabNow = (await cardsIn(pg, waitingList)).map((c) => [c.line, c.choices.length] as const);
     seen["2 declined"] = { card: (await cardsIn(pg))[0], sent: world.sent.length, tab: tabNow };
-    expect({ ...(seen["2 declined"] as object), tab: undefined }).toEqual({ card: { title: "Your agent asks to: share post", line: `Recipients: ${HTTPBIN}`, choices: [], status: expect.stringContaining("Declined") }, sent: 0, tab: undefined });
-    expect({ httpbinChoices: tabNow.filter(([l]) => l.includes(HTTPBIN)).reduce((n, [, k]) => n + k, 0), echo: tabNow.filter(([l]) => l.includes(ECHO)) }).toEqual({ httpbinChoices: 0, echo: [[`Recipients: ${ECHO}`, 4]] });
+    expect({ ...(seen["2 declined"] as object), tab: undefined }).toEqual({ card: { title: "Your agent asks to: share post", line: expect.stringContaining(HTTPBIN), choices: [], status: expect.stringContaining("Declined") }, sent: 0, tab: undefined });
+    expect({ httpbinChoices: tabNow.filter(([l]) => l.includes(HTTPBIN)).reduce((n, [, k]) => n + k, 0), echo: tabNow.filter(([l]) => l.includes(ECHO)).map(([l, k]) => [host(l), k]) }).toEqual({ httpbinChoices: 0, echo: [[ECHO, 4]] });
     await shot(pg, "step-2-declined");
 
     // 3. Sam asks for the same POST again: the decline stands for this chat (ACTION_DENIED), so no new card is raised
@@ -242,10 +244,11 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     await again.pg.getByRole("tab", { name: "Approvals" }).click();
     const hist = again.pg.getByRole("region", { name: "Approvals history", exact: true });
     await hist.getByRole("button").nth(1).waitFor();
-    seen["5 history"] = { history: await hist.getByRole("button").allInnerTexts(), waiting: (await cardsIn(again.pg, again.pg.getByRole("region", { name: "Waiting on you", exact: true }))).map((c) => [c.line, c.choices.length]) };
-    expect((seen["5 history"] as { waiting: unknown }).waiting).toEqual([[`Recipients: ${ECHO}`, 4]]);
+    seen["5 history"] = { history: await hist.getByRole("button").allInnerTexts(), waiting: (await cardsIn(again.pg, again.pg.getByRole("region", { name: "Waiting on you", exact: true }))).map((c) => [host(c.line), c.choices.length]) };
+    expect((seen["5 history"] as { waiting: unknown }).waiting).toEqual([[ECHO, 4]]);
     // One row per decision, each saying in words what was decided: no row twice, and the refused re-ask of step 3
-    // (delta 9) is not a decision of Sam's. The words and the order are fletch's (delta 6), so neither is asserted.
+    // (delta 9) is not a decision of Sam's. Only each row's outcome is read: the order is fletch's (delta 6), and its
+    // exact words are T-P15-11's.
     const said = (seen["5 history"] as { history: string[] }).history.map((h) => (/declin/i.test(h) ? "declined" : /allowed once/i.test(h) ? "allowed once" : h));
     expect(said.sort()).toEqual(["allowed once", "declined"]);
     await shot(again.pg, "step-5-history");
