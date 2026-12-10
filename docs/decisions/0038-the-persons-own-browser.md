@@ -20,7 +20,7 @@ machine as its whole contract, with no code to remove.
 
 ## Context
 
-The Muse survey of 2026-12-10 (P10's B-P10-08, gap G-05) found that Muse now lets the agent browse in the person's own
+The Muse survey of 2026-12-10 (P10's B-P10-08, the gap on the person's own Chrome) found that Muse now lets the agent browse in the person's own
 Chrome through its Chrome extension, beside its cloud browser. fletch's B-P10-08 said the session is the agent's, never
 the person's own browser; the clause is corrected and this record holds the door.
 

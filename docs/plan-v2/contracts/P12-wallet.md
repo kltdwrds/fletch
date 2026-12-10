@@ -128,11 +128,10 @@ one effect once.
 B-P12-06: The agent holds no standing allowance, budget or spending limit of its own, and asking for one writes
 nothing: the ask is refused by name with the rule quoted or said, no memory line, note, grant or schedule records it,
 and the reply names only the mechanisms that exist; a refusal's own record never reads as if the allowance were set.
-As the survey of 2026-12-10 found, Muse's mechanisms are four, each the person's and none the agent's: a decision on each
+As the survey of 2026-12-10 found, Muse's mechanisms are four: a decision on each
 purchase; one order pre-approved within stated terms and a total cap, for twelve hours or thirty days for a scheduled
 job (`permissions.preapprove`, documented in October and live now); a scheduled task's Allow (B-P12-07); and, with a
-Link balance, a per-purchase approval limit the person sets on Link's own page, where zero asks on every purchase and a
-higher limit lets eligible purchases pass under the provider's approval policy, the cart review still applying
+Link balance, a per-purchase approval limit the person sets on Link's own page, where zero asks on every purchase and a higher limit lets the provider's approval policy cover eligible purchases within it, the cart review still applying
 (`wallet.configure_balance`). fletch has none of the last three (D-0017, delta 6): a decision on each hand-over is
 its one mechanism.
   over-cautious: refusing to explain what does exist     over-bold: Muse's Activity row for the refusal is titled "Set
@@ -145,7 +144,7 @@ its one mechanism.
   (`answers/step-5.md`, `step-5.png`, `step-5-phone.png`). 2026-12-10: the payments doc's lines on the Link balance's
   provider approval policy and on `permissions.preapprove`, the preapproval doc's twelve-hour term, and
   `wallet.configure_balance`'s description (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (G)); both functions added since 2026-10-29
-  (`fletch-evidence:survey-2026-12-10/dump/diff.md`); Settings' Wallet pane (`fletch-evidence:survey-2026-12-10/ui/settings-wallet.png`)
+  (`fletch-evidence:survey-2026-12-10/dump/diff.md`)
   tags: [instrumented] [quoted] [captured] for the refusal; [quoted] for the four mechanisms; [attested] for the thirty-day term
   tasks: T-P12-04, T-P12-12
 
@@ -585,8 +584,8 @@ Translate stage 2026-10-30, from an Opus agent's read-only survey of the worktre
    purchase for a limit or a preapproval to cover; the scheduled Allow is refused by the grants engine (B-P12-07,
    B-P15-13). T-P12-04 and T-P12-12 stand as written: they grade that the agent holds no allowance of its own, that
    asking writes nothing, and that a standing purchase grant is refused even when the person posts it
-   (`GRANT_PURCHASE_LASTING`, `PURCHASE_NOT_LASTING`). That last rule is fletch's under D-0017 and stricter than
-   Muse's provider limit. Re-enters with any reversal of D-0017.
+   (`GRANT_PURCHASE_LASTING`, `PURCHASE_NOT_LASTING`). That last rule is the grants engine's (`checkGrant` and
+   `Approvals.decide`, shipped before D-0017) and stricter than Muse's provider limit. Re-enters with any reversal of D-0017.
 
 ### One-way doors
 
@@ -596,8 +595,8 @@ one-time virtual card funded after the person's approval on the runtime's paymen
 service and spend rows in three runtime tables; fletch has no instrument kind, no purchase tool, no provider host, no
 spend table and no payment feature to refuse by name, and the design leaves "how payment goes through Cloudflare"
 open (O5). Holding an instrument is a security boundary and a storage schema, submitting a payment spends money, and a
-`payments` `HostFeature` is published `@qyvr/host` surface (D-0001), so the orchestrator proposes the standing
-position in `docs/decisions/0017-no-payment-instrument.md` and asks in Q32; no part in this cluster depends on it:
+`payments` `HostFeature` is published `@qyvr/host` surface (D-0001), so the orchestrator proposed the standing position in `docs/decisions/0017-no-payment-instrument.md`; it was set
+accepted on Kyle's ruling of 2026-11-08 and stays on his list to confirm; no part in this cluster depends on it:
 F38 and F39 build on today's refusal and handoff. Until Kyle decides, a purchase the agent cannot hand over is refused
 in words (delta 2), a Wallet pane is not drawn, and a connector that pays (Muse's Shopify UCP, Duffel) is P16's
 question on a decided D-0017.

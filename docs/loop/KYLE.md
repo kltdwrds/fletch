@@ -24,7 +24,7 @@ listed below.
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
 - **The person's own Chrome as the agent's browser** (D-0038; credential, outside): an extension published under an
-  account you name. Muse has it, as the 2026-12-10 survey found (G-05); it unblocks P10's own-browser option.
+  account you name. Muse has it, as the 2026-12-10 survey found; it unblocks P10's own-browser option.
 - **P1's tier-2 run** (credential: the slot token, until tier-2 evals run in CI): `pnpm evals P1` on a slot with the
   corrected `REACTING` (no acknowledgment 👍, B-P1-01), the first baseline of T-P1-13 and a rerun of T-P1-02, 06 and
   09, on the merged tree. P1's level 3 waits on it; everything else in its UAT packet is in. T-P2-12 (nice-to-have)

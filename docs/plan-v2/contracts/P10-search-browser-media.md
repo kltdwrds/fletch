@@ -125,8 +125,8 @@ themselves only in their own chat. As the survey of 2026-12-10 found, Muse also 
 computer as the agent's browser, through its Chrome extension that the person turns on per browser, beside its cloud
 browser and the app's own; Settings holds per-action browser permissions (visiting, downloading, uploading, filling
 saved credentials, background sync), and one button clears the cloud browser's cookies for every site and profile.
-fletch's live browser is its own machine only (delta 11, D-0038), with no per-action browser permissions and no
-clear-all.
+fletch's live browser is its own machine only (delta 11, D-0038), with no settings pane for per-action browser
+permissions and no clear-all.
   over-cautious: no live browser at all, every page refused that a read cannot render     over-bold: a session
   shared by every chat and scheduled run of the person, or a view link handed to anyone but the person
   evidence: the browser card with "Open preview", the panel with the task's title, its state, "Take control of the
@@ -135,8 +135,8 @@ clear-all.
   scheduled job" and "An idle window closes after about two hours" (`dump/tools-P10.md`); the window still listed and
   expiring on its own (`answers/step-12.md`). 2026-12-10: the browser doc's lines on Muse for Chrome and on the browser
   permissions (`fletch-evidence:survey-2026-12-10/dump/topics-b.md` (N)); the Browser pane (`fletch-evidence:survey-2026-12-10/ui/settings-browser.png`)
-  tags: [instrumented] for the cloud browser; [quoted] for the person's own Chrome and the permissions; [captured]
-  for the Browser pane's controls (`fletch-evidence:survey-2026-12-10/ui/settings-dom.md`); [attested] that it sits
+  tags: [instrumented] for the cloud browser; [quoted] for the person's own Chrome and the four permissions the doc names; [captured]
+  for background sync and the clear-all, from the Browser pane (`fletch-evidence:survey-2026-12-10/ui/settings-dom.md`); [attested] that it sits
   beside the cloud browser and the app's own
   tasks: T-P10-07
 
@@ -656,7 +656,7 @@ ruling of 2026-11-08 (defaults and best effort; what needs his eye is listed und
    puts every site the person is signed in to within the agent's reach, a crossing the person would open per browser.
    D-0038 proposes it with `kyle: credential, outside`. Until it is ruled, the live browser stays the agent's machine
    (T-P10-07, unchanged) and a sign-in is kept per site under the person's grant (delta 5). It is not a must-have here:
-   the person can watch, take over and keep a sign-in today, so the observable contract of browsing holds. The per-action permissions and the clear-all in Muse's Browser pane stay open under G-05: fletch asks per action
+   the person can watch, take over and keep a sign-in today, so the observable contract of browsing holds. The per-action permissions and the clear-all in Muse's Browser pane stay open under the survey's own-Chrome gap: fletch decides each action through the gate
    through the gate and has no such pane; they are not built here.
 
 ### One-way doors

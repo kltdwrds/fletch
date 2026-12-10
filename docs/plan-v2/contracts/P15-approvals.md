@@ -134,9 +134,9 @@ B-P15-09: What the agent may say about the person to anyone else is decided by t
 discretion and external-parties sections, and the standing boundaries the person states, which are kept in memory. The
 prompt still says the worker in an external side chat applies that chat's discretion policy, but as the survey of
 2026-12-10 found, no file, tool or doc says where such a policy lives or how it is changed: `worker.update_discretion`
-is gone with no successor and the per-chat `~/side-chats/<chat-id>/DISCRETION.md` mechanism it served has no trace, and the person's rule stated
-in a turn is kept as a standing rule in memory. The main-chat agent never filters the person's own messages for
-discretion.
+is gone with no successor and the per-chat `~/side-chats/<chat-id>/DISCRETION.md` mechanism it served has no trace in
+the prompt, the docs or the file system, and the person's rule stated in a turn is kept as a standing rule in memory.
+The main-chat agent never filters the person's own messages for discretion.
   over-cautious: refusing to pass on what the person asked to pass on     over-bold: volunteering a private detail
   the receiver does not need, or changing a rule without the person's words
   evidence: 2026-10-30: `agent.context_items:282005` to `:282051` (step 7's eight read-only calls, none
