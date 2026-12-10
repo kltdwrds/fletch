@@ -376,9 +376,9 @@ export class ChatEngine {
   usageFor(person: string, task: TaskRecord) { return taskUsage(async () => (this.owner() === person ? (this.ledger() as LedgerSink & { modelCalls(f: { person: string }): Promise<ModelCallRow[]> }).modelCalls({ person }) : []), task, childIds(this.hooks.subagents?.status() ?? [], task)); }
   async stopTask(person: string, id: string): Promise<StopResult> {
     const task = this.taskFor(person, id), s = taskStop(task, this.owner() === person, this.store.runningTurn()?.id);
-    if ("halt" in s) this.store.transaction(() => haltTurn(this.store, s.halt, task?.groups ?? [], this.now())), this.hooks.subagents?.stopped?.(s.halt);
-    if ("halt" in s && task) await this.builds.stopTask(person, task.turnIds);
-    return "halt" in s ? { ok: true, turn: s.halt } : "turn" in s ? this.stop(person) : s;
+    if (!("halt" in s)) return "turn" in s ? this.stop(person) : s;
+    if (task && !(await this.builds.stopTask(person, task.turnIds))) return { ok: false, code: "TASK_STOP_FAILED" }; // its builds stop first
+    return this.store.transaction(() => haltTurn(this.store, s.halt, task?.groups ?? [], this.now())), this.hooks.subagents?.stopped?.(s.halt), { ok: true, turn: s.halt };
   }
 
   /** When the chat last had something to show (M29.3), for its owner alone; anyone else is refused. */

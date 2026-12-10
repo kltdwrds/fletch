@@ -106,12 +106,18 @@ export class ChatBuilds {
     this.change({ id: n.id.slice(KEY.length), phase: null }, false);
   }
 
-  /** Stop on an Activity task (F31): the builds its turns started and that still run are stopped on the Person too. */
-  async stopTask(person: string, turnIds: string[]): Promise<void> {
+  /**
+   * Stop on an Activity task (F31): the builds its turns started and that still run are stopped on the Person, each by
+   * its id, so a newer build of the same artifact from another chat runs on. Whether every one stopped: the task says
+   * Stopped, and the agent reads that its build was stopped, only then, so these stop before the turn is halted.
+   */
+  async stopTask(person: string, turnIds: string[]): Promise<boolean> {
     const store = this.d.store();
     for (const b of buildsStarted(store.rowsOfTurns(turnIds)).flatMap((id) => buildLine(store, id) ?? [])) {
-      const r = await this.d.artifacts(person)?.call({ op: "stop", ref: b.slug }, person, "person");
-      if (r?.ok) this.change({ id: b.id, phase: null }, false);
+      const r = await this.d.artifacts(person)?.call({ op: "stop", ref: b.slug, build: b.id }, person, "person").catch(() => undefined);
+      if (!r?.ok) return false;
+      this.change({ id: b.id, phase: null }, false);
     }
+    return true;
   }
 }
