@@ -23,6 +23,11 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **P4's app public reads** (a guard-rail: what an app's code may reach; #199's review): an app action reaches only
+  the Vault's public host list, and a refresh, run as its job, any public host with no credential (D-0037, the
+  decision log of 2026-12-10). Muse lets an app declare its own public reads on the create call. Deciding whether an
+  app may name hosts its actions can GET, and whether the person sees them on a card, turns P4's vault-at-egress row
+  from weaker to equal; until then a live-data app refreshes on its schedule but cannot fetch when clicked.
 - **P4's Library Share as a card** (a guard-rail: who can raise an approval card; #197's review): the Library's Share
   on a page now says to ask in chat. The chat's approval gate (`packages/agent/src/chat/gate.ts`) raises the
   `files.share` card only for a tool call the agent proposes in a turn; a card raised by the person's click in the
