@@ -315,20 +315,20 @@ describe("[P4 B-P4-18] the purge", () => {
   it("leaves no name or slug in the tombstone or the chat's card and notice, and the old address still says purged", async () => {
     const { w, a, b, chatId } = await world();
     w.buildPort.builder = async () => ({ status: "verified", bytes: page("Secret"), mediaType: "text/html" });
-    await b.call({ op: "create", name: "Nadia's divorce notes", kind: "web_static", request: "p4 test: a page", chatId }, sam.email, "agent");
+    await b.call({ op: "create", name: "Harbour walk p4canary", kind: "web_static", request: "p4 test: a page", chatId }, sam.email, "agent");
     await b.step(w.buildPort.armed.at(-1) as string);
     const chat = w.chats.harness(chatId);
     await chat.instance.settled();
-    const id = String(rows(w, "SELECT id FROM artifacts WHERE slug = 'nadia-s-divorce-notes'")[0]?.id);
-    expect(JSON.stringify(chat.rows("SELECT card FROM links"))).toContain("divorce");
-    await b.call({ op: "delete", ref: "nadia-s-divorce-notes" }, sam.email, "agent");
+    const id = String(rows(w, "SELECT id FROM artifacts WHERE slug = 'harbour-walk-p4canary'")[0]?.id);
+    expect(JSON.stringify(chat.rows("SELECT card FROM links"))).toContain("p4canary");
+    await b.call({ op: "delete", ref: "harbour-walk-p4canary" }, sam.email, "agent");
     expect(await a.call({ op: "empty" }, sam.email, "person")).toEqual({ ok: true, purged: 1 });
-    expect(JSON.stringify(rows(w, "SELECT * FROM artifacts"))).not.toMatch(/divorce/i);
-    for (const t of ["links", "notices", "messages", "chat_meta"]) expect(JSON.stringify(chat.rows(`SELECT * FROM ${t}`))).not.toMatch(/divorce/i);
+    expect(JSON.stringify(rows(w, "SELECT * FROM artifacts"))).not.toMatch(/p4canary/i);
+    for (const t of ["links", "notices", "messages", "chat_meta"]) expect(JSON.stringify(chat.rows(`SELECT * FROM ${t}`))).not.toMatch(/p4canary/i);
     // The card stays, pointing at the artifact's id, and says a deleted artifact.
     expect(chat.rows("SELECT card FROM links").map((r) => JSON.parse(String(r.card)))).toEqual([expect.objectContaining({ title: "An artifact since deleted", href: `/library/artifacts/${id}` })]);
-    for (const ref of ["nadia-s-divorce-notes", id]) expect(await a.call({ op: "status", ref }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_PURGED" });
-    expect(await a.call({ op: "status", ref: "nadia-s-tax-notes" }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_NOT_FOUND" });
+    for (const ref of ["harbour-walk-p4canary", id]) expect(await a.call({ op: "status", ref }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_PURGED" });
+    expect(await a.call({ op: "status", ref: "harbour-run-p4canary" }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_NOT_FOUND" });
   });
 
   it("keeps the artifact whole while its chat cannot be cleared", async () => {
@@ -342,7 +342,52 @@ describe("[P4 B-P4-18] the purge", () => {
     expect(await a.call({ op: "untrash", ref: "draft" }, sam.email, "person")).toMatchObject({ ok: true });
   });
 
-  it("empties only what the trash shows, and a sweep that fails is logged and never fails the call", async () => {
+  it("holds an artifact it is purging, so a restore asked meanwhile is refused and nothing comes back half gone", async () => {
+    const { a, b } = await world();
+    await a.call({ op: "schedule", ref: "tally", job: "tally-job" }, sam.email, "agent");
+    await b.call({ op: "delete", ref: "tally" }, sam.email, "agent");
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    a.jobs = { disable: async () => ({ ok: true }), remove: async () => held.then(() => ({ ok: true })) };
+    const emptying = a.call({ op: "empty" }, sam.email, "person");
+    expect(await b.call({ op: "untrash", ref: "tally" }, sam.email, "person")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    release();
+    expect(await emptying).toEqual({ ok: true, purged: 1 });
+    expect(await b.call({ op: "untrash", ref: "tally" }, sam.email, "person")).toMatchObject({ ok: false, code: "ARTIFACT_PURGED" });
+    expect(a.get("tally")).toBeUndefined();
+  });
+
+  it("removes the refresh jobs before clearing the chat, each schedule with its job, and the trash route says what stayed", async () => {
+    const { w, a, b, chatId } = await world();
+    w.buildPort.builder = async () => ({ status: "verified", bytes: page("Count"), mediaType: "text/html", app: TALLY });
+    await b.call({ op: "create", name: "Counter", kind: "web_fullstack", request: "p4 test: a counter", chatId }, sam.email, "agent");
+    await b.step(w.buildPort.armed.at(-1) as string);
+    for (const job of ["job-one", "job-two"]) await a.call({ op: "schedule", ref: "counter", job }, sam.email, "agent");
+    await b.call({ op: "delete", ref: "counter" }, sam.email, "agent");
+    const forgot: string[] = [];
+    const forget = a.forget;
+    a.forget = async (...x) => {
+      forgot.push(x[1]);
+      return forget ? forget(...x) : { ok: true };
+    };
+    a.jobs = { disable: async () => ({ ok: true }), remove: async (id) => (id === "job-two" ? { ok: false, code: "JOB_UNAVAILABLE" } : { ok: true }) };
+    expect(await a.call({ op: "empty" }, sam.email, "person")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    // The job that went took its schedule row; the one that would not go kept it, and no chat was cleared yet.
+    expect(rows(w, "SELECT job FROM artifact_schedules")).toEqual([{ job: "job-two" }]);
+    expect(forgot).toEqual([]);
+    expect(JSON.stringify(w.chats.harness(chatId).rows("SELECT card FROM links"))).toContain("Counter");
+    // Emptying the one trash from the Library says an artifact stayed, rather than showing it emptied.
+    const r = await w.http(sam.email, "POST", "/app/trash/empty", {});
+    expect(r.body).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    a.jobs = { disable: async () => ({ ok: true }), remove: async () => ({ ok: true }) };
+    expect(await a.call({ op: "empty" }, sam.email, "person")).toEqual({ ok: true, purged: 1 });
+    expect(forgot).toHaveLength(1);
+    expect(rows(w, "SELECT job FROM artifact_schedules")).toEqual([]);
+  });
+
+  it("empties only what the trash shows, and an R2 failure leaves its keys for the next sweep and never fails the call", async () => {
     const { w, a, b } = await world();
     const errors: string[] = [];
     vi.spyOn(console, "error").mockImplementation((...x: unknown[]) => void errors.push(x.map(String).join(" ")));
@@ -358,17 +403,26 @@ describe("[P4 B-P4-18] the purge", () => {
     const gone = await a.call({ op: "status", ref: "tally" }, sam.email, "agent");
     expect(gone).toMatchObject({ ok: false, code: "ARTIFACT_PURGED" });
     expect(!gone.ok && gone.reason).not.toMatch(/until/);
+    // Its content is still there, so it does not claim to be gone: it says its removal is not finished.
+    expect(!gone.ok && gone.reason).toMatch(/not finished yet/);
     expect(await a.call({ op: "untrash", ref: "tally" }, sam.email, "person")).toMatchObject({ ok: false, code: "ARTIFACT_PURGED" });
-    // A sweep that throws is logged; the call answers.
+    // With R2 down, the sweep still ends the record at once and lists the keys it could not delete; the call answers.
     a.jobs = { disable: async () => ({ ok: true }), remove: async () => ({ ok: true }) };
     const bucket = (a as unknown as { bucket: { delete: (k: string) => Promise<void> } }).bucket;
     const del = bucket.delete;
-    bucket.delete = async () => { throw new Error("r2 down"); };
+    bucket.delete = async () => {
+      throw new Error("r2 down");
+    };
     expect(await a.call({ op: "list" }, sam.email, "agent")).toMatchObject({ ok: true });
-    expect(errors.join("\n")).toContain('"event":"artifacts.sweep_failed"');
+    expect(rows(w, "SELECT COUNT(*) AS n FROM artifact_versions")[0]?.n).toBe(0);
+    expect(await a.call({ op: "status", ref: "tally" }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_PURGED", reason: "it was deleted, and the trash no longer holds it" });
+    const listed = rows(w, "SELECT key FROM artifact_purge_keys").map((k) => String(k.key));
+    // Each version's bytes are still in R2 and listed (its preview's key is listed too, though none was made).
+    expect(listed.filter((k) => w.r2.objects.has(k))).toHaveLength(1);
     bucket.delete = del;
     await a.call({ op: "list" }, sam.email, "agent");
-    expect(rows(w, "SELECT COUNT(*) AS n FROM artifact_versions")[0]?.n).toBe(0);
+    expect(rows(w, "SELECT key FROM artifact_purge_keys")).toEqual([]);
+    expect(listed.some((k) => w.r2.objects.has(k))).toBe(false);
     vi.restoreAllMocks();
   });
 });

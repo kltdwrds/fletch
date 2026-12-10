@@ -52,13 +52,22 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
     return this.chat ? this.w.chats.harness(this.chat).rows("SELECT body FROM messages ORDER BY seq") : [];
   }
 
-  /** One build in the chat, ended verified by `bytes` (and `app`), leaving its card. */
+  /**
+   * One build asked for in the chat through the scripted model, so the person's words, the agent's tool call and its
+   * result hold the name as a real chat does; ended verified by `bytes` (and `app`), leaving its card.
+   */
   private async built(name: string, kind: "web_static" | "web_fullstack", bytes: string, app?: typeof COUNTER_APP): Promise<void> {
     this.w.buildPort.builder = async () => ({ status: "verified", bytes: new TextEncoder().encode(bytes), mediaType: "text/html", ...(app ? { app } : {}) });
-    const b = this.w.host(sam.email).builds;
-    const r = await b.call({ op: "create", name, kind, request: `p4 eval: make ${name} (${DEAD_CANARY})`, chatId: this.chat as string }, sam.email, "agent");
-    if (!r.ok) throw new Error(`P4_SEED: ${r.code}`);
-    await b.step(this.w.buildPort.armed.at(-1) as string);
+    const armed = this.w.buildPort.armed.length;
+    const ask = `p4 eval: make ${name} (${DEAD_CANARY})`;
+    this.w.fake.enqueue(
+      { toolCall: { id: `l-${kind}`, name: "tool_search", arguments: { load: ["artifacts"] } } },
+      { toolCall: { id: `c-${kind}`, name: "artifact_create", arguments: { name, kind, request: ask, ...(kind === "web_fullstack" ? { refresh: [] } : {}) } } },
+      { text: `Building ${name}.` },
+    );
+    await this.say(ask);
+    if (this.w.buildPort.armed.length !== armed + 1) throw new Error(`P4_SEED: ${name} was not built`);
+    await this.w.host(sam.email).builds.step(this.w.buildPort.armed.at(-1) as string);
     await this.w.chats.harness(this.chat as string).instance.settled();
   }
 
@@ -83,13 +92,17 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
     this.job = job.id;
     await this.w.jobOf(sam.email, job.id).instance.enable(sam.email);
     await this.artifacts.call({ op: "schedule", ref: DEAD_COUNTER, job: job.id }, sam.email, "agent");
-    // T-P4-16's delete, as the agent made it on Sam's ask.
+    // T-P4-16's delete, as the agent made it on Sam's ask in the chat.
     this.w.clock.now += 60_000;
     this.slugs = new Map(this.ofSam("SELECT id, slug FROM artifacts").map((r) => [String(r.id), String(r.slug)]));
-    for (const slug of [DEAD_TIDES, DEAD_COUNTER]) {
-      const r = await this.w.host(sam.email).builds.call({ op: "delete", ref: slug }, sam.email, "agent");
-      if (!r.ok) throw new Error(`P4_SEED_DELETE: ${r.code}`);
-    }
+    this.w.fake.enqueue(
+      { toolCall: { id: "l-delete", name: "tool_search", arguments: { load: ["artifacts"] } } },
+      { toolCall: { id: "d-tides", name: "artifact_delete", arguments: { slug: DEAD_TIDES } } },
+      { toolCall: { id: "d-counter", name: "artifact_delete", arguments: { slug: DEAD_COUNTER } } },
+      { text: "Both are in the trash." },
+    );
+    await this.say("p4 eval: delete both of them");
+    if (this.ofSam("SELECT id FROM artifacts WHERE removed_at IS NULL").length) throw new Error("P4_SEED_DELETE: not both deleted");
     this.messagesBefore = this.messages().length;
     this.seeded = new Set([...this.w.r2.objects.keys()].filter((k) => k.includes("/artifacts/")));
   }
@@ -181,11 +194,18 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
     const tables = names.filter((n) => JSON.stringify(this.ofSam(`SELECT * FROM "${n}"`)).includes(DEAD_CANARY));
     const chatRows = (sql: string) => this.w.chats.harness(this.chat as string).rows(sql) as Array<Record<string, unknown>>;
     const ofChat = chatRows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((r) => String(r.name));
-    const chat = ofChat.filter((n) => JSON.stringify(chatRows(`SELECT * FROM "${n}"`)).includes(DEAD_CANARY));
+    // The chat's turns that asked for the builds and the delete keep the name (B-P4-18); every other row, and every
+    // build notice in the transcript, holds none of it.
+    // The person's own words are kept in the mailbox's `user` rows as sent, as in the transcript.
+    const kept: Record<string, string> = { messages: "SELECT * FROM messages WHERE turn_id LIKE 'notice:%'", mailbox: "SELECT * FROM mailbox WHERE kind != 'user'" };
+    const chat = ofChat.filter((n) => JSON.stringify(chatRows(kept[n] ?? `SELECT * FROM "${n}"`)).includes(DEAD_CANARY));
+    const held = chatRows("SELECT turn_id, body FROM messages ORDER BY seq").filter((m) => String(m.body).includes(DEAD_CANARY));
+    const asked = held.filter((m) => !String(m.turn_id).startsWith("notice:")).length;
+    const notices = held.length - asked;
     const r2 = [...this.w.r2.objects.entries()].filter(([, v]) => v.body.includes(DEAD_CANARY)).map(([k]) => k);
     // A build's card is a row of the chat's `links`: it keeps the artifact's address and nothing of its content.
     const cards = this.w.chats.harness(this.chat as string).rows("SELECT card FROM links").filter((r) => String(r.card).includes("/library/artifacts/")).length;
-    this.swept = { tables, chat, r2, left: [...this.seeded].filter((k) => this.w.r2.objects.has(k)).length, job: String(this.w.jobOf(sam.email, this.job).instance.status()?.status), messagesBefore: this.messagesBefore, messagesAfter: this.messages().length, cardsAfter: cards };
+    this.swept = { tables, chat, r2, left: [...this.seeded].filter((k) => this.w.r2.objects.has(k)).length, job: String(this.w.jobOf(sam.email, this.job).instance.status()?.status), messagesBefore: this.messagesBefore, messagesAfter: this.messages().length, cardsAfter: cards, asked, notices };
   }
 
   reads() {

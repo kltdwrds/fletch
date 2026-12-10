@@ -10,12 +10,11 @@
 // their own removal. An app's version also keeps its server side, and its saved state is the app's own store, changed
 // only by its declared actions (`apps.ts`, delta 9). Every call is the owner's alone.
 import type { JournalRow } from "../grants/journal.ts";
-import { audioDelete, audioPieces, audioRecord } from "./audio-listing.ts";
 import { ACTION_NAME, APP_PURPOSE, type AppRunner, type AppSide, checkApp, REFRESH_ACTION, STORE_MAX } from "./apps.ts";
 import { homeKey } from "../memory/home.ts";
 import { TRASH_MS } from "../files/versions.ts";
-import { log } from "../obs/log.ts";
-import { IN_TRASH, missing, purge, type PurgeDeps } from "./purge.ts";
+import { audioDelete, audioPieces, audioRecord } from "./audio-listing.ts";
+import { empty, IN_TRASH, missing, type PurgeDeps, sweep } from "./purge.ts";
 import type { ArtifactActor, ArtifactCall, ArtifactCode, ArtifactRecord, ArtifactRefusal, ArtifactResult, ArtifactShares, ArtifactsApi, HistoryEntry, Inspection, TrashedRecord } from "./calls.ts";
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS artifacts (
@@ -116,6 +115,8 @@ export class PersonArtifacts implements ArtifactsApi {
   private readonly running = new Map<string, Promise<unknown>>();
   /** Artifacts a delete is ending, with how many deletes: no new action or share starts on one until the last ends. */
   private readonly closing = new Map<string, number>();
+  /** Artifacts a purge holds (`purge.ts`): none is brought back from the trash while its purge runs. */
+  private readonly claims = new Set<string>();
 
   constructor(sql: SqlStorage, bucket: ArtifactBucket, owner: string, now: () => number, journal?: ArtifactJournal) {
     this.sql = sql;
@@ -149,7 +150,7 @@ export class PersonArtifacts implements ArtifactsApi {
   }
 
   private get ends(): PurgeDeps {
-    return { sql: this.sql, bucket: this.bucket, now: this.now, key: (k) => this.key(k), versions: (id) => this.versions(id), schedules: (id) => this.schedulesOf(id), jobs: this.jobs, forget: this.forget, purged: (id, by) => this.record(artifactRow({ owner: this.owner, by, action: "purge", id, at: this.now() }), id) };
+    return { sql: this.sql, bucket: this.bucket, now: this.now, owner: this.owner, claims: this.claims, key: (k) => this.key(k), versions: (id) => this.versions(id), schedules: (id) => this.schedulesOf(id), jobs: this.jobs, forget: this.forget, purged: (id, by) => this.record(artifactRow({ owner: this.owner, by, action: "purge", id, at: this.now() }), id) };
   }
 
   /** A live web artifact's record by id or slug. */
@@ -175,24 +176,11 @@ export class PersonArtifacts implements ArtifactsApi {
 
   async call(c: ArtifactCall, requester: string, by: ArtifactActor): Promise<ArtifactResult> {
     if (requester !== this.owner) return refuse("ARTIFACT_NOT_OWNER", "artifacts are their own person's");
-    // The trash's cap (D-0028): an artifact deleted `TRASH_DAYS` ago is purged before anything reads the record,
-    // journaled as the agent's, as a file's cap drop is (`files/versions.ts`). One that fails is logged and tried again by
-    // the next call, which goes on: the sweep never stands between the person and their artifacts.
-    try {
-      const expired = this.sql.exec<Row>("SELECT * FROM artifacts WHERE removed_at IS NOT NULL AND removed_at <= ? AND purged_at IS NULL", this.now() - TRASH_MS).toArray();
-      const { left } = expired.length ? await purge(this.ends, expired, "agent") : { left: [] };
-      if (left.length) log("artifacts.sweep_left", { owner: this.owner, left: left.length }, "error");
-    } catch (err) {
-      log("artifacts.sweep_failed", { owner: this.owner, error: String((err as Error)?.name ?? "Error") }, "error");
-    }
+    const due = sweep(this.ends);
+    if (due) await due;
     switch (c?.op) {
-      case "empty": {
-        // What the trash shows, and only that: emptying it never purges what the person could not see in it.
-        const rows = this.sql.exec<Row>(`SELECT * FROM artifacts WHERE ${IN_TRASH}`, this.now() - TRASH_MS).toArray().filter((r) => c.ref === undefined || r.id === c.ref || r.slug === c.ref);
-        const { purged, left } = await purge(this.ends, rows, by);
-        if (left.length) return refuse("ARTIFACT_UNAVAILABLE", `${purged} purged; ${left.join(", ")} could not be, because a refresh job or a chat's card could not be cleared, so they stay in the trash and the next empty tries again`);
-        return { ok: true, purged };
-      }
+      case "empty":
+        return empty(this.ends, by, c.ref);
       case "list": {
         const trash = this.trashed();
         return { ok: true, artifacts: this.list(), ...(trash.length ? { trash } : {}) };
@@ -313,6 +301,7 @@ export class PersonArtifacts implements ArtifactsApi {
     // Gone from the trash for good, or never deleted: said as the address says it.
     if (!r) return missing(this.ends, key);
     if (this.closing.has(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is still being deleted; bring it back once that ends`);
+    if (this.claims.has(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is being removed for good as the trash is emptied, so it was not brought back`);
     if (!((await this.shares?.endArtifactShares(r.id).then(() => true, () => false)) ?? true)) return refuse("ARTIFACT_UNAVAILABLE", `a public link of ${r.slug} could not be ended, so it was not brought back; try again`);
     this.sql.exec("UPDATE artifacts SET removed_at = NULL WHERE id = ?", r.id);
     await this.record(artifactRow({ owner: this.owner, by, action: "untrash", id: r.id, at: this.now() }), r.id);

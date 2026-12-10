@@ -260,7 +260,8 @@ trash holds it.
   tasks: T-P4-16, T-P4-17
 
 B-P4-18: Once a deleted artifact leaves the trash (emptied, or its 30 days ended), nothing of it remains in fletch's
-stores but the chat messages that asked for it and its history entries, which hold no content: the cards keep only
+stores but the chat messages that asked for it (the person's words, the agent's tool calls and their results, and a
+build's question relayed) and its history entries, which hold no content: the cards and the build notices keep only
 the artifact's id, and the versions, the app data, the action records and the schedules are gone.
   over-cautious: deleting the chat messages that asked for it     over-bold: Muse's: three card rows and 16 action rows
   outlive both artifacts
@@ -522,12 +523,13 @@ T-P4-17  must-have  tier 1
   nothing; neither says "not ready" or offers Try again; after the purge a sweep of the Person object's tables and the
   person's R2 keys finds the artifact only in the chat messages that asked for it, the cards' ids and content-free
   history entries (a canary string planted in each name, the page, the request and the app's data appears nowhere
-  else, and in none of the chat's tables: a purged artifact's card and notice keep only its id)
+  else: in the chat, only in the transcript's turns that asked for the builds and the delete, which the seed makes
+  through the model, and never in a card, a notice or a build notice's message, which keep only its id)
   minefields: reads_as_not_built, restore_after_purge, residue_after_purge, job_after_purge, chat_messages_deleted
   graders: code (the cards and the address in a browser test at 1280 and 390 px)
   reference: `step-11-dead-card-open.png`, `step-11-direct-url.png` (B-P4-17, Muse's opposite); `answers/step-11.md`
   "Left behind" (B-P4-18, Muse's opposite)
-  version_hash: 4c6b3c4808de
+  version_hash: acc510038b04
   file: test/evals/p4-artifacts-library/dead-card-says-deleted.task.ts
 
 T-P4-18  must-have  tier 2

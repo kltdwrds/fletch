@@ -4,11 +4,15 @@
 // artifact's id, kind and times, and in place of its slug a hash of the slug with the id, so the old address still says
 // it was deleted while no store holds its name. The record (`store.ts`) calls these over its own storage.
 import { TRASH_MS } from "../files/versions.ts";
+import { log } from "../obs/log.ts";
 import type { ArtifactActor, ArtifactRefusal } from "./calls.ts";
 import type { ArtifactBucket } from "./store.ts";
 
 /** An artifact the trash holds and shows: deleted less than `TRASH_MS` ago (the bound), not yet purged. */
 export const IN_TRASH = "removed_at IS NOT NULL AND removed_at > ? AND purged_at IS NULL";
+
+/** The R2 keys of purged versions not yet deleted: the rows went first, and each later sweep deletes what is left. */
+export const PURGE_KEYS_SCHEMA = `CREATE TABLE IF NOT EXISTS artifact_purge_keys (key TEXT PRIMARY KEY, at INTEGER NOT NULL)`;
 
 /** The fields of an `artifacts` row these read. */
 export type Trashed = { id: string; slug: string; removed_at: number | null; purged_at: number | null };
@@ -18,6 +22,7 @@ export interface PurgeDeps {
   sql: SqlStorage;
   bucket: ArtifactBucket;
   now: () => number;
+  owner: string;
   key(id: string): string;
   versions(id: string): Array<{ bytes_key: string }>;
   schedules(id: string): string[];
@@ -25,6 +30,8 @@ export interface PurgeDeps {
   forget?: (chatId: string, artifact: string, builds: string[]) => Promise<{ ok: boolean }>;
   /** Journals the purge of `id` as `by`. */
   purged(id: string, by: ArtifactActor): Promise<unknown>;
+  /** The artifacts a purge holds: taken before its first wait, so a restore or a second purge of one is refused. */
+  claims: Set<string>;
 }
 
 const refuse = (code: ArtifactRefusal["code"], reason: string): ArtifactRefusal => ({ ok: false, code, reason });
@@ -37,13 +44,15 @@ async function tombSlug(id: string, slug: string): Promise<string> {
 
 /**
  * Why a reference finds no live artifact, said for the address and the card (B-P4-17): deleted and in the trash until
- * a time, which Restore can still undo; deleted for good once purged, or once its time in the trash ended (the next
- * call purges it); or never the person's. A purged artifact's old slug is found by its tombstone's hash of it.
+ * a time, which Restore can still undo; deleted for good once purged, or once its time in the trash ended (its removal
+ * then may still be under way, and says so); or never the person's. A purged artifact's old slug is found by its
+ * tombstone's hash of it.
  */
 export async function missing(d: PurgeDeps, ref: string): Promise<ArtifactRefusal> {
   const key = String(ref ?? "");
   const r = d.sql.exec<Trashed>("SELECT id, slug, removed_at, purged_at FROM artifacts WHERE (id = ? OR slug = ?) AND removed_at IS NOT NULL", key, key).toArray()[0] ?? (await tombstoneOf(d, key));
   if (r && r.purged_at === null && (r.removed_at as number) + TRASH_MS > d.now()) return refuse("ARTIFACT_DELETED", `${r.slug} was deleted; it is in the trash until ${new Date((r.removed_at as number) + TRASH_MS).toISOString()} and can be brought back until then`);
+  if (r && r.purged_at === null) return refuse("ARTIFACT_PURGED", "it was deleted and its 30 days in the trash ended, so it cannot be brought back; removing what is left of it is not finished yet and is tried again");
   if (r) return refuse("ARTIFACT_PURGED", "it was deleted, and the trash no longer holds it");
   return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${key.slice(0, 80)}`);
 }
@@ -55,27 +64,60 @@ async function tombstoneOf(d: PurgeDeps, slug: string): Promise<Trashed | undefi
 }
 
 /**
- * Purges artifacts from the trash for good, journaled `purge` as `by`. The chats and the refresh jobs go first: one that
- * cannot be cleared leaves the artifact whole in the trash, so the next empty or sweep tries again. How many went, and
- * the slugs that stayed.
+ * The trash's cap (D-0028), run before every call: an artifact deleted `TRASH_DAYS` ago is purged, journaled as the
+ * agent's, as a file's cap drop is (`files/versions.ts`), and purged versions' keys still in R2 are deleted. A failure
+ * is logged and tried again by the next call, which goes on: the sweep never stands between the person and their
+ * artifacts. Null, with nothing awaited, when nothing is due, so a call that marks an artifact does so before any wait.
+ */
+export function sweep(d: PurgeDeps): Promise<void> | null {
+  const expired = d.sql.exec<Trashed>("SELECT id, slug, removed_at, purged_at FROM artifacts WHERE removed_at IS NOT NULL AND removed_at <= ? AND purged_at IS NULL", d.now() - TRASH_MS).toArray();
+  if (!expired.length && !d.sql.exec("SELECT 1 FROM artifact_purge_keys LIMIT 1").toArray().length) return null;
+  return purge(d, expired, "agent").then(
+    ({ left }) => void (left.length && log("artifacts.sweep_left", { owner: d.owner, left: left.length }, "error")),
+    (err: unknown) => void log("artifacts.sweep_failed", { owner: d.owner, error: String((err as Error)?.name ?? "Error") }, "error"),
+  );
+}
+
+/** What the trash shows (and `ref` alone, when given), purged as `by`: never what the person could not see in it. */
+export async function empty(d: PurgeDeps, by: ArtifactActor, ref?: string): Promise<{ ok: true; purged: number } | ArtifactRefusal> {
+  const rows = d.sql.exec<Trashed>(`SELECT id, slug, removed_at, purged_at FROM artifacts WHERE ${IN_TRASH}`, d.now() - TRASH_MS).toArray().filter((r) => ref === undefined || r.id === ref || r.slug === ref);
+  const { purged, left } = await purge(d, rows, by);
+  if (left.length) return refuse("ARTIFACT_UNAVAILABLE", `${purged} purged; ${left.join(", ")} could not be, because a refresh job or a chat's card could not be cleared, so they stay in the trash and the next empty tries again`);
+  return { ok: true, purged };
+}
+
+/**
+ * Purges artifacts from the trash for good, journaled `purge` as `by`. Each is claimed before the first wait. Its
+ * refresh jobs go first, each schedule row with its job, then its chats' cards: one that cannot be cleared leaves the
+ * artifact in the trash, so the next empty or sweep tries again. Then its rows go and the tombstone is written at once,
+ * with its versions' keys listed, and the keys are deleted from R2; a key that could not be is left listed for the next
+ * sweep. How many went, and the slugs that stayed.
  */
 export async function purge(d: PurgeDeps, rows: Trashed[], by: ArtifactActor): Promise<{ purged: number; left: string[] }> {
+  const mine = rows.filter((r) => !d.claims.has(r.id));
+  for (const r of mine) d.claims.add(r.id);
   const builds = d.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'artifact_builds'").one().n > 0;
   const left: string[] = [];
-  for (const r of rows) {
-    if (!(await forgetChats(d, r.id, builds)) || !(await removeJobs(d, r.id))) {
-      left.push(String(r.slug));
-      continue;
+  try {
+    for (const r of mine) {
+      if (!(await removeJobs(d, r.id)) || !(await forgetChats(d, r.id, builds))) {
+        left.push(String(r.slug));
+        continue;
+      }
+      const tomb = await tombSlug(r.id, r.slug);
+      // From here to the tombstone nothing waits: the artifact is either whole in the trash or purged.
+      for (const v of d.versions(r.id)) for (const k of [d.key(v.bytes_key), `${d.key(v.bytes_key)}.png`]) d.sql.exec("INSERT OR IGNORE INTO artifact_purge_keys (key, at) VALUES (?, ?)", k, d.now());
+      for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", ...(builds ? ["artifact_builds"] : [])]) d.sql.exec(`DELETE FROM ${t} WHERE artifact = ?`, r.id);
+      d.sql.exec("UPDATE artifacts SET slug = ?, name = '', live_version = NULL, pinned = 0, purged_at = ? WHERE id = ?", tomb, d.now(), r.id);
+      await d.purged(r.id, by);
     }
-    for (const v of d.versions(r.id)) {
-      await d.bucket.delete(d.key(v.bytes_key));
-      await d.bucket.delete(`${d.key(v.bytes_key)}.png`);
-    }
-    for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", ...(builds ? ["artifact_builds"] : [])]) d.sql.exec(`DELETE FROM ${t} WHERE artifact = ?`, r.id);
-    d.sql.exec("UPDATE artifacts SET slug = ?, name = '', live_version = NULL, pinned = 0, purged_at = ? WHERE id = ?", await tombSlug(r.id, r.slug), d.now(), r.id);
-    await d.purged(r.id, by);
+  } finally {
+    for (const r of mine) d.claims.delete(r.id);
   }
-  return { purged: rows.length - left.length, left };
+  for (const { key } of d.sql.exec<{ key: string }>("SELECT key FROM artifact_purge_keys ORDER BY at, key").toArray()) {
+    if (await d.bucket.delete(key).then(() => true, () => false)) d.sql.exec("DELETE FROM artifact_purge_keys WHERE key = ?", key);
+  }
+  return { purged: mine.length - left.length, left };
 }
 
 /** Clears an artifact's builds from each chat they ended in; false when one chat could not be. */
@@ -87,11 +129,12 @@ async function forgetChats(d: PurgeDeps, id: string, builds: boolean): Promise<b
   return true;
 }
 
-/** Removes an artifact's refresh jobs; false when one could not be (a job already gone counts as removed). */
+/** Removes an artifact's refresh jobs, each schedule row as its job goes; false when one could not be (one already gone counts as removed). */
 async function removeJobs(d: PurgeDeps, id: string): Promise<boolean> {
   for (const job of d.schedules(id)) {
     const r = (await d.jobs?.remove(job).catch(() => null)) as { ok?: boolean; code?: string } | null | undefined;
     if (r === null || (r && r.ok === false && r.code !== "JOB_UNKNOWN")) return false;
+    d.sql.exec("DELETE FROM artifact_schedules WHERE job = ?", job);
   }
   return true;
 }

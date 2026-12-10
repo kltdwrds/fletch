@@ -11,6 +11,7 @@ import { SCHEMA as FILE_VERSIONS } from "../files/versions.ts";
 import { PURGED_COLUMNS as ARTIFACT_PURGED, SCHEMA as ARTIFACTS } from "../artifacts/store.ts";
 import { SCHEMA as GOALS } from "../goals/store.ts";
 import { BUILDS_SCHEMA as ARTIFACT_BUILDS } from "../artifacts/builds.ts";
+import { PURGE_KEYS_SCHEMA as ARTIFACT_PURGE_KEYS } from "../artifacts/purge.ts";
 import { APP_SCHEMA as ARTIFACT_APPS, APP_VERSION_COLUMNS, SCHEDULES_SCHEMA as ARTIFACT_SCHEDULES } from "../artifacts/apps.ts";
 import { SCHEMA as CARDS } from "../chat/cards.ts";
 import { SCHEMA as CHAT } from "../chat/schema.ts";
@@ -106,6 +107,8 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   schema("person.artifact-schedules", "p4", ARTIFACT_SCHEDULES),
   // A purged artifact's tombstone (P4 delta 8): when the trash let it go, so its address says it was deleted.
   addColumns("person.artifact-purged", "p4", "artifacts", ARTIFACT_PURGED),
+  // A purge's R2 keys not yet deleted (P4 delta 8): its rows go at once, and each later sweep deletes what is left.
+  schema("person.artifact-purge-keys", "p4", ARTIFACT_PURGE_KEYS),
 ];
 
 export const COMPANY_MIGRATIONS: readonly Migration[] = [

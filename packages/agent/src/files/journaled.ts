@@ -104,7 +104,7 @@ export type HistoryCall =
   | { op: "empty" };
 
 /** Runs one history call for `requester`, every refusal the store's own code. A version opens as text only when it is text. */
-export async function historyCall(d: { files: PersonFiles; links: PersonLinks; journal?: JournalSink; emptyArtifacts?: (requester: string) => Promise<unknown> }, requester: string, call: HistoryCall, by: Actor) {
+export async function historyCall(d: { files: PersonFiles; links: PersonLinks; journal?: JournalSink; emptyArtifacts?: (requester: string) => Promise<{ ok: boolean; code?: string; reason?: string }> }, requester: string, call: HistoryCall, by: Actor) {
   const h = d.files.history;
   switch (call?.op) {
     case "versions": {
@@ -128,7 +128,10 @@ export async function historyCall(d: { files: PersonFiles; links: PersonLinks; j
     case "empty": {
       // One trash (D-0028): emptying it also purges the artifacts in it (P4 delta 8).
       const r = await h.empty(requester);
-      if (r.ok) await d.emptyArtifacts?.(requester);
+      if (!r.ok) return r;
+      // An artifact the empty could not purge stays in the trash, and the person is told, not shown an emptied trash.
+      const a = await d.emptyArtifacts?.(requester);
+      if (a && !a.ok) return { ok: false as const, code: "ARTIFACT_UNAVAILABLE" as const, reason: `the files in the trash were emptied, but not every artifact: ${a.reason ?? a.code}` };
       return r;
     }
     default:

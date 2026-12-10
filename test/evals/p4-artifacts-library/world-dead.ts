@@ -19,7 +19,7 @@ export interface DeadRead {
 
 /** What remained once both were purged: where the canary was found, the refresh job's state, and the chat's messages and cards. */
 export interface Sweep {
-  /** Person tables, the chat's tables, and R2 keys, whose content holds the canary. */
+  /** Person tables, the chat's tables (but the transcript's asking turns and the person's sent messages), and R2 keys, whose content holds the canary. */
   tables: string[];
   chat: string[];
   r2: string[];
@@ -29,6 +29,9 @@ export interface Sweep {
   messagesBefore: number;
   messagesAfter: number;
   cardsAfter: number;
+  /** Transcript messages holding the canary: the turns that asked (kept, B-P4-18), and build notices (none may). */
+  asked: number;
+  notices: number;
 }
 
 export interface P4DeadWorld extends P4World {
