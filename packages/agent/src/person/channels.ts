@@ -62,7 +62,7 @@ export class PersonChannels {
 
   private statusOf(r: Row | undefined): ChannelStatus {
     if (r?.state === "linked") return "linked";
-    if (r?.state === "pending" && Number(r.expires_at) > this.deps.now()) return "link_pending";
+    if ((r?.state === "pending" || r?.state === "linking") && Number(r.expires_at) > this.deps.now()) return "link_pending";
     return "not_linked";
   }
 
@@ -93,13 +93,22 @@ export class PersonChannels {
     const r = this.row(app);
     if (r?.state !== "pending" || !r.secret_hash || Number(r.expires_at) <= this.deps.now()) return refused("CHANNEL_LINK_INVALID", "this link is not live; start a new one from settings");
     if ((await sha256(secret)) !== r.secret_hash) return refused("CHANNEL_LINK_INVALID", "this link is not live; start a new one from settings");
+    // The secret is spent before anything waits, so a second delivery of the same link finds it gone (one use, one chat).
+    if (this.row(app)?.secret_hash !== r.secret_hash) return refused("CHANNEL_LINK_INVALID", "this link is not live; start a new one from settings");
+    this.sql.exec("UPDATE channel_links SET state = 'linking', secret_hash = NULL WHERE app = ?", app);
     // One durable chat per app: a relink after a disconnect carries on in the chat it had (B-P18-01).
     let chatId = r.chat && this.deps.ownsChat(r.chat) ? r.chat : null;
     if (!chatId) {
       const opened = await this.deps.openChat(CHANNEL_APPS[app].name);
-      if (!opened.ok) return refused(opened.code, "the app's chat could not be opened");
+      if (!opened.ok) {
+        // Nothing was linked: the same link works again while it is live.
+        this.sql.exec("UPDATE channel_links SET state = 'pending', secret_hash = ? WHERE app = ? AND state = 'linking'", r.secret_hash, app);
+        return refused(opened.code, "the app's chat could not be opened");
+      }
       chatId = opened.chatId;
     }
+    // A new link started or a disconnect while the chat opened wins over this one.
+    if (this.row(app)?.state !== "linking") return refused("CHANNEL_LINK_INVALID", "this link is not live; start a new one from settings");
     this.sql.exec("UPDATE channel_links SET state = 'linked', secret_hash = NULL, expires_at = NULL, account = ?, chat = ?, at = ? WHERE app = ?", account, chatId, this.deps.now(), app);
     await this.deps.bindChat(chatId, app);
     return { ok: true, chatId };

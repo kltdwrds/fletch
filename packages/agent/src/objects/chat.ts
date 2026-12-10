@@ -14,7 +14,7 @@ import type { StopResult } from "../chat/frames.ts";
 import { displayNames } from "../company/members.ts";
 import { connectFrame, ownerOnly, type ProtocolFrame } from "../chat/protocol.ts";
 import { answerFrame } from "../chat/socket.ts";
-import { appOnly, boundApp, type ChannelApp, chatChannelCalls, channelClients } from "../channels/apps.ts";
+import { appOnly, boundApp, type ChannelApp, type ChannelSent, chatChannelCalls, channelClients } from "../channels/apps.ts";
 import { codeFor, type CodeHost } from "../code/egress.ts";
 import { bindingPort, type BrowserBinding, browserOf } from "../browse/binding.ts";
 import { meteredPort } from "../browse/meter.ts";
@@ -85,7 +85,7 @@ export class Chat extends Agent<Env> {
       // A turn that continues after a decision runs past the decide call; the alarm resumes it if this dies.
       defer: (p) => this.ctx.waitUntil(p),
       // A linked app is one more client of the chat's frames (P18): each ended turn's reply goes out through it.
-      sockets: () => [...this.ownerConnections(), ...channelClients(this.ctx.storage.sql, this.engine, (text) => this.ctx.waitUntil(this.forwardReply(text)))],
+      sockets: () => [...this.ownerConnections(), ...channelClients(this.ctx.storage.sql, this.engine, (text) => this.forwardReply(text), (p) => this.ctx.waitUntil(p))],
       memory: (person) => personMemory(this.env, person),
       files: (person) => personFiles(this.env, person),
       tree: (person) => personTree(this.env, person),
@@ -348,9 +348,11 @@ export class Chat extends Agent<Env> {
     return chatChannelCalls(this.engine, this.ctx.storage.sql, (p) => this.ctx.waitUntil(p)).admit(person, m);
   }
 
-  private async forwardReply(text: string) {
+  /** The app's reply sent through the owner's `Person`, with what the provider answered; a refusal is released to resend. */
+  private async forwardReply(text: string): Promise<ChannelSent> {
     const owner = this.engine.owner();
-    if (owner) await (await getAgentByName(this.env.PERSON, owner)).channelReply(this.name, text).catch(() => undefined);
+    if (!owner) return { ok: false, code: "CHAT_NOT_OWNED" };
+    return (await getAgentByName(this.env.PERSON, owner)).channelReply(this.name, text);
   }
 
   /** Whether the owner has a client connected here; their `Person` pushes only when none of their chats has one (M14.1). */

@@ -2,17 +2,19 @@
 // host-mail refusal before a code is minted, the levels code gives mail, the record's own checks, `mail_handled`'s
 // citations, the routes' same-origin writes, and the channels namespace on the owner's own turns only.
 import { describe, expect, it } from "vitest";
+import { sha256Hex } from "../../../packages/agent/src/attachments/caps.ts";
 import { CHAT_SCHEMA, channelTap, chatChannelCalls } from "../../../packages/agent/src/channels/apps.ts";
 import { channelsNamespace } from "../../../packages/agent/src/channels/tools.ts";
 import { chatNamespaces } from "../../../packages/agent/src/chat/session.ts";
 import { channelRoutes } from "../../../packages/agent/src/http/channel-routes.ts";
 import { runChannelsCall } from "../../../packages/agent/src/person/channels.ts";
+import { parseMime } from "../../../packages/agent/src/mail/mime.ts";
 import { levelOf } from "../../../packages/agent/src/person/mail-trust.ts";
 import { runMailTrustCall } from "../../../packages/agent/src/person/mail.ts";
 import { ObjectHarness } from "../../support/object-harness.ts";
 import { Seeded } from "../../support/seeded.ts";
-import { linked, type P18Live, p18Harness, verified } from "./harness.ts";
-import { pat, sam } from "./world.ts";
+import { type FakeProvider, linked, type P18Live, p18Harness, verified } from "./harness.ts";
+import { pat, SAM_ACCOUNT, sam } from "./world.ts";
 
 const world = async (o: { noMail?: boolean; noProvider?: boolean } = {}) => (await p18Harness({ script: [], ...o }).setup(new Seeded(1), {} as never)) as P18Live;
 const NO_MAIL = { ok: false as const, code: "HOST_MAIL_UNAVAILABLE", reason: "mail is not part of the self-host build" };
@@ -50,7 +52,7 @@ describe("[P18] guards", () => {
     const entries: Array<{ kind: string; text: string; mid: string }> = [];
     const chat = { history: () => ({ entries }) as never, owner: () => sam.email, send: async () => ({ status: "done" }) as never };
     const out: string[] = [];
-    const tap = channelTap(sql, chat, (t) => out.push(t));
+    const tap = channelTap(sql, chat, async (t) => (out.push(t), { ok: true }), () => {});
     const done = () => tap.send(JSON.stringify({ type: "turn_done", turn: "t" }));
     // Said in the page before the link: the bind marks it sent.
     entries.push({ kind: "you", text: "typed in the page", mid: "m1" }, { kind: "agent", text: "page reply", mid: "m2" });
@@ -69,7 +71,34 @@ describe("[P18] guards", () => {
     expect(out).toEqual(["Moving it.", "Moved.", "On it.\n\nBoth done."]);
   });
 
-  it("five wrong codes drop the waiting address, a code is not mailed again within a minute, and one address waits at a time", async () => {
+  it("a turn that fails or stops still sends what it said, with a failure's note; a send the app refuses goes out with the next turn's, and one still out is not taken twice", async () => {
+    const h = new ObjectHarness("p18-tap-ends", (ctx) => ({ sql: (ctx as DurableObjectState).storage.sql }), {});
+    const sql = h.instance.sql;
+    sql.exec(CHAT_SCHEMA);
+    const entries: Array<Record<string, string>> = [];
+    const chat = { history: () => ({ entries }) as never, owner: () => sam.email, send: async () => ({ status: "done" }) as never };
+    const out: string[] = [];
+    const answers: Array<(r: { ok: true } | { ok: false; code: string }) => void> = [];
+    const deferred: Promise<unknown>[] = [];
+    const tap = channelTap(sql, chat, (t) => (out.push(t), new Promise((r) => answers.push(r))), (p) => deferred.push(p));
+    const end = (type: string) => tap.send(JSON.stringify({ type, turn: "t" }));
+    const answer = async (r: { ok: true } | { ok: false; code: string }) => (answers.shift()!(r), await deferred.shift());
+    entries.push({ kind: "agent", text: "Looking.", mid: "m1" }, { kind: "failed", text: "Something went wrong.", turn: "t1" });
+    end("turn_failed");
+    // While that send is out, another turn ends: nothing is taken twice.
+    entries.push({ kind: "agent", text: "Partly done.", mid: "m2" }, { kind: "stopped", text: "Stopped.", turn: "t2" });
+    end("turn_stopped");
+    expect(out).toEqual(["Looking.\n\nSomething went wrong.", "Partly done."]);
+    await answer({ ok: true });
+    await answer({ ok: false, code: "PROVIDER_DOWN" });
+    entries.push({ kind: "agent", text: "Done now.", mid: "m3" });
+    end("turn_done");
+    await answer({ ok: true });
+    end("turn_done");
+    expect(out).toEqual(["Looking.\n\nSomething went wrong.", "Partly done.", "Partly done.\n\nDone now."]);
+  });
+
+  it("five wrong codes drop the waiting address, one code a minute whatever the address and even after a remove, and one address waits at a time", async () => {
     const w = await world();
     const call = (c: Parameters<typeof runMailTrustCall>[4]) => runMailTrustCall(w.mail, null, sam.email, sam.email, c);
     expect(await call({ op: "add", address: sam.email })).toMatchObject({ ok: true });
@@ -78,10 +107,51 @@ describe("[P18] guards", () => {
     for (let i = 0; i < 5; i++) expect(await call({ op: "verify", address: sam.email, code: right === "000000" ? "000001" : "000000" })).toMatchObject({ code: "MAIL_OWNER_CODE_INVALID" });
     expect(await call({ op: "verify", address: sam.email, code: right })).toMatchObject({ code: "MAIL_OWNER_CODE_INVALID" });
     expect(w.rows("SELECT address FROM mail_owners")).toEqual([]);
-    expect(await call({ op: "add", address: pat.email })).toMatchObject({ ok: true });
-    expect(await call({ op: "add", address: sam.email })).toMatchObject({ code: "MAIL_OWNER_TOO_MANY" });
+    // A dropped address does not restart the wait, for it or for another.
+    expect(await call({ op: "add", address: sam.email })).toMatchObject({ code: "MAIL_OWNER_TOO_SOON" });
+    expect(await call({ op: "add", address: pat.email })).toMatchObject({ code: "MAIL_OWNER_TOO_SOON" });
     w.w.clock.now += 61_000;
     expect(await call({ op: "add", address: pat.email })).toMatchObject({ ok: true });
+    expect(await call({ op: "add", address: sam.email })).toMatchObject({ code: "MAIL_OWNER_TOO_MANY" });
+    // Removing the waiting address and asking again does not mail another code at once.
+    expect(await call({ op: "remove", address: pat.email })).toEqual({ ok: true });
+    expect(await call({ op: "add", address: pat.email })).toMatchObject({ code: "MAIL_OWNER_TOO_SOON" });
+    expect(w.mailed.length).toBe(2);
+    w.w.clock.now += 61_000;
+    expect(await call({ op: "add", address: pat.email })).toMatchObject({ ok: true });
+  });
+
+  it("the real chat: a failed turn's note reaches the app, and a reply the app refuses goes out with the next one", async () => {
+    const w = (await p18Harness({ script: [{ status: 400, message: "bad request" }, { text: "First." }, { text: "Second." }] }).setup(new Seeded(1), {} as never)) as P18Live;
+    await linked(w);
+    await w.hook({ kind: "message", app: "whatsapp", account: SAM_ACCOUNT, nativeId: "r1", text: "one" });
+    expect(w.sent().map((s) => s.text)).toEqual(w.said("WhatsApp", "failed"));
+    expect(w.sent()).toHaveLength(1);
+    (w.provider as FakeProvider).refuse = 1;
+    await w.hook({ kind: "message", app: "whatsapp", account: SAM_ACCOUNT, nativeId: "r2", text: "two" });
+    expect(w.sent()).toHaveLength(1);
+    await w.hook({ kind: "message", app: "whatsapp", account: SAM_ACCOUNT, nativeId: "r3", text: "three" });
+    expect(w.sent().map((s) => s.text).slice(1)).toEqual(["First.\n\nSecond."]);
+  });
+
+  it("a link delivered twice while its chat opens links once, to one chat", async () => {
+    const w = await world();
+    await w.settings("start");
+    const link = { kind: "link", app: "whatsapp", secret: w.secrets[0] ?? "", account: SAM_ACCOUNT };
+    await Promise.all([w.hook(link), w.hook(link)]);
+    expect(w.hooks.map((h) => [h.status, h.body.code ?? "ok"]).sort()).toEqual([[200, "ok"], [400, "CHANNEL_LINK_INVALID"]]);
+    expect(w.entriesOf().filter((c) => c.title === "WhatsApp")).toHaveLength(1);
+    expect(w.rows("SELECT state FROM channel_links")).toEqual([{ state: "linked" }]);
+  });
+
+  it("the same mail delivered twice while it is handed to the chat is recorded once", async () => {
+    const w = await world();
+    await verified(w);
+    const bytes = new TextEncoder().encode([`From: ${sam.email}`, `To: ${sam.email}`, "Subject: Hi", "", "do this", ""].join("\r\n"));
+    const mail = { kind: "person" as const, from: sam.email, auth: "pass" as const, digest: await sha256Hex(bytes), message: parseMime(bytes) };
+    const both = await Promise.all([w.mail.receive(mail), w.mail.receive(mail)]);
+    expect(both.map((r) => r.ok && r.duplicate)).toEqual([false, true]);
+    expect(w.records().map((r) => [r.by, r.level])).toEqual([["code", "owner"]]);
   });
 
   it("a host without mail refuses an address before a code is minted or kept", async () => {

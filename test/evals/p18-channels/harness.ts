@@ -30,6 +30,8 @@ export const SIGNED = "x-fake-provider-signature";
 export class FakeProvider implements ChannelProvider {
   readonly apps: ChannelApp[] = ["whatsapp"];
   readonly sent: Sent[] = [];
+  /** Sends still to be refused, as a provider that is down refuses them; a refused send is not recorded. */
+  refuse = 0;
   linkUrl(app: ChannelApp, secret: string) {
     return `https://${app}.example/link?s=${secret}`;
   }
@@ -39,7 +41,8 @@ export class FakeProvider implements ChannelProvider {
     if (b.kind === "link") return { ok: true as const, kind: "link" as const, app: b.app as ChannelApp, secret: b.secret ?? "", account: b.account ?? "" };
     return { ok: true as const, kind: "message" as const, app: b.app as ChannelApp, account: b.account ?? "", nativeId: b.nativeId ?? "", text: b.text ?? "", ...(b.group ? { group: b.group } : {}) };
   }
-  async send(app: ChannelApp, account: string, text: string) {
+  async send(app: ChannelApp, account: string, text: string): Promise<{ ok: true } | { ok: false; code: string; reason: string }> {
+    if (this.refuse > 0 && this.refuse--) return { ok: false, code: "FAKE_PROVIDER_DOWN", reason: "the provider refused the send" };
     this.sent.push({ app, account, text });
     return { ok: true as const };
   }
@@ -99,7 +102,7 @@ export class P18Live implements P18World {
         storage.sql.exec(CHAT_SCHEMA);
         this.chatSql.set(name, storage.sql);
         return {
-          sockets: () => channelClients(storage.sql, engine(), (text) => this.defer(this.forward(name, text))),
+          sockets: () => channelClients(storage.sql, engine(), (text) => this.forward(name, text), (p) => this.defer(p)),
           channels: (p: string) => this.channelsApi(p),
         };
       },
@@ -199,7 +202,7 @@ export class P18Live implements P18World {
     const id = this.chatId(which);
     return id ? this.w.chats.harness(id).instance.history().entries : [];
   }
-  said(which: string, kind: "you" | "agent"): string[] {
+  said(which: string, kind: HistoryEntry["kind"]): string[] {
     return this.history(which).flatMap((e) => (e.kind === kind ? [e.text] : []));
   }
   notices(which: string) {

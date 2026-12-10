@@ -11,12 +11,13 @@
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS mail_owners (address TEXT PRIMARY KEY, state TEXT NOT NULL, code_hash TEXT, expires_at INTEGER, at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS mail_code_sent (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS mail_records (seq INTEGER PRIMARY KEY AUTOINCREMENT, mail TEXT NOT NULL, level TEXT NOT NULL, outcome TEXT NOT NULL, summary TEXT NOT NULL, by TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TRIGGER IF NOT EXISTS mail_records_no_update BEFORE UPDATE ON mail_records BEGIN SELECT RAISE(ABORT, 'MAIL_RECORD_APPEND_ONLY'); END;
 CREATE TRIGGER IF NOT EXISTS mail_records_no_delete BEFORE DELETE ON mail_records BEGIN SELECT RAISE(ABORT, 'MAIL_RECORD_APPEND_ONLY'); END;`;
 
 export const CODE_TTL_MS = 30 * 60_000;
-/** Wrong codes before the pending address is dropped, the wait before a code is mailed again, and the one address that may wait at a time. */
+/** Wrong codes before the pending address is dropped, the wait before any code is mailed again, and the one address that may wait at a time. */
 export const CODE_TRIES = 5;
 export const RESEND_AFTER_MS = 60_000;
 export const PENDING_MAX = 1;
@@ -83,14 +84,17 @@ export class MailTrust {
     const now = this.now();
     const live = this.sql.exec<{ address: string; at: number }>("SELECT address, at FROM mail_owners WHERE state = 'pending' AND expires_at > ?", now).toArray();
     const same = live.find((r) => r.address === a);
-    if (same && now - Number(same.at) < RESEND_AFTER_MS) return { ok: false, code: "MAIL_OWNER_TOO_SOON", reason: "a code was just mailed to that address; wait a minute before asking for another" };
     if (!same && live.length >= PENDING_MAX) return { ok: false, code: "MAIL_OWNER_TOO_MANY", reason: "another address is waiting for its code; verify or remove it first" };
+    // The wait is the person's, kept apart from the address's row: removing or dropping an address does not restart it.
+    const last = this.sql.exec<{ at: number }>("SELECT at FROM mail_code_sent WHERE id = 1").toArray()[0];
+    if (last && now - Number(last.at) < RESEND_AFTER_MS) return { ok: false, code: "MAIL_OWNER_TOO_SOON", reason: "a code was mailed in the last minute; wait a minute before asking for another" };
     const [n = 0] = crypto.getRandomValues(new Uint32Array(1));
     const code = String(n % 1_000_000).padStart(6, "0");
     this.sql.exec(
       "INSERT INTO mail_owners (address, state, code_hash, expires_at, at) VALUES (?, 'pending', ?, ?, ?) ON CONFLICT(address) DO UPDATE SET state = 'pending', code_hash = excluded.code_hash, expires_at = excluded.expires_at, at = excluded.at, tries = 0",
       a, await sha256(`${a}:${code}`), now + CODE_TTL_MS, now,
     );
+    this.sql.exec("INSERT INTO mail_code_sent (id, at) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at", now);
     return { ok: true, address: a, code };
   }
 

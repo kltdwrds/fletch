@@ -6,6 +6,7 @@
 import type { SendInput } from "../chat/inputs.ts";
 import type { SendResult } from "../chat/frames.ts";
 import type { SocketChat } from "../chat/socket.ts";
+import { log } from "../obs/log.ts";
 
 /** The apps a provider may carry, with the marker code puts at the start of each message from it (B-P18-02). */
 export const CHANNEL_APPS = { whatsapp: { name: "WhatsApp", marker: "[whatsapp]" } } as const;
@@ -74,43 +75,60 @@ export function appOnly(chat: SocketChat, app: ChannelApp | null): SocketChat {
   };
 }
 
-/** The agent's messages in the chat not yet sent out through the app, in order; each is marked sent as it is taken. */
-function unsent(sql: Sql, chat: Pick<SocketChat, "history">): string[] {
-  const out: string[] = [];
+/**
+ * What the chat says that has not gone out through the app yet, in order: the agent's messages and a failed turn's note.
+ * Each is claimed as it is taken, so a turn ending while an earlier send is still out does not take it again.
+ */
+function unsent(sql: Sql, chat: Pick<SocketChat, "history">): Array<{ key: string; text: string }> {
+  const out: Array<{ key: string; text: string }> = [];
   for (const e of chat.history().entries) {
-    if (e.kind !== "agent" || !e.text.trim()) continue;
-    // A message already sent, by this turn or an earlier one, is skipped.
-    if (sql.exec("SELECT 1 FROM chat_channel_sent WHERE mid = ?", e.mid).toArray().length) continue;
-    sql.exec("INSERT INTO chat_channel_sent (mid) VALUES (?)", e.mid);
-    out.push(e.text.trim());
+    const key = e.kind === "agent" ? e.mid : e.kind === "failed" ? `failed:${e.turn}` : null;
+    if (!key || !e.text.trim()) continue;
+    // One already sent or out, by this turn or an earlier one, is skipped.
+    if (sql.exec("SELECT 1 FROM chat_channel_sent WHERE mid = ?", key).toArray().length) continue;
+    sql.exec("INSERT INTO chat_channel_sent (mid) VALUES (?)", key);
+    out.push({ key, text: e.text.trim() });
   }
   return out;
 }
 
+/** What the provider answered a send. */
+export type ChannelSent = { ok: true } | { ok: false; code: string };
+const TURN_ENDS = new Set(["turn_done", "turn_failed", "turn_stopped"]);
+
 /**
  * The linked app as one more client of the chat's frames: when any turn ends (a reply, a continuation after a card, a
- * handoff), each agent message not yet sent goes out through the app, once, so the runtime, never the model, picks
- * where a reply goes (B-P18-04). What the chat held before it was bound is marked sent by `bind`.
+ * handoff, a failure, a stop), what the agent said and has not sent yet goes out through the app, so the runtime, never
+ * the model, picks where a reply goes (B-P18-04). A message goes out once when the app takes it; one the app refuses
+ * is released and goes out with the next turn's. What the chat held before it was bound is marked sent by `bind`.
  */
-export function channelTap(sql: Sql, chat: Pick<SocketChat, "history">, forward: (text: string) => void): { send(data: string): void } {
+export function channelTap(sql: Sql, chat: Pick<SocketChat, "history">, forward: (text: string) => Promise<ChannelSent>, defer: (p: Promise<unknown>) => void): { send(data: string): void } {
+  const release = (said: Array<{ key: string }>, code: string) => {
+    for (const s of said) sql.exec("DELETE FROM chat_channel_sent WHERE mid = ?", s.key);
+    log("channel.send_failed", { code, messages: said.length }, "error");
+  };
   return {
     send(data: string) {
-      if (!data.includes('"turn_done"')) return;
+      if (!data.includes('"turn_')) return;
       let frame: { type?: string };
       try {
         frame = JSON.parse(data) as { type?: string };
       } catch {
         return;
       }
-      if (frame.type !== "turn_done") return;
+      if (!TURN_ENDS.has(String(frame.type))) return;
       const said = unsent(sql, chat);
-      if (said.length) forward(said.join("\n\n"));
+      if (!said.length) return;
+      defer(forward(said.map((s) => s.text).join("\n\n")).then(
+        (r) => void (r.ok || release(said, r.code)),
+        () => release(said, "CHANNEL_SEND_FAILED"),
+      ));
     },
   };
 }
 
 /** The chat's clients beyond the page's sockets: the linked app's tap, when the chat carries one (`objects/chat.ts`). */
-export const channelClients = (sql: Sql, chat: Pick<SocketChat, "history">, forward: (text: string) => void) => (boundApp(sql) ? [channelTap(sql, chat, forward)] : []);
+export const channelClients = (sql: Sql, chat: Pick<SocketChat, "history">, forward: (text: string) => Promise<ChannelSent>, defer: (p: Promise<unknown>) => void) => (boundApp(sql) ? [channelTap(sql, chat, forward, defer)] : []);
 
 /**
  * What a chat answers its owner's `Person` alone (`objects/chat.ts`): which app it carries, and the person's own words

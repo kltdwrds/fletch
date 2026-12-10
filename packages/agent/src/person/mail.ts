@@ -165,9 +165,11 @@ export class PersonMail {
       r = await this.deps.notify(chatId, { id: noticeId, source: `mail:${m.kind}`, text, person: this.deps.person });
     }
     if (!r.ok) return { ok: false, code: r.code, reason: r.reason };
+    // A second delivery of the same mail may have passed the check above while this one waited: only the first records it.
+    const first = !this.sql.exec("SELECT 1 FROM mail_in WHERE digest = ?", m.digest).toArray().length;
     this.sql.exec("INSERT INTO mail_in (digest, kind, chat, verified, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(digest) DO NOTHING", m.digest, m.kind, chatId, verified ? 1 : 0, now);
-    if (!r.duplicate) this.trust.record({ mail: noticeId, level, outcome: level === "owner" ? "handed_to_chat" : "shown_to_person", summary: `Mail from ${sender} landed in the ${chatId === this.mailChatId() ? "mail chat" : "chat it replies to"}.`, by: "code" });
-    return { ok: true, duplicate: r.duplicate, chatId, verified, level };
+    if (first && !r.duplicate) this.trust.record({ mail: noticeId, level, outcome: level === "owner" ? "handed_to_chat" : "shown_to_person", summary: `Mail from ${sender} landed in the ${chatId === this.mailChatId() ? "mail chat" : "chat it replies to"}.`, by: "code" });
+    return { ok: true, duplicate: r.duplicate || !first, chatId, verified, level };
   }
 
   /** Sends as the person's agent from one of their chats; the platform adds the label, this mints the reply token. */

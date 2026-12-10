@@ -29,7 +29,8 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   that carries WhatsApp, and a `channels` `HostFeature` in `@qyvr/host`. Until then every deploy refuses linking with
   `HOST_CHANNELS_UNAVAILABLE` and Settings › Messaging channels says no app can be linked here.
 - **Platform mail's sender verdict for P18** (D-0040; contract): the host's inbound mail carrying its SPF, DKIM and
-  DMARC result. Without it no mail is ever the person's own request, so a verified address never instructs the agent.
+  DMARC result, where `pass` means the From address itself was authenticated (DMARC alignment vouches only for its
+  domain). Without it no mail is ever the person's own request, so a verified address never instructs the agent.
 
 - **The person's own Chrome as the agent's browser** (D-0038; credential, outside): an extension published under an
   account you name. Muse has it, as the 2026-12-10 survey found; it unblocks P10's own-browser option.

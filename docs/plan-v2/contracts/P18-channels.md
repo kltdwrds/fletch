@@ -388,8 +388,9 @@ naming its chat, the chat's `chat_channel` row naming its app, relink reusing th
 provider's message id (`channel_in`) | verdict: same | proof: T-P18-02, T-P18-04 | status: built, tier 1
 
 reply surface by the runtime | muse: a reply belongs to the chat that admitted the message (`answers/step-3.md`) |
-fletch: the app's tap is one more client of its chat's frames (`channelTap`), forwarding on any `turn_done` only from
-a chat bound to an app, each agent message once (`chat_channel_sent`), nothing the chat held before the bind; the page cannot send into that chat (`appOnly`), and no tool names an app | verdict: same, by
+fletch: the app's tap is one more client of its chat's frames (`channelTap`), forwarding when any turn ends (done,
+failed with its note, or stopped) only from a chat bound to an app, each agent message once the app takes it
+(`chat_channel_sent`), a refused send released to go out with the next turn's, nothing the chat held before the bind; the page cannot send into that chat (`appOnly`), and no tool names an app | verdict: same, by
 construction | proof: T-P18-03, T-P18-05 | status: built, tier 1
 
 who writes in | muse: only the person's own chat with Muse; no group (`answers/step-5.md`) | fletch: the provider's
@@ -397,9 +398,10 @@ signature, then the linked account and no group, by code before any turn (`Perso
 proof: T-P18-04, planted | status: built, tier 1
 
 link secret | muse: a QR code carrying a link the page warns gives control of the agent (`ui/step-2-dom.md`) | fletch: a
-48-hex secret shown once in the route's answer, kept as its SHA-256, ten minutes, one use, a new Link voiding the old;
-an owner address's six-digit code likewise kept as its hash, dropped after five wrong tries, mailed again only after a
-minute, one address waiting at a time |
+48-hex secret shown once in the route's answer, kept as its SHA-256, ten minutes, one use (spent before the chat opens, so a
+redelivered link cannot open a second chat), a new Link voiding the old; an owner address's six-digit code likewise
+kept as its hash, dropped after five wrong tries, one code a minute per person whatever the address (a removed or
+dropped address does not restart the wait), one address waiting at a time |
 verdict: same, with a stated lifetime | proof: T-P18-01, T-P18-02, T-P18-09 | status: built, tier 1
 
 mail authority | muse: `recommended_handling`, seven levels, a ceiling the model may lower (`answers/step-9.md`) |
@@ -442,7 +444,7 @@ need Kyle are D-0040's.
 - A message in: Muse's transport into the WhatsApp side chat → the webhook verified by the provider, then
   `PersonChannels.receive` (account, group, dedupe) → `chatChannelCalls.admit` → `ChatEngine.send` as the person,
   with code's `[whatsapp]` marker.
-- A reply out: Muse's runtime → `channelClients` on the bound chat, forwarding on `turn_done` through
+- A reply out: Muse's runtime → `channelClients` on the bound chat, forwarding when a turn ends through
   `Person.channelReply` → `sendReply` to the linked account.
 - Status, preferences and disconnect: `chat.connection_status`, `chat.configure_connection`, `chat.disconnect` →
   `channel_status` (no editable preferences) and `channel_disconnect` on a fresh card (`channels.disconnect` in
@@ -480,6 +482,9 @@ need Kyle are D-0040's.
 10. A message from the app is admitted when the chat accepts the send it defers; `ChatEngine.send` resolves only when
    the turn ends, so a refusal the chat gives after acceptance (a typed secret the Vault cannot hold) is not reported
    back and the message is marked seen. Splitting acceptance from the turn is an engine change for a later pass.
+11. A reply goes out once when the provider answers `ok`; a refused or failed send is released and goes out with the
+   next turn's. A provider that delivers but then answers with a failure would deliver that text twice; an idempotency
+   key on `send` waits on the provider Kyle names (D-0040).
 
 ### One-way doors
 
