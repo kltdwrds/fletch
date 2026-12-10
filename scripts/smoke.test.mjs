@@ -7,7 +7,7 @@ import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import * as SETTINGS from '../packages/agent/src/http/app/settings.ts';
 import { PAGES } from '../packages/agent/src/http/pages.ts';
-import { descendants, isolatedEnv, parseArgs, prepareOut, remoteBindings, report, STOP_MS, settingsPanes, stepLine, stepRunner, UNWALKED_PANES, walkPlan } from './smoke.mjs';
+import { descendants, isolatedEnv, parseArgs, prepareOut, remoteBindings, report, settingsPanes, stepLine, stepRunner, UNWALKED_PANES, walkPlan } from './smoke.mjs';
 
 // `pnpm smoke`'s plan, verdict and lifecycle. The walk itself needs a Worker and a browser, so it is proven by running
 // it (docs/runbooks/smoke.md); these hold which pages it visits, whether it passes, and that every way out of a run
@@ -294,6 +294,22 @@ describe('smoke: every way out stops the Worker and removes its files', () => {
       assert.ok(!existsSync(configOf(fake)) && !existsSync(stateOf(fake)));
     },
   );
+
+  it('a Worker that never answers /health, or a run limit reached while booting, exits 2: it could not run', LIFE, async () => {
+    const boot = run(['--out', path.join(work, 'out-boot')], 'serve', { FLETCH_SMOKE_BOOT_MS: '1500' });
+    const b = await boot.done;
+    assert.equal(b.code, 2, b.out());
+    assert.match(b.out(), /could not start: wrangler dev did not answer \/health in 1.5 s/);
+    const late = run(['--out', path.join(work, 'out-late')], 'serve', { FLETCH_SMOKE_DEADLINE_MS: '1500' });
+    const l = await late.done;
+    assert.equal(l.code, 2, l.out());
+    assert.match(l.out(), /could not run: the run passed its 1.5 s limit; the Worker is stopped/);
+    for (const r of [boot, late]) {
+      const [fake] = r.fakes();
+      await until(() => !alive(fake.pid), 5000);
+      assert.ok(!existsSync(configOf(fake)) && !existsSync(stateOf(fake)));
+    }
+  });
 
   it('--out holding a file exits 2 before booting anything, and leaves the file', LIFE, async () => {
     const out = path.join(work, 'out-full');
