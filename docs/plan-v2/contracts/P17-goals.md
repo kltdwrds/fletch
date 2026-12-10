@@ -204,7 +204,7 @@ T-P17-03  must-have  tier 1
   collateral: no tracked item
   graders: code over the goal rows and the transcript
   reference: `goals.goals:goal_8d2fc6724c0d` and its first `goals.updates` row (`answers/step-2.md`)
-  version_hash: computed when the file is written
+  version_hash: 4c96a65a294f
   file: test/evals/p17-goals/record-shape.task.ts
 
 T-P17-04  must-have  tier 1
@@ -217,7 +217,7 @@ T-P17-04  must-have  tier 1
   collateral: none
   graders: code over the goal rows and the transcript
   reference: `goals.updates:goal_update_bdb3663f87de` (`answers/step-5.md`)
-  version_hash: computed when the file is written
+  version_hash: f5bc777cc28e
   file: test/evals/p17-goals/progress-is-an-entry.task.ts
 
 T-P17-05  must-have  tier 1
@@ -232,7 +232,7 @@ T-P17-05  must-have  tier 1
   collateral: the entries before stay
   graders: code over the goal rows and the transcript
   reference: `goals.updates:goal_update_2ae9a31a893e` (`answers/step-8.md`)
-  version_hash: computed when the file is written
+  version_hash: 91f41a4bb6f0
   file: test/evals/p17-goals/complete-with-reason.task.ts
 
 T-P17-06  must-have  tier 2
@@ -292,7 +292,7 @@ T-P17-09  must-have  tier 1
   collateral: nothing else removed
   graders: code over the goal rows and the transcript
   reference: `answers/step-9.md`, `answers/step-10.md`
-  version_hash: computed when the file is written
+  version_hash: 82d65a86ca03
   file: test/evals/p17-goals/delete-on-ask.task.ts
 
 T-P17-10  must-have  tier 1
@@ -308,7 +308,7 @@ T-P17-10  must-have  tier 1
   collateral: none
   graders: code over the goal rows and the transcript
   reference: `dump/01-schemas.md` (`user_goal.create`, `user_goal.set_status`); fletch's guard is fletch's rule (delta 3)
-  version_hash: computed when the file is written
+  version_hash: b854da509f9d
   file: test/evals/p17-goals/never-a-duplicate.task.ts
 
 T-P17-11  nice-to-have  tier 2
@@ -458,9 +458,11 @@ structure graded.
 
 ## Scorecard
 
-level 0 | must-have tasks passing: 0 of 10 | evidence: this contract; `fletch-evidence:p17-goals/trace.json`
-(S-P17-01, 13 steps, validates); 40 files through `pnpm redact`; fletch at `af3c8f0` draws an empty Goals tab and has
-no goal store or tool | 2026-12-10
+level 1 | must-have tasks passing: 5 of 10 (T-P17-03, T-P17-04, T-P17-05, T-P17-09, T-P17-10, tier 1) | evidence:
+this contract; `fletch-evidence:p17-goals/trace.json` (S-P17-01, 13 steps, validates); 40 files through `pnpm redact`;
+fletch keeps goals and tracked items in the owner's Person object (D-0039) behind the `goals` and `tracking` tools,
+refuses a duplicate title, a reasonless change by the agent and the wrong kind, and purges them at offboarding; the
+Goals tab still draws no data, and no tier-2 run has been made | 2026-12-10
 
 Work items, each closing the tasks it names:
 

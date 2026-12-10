@@ -134,16 +134,16 @@ export async function startOffboarding(deps: OffboardingDeps, actor: Actor) {
 }
 
 /** What the purge of the person's M24.3 data took: working-tree files, attachment rows, share links, and their artifacts (P4). */
-export type WorkPurged = { tree: number; attachments: number; shares: number; artifacts?: number };
+export type WorkPurged = { tree: number; attachments: number; shares: number; artifacts?: number; goals?: number };
 type Purged = { objects: number; claims: number; lines: number; files: number } & WorkPurged;
 
 /**
  * The person's working tree (uploads and spills with it), their attachments and the stored copies of their
  * own, their share links' pointers in the tenant bucket with the link key that signed every link, and, where given,
- * their artifacts' records and version bytes (D-0036).
+ * their artifacts' records and version bytes (D-0036), and their goals and tracked items with every entry (D-0039).
  */
-export async function purgeWork(tree: { purgeAll(): Promise<number> }, attachments: { purgeAll(): Promise<number> }, links: { purgeAll(): Promise<number> }, artifacts?: { purgeAll(): Promise<number> }): Promise<WorkPurged> {
-  return { tree: await tree.purgeAll(), attachments: await attachments.purgeAll(), shares: await links.purgeAll(), ...(artifacts ? { artifacts: await artifacts.purgeAll() } : {}) };
+export async function purgeWork(tree: { purgeAll(): Promise<number> }, attachments: { purgeAll(): Promise<number> }, links: { purgeAll(): Promise<number> }, artifacts?: { purgeAll(): Promise<number> }, goals?: { purgeAll(): Promise<number> }): Promise<WorkPurged> {
+  return { tree: await tree.purgeAll(), attachments: await attachments.purgeAll(), shares: await links.purgeAll(), ...(artifacts ? { artifacts: await artifacts.purgeAll() } : {}), ...(goals ? { goals: await goals.purgeAll() } : {}) };
 }
 
 export type FinishResult =

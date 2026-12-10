@@ -4,6 +4,7 @@
 import { chatBrowse } from "../browse/hook.ts";
 import { URLS_KEY } from "../browse/urls.ts";
 import { artifactsNamespace } from "../artifacts/tools.ts";
+import { goalNamespaces } from "../goals/tools.ts";
 import { codeNamespace } from "../code/tool.ts";
 import { colleaguesNamespace } from "../colleagues/tools.ts";
 import { connectorNamespaces } from "../connectors/namespaces.ts";
@@ -91,6 +92,9 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   // Artifacts (P4): the owner's record, so a colleague's turn gets none.
   const artifacts = ownTurn ? hooks.artifacts?.(person) : undefined;
   if (artifacts) namespaces.push(artifactsNamespace(artifacts, person));
+  // Goals and tracked items (P17): the owner's record too.
+  const goals = ownTurn ? hooks.goals?.(person) : undefined;
+  if (goals) namespaces.push(...goalNamespaces(goals, person));
   const extra = hooks.namespaces;
   namespaces.push(...(typeof extra === "function" ? extra({ owner: d.owner, pending: d.pending }) : (extra ?? [])));
   return namespaces;

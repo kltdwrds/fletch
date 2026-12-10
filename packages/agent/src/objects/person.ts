@@ -17,6 +17,7 @@ import { type AttachmentLinkCall, runAttachmentCall } from "../attachments/links
 import { attachmentDeps } from "../attachments/wiring.ts";
 import { type AudioCall, PersonAudio, settingsVoiceSet } from "../speech/audio.ts";
 import { type ArtifactActor, type ArtifactCall, PersonArtifacts } from "../artifacts/store.ts";
+import { type GoalActor, type GoalCall, PersonGoals } from "../goals/store.ts";
 import { type DocumentCall, documentCall, PersonLinks } from "../files/links.ts";
 import { type Actor as FileActor, type HistoryCall, historyCall, type JournalSink, journaledDelete } from "../files/journaled.ts";
 import { forgetConfirmed } from "../vault/browser-state.ts";
@@ -265,7 +266,7 @@ export class Person extends Agent<Env> {
       mem: this.personMemory,
       bucket: this.env.AGENT_BUCKET,
       files: { dump: () => this.files.dump(), purgeAll: () => this.files.purgeAll() },
-      work: { purge: () => purgeWork(treeOf(this.ctx.storage, this.name), this.attachments, this.links, this.artifacts) },
+      work: { purge: () => purgeWork(treeOf(this.ctx.storage, this.name), this.attachments, this.links, this.artifacts, this.goals) },
       company: { propose: (p, i) => company.promotionPropose(p, i), offboardingPolicy: (p) => company.offboardingPolicy(p), mayDepart: (p) => company.mayDepart(p), depart: (p) => company.depart(p) },
       // The host's provisioning (M11.2): a standalone tenant for the departing person, where the host offers one.
       converter: hostOf(this.env).provisioning,
@@ -415,6 +416,10 @@ export class Person extends Agent<Env> {
     return this.artifactsInstance;
   }
   async artifactCall(requester: string, call: ArtifactCall, by: ArtifactActor = "person") { return this.artifacts.call(call, requester, by); }
+  private goalsInstance?: PersonGoals;
+  /** The person's goals and tracked items (P17, D-0039): two tables here, the chat's `goals` and `tracking` and the Goals tab over them. */
+  private get goals(): PersonGoals { this.goalsInstance ??= new PersonGoals(this.ctx.storage.sql, this.name, () => Date.now()); return this.goalsInstance; }
+  async goalCall(requester: string, call: GoalCall, by: GoalActor = "person") { return this.goals.call(call, requester, by); }
   /** The usage display the composer's /usage on|off sets (G-02), for the person alone. */
   async usagePref(requester: string) { return usagePref(this.ctx.storage.sql, this.name, requester); }
   async setUsagePref(requester: string, on: unknown) { return setUsagePref(this.ctx.storage.sql, this.name, requester, on); }

@@ -1,14 +1,17 @@
 ---
 id: D-0039
 title: A goal or tracked item is one row and its dated entries in the owner's Person object, with no folder of its own
-status: proposed
+status: accepted
 door: one-way
 decided: 2026-12-10
 decider: agent
-confirmation: review
+confirmation: test/workers/p17-goal-store.test.ts
 review-by: 2027-03-10
 revisit-when: a goal needs subgoals, a schedule of its own, briefings or a notes file, or the two tables cannot hold a field without a second migration
 ---
+Accepted 2026-12-10 by the agent under D-0034 (no `kyle:` field), in the PR that adds the migration `person.goals`
+(`packages/agent/src/goals/store.ts`): two new tables with no owner's goal in them yet.
+
 Ruling: a person's goal or tracked item is one `goals` row (id, owner, kind `goal` or `tracked`, title, current
 state, description, category, goal kind, status `active` or `completed`, created, updated and completed times) and
 one `goal_entries` row per dated entry (goal, title, current state, description, author, effective time), in the

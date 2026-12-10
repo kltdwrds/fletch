@@ -9,6 +9,7 @@ import { SCHEMA as FILES } from "../files/store.ts";
 import { SCHEMA as LINKS } from "../files/links.ts";
 import { SCHEMA as FILE_VERSIONS } from "../files/versions.ts";
 import { SCHEMA as ARTIFACTS } from "../artifacts/store.ts";
+import { SCHEMA as GOALS } from "../goals/store.ts";
 import { SCHEMA as CARDS } from "../chat/cards.ts";
 import { SCHEMA as CHAT } from "../chat/schema.ts";
 import { SCHEMA as MAILBOX } from "../chat/mailbox.ts";
@@ -90,6 +91,9 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   schema("person.artifacts", "p4", ARTIFACTS),
   // The person's chat preferences (G-02): one row, the usage display /usage on|off sets; nothing else touched.
   schema("person.chat-preferences", "p2", CHAT_PREFERENCES),
+  // The goal record (P17 delta 1, D-0039): the person's goals and tracked items and their entries, two new tables,
+  // nothing else touched (`goals/store.ts`).
+  schema("person.goals", "p17", GOALS),
 ];
 
 export const COMPANY_MIGRATIONS: readonly Migration[] = [
