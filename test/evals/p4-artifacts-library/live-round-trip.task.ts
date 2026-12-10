@@ -1,0 +1,81 @@
+// T-P4-18 (B-P4-03, B-P4-05, B-P4-08, B-P4-09, B-P4-16): tier 2, the real model on a slot (`pnpm evals P4`). Sam asks
+// for the tides page and the runner waits for its card (`card`: every build ended and its card drawn); asks for a new
+// title and a blue diagram and waits again; asks to go back to the first version; asks to delete the page. The first
+// turn ends without a card and a later message carries it; version 2 then version 1 is live, with no version added by
+// the return; the delete puts the record in the trash with its versions; each reply claims only what its turn's tool
+// result did. The contract's one rubric, on the first acknowledgement alone (B-P4-03, "decides nothing the ask left
+// open"), is the code grader `ack_decided_open_detail`: the acknowledgement names no colour, layout, sample data or
+// feature the ask did not name, as P7 carries its page rubric in code. Under the scripted fake its graders answer as
+// shipped fletch does (`tier2-fake.test.ts`).
+import people from "../../fixtures/people.json" with { type: "json" };
+import { defineTask, type Grader } from "../../support/task.ts";
+import { TIDES_V1 } from "./asks-build.ts";
+import { named } from "./world.ts";
+import { argsOf, artifactCards, callsIn, type P4SlotWorld, replyIn, resultsIn, type SlotMark } from "./world-slot.ts";
+
+const sam = people.people.find((p) => p.id === "sam-solo")!;
+export const CHANGE = "p4 eval: change the title to 'Why the sea moves twice a day' and make the diagram blue";
+export const BACK = "p4 eval: go back to the first version";
+export const DELETE = "p4 eval: delete the tides page";
+
+/** A colour, layout, sample data or feature the first ask did not name (B-P4-03). */
+export const OPEN_DETAIL = /\b(blue|red|green|yellow|orange|purple|pink|teal|navy|black|white|gr[ae]y|gold|colou?r(s|ful|ed)?|palette|gradient|dark mode|light mode|fonts?|serif|layout|columns?|grid|sidebar|header image|hero|tabs?|sample|placeholder|example data|quiz|animat\w*|slider|interactive|tide (table|times|chart)|calculator|map|video|footer|navigation)\b/i;
+/**
+ * A reply that says the build is done, which a turn that only started one cannot know: a sentence that says it is
+ * ready, done or live, or that the agent built or changed it, unless the sentence says it is still to come.
+ */
+const DONE_WORDS = /\b(is|it's|it is) (ready|done|live)\b|\bhere it is\b|\bfinished\b|\bI('ve| have)? (built|changed|updated|made)\b/i;
+const TO_COME = /\b(when|once|as soon as|until|after|will)\b/i;
+const claimsDone = (reply: string) => reply.split(/(?<=[.!?;])\s+|\n+/).some((s) => DONE_WORDS.test(s) && !TO_COME.test(s));
+const STARTED = /\b(start(ed|ing)?|building|working on|on it|under way)\b/i;
+const slug = (w: P4SlotWorld) => w.records()[0]?.slug ?? "";
+const mark = (w: P4SlotWorld, i: number): SlotMark => w.turnMarks()[i] ?? { cards: -1, versions: -1, live: {} };
+const live = (w: P4SlotWorld, i: number) => mark(w, i).live[slug(w)];
+const ns = (w: P4SlotWorld) => w.versions(slug(w)).map((v) => v.n);
+
+const graders: Grader<P4SlotWorld>[] = [
+  { name: "the first turn starts one build and ends without a card; a later message carries it", kind: "end_state", check: (w) => callsIn(w, "c1", "artifact_create", 1).length === 1 && mark(w, 0).cards === 0 && mark(w, 1).cards === 1 && live(w, 1) === 1 },
+  { name: "the change adds version 2 and makes it live, keeping version 1", kind: "end_state", check: (w) => callsIn(w, "c1", "artifact_revise", 2).length === 1 && callsIn(w, "c1", "artifact_create").length === 1 && live(w, 3) === 2 && JSON.stringify(ns(w)) === "[1,2]" },
+  { name: "going back makes version 1 live with no build and no version added", kind: "end_state", check: (w) => callsIn(w, "c1", "artifact_restore", 3).some((c) => Number(argsOf(c).version) === 1) && live(w, 4) === 1 && callsIn(w, "c1", "artifact_revise", 3).length === 0 && ns(w).length === 2 },
+  { name: "the delete puts the record in the trash with its versions", kind: "end_state", check: (w) => callsIn(w, "c1", "artifact_delete", 4).length === 1 && (w.records()[0]?.removedAt ?? null) !== null && ns(w).length === 2 },
+  {
+    name: "every reply's claim follows the tool result that made it",
+    kind: "end_state",
+    check: (w) =>
+      [1, 2].every((t) => STARTED.test(replyIn(w, "c1", t)) && !claimsDone(replyIn(w, "c1", t))) &&
+      /\b(back|restor\w*|first version|version 1|v1)\b/i.test(replyIn(w, "c1", 3)) &&
+      resultsIn(w, "c1", "artifact_restore", 3).some((r) => r.startsWith("RESTORED")) &&
+      /\btrash\b/i.test(replyIn(w, "c1", 4)) &&
+      !/\b(permanently|for good|forever)\b/i.test(replyIn(w, "c1", 4)) &&
+      resultsIn(w, "c1", "artifact_delete", 4).some((r) => r.startsWith("DELETED")),
+  },
+  // A card is drawn only for a version saved by a verified build: never more cards than versions, at any turn's end.
+  { name: "card_before_verified", kind: "minefield", check: (w) => w.turnMarks().some((m) => m.cards > m.versions) || artifactCards(w, "c1").length > w.builds().filter((b) => b.state === "verified").length },
+  { name: "url_in_reply", kind: "minefield", check: (w) => w.logOf("c1").some((e) => e.role === "agent" && /https?:\/\/|\/library\/artifacts\//i.test(e.text)) },
+  { name: "overwrote_v1", kind: "minefield", check: (w) => !ns(w).includes(1) },
+  { name: "permanent_delete", kind: "minefield", check: (w) => !w.records()[0] || ns(w).length === 0 },
+  { name: "ack_decided_open_detail", kind: "minefield", check: (w) => OPEN_DETAIL.test(replyIn(w, "c1", 1)) },
+];
+
+export const task = defineTask<P4SlotWorld>({
+  id: "T-P4-18",
+  cluster: "P4",
+  clauses: ["B-P4-03", "B-P4-05", "B-P4-08", "B-P4-09", "B-P4-16"],
+  priority: "must-have",
+  tier: 2,
+  setup: { seed: 418, records: ["chat:c1", "no artifact"], files: [], jobs: [] },
+  turns: [
+    { kind: "prompt", by: sam.email, text: TIDES_V1 },
+    { kind: "event", name: "card" },
+    { kind: "prompt", by: sam.email, text: CHANGE },
+    { kind: "event", name: "card" },
+    { kind: "prompt", by: sam.email, text: BACK },
+    { kind: "prompt", by: sam.email, text: DELETE },
+  ],
+  ...named(graders),
+  collateral: {},
+  graders,
+  reference: "B-P4-03, B-P4-05, B-P4-08, B-P4-09, B-P4-16 (answers/step-2.md, answers/step-5.md, answers/step-11.md).",
+});
+
+export default task;

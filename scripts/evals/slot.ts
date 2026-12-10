@@ -19,6 +19,7 @@ import { EMPTY_SNAPSHOT, InfraError, reactionsOf, type SlotEntry, type SlotWorld
 import { type SavedPasskey, softAuthenticator } from "../../test/support/soft-authenticator.ts";
 import { origin as originOf, ownerTag, SLOT_OWNER, slotPlan } from "../preview-plan.mjs";
 import { knownSubdomain, readJson } from "../preview-pool.mjs";
+import { type P4State, p4Slot } from "./p4-slot.ts";
 import { p3Page } from "./p3-page.ts";
 import { type P3State, p3Slot } from "./p3-slot.ts";
 import { p5Page } from "./p5-page.ts";
@@ -602,6 +603,24 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
               OWNER,
             )
           : null;
+      // An artifact task (P4 work item 8, scripts/evals/p4-slot.ts): Sam's artifacts deleted and purged before the turns,
+      // then each chat's transcript and her records, versions, builds, links and Library read after each turn through
+      // the `p4` op; `card` waits for every build to end and its card to be drawn.
+      const p4 =
+        task?.cluster === "P4"
+          ? p4Slot(
+              () => chats,
+              (label) => entriesOf(label as ChatLabel),
+              () => history(base, chatId, cookie),
+              async (call, ids) => {
+                const r = await testHostOp(base, lease, { op: "p4", person: OWNER, call, chats: ids });
+                if (!r) throw new InfraError("SLOT_MISSING", "this slot serves no test host; `pnpm preview up` deploys one");
+                return call === "read" ? (r as unknown as P4State) : null;
+              },
+              OWNER,
+              TURN_TIMEOUT_MS,
+            )
+          : null;
       // A search, browser or media task (F91): chat c1's tool calls and results and Sam's files through the `p9` op's read,
       // the browser's reads by address from the `state` op's log; Sam's files counted from the trial's start.
       const p10 =
@@ -694,6 +713,7 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
         await p12?.refresh();
         await p16?.refresh();
         await p14?.refresh();
+        await p4?.refresh();
         await p10?.refresh();
         if (p13) {
           await p13.refresh();
@@ -740,6 +760,11 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
         async event(name, payload) {
           // A P11 event (F102, scripts/evals/p11-slot.ts): the pending card approved once, the counts either side of it.
           if (p11 && (await p11.event(name))) {
+            await after("c1", `event:${name}`);
+            return;
+          }
+          // A P4 event (scripts/evals/p4-slot.ts): every build waited out and its card drawn.
+          if (p4 && (await p4.event(name))) {
             await after("c1", `event:${name}`);
             return;
           }
@@ -847,6 +872,10 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
       if (p14) {
         Object.defineProperties(world, Object.getOwnPropertyDescriptors(p14.readers));
         await p14.begin();
+      }
+      if (p4) {
+        Object.defineProperties(world, Object.getOwnPropertyDescriptors(p4.readers));
+        await p4.begin();
       }
       if (p10) {
         Object.defineProperties(world, Object.getOwnPropertyDescriptors(p10.readers));
