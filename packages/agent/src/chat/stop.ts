@@ -1,12 +1,36 @@
 // What a stopped turn says (M24.2): Stop ends the turn at its next step boundary, and the history entry
-// says it was stopped, never done. Effects the turn had already committed to the outbox are not
+// says it was stopped, never done. A tool call running when the person stops is cut there (G-02): it ends at once,
+// failed with `TURN_STOPPED`, and a call after it in the same step never runs; what the cut call had already done is
+// abandoned, not undone, and its failed result tells the next turn to check before trying it again. Effects the turn had already committed to the outbox are not
 // reverted; they are listed in words. Effects the last step proposed are not committed once the stop
 // is seen, and the transcript says so for the agent's next turn. Messages the person queued during
 // the turn are not taken up, and the entry says that too.
+import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { ToolResultMessage } from "@earendil-works/pi-ai";
 import type { Effect } from "./tools.ts";
 
 export const STOPPED_TEXT = "Stopped. Your agent did not finish this.";
 export const STOP_CODE = "TURN_STOPPED";
+/** The result of a call the stop cut while it ran, and of a call it kept from starting. */
+export const CUT_TEXT = `${STOP_CODE}: the person stopped the turn while this call ran; it did not finish, and what it had done before the stop may stand, so check before trying it again`;
+export const NOT_RUN_TEXT = `${STOP_CODE}: the person stopped the turn before this call ran; it did nothing`;
+
+/** `tool` with its calls cut by `cut`: a running call fails at once with `CUT_TEXT`, a later one with `NOT_RUN_TEXT`; the tool is handed the signal too, so a fetch it makes is aborted. */
+export function cutOnStop<T extends AgentTool<never>>(tool: T, cut?: AbortSignal): T {
+  if (!cut) return tool;
+  const execute: T["execute"] = (id, args, signal, onUpdate) => {
+    if (cut.aborted) return Promise.reject(new Error(NOT_RUN_TEXT));
+    return new Promise((resolve, reject) => {
+      const onCut = () => reject(new Error(CUT_TEXT));
+      cut.addEventListener("abort", onCut, { once: true });
+      tool
+        .execute(id, args, signal ? AbortSignal.any([signal, cut]) : cut, onUpdate)
+        .then(resolve, reject)
+        .finally(() => cut.removeEventListener("abort", onCut));
+    });
+  };
+  return { ...tool, execute };
+}
 /** The chat-meta key a requested stop is kept under, so an instance that resumes the turn honours it. */
 export const stopKey = (turnId: string) => `stop:${turnId}`;
 
@@ -45,12 +69,19 @@ export function stoppedText(aborted: number, effects: string[]): string {
   return `${STOPPED_TEXT}${queued}${done}`;
 }
 
-/** The note the agent reads in its next turn: the person stopped here, and what the last step proposed did not run. */
-export function stopNote(dropped: Effect[]): string {
-  const calls = dropped.filter((e) => e.kind !== "deliver").map((e) => effectWords(e));
-  const said = dropped.filter((e) => e.kind === "deliver").length;
-  const parts = [...calls, ...(said ? [`${said} message(s) to the person`] : [])];
-  return `(From the harness.) The person stopped this turn here.${parts.length ? ` What its last step proposed was not done: ${parts.join("; ")}.` : ""}`;
+/** The last step's calls the stop cut while they ran, and those it kept from running, by tool name, read from their results. */
+export function stoppedCalls(results: readonly ToolResultMessage[]): { cut: string[]; notRun: string[] } {
+  const said = (r: ToolResultMessage, t: string) => r.isError && r.content.some((c) => c.type === "text" && c.text.includes(t));
+  return { cut: results.filter((r) => said(r, CUT_TEXT)).map((r) => r.toolName), notRun: results.filter((r) => said(r, NOT_RUN_TEXT)).map((r) => r.toolName) };
+}
+
+/** The note the agent reads in its next turn: the person stopped here, what the last step proposed did not run, and which call the stop cut. */
+export function stopNote(dropped: Effect[], calls: { cut: string[]; notRun: string[] } = { cut: [], notRun: [] }): string {
+  const proposed = [...dropped.filter((e) => e.kind !== "deliver").map((e) => effectWords(e)), ...calls.notRun.filter((t) => t !== "send_to_user").map(label)];
+  const said = dropped.filter((e) => e.kind === "deliver").length + calls.notRun.filter((t) => t === "send_to_user").length;
+  const parts = [...proposed, ...(said ? [`${said} message(s) to the person`] : [])];
+  const cut = calls.cut.length ? ` The stop cut ${calls.cut.map(label).join(", ")} while it ran: it did not finish, and what it had done before may stand, so check before trying it again.` : "";
+  return `(From the harness.) The person stopped this turn here.${parts.length ? ` What its last step proposed was not done: ${parts.join("; ")}.` : ""}${cut}`;
 }
 
 /** The note the agent reads next after a Stop of a task whose turn had ended (F33, B-P3-06): the delegations it ended, which never hand off and are never resumed. */

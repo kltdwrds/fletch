@@ -67,6 +67,7 @@ export class ChatEngine {
   private storeInstance?: ChatStore;
   private cardsInstance?: CardStore;
   private activeTurn?: string;
+  private cut?: AbortController;
   /** Clock and retry wait; tests replace them on the instance rather than sleeping. */
   now: () => number = () => Date.now();
   wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -238,7 +239,7 @@ export class ChatEngine {
   }
 
   /**
-   * Stops the running turn at its next step boundary (M24.2), for the owner alone. A turn this instance
+   * Stops the running turn at its next step boundary (M24.2), cutting a tool call that is running (G-02), for the owner alone. A turn this instance
    * is not running (evicted, waiting for its resume) has no step in flight, so it ends stopped at once.
    */
   async stop(person: string): Promise<StopResult> {
@@ -247,6 +248,7 @@ export class ChatEngine {
     if (!turn) return { ok: false, code: "NO_TURN_RUNNING" };
     this.store.transaction(() => this.store.setMeta(stopKey(turn.id), String(this.now())));
     this.broadcast({ type: "turn_stopping", turn: turn.id });
+    if (this.activeTurn === turn.id) this.cut?.abort();
     if (this.activeTurn !== turn.id) {
       this.store.transaction(() => endStopped(this.store, this.mailbox, turn.id, [], this.now()));
       await this.endStopped(turn.id, person, turn.steps);
@@ -517,6 +519,7 @@ export class ChatEngine {
         messages = assembled.messages;
       }
       const steered: Message[] = [];
+      this.cut = new AbortController();
       const outcome = await runTurnLoop({
         turnId,
         conversation: this.chatId(),
@@ -526,6 +529,7 @@ export class ChatEngine {
         effects,
         messages,
         maxSteps: MAX_STEPS_PER_TURN,
+        cut: this.cut.signal,
         onFrame: (frame) => this.broadcast(frame),
         pauseAfter: () => state.awaiting,
         barrier: (step) =>
@@ -541,7 +545,7 @@ export class ChatEngine {
             if (step.steer) steered.push(...[this.mailbox.steer(turnId, this.now(), (m) => this.store.appendMessage(`mailbox:${turnId}`, m))].flatMap((m) => m ?? []));
             if (step.final) this.store.endTurn(turnId, "done", null, this.now());
             if (step.paused) this.store.endTurn(turnId, "done", "AWAITING_DECISION", this.now());
-            if (step.stopped) endStopped(this.store, this.mailbox, turnId, step.effects, this.now());
+            if (step.stopped) endStopped(this.store, this.mailbox, turnId, step.effects, this.now(), step.toolResults);
           }),
         afterBarrier: () => this.flushOutbox(session),
         stopRequested: () => !!this.store.meta(stopKey(turnId)),

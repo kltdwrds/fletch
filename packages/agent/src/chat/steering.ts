@@ -1,22 +1,23 @@
 // The engine's steering helpers (M24.2, moved beside `engine.ts` to keep it under the file cap): what the
 // history draws from the mailbox and the stopped turns, the turn ends the Ledger counts, and `db_query`
 // routed to the object that owns each view.
+import type { ToolResultMessage } from "@earendil-works/pi-ai";
 import type { LedgerSink, TurnEndRow } from "../ledger/types.ts";
 import { queryChatView } from "../views/chat-views.ts";
 import type { ViewResult } from "../views/select.ts";
 import { VIEW_OWNER } from "../views/tool.ts";
 import type { PlacedEntry } from "./history.ts";
 import { clientIdOf, type Mailbox } from "./mailbox.ts";
-import { effectWords, haltKey, haltNote, STOP_CODE, stopKey, stopNote, stoppedText } from "./stop.ts";
+import { effectWords, haltKey, haltNote, STOP_CODE, stopKey, stopNote, stoppedCalls, stoppedText } from "./stop.ts";
 import type { ChatStore } from "./store.ts";
 import type { Effect } from "./tools.ts";
 
 /**
  * Ends a turn stopped, inside the caller's transaction: the note the agent reads next (what `dropped`
- * proposed did not run), the queued rows aborted, the turn's row `stopped`.
+ * proposed did not run, and the calls in `results` the stop cut or kept from running), the queued rows aborted, the turn's row `stopped`.
  */
-export function endStopped(store: ChatStore, mailbox: Mailbox, turnId: string, dropped: Effect[], at: number): void {
-  store.appendMessage(`stop:${turnId}`, { role: "user", content: stopNote(dropped), timestamp: at });
+export function endStopped(store: ChatStore, mailbox: Mailbox, turnId: string, dropped: Effect[], at: number, results: readonly ToolResultMessage[] = []): void {
+  store.appendMessage(`stop:${turnId}`, { role: "user", content: stopNote(dropped, stoppedCalls(results)), timestamp: at });
   mailbox.abortQueued(turnId, at);
   store.endTurn(turnId, "stopped", STOP_CODE, at);
 }
