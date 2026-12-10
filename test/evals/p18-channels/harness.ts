@@ -93,6 +93,8 @@ export class P18Live implements P18World {
   beforeOpen?: () => Promise<void>;
   /** Runs as the chat is told which app it carries, as another request would run during that call. */
   beforeBind?: () => Promise<void>;
+  /** Admits still to be refused, as a chat that does not take the message. */
+  refuseAdmits = 0;
   /** Chat opens still to be refused, as the chats list refusing a new chat. */
   failOpens = 0;
   /** Binds still to fail, as a call to the chat's object that does not arrive. */
@@ -140,7 +142,7 @@ export class P18Live implements P18World {
             if (this.loseBindAnswers > 0 && this.loseBindAnswers--) throw new Error("P18_BIND_ANSWER_LOST");
             return bound;
           },
-          admit: async (chatId, m) => this.chatCalls(chatId).admit(sam.email, { id: `${m.app}:${m.nativeId}`, text: m.text }),
+          admit: async (chatId, m) => (this.refuseAdmits > 0 && this.refuseAdmits-- ? { ok: false, code: "FAKE_ADMIT_REFUSED" } : this.chatCalls(chatId).admit(sam.email, { id: `${m.app}:${m.nativeId}`, text: m.text })),
         }),
         mail: new PersonMail(storage, {
           person: sam.email,
@@ -149,7 +151,7 @@ export class P18Live implements P18World {
           openChat: () => chats().open(clock.now, "mail"),
           ownsChat: (chatId) => chats().owns(chatId),
           notify: async (chatId, n) => this.w.chats.harness(chatId).instance.notify(n),
-          admit: async (chatId, m) => this.chatCalls(chatId).admit(sam.email, m),
+          admit: async (chatId, m) => (this.refuseAdmits > 0 && this.refuseAdmits-- ? { ok: false, code: "FAKE_ADMIT_REFUSED" } : this.chatCalls(chatId).admit(sam.email, m)),
           mailOut: {
             send: async (input) => {
               if (o.noMail) return NO_MAIL;

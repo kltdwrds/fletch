@@ -401,8 +401,8 @@ proof: T-P18-04, planted | status: built, tier 1
 link secret | muse: a QR code carrying a link the page warns gives control of the agent (`ui/step-2-dom.md`) | fletch: a
 48-hex secret shown once in the route's answer, kept as its SHA-256, ten minutes, one use (spent before the chat opens, so a
 redelivered link cannot open a second chat), a new Link voiding the old; an owner address's six-digit code likewise
-kept as its hash, dropped after five wrong tries, one code a minute per person whatever the address (a removed or
-dropped address does not restart the wait), one address waiting at a time |
+kept as its hash, dropped after five wrong tries, one code a minute and ten a day per person whatever the address (a
+removed or dropped address does not restart the wait), one address waiting at a time |
 verdict: same, with a stated lifetime | proof: T-P18-01, T-P18-02, T-P18-09 | status: built, tier 1
 
 mail authority | muse: `recommended_handling`, seven levels, a ceiling the model may lower (`answers/step-9.md`) |
@@ -498,7 +498,9 @@ need Kyle are D-0040's.
    link is put back as it was and says so (`CHANNEL_BIND_FAILED`, `CHANNEL_DISCONNECT_FAILED`), so the same link or a
    second disconnect works. A release whose answer is lost may have reached the chat, so a failed disconnect, or a
    bind whose answer is lost and whose release also fails, leaves the link `unlinking` rather than `linked`, and the
-   person's Disconnect finishes the release. A chat open that throws puts the link back to pending like a refusal. Starting, finishing and ending an app's link run one at a time in the
+   person's Disconnect finishes the release. A chat open that throws puts the link back to pending like a refusal. A
+   `linking` row a restart left is busy (503) only until its link would have expired, then not linked, so the provider
+   stops resending. An app still linked after the provider stops carrying it stays listed, so the person can end it. Starting, finishing and ending an app's link run one at a time in the
    `Person`, so a second Link, a redelivered finish or a Disconnect waits for the one under way. If the `Person`
    object restarts mid-link, the chat may stay bound with no link until the person links again, which carries on in
    that chat.

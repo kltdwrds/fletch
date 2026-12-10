@@ -323,10 +323,14 @@ export class Chat extends Agent<Env> {
       return;
     }
     // A send runs the turn; a `sync` (the page checking its socket, M18.1) is answered with the history.
-    const reply = await answerFrame(person, message as string | ArrayBuffer, appOnly(this.engine, boundApp(this.ctx.storage.sql)), () => {
+    const app = boundApp(this.ctx.storage.sql);
+    const reply = await answerFrame(person, message as string | ArrayBuffer, appOnly(this.engine, app), () => {
       // The person is writing: their proactive items wait for a quiet stretch after this (M14.1).
       this.ctx.waitUntil(getAgentByName(this.env.PERSON, person).then((p) => p.deliveryActivity()).catch(() => {}));
-    }, async (p, ids, messageId) => (await (await getAgentByName(this.env.PERSON, p)).attachmentCall(p, { op: "bind", ids, chatId: this.name, messageId })) as { ok: true; lines: string[] });
+    }, app
+      // The app's chat refuses a page send, so its files are not bound to a message that never goes (P18).
+      ? async () => ({ ok: false as const, code: "CHANNEL_CHAT_APP_ONLY" })
+      : async (p, ids, messageId) => (await (await getAgentByName(this.env.PERSON, p)).attachmentCall(p, { op: "bind", ids, chatId: this.name, messageId })) as { ok: true; lines: string[] });
     if (reply) send(connection, reply);
   }
 

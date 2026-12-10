@@ -11,7 +11,7 @@
 
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS mail_owners (address TEXT PRIMARY KEY, state TEXT NOT NULL, code_hash TEXT, expires_at INTEGER, at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS mail_code_sent (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS mail_code_sent (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL, day_start INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS mail_records (seq INTEGER PRIMARY KEY AUTOINCREMENT, mail TEXT NOT NULL, level TEXT NOT NULL, outcome TEXT NOT NULL, summary TEXT NOT NULL, by TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TRIGGER IF NOT EXISTS mail_records_no_update BEFORE UPDATE ON mail_records BEGIN SELECT RAISE(ABORT, 'MAIL_RECORD_APPEND_ONLY'); END;
 CREATE TRIGGER IF NOT EXISTS mail_records_no_delete BEFORE DELETE ON mail_records BEGIN SELECT RAISE(ABORT, 'MAIL_RECORD_APPEND_ONLY'); END;`;
@@ -21,6 +21,9 @@ export const CODE_TTL_MS = 30 * 60_000;
 export const CODE_TRIES = 5;
 export const RESEND_AFTER_MS = 60_000;
 export const PENDING_MAX = 1;
+/** Codes mailed per person in a day: with five tries each, guessing a code for an address the person does not hold stays out of reach. */
+export const CODES_PER_DAY = 10;
+const DAY_MS = 86_400_000;
 const ADDRESS = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
 
 /** The platform's sender check on the mail (SPF, DKIM and DMARC alignment); absent when the platform gave none. */
@@ -90,20 +93,25 @@ export class MailTrust {
     const same = live.find((r) => r.address === a);
     if (!same && live.length >= PENDING_MAX) return { ok: false, code: "MAIL_OWNER_TOO_MANY", reason: "another address is waiting for its code; verify or remove it first" };
     // The wait is the person's, kept apart from the address's row: removing or dropping an address does not restart it.
-    const last = this.sql.exec<{ at: number }>("SELECT at FROM mail_code_sent WHERE id = 1").toArray()[0];
+    const last = this.sql.exec<{ at: number; day_start: number; sent: number }>("SELECT at, day_start, sent FROM mail_code_sent WHERE id = 1").toArray()[0];
     if (last && now - Number(last.at) < RESEND_AFTER_MS) return { ok: false, code: "MAIL_OWNER_TOO_SOON", reason: "a code was mailed in the last minute; wait a minute before asking for another" };
+    const sameDay = !!last && now - Number(last.day_start) < DAY_MS;
+    if (sameDay && Number(last.sent) >= CODES_PER_DAY) return { ok: false, code: "MAIL_OWNER_TOO_MANY_TODAY", reason: "enough codes were mailed today; try again tomorrow" };
     this.sql.exec(
       "INSERT INTO mail_owners (address, state, code_hash, expires_at, at) VALUES (?, 'pending', ?, ?, ?) ON CONFLICT(address) DO UPDATE SET state = 'pending', code_hash = excluded.code_hash, expires_at = excluded.expires_at, at = excluded.at, tries = 0",
       a, hash, now + CODE_TTL_MS, now,
     );
-    this.sql.exec("INSERT INTO mail_code_sent (id, at) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at", now);
+    this.sql.exec(
+      "INSERT INTO mail_code_sent (id, at, day_start, sent) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET at = excluded.at, day_start = excluded.day_start, sent = excluded.sent",
+      now, sameDay ? Number(last.day_start) : now, sameDay ? Number(last.sent) + 1 : 1,
+    );
     return { ok: true, address: a, code };
   }
 
   /** The pending address dropped, when its code could not be mailed; no code went out, so the person need not wait. */
   drop(address: string): void {
     this.sql.exec("DELETE FROM mail_owners WHERE address = ? AND state = 'pending'", norm(address));
-    this.sql.exec("DELETE FROM mail_code_sent");
+    this.sql.exec("UPDATE mail_code_sent SET at = 0, sent = MAX(sent - 1, 0) WHERE id = 1");
   }
 
   /** The person typed the code: the address is theirs, once, while the code is live. */

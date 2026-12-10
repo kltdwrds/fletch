@@ -28,14 +28,19 @@ describe("[P18] the objects' own wiring", () => {
       deliveryActivity: async () => {},
       platformCall: async () => "same",
       channelReply: async (chatId: string, text: string) => (replies.push([chatId, text]), { ok: true }),
+      attachmentCall: async (_p: string, call: unknown) => (bound.push(call), { ok: true, lines: [] }),
     };
+    const bound: unknown[] = [];
     const env = { ...base, AI: fake.binding, AGENT_BUCKET: asBucket(new FakeR2()), PERSON: ns(() => person), VAULT: ns(() => ({})), LEDGER: ns(() => ({ admit: async () => ({ ok: true }), record: async () => {} })), COMPANY: ns(() => ({ __unsafe_ensureInitialized: async () => {} })) };
     const h = new ObjectHarness("chat-whatsapp", (ctx, e) => new Chat(ctx as never, e as never), env);
     expect(await h.instance.claim(sam.email)).toMatchObject({ ok: true });
     expect(await h.instance.bindChannel(sam.email, "whatsapp")).toEqual({ ok: true });
     const page: string[] = [];
     await h.instance.onMessage({ id: "c1", state: { person: sam.email }, send: (d: string) => page.push(d), setState() {} } as never, JSON.stringify({ type: "send", text: "typed in the page", id: "p1" }));
-    expect(page.map((d) => JSON.parse(d))).toEqual([{ type: "refused", code: "CHANNEL_CHAT_APP_ONLY", id: "p1" }]);
+    await h.instance.onMessage({ id: "c1", state: { person: sam.email }, send: (d: string) => page.push(d), setState() {} } as never, JSON.stringify({ type: "send", text: "with a file", id: "p2", attachments: ["att-1"] }));
+    expect(page.map((d) => JSON.parse(d))).toEqual([{ type: "refused", code: "CHANNEL_CHAT_APP_ONLY", id: "p1" }, { type: "refused", code: "CHANNEL_CHAT_APP_ONLY", id: "p2" }]);
+    // The refused send's file is not bound to it, so it can still be attached elsewhere.
+    expect(bound).toEqual([]);
     expect(await h.instance.admit(sam.email, { id: "whatsapp:n1", text: "[whatsapp] what's on tomorrow?" })).toEqual({ ok: true });
     await settle();
     expect(replies).toEqual([["chat-whatsapp", "Two meetings tomorrow."]]);

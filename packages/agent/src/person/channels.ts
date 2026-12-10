@@ -84,9 +84,13 @@ export class PersonChannels {
     return "not_linked";
   }
 
-  /** Every app this deploy's provider carries, with its status; an app the provider lacks is not listed (B-P18-07). */
+  /**
+   * Every app this deploy's provider carries, with its status; an app the provider lacks is not listed (B-P18-07),
+   * unless it is still linked here, so the person can see it and disconnect it after its provider is gone.
+   */
   view(apps: readonly ChannelApp[]): ChannelView[] {
-    return apps.map((app) => {
+    const held = this.sql.exec<{ app: string }>("SELECT app FROM channel_links WHERE state IN ('linked', 'unlinking') ORDER BY app").toArray().map((r) => r.app).filter(isChannelApp);
+    return [...new Set([...apps, ...held])].map((app) => {
       const r = this.row(app);
       return { app, name: CHANNEL_APPS[app].name, status: this.statusOf(r), chatId: r?.chat && this.deps.ownsChat(r.chat) ? r.chat : null, preferences: {} };
     });
@@ -154,7 +158,9 @@ export class PersonChannels {
   async receive(m: ChannelInbound): Promise<{ ok: true; chatId: string; duplicate: boolean } | ChannelRefused> {
     const r = isChannelApp(m.app) ? this.row(m.app) : undefined;
     // A link being set up or ended admits nothing yet; the provider is told to send the message again shortly.
-    if (r?.state === "linking" || r?.state === "unlinking") return refused("CHANNEL_LINK_BUSY", "the link is changing; send it again in a moment");
+    // A `linking` row past its link's expiry was left by a restart: it is not linked, and the provider need not retry.
+    const stale = r?.state === "linking" && Number(r.expires_at) <= this.deps.now();
+    if ((r?.state === "linking" && !stale) || r?.state === "unlinking") return refused("CHANNEL_LINK_BUSY", "the link is changing; send it again in a moment");
     if (!this.live(r)) return refused("CHANNEL_NOT_LINKED", "this app is not linked");
     if (m.group) return refused("CHANNEL_GROUP_REFUSED", "a group's messages never reach the agent through a link");
     if (m.account !== r.account) return refused("CHANNEL_SENDER_REFUSED", "only the linked account's own messages reach the agent");
