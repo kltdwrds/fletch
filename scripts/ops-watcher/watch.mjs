@@ -1,6 +1,7 @@
 // The watcher's two jobs over its D1 database: run one check and write what it found, and read the verdict back.
 // Everything that touches the network comes in through `env` or `deps`, so node --test drives it against SQLite.
 import { failuresOf, isHeartbeat, mainFromRefs, readFrontDoor, readHealth, verdict } from './logic.mjs';
+import { signedInRun } from './uat.mjs';
 
 const KEEP_DAYS = 14;
 const FRESH_AFTER_SECONDS = 60;
@@ -81,9 +82,10 @@ export async function check(env, trigger, deps = {}) {
       writes.push(put(env, 'behind_since', now));
     }
   }
+  const signedIn = await signedInCheck(env, now, health, writes, deps);
   const errors = await env.DB.prepare('SELECT COUNT(*) AS n FROM failures WHERE at > ?').bind(now - 3600).first();
   const tailSince = num(await get(env, 'tail_last_at')) ?? startedAt;
-  const v = verdict({ now, main, behindSince, health, frontDoor, errorsLastHour: errors?.n ?? 0, tailSince, githubReachable: fetched !== null });
+  const v = verdict({ now, main, behindSince, health, frontDoor, errorsLastHour: errors?.n ?? 0, tailSince, githubReachable: fetched !== null, signedIn });
 
   writes.push(
     env.DB.prepare('INSERT INTO checks (at, trigger, main, staging, health_ok, front_door_ok, state, alerts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(now, trigger, main, health.deploy, health.ok ? 1 : 0, frontDoor.ok ? 1 : 0, v.state, v.alerts.map((a) => a.code).join(',')),
@@ -94,11 +96,34 @@ export async function check(env, trigger, deps = {}) {
   writes.push(env.DB.prepare(`DELETE FROM alerts WHERE code NOT IN (${[...active].map(() => '?').join(',') || "''"})`).bind(...active));
   if (trigger === 'cron' && new Date(now * 1000).getUTCMinutes() < 5) {
     const cutoff = now - KEEP_DAYS * 86400;
-    writes.push(env.DB.prepare('DELETE FROM checks WHERE at < ?').bind(cutoff), env.DB.prepare('DELETE FROM failures WHERE at < ?').bind(cutoff));
+    writes.push(env.DB.prepare('DELETE FROM checks WHERE at < ?').bind(cutoff), env.DB.prepare('DELETE FROM failures WHERE at < ?').bind(cutoff), env.DB.prepare('DELETE FROM uat WHERE at < ?').bind(cutoff));
   }
   await env.DB.batch(writes);
   say('check', { trigger, state: v.state, alerts: [...active], main, staging: health.deploy });
   return v;
+}
+
+/**
+ * The signed-in run on the UAT twin, when the watcher has one: its row, and since when the twin's code is not
+ * staging's. The step that writes runs once per commit the twin serves. Null with no twin bound.
+ */
+async function signedInCheck(env, now, health, writes, deps) {
+  if (!env.UAT || !env.UAT_PASSKEY) return null;
+  const passed = await get(env, 'uat_passed_commit');
+  const run = await (deps.signedInRun ?? signedInRun)(env, { deep: (commit) => !!commit && commit !== passed }).catch(() => ({ ok: false, commit: null, failed: 'error', steps: [] }));
+  if (run.ok && run.deep) writes.push(put(env, 'uat_passed_commit', run.commit));
+  writes.push(env.DB.prepare('INSERT OR REPLACE INTO uat (at, commit_sha, ok, failed, steps) VALUES (?, ?, ?, ?, ?)').bind(now, run.commit, run.ok ? 1 : 0, run.failed, JSON.stringify(run.steps)));
+  let behindSince = num(await get(env, 'twin_behind_since'));
+  if (run.commit && health.deploy) {
+    if (run.commit === health.deploy) {
+      behindSince = null;
+      writes.push(env.DB.prepare('DELETE FROM state WHERE key = ?').bind('twin_behind_since'));
+    } else if (behindSince === null) {
+      behindSince = now;
+      writes.push(put(env, 'twin_behind_since', now));
+    }
+  }
+  return { ok: run.ok, behindSince };
 }
 
 /** A check on a reader's ask, at most one a minute however many readers ask at once: the row update is the lock. */
@@ -130,7 +155,7 @@ export async function recordTail(env, items, deps = {}) {
 /** The verdict as `/status` publishes it: counts, commits and times, and nothing a failure said. */
 export async function status(env, deps = {}) {
   const now = deps.now ?? nowS();
-  const [last, alerts, deploys, hour, day, kinds, tailLastAt, mainSeenAt] = await Promise.all([
+  const [last, alerts, deploys, hour, day, kinds, tailLastAt, mainSeenAt, uat] = await Promise.all([
     env.DB.prepare('SELECT * FROM checks ORDER BY at DESC LIMIT 1').first(),
     env.DB.prepare('SELECT code, since FROM alerts ORDER BY since').all(),
     env.DB.prepare('SELECT sha, seen_at, live_at, lag_s FROM deploys ORDER BY seen_at DESC LIMIT 10').all(),
@@ -139,6 +164,7 @@ export async function status(env, deps = {}) {
     env.DB.prepare('SELECT kind, COUNT(*) AS n FROM failures WHERE at > ? GROUP BY kind').bind(now - 86400).all(),
     get(env, 'tail_last_at'),
     get(env, 'main_seen_at'),
+    env.DB.prepare('SELECT at, commit_sha, ok, failed, steps FROM uat ORDER BY at DESC LIMIT 1').first(),
   ]);
   if (!last) return { ok: false, state: 'unknown', note: 'no check has run yet' };
   const codes = last.alerts ? last.alerts.split(',') : [];
@@ -152,6 +178,7 @@ export async function status(env, deps = {}) {
     alerts: alerts.results.filter((a) => codes.includes(a.code)).map((a) => ({ code: a.code, since: iso(a.since) })),
     failures: { last_hour: hour?.n ?? 0, last_24h: day?.n ?? 0, by_kind_24h: Object.fromEntries(kinds.results.map((k) => [k.kind, k.n])) },
     tail: { last_event_at: iso(num(tailLastAt)) },
+    signed_in: uat ? { ok: uat.ok === 1, checked_at: iso(uat.at), commit: uat.commit_sha, same_code_as_staging: !!uat.commit_sha && uat.commit_sha === last.staging, failed_step: uat.failed, steps_passed: JSON.parse(uat.steps).filter((s) => s.ok).length } : null,
     merges: deploys.results.map((d) => ({ commit: d.sha, seen_at: iso(d.seen_at), live_at: iso(d.live_at), seconds_to_live: d.lag_s })),
   };
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { failuresOf, isHeartbeat, LAG_RED_SECONDS, mainFromRefs, readFrontDoor, readHealth, TAIL_SILENT_SECONDS, verdict } from './ops-watcher/logic.mjs';
+import { failuresOf, isHeartbeat, LAG_RED_SECONDS, mainFromRefs, readFrontDoor, readHealth, TAIL_SILENT_SECONDS, TWIN_BEHIND_SECONDS, verdict } from './ops-watcher/logic.mjs';
 import { check, checkIfStale, recordTail, status } from './ops-watcher/watch.mjs';
 
 const A = 'a'.repeat(40);
@@ -181,5 +181,45 @@ describe('fletch-ops watcher over its database', () => {
     assert.deepEqual([v.ok, v.alerts.map((a) => a.code)], [false, ['staging_down']]);
     assert.equal((await status(w.env, { now: T })).staging.healthy, false);
   });
-});
 
+  it('signs in to the twin on every check, goes red when that fails, and says when the twin trails staging', async () => {
+    const w = world({ main: A, live: A });
+    assert.equal((await status(w.env, { now: T })).signed_in ?? null, null);
+    await check(w.env, 'cron', w.at(T));
+    assert.equal((await status(w.env, { now: T })).signed_in, null);
+
+    const twin = { commit: A, ok: true, deepRuns: 0 };
+    w.env.UAT = {};
+    w.env.UAT_PASSKEY = 'key';
+    const at = (now) => ({
+      ...w.at(now),
+      signedInRun: async (_env, { deep }) => {
+        const went = deep(twin.commit);
+        if (went) twin.deepRuns += 1;
+        return twin.ok ? { ok: true, commit: twin.commit, failed: null, deep: went, steps: [{ name: 'sign_in', ok: true }] } : { ok: false, commit: twin.commit, failed: 'sign_in', steps: [{ name: 'sign_in', ok: false }] };
+      },
+    });
+    assert.equal((await check(w.env, 'cron', at(T + 300))).state, 'green');
+    await check(w.env, 'cron', at(T + 600));
+    assert.equal(twin.deepRuns, 1);
+    assert.deepEqual((await status(w.env, { now: T + 600 })).signed_in, { ok: true, checked_at: new Date((T + 600) * 1000).toISOString(), commit: A, same_code_as_staging: true, failed_step: null, steps_passed: 1 });
+
+    twin.ok = false;
+    const red = await check(w.env, 'cron', at(T + 900));
+    assert.deepEqual([red.state, red.alerts.map((a) => a.code)], ['red', ['signed_in']]);
+    assert.equal((await status(w.env, { now: T + 900 })).signed_in.failed_step, 'sign_in');
+    twin.ok = true;
+
+    // Staging moves on to B; the twin still holds A until someone refreshes it.
+    w.main = B;
+    w.live = B;
+    assert.equal((await check(w.env, 'cron', at(T + 1200))).state, 'green');
+    const late = await check(w.env, 'cron', at(T + 1200 + TWIN_BEHIND_SECONDS + 1));
+    assert.deepEqual([late.ok, late.alerts.map((a) => a.code)], [true, ['tail_silent', 'twin_behind']]);
+    assert.equal((await status(w.env, { now: T + 1200 + TWIN_BEHIND_SECONDS + 1 })).signed_in.same_code_as_staging, false);
+    twin.commit = B;
+    const fresh = await check(w.env, 'cron', at(T + 1500 + TWIN_BEHIND_SECONDS));
+    assert.deepEqual(fresh.alerts.map((a) => a.code), ['tail_silent']);
+    assert.equal(twin.deepRuns, 2);
+  });
+});

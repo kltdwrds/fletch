@@ -93,3 +93,10 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   credential and publishes counts, commits and times only; failure text stays in its D1 database. Rejected: a GitHub
   token in the Worker to open issues itself (a credential), Browser Rendering for a page that only offers a passkey,
   and reading Workers observability through an API token (a credential again).
+- 2026-12-10 The watcher signs in, on a twin of staging (`scripts/ops-watcher/uat.mjs`, `twin.mjs`): `fletch-uat`
+  holds the module staging runs, byte for byte, with a tenant, bucket, index, objects and secrets of its own and no
+  public address; the watcher reaches it over a service binding with a software passkey built on WebCrypto, and
+  walks sign-in, the signed-in reads, opening a chat and sign-out. No model is called. Rejected: a second passkey on
+  staging (only its owner may add one), a browser in the watcher (a passkey page needs an authenticator, not a
+  renderer), and a deploy token in the watcher to refresh the twin by itself (a credential; the twin is refreshed
+  over the Cloudflare API by whoever holds one, and the watcher warns when it trails staging).

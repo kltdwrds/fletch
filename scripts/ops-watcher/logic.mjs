@@ -4,6 +4,8 @@
 export const LAG_RED_SECONDS = 20 * 60;
 /** Staging answers the watcher's own health read every five minutes, so silence this long means the tail is gone. */
 export const TAIL_SILENT_SECONDS = 20 * 60;
+/** The UAT twin is refreshed from staging by hand or by a session; this long behind staging, the watcher says so. */
+export const TWIN_BEHIND_SECONDS = 2 * 60 * 60;
 
 const SHA = /^[0-9a-f]{40}$/;
 
@@ -36,10 +38,11 @@ export function readFrontDoor(root, login) {
 /**
  * One check's verdict; all times are epoch seconds. `behindSince` is when the watcher first found staging serving
  * something other than main's head (null while they agree), so a run of merges cannot keep resetting the clock.
- * `tailSince` is the last tail event, or the watcher's first check when none has come yet.
+ * `tailSince` is the last tail event, or the watcher's first check when none has come yet. `signedIn` is the
+ * signed-in run on the UAT twin (`{ ok, behindSince }`), or null when the watcher has no twin.
  * Alerts are codes a reader can act on; `ok` is true when none of them is red.
  */
-export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable }) {
+export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable, signedIn = null }) {
   const alerts = [];
   if (!health.ok) alerts.push({ code: 'staging_down', level: 'red' });
   else if (main && health.deploy !== main && githubReachable) {
@@ -51,6 +54,8 @@ export function verdict({ now, main, behindSince, health, frontDoor, errorsLastH
   if (errorsLastHour > 0) alerts.push({ code: 'errors', level: 'warn' });
   if (now - tailSince > TAIL_SILENT_SECONDS) alerts.push({ code: 'tail_silent', level: 'warn' });
   if (!githubReachable) alerts.push({ code: 'github_unreachable', level: 'warn' });
+  if (signedIn && !signedIn.ok) alerts.push({ code: 'signed_in', level: 'red' });
+  if (signedIn?.behindSince && now - signedIn.behindSince > TWIN_BEHIND_SECONDS) alerts.push({ code: 'twin_behind', level: 'warn' });
   const red = alerts.some((a) => a.level === 'red');
   const state = red ? 'red' : alerts.some((a) => a.code === 'deploying') ? 'deploying' : 'green';
   return { ok: !red, state, alerts };
