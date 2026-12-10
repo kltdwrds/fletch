@@ -23,8 +23,9 @@ publish to real people; never put Muse captures or Kyle's data in the public rep
 
 ## Each cycle
 
-- **Gaps.** Start from the task files (`test/evals/`), the latest results (`docs/plan-v2/evidence/results/`), and the
-  open draft PRs labelled `parked`.
+- **Gaps.** Start from the task files (`test/evals/`), the latest results (`docs/plan-v2/evidence/results/`), the
+  open draft PRs labelled `parked`, and the newest survey of what Muse does that no contract covers
+  (`docs/plan-v2/gaps-*.md`).
 - **Threads.** One gap per thread. Give each the goal of its gap, the definition of done from `BUILDER.md`, and the
   orb size that fits (small for docs and tests, medium for builds, large only for browser-heavy proof).
 - **Interrogation.** A cluster with no tasks first goes through `docs/plan-v2/INTERROGATE.md` in an orb signed in to
