@@ -7,6 +7,9 @@ all quoted in `answers/step-2.md` and `answers/step-5.md`); captures step-0 to s
 Evidence ids below are paths under `../evidence/p1-reactions/`; a row is `<table>:<id>` as the cited answer file
 shows it. Every file passed `pnpm redact` (the gate on the F18 branch, run 2026-10-29, 25 files, 0 failed).
 
+UAT 2026-12-10: Muse and fletch side by side, clause by clause, in `../uat/P1-reactions.md`, the captures in
+`fletch-evidence:p1-reactions/uat/`. It corrected B-P1-01 and added delta 9.
+
 ## Clauses
 
 B-P1-01: The agent sets no reaction to say it started work: a turn with tool work and a quick task (a reply with no
