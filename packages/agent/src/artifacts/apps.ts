@@ -47,12 +47,12 @@ export function checkApp(app: AppSide): string | null {
   if (!Array.isArray(app?.actions) || app.actions.length === 0) return "an app declares at least one action";
   if (app.actions.length > ACTIONS_MAX) return `an app declares at most ${ACTIONS_MAX} actions`;
   const names = new Set<string>();
-  for (const a of app.actions) {
+  for (const [i, a] of app.actions.entries()) {
     // The builder's own text stays out: this reason reaches the chat in the build's notice.
     if (!ACTION_NAME.test(String(a?.name))) return "an action's name is lowercase letters, digits and _, starting with a letter";
-    if (names.has(a.name)) return `the action ${a.name} is declared twice`;
+    if (names.has(a.name)) return `action ${i + 1} repeats an earlier action's name`;
     names.add(a.name);
-    if (typeof a.writes !== "boolean") return `the action ${a.name} does not say whether it writes`;
+    if (typeof a.writes !== "boolean") return `action ${i + 1} does not say whether it writes`;
   }
   if (typeof app.code !== "string" || !app.code.trim()) return "an app has the code of its actions";
   if (app.code.length > CODE_MAX) return `an app's code is at most ${CODE_MAX} characters`;
@@ -97,8 +97,9 @@ export const ACTION_WAIT_MS = 30_000;
  */
 export function codeRunner(codeFor: (purpose: string | null) => Pick<CodeApi, "run">, waitMs = ACTION_WAIT_MS): AppRunner {
   return async (text, input, purpose = APP_PURPOSE) => {
-    const late = new Promise<null>((r) => setTimeout(() => r(null), waitMs));
-    const r = await Promise.race([codeFor(purpose).run({ script: actionScript(text), input }), late]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((r) => (timer = setTimeout(() => r(null), waitMs)));
+    const r = await Promise.race([codeFor(purpose).run({ script: actionScript(text), input }), late]).finally(() => clearTimeout(timer));
     if (!r) return { ok: false, code: "APP_ACTION_TIMEOUT", reason: `the action did not finish within ${waitMs / 1000} seconds` };
     if (!r.ok) return { ok: false, code: r.code, reason: r.reason };
     const out = r.result as { result?: unknown; store?: unknown } | null;
