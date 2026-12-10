@@ -63,11 +63,24 @@ export function statusText(s: ArtifactStatus): string {
 
 const STARTED = "Tell the person in one or two sentences that it started, and end your turn: decide nothing the ask left open, and write no link. A card comes in a later message once the builder has verified the page; a failure or a question comes the same way.";
 
-/** The namespace for the owner's chat over their record on their `Person` object; builds report back into `chatId`. */
-export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "", shown: (c: BuildChange) => void = () => {}): Namespace {
+/**
+ * The namespace for the owner's chat over their record on their `Person` object; builds report back into `chatId`.
+ * `shown` holds or ends a build's line in the chat; a hold answers false when the person is stopping the turn's task.
+ */
+export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "", shown: (c: BuildChange) => boolean = () => true): Namespace {
   const run = async (c: Parameters<ArtifactsApi["call"]>[0]): Promise<Exclude<ArtifactResult, { ok: false }>> => {
     const r = await api.call(c, person, "agent");
     return r.ok ? r : fail(r.code, r.reason);
+  };
+  /**
+   * Holds a build's line as it starts, in the same step its start came back, so a Stop of the task finds it. A build
+   * started while the person stops the task is stopped here, by its id, and the result says so (F31, B-P4-14).
+   */
+  const started = async (r: { record: ArtifactRecord; build: BuildView | null }, said: string) => {
+    if (!r.build || shown({ id: r.build.id, name: r.record.name, slug: r.record.slug ?? "", phase: BUILD_STARTING }) !== false) return text(said, { slug: r.record.slug, build: r.build?.id });
+    const s = await api.call({ op: "stop", ref: r.record.id, build: r.build.id }, person, "agent").catch(() => null);
+    const what = s?.ok ? "so it was stopped, and nothing is being built" : "and stopping it failed, so it may still run; artifact_stop stops it";
+    return text(`STOPPED: the person stopped this task as the build of ${r.record.slug} started, ${what}. Say so in one sentence.`, { slug: r.record.slug, build: r.build.id });
   };
   const list: ToolSpec<typeof ListParams> = {
     name: "artifact_list",
@@ -101,8 +114,7 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     parameters: CreateParams,
     execute: async (_id, p) => {
       const r = built(await run({ op: "create", name: p.name, kind: p.kind, request: p.request, chatId }));
-      if (r.build) shown({ id: r.build.id, name: r.record.name, slug: r.record.slug ?? "", phase: BUILD_STARTING });
-      return text(`BUILD STARTED: "${r.record.name}" (${r.record.slug}, ${r.record.kind}) is building in the background. ${STARTED}`, { slug: r.record.slug, build: r.build?.id });
+      return started(r, `BUILD STARTED: "${r.record.name}" (${r.record.slug}, ${r.record.kind}) is building in the background. ${STARTED}`);
     },
   };
   const revise: ToolSpec<typeof ReviseParams> = {
@@ -114,8 +126,7 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     parameters: ReviseParams,
     execute: async (_id, p) => {
       const r = built(await run({ op: "revise", ref: p.slug, request: p.request, chatId, ...(p.kind ? { kind: p.kind } : {}) }));
-      if (r.build) shown({ id: r.build.id, name: r.record.name, slug: r.record.slug ?? "", phase: BUILD_STARTING });
-      return text(`BUILD STARTED: a new version of "${r.record.name}" (${r.record.slug}) is building in the background; the earlier versions stay. ${STARTED}`, { slug: r.record.slug, build: r.build?.id });
+      return started(r, `BUILD STARTED: a new version of "${r.record.name}" (${r.record.slug}) is building in the background; the earlier versions stay. ${STARTED}`);
     },
   };
   const steer: ToolSpec<typeof SteerParams> = {

@@ -52,8 +52,8 @@ export interface SessionDeps {
   speechWire?: SpeechWire;
   /** The tenant's journal, for a change the person asked for outside a card (`voice_set`, F71). */
   journal?: (row: JournalRow) => Promise<unknown>;
-  /** Holds or ends a build's line in this chat (P4, B-P4-04), as the artifact tools start or stop one. */
-  build?: (c: BuildChange) => void;
+  /** Holds or ends a build's line in this chat (P4, B-P4-04), as the artifact tools start or stop one; false when its task is stopping. */
+  build?: (c: BuildChange) => boolean;
 }
 
 export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBuffer, context: TurnContext, gateState: GateState): Namespace[] {

@@ -524,6 +524,51 @@ describe("[P4] a build's line in the asking chat (B-P4-04)", () => {
     expect(chat.history().builds).toEqual([]);
   });
 
+  it("stops a build its task's tool is still starting when Stop comes, and one whose start came back before its result was kept", async () => {
+    const w = authorityWorld({ stores: true, artifacts: true, seed: [sam], script: [script[0], script[1], { hold: "ack", step: { text: "Started." } }] });
+    w.buildPort.builder = heldBuilder().builder;
+    const b = w.host(sam.email).builds;
+    const call = b.call.bind(b);
+    let reached: () => void = () => {};
+    const atCreate = new Promise<void>((r) => {
+      reached = r;
+    });
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    b.call = async (c, r, by) => {
+      if (c.op === "create") {
+        reached();
+        await held;
+      }
+      return call(c, r, by);
+    };
+    const said = w.say(sam.email, "p4 test: a page on tides");
+    await atCreate;
+    const chat = w.chats.harness(w.chatsOf(sam.email)[0] as string).instance;
+    // Stop lands while the Person is still making the build: nothing names it yet, so the tool stops it as it starts.
+    expect(await chat.stopTask(sam.email, chat.tasksFor(sam.email)?.[0]?.id as string)).toMatchObject({ ok: true });
+    release();
+    await said.catch(() => undefined);
+    expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "person")).toMatchObject({ status: { build: { state: "stopped" } } });
+    expect(JSON.stringify(w.transcriptOf(sam.email))).toContain("STOPPED: the person stopped this task as the build of how-tides-work started");
+    expect(chat.history().builds).toEqual([]);
+
+    // A build whose line the tool held, with its result not kept yet, is found by its turn and stopped by its id.
+    const w2 = authorityWorld({ stores: true, artifacts: true, seed: [sam], script: [script[0], script[1], { hold: "ack", step: { text: "Started." } }] });
+    w2.buildPort.builder = heldBuilder().builder;
+    const said2 = w2.say(sam.email, "p4 test: a page on tides");
+    await w2.fake.reached("ack");
+    const chat2 = w2.chats.harness(w2.chatsOf(sam.email)[0] as string).instance;
+    const store2 = (chat2 as unknown as { store: { rowsOfTurns: (t: readonly string[]) => unknown[] } }).store;
+    store2.rowsOfTurns = () => [];
+    expect(await chat2.stopTask(sam.email, chat2.tasksFor(sam.email)?.[0]?.id as string)).toMatchObject({ ok: true });
+    expect(await w2.host(sam.email).builds.call({ op: "status", ref: "how-tides-work" }, sam.email, "person")).toMatchObject({ status: { build: { state: "stopped" } } });
+    w2.fake.drop("ack");
+    await said2.catch(() => undefined);
+  });
+
   it("says a task whose build already ended is not running, and the build's own end lands instead of a stop", async () => {
     const { w, chat, task } = await asked();
     w.buildPort.builder = async () => verified;

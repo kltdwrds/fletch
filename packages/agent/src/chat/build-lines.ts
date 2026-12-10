@@ -22,6 +22,8 @@ export type BuildChange = BuildLine | { id: string; phase: null };
 /** The phase a build is in from its start until the builder says another. */
 export const BUILD_STARTING = "starting";
 const KEY = "build:";
+/** The turn whose artifact tool held a build's line, so a Stop of its task finds a build its result has not named yet. */
+const TURN = "buildturn:";
 const PHASE_MAX = 80;
 
 /** The lines this chat holds, oldest first. */
@@ -77,6 +79,8 @@ export interface ChatBuildsDeps {
 /** The chat's side of its builds: the lines it holds, said to its sockets as they change. */
 export class ChatBuilds {
   private readonly d: ChatBuildsDeps;
+  /** The turns whose task a Stop is stopping: a build their tools start from now on is stopped as it starts. */
+  private readonly stopping = new Set<string>();
 
   constructor(deps: ChatBuildsDeps) {
     this.d = deps;
@@ -91,6 +95,20 @@ export class ChatBuilds {
     const store = this.d.store();
     const f = store.transaction(() => changeBuild(store, c, start));
     if (f) this.d.broadcast({ type: "build", ...f });
+  }
+
+  /**
+   * The artifact tools' hold or take-off of a line, in the running turn. A hold records its turn, so a Stop of the task
+   * finds the build before the tool's result names it; a hold while that task is being stopped holds nothing and answers
+   * false, and the tool stops the build it just started.
+   */
+  held(c: BuildChange): boolean {
+    const store = this.d.store();
+    const turn = store.runningTurn()?.id;
+    if (c.phase !== null && turn && this.stopping.has(turn)) return false;
+    this.change(c, true);
+    if (c.phase !== null && turn) store.transaction(() => store.setMeta(TURN + c.id, turn));
+    return true;
   }
 
   /** A phase, or a stop made from another chat, from the owner's Person: holds the line if the tool's hold has not come yet. */
@@ -115,11 +133,18 @@ export class ChatBuilds {
    */
   async stopTask(person: string, turnIds: string[], turn: boolean): Promise<"TASK_STOP_FAILED" | "TASK_NOT_RUNNING" | null> {
     const store = this.d.store();
+    // Marked before the first wait: a build the task's tools start from here on is stopped as it starts (`held`).
+    for (const t of turnIds) this.stopping.add(t);
+    // Its builds named by its tool results, and those its tools held a line for whose result is not recorded yet.
+    const ids = new Set([...buildsStarted(store.rowsOfTurns(turnIds)), ...buildLines(store).filter((l) => turnIds.includes(store.meta(TURN + l.id) ?? "")).map((l) => l.id)]);
     let stopped = 0;
     let ended = 0;
-    for (const b of buildsStarted(store.rowsOfTurns(turnIds)).flatMap((id) => buildLine(store, id) ?? [])) {
+    for (const b of [...ids].flatMap((id) => buildLine(store, id) ?? [])) {
       const r = await this.d.artifacts(person)?.call({ op: "stop", ref: b.slug, build: b.id }, person, "person").catch(() => undefined);
-      if (!r?.ok) return "TASK_STOP_FAILED";
+      if (!r?.ok) {
+        for (const t of turnIds) this.stopping.delete(t);
+        return "TASK_STOP_FAILED";
+      }
       if (!("build" in r) || !r.build || r.build.state !== "stopped") {
         ended++;
         continue;
