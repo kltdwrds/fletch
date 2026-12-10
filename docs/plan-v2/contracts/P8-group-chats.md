@@ -368,8 +368,9 @@ audience on memory (`memory/disclosure.ts`, `chat/shared-context.ts`) | verdict:
 audience, not a second agent) | proof: T-P8-04, T-P8-08 | status: open
 
 approval finality | muse: a room rule that opens anything sensitive waits on a card; declining or timing out saves
-nothing (`dump/tools.md`, `everything`) | fletch: P15's card, `retryable` until the owner answers; nothing on an
-outsider's word | verdict: same | proof: T-P8-05 | status: open
+nothing (`dump/tools.md`, `everything`; 2026-11-08, unverified since 2026-12-10, B-P8-06) | fletch: P15's card,
+`retryable` until the owner answers; nothing on an outsider's word | verdict: same as of 2026-11-08 | proof: T-P8-05 |
+status: open
 
 ## Translation
 
@@ -467,6 +468,7 @@ record, and the deltas below say who accepted each.
    rule in memory. B-P8-06's scope (one room, one kind, a card for a sensitive kind) and
    T-P8-05 and T-P8-06 stay as written, because D-0025 door 4 names "a per-room rule store the owner alone writes" and
    that door is Kyle's. When door 4 is ruled, its record decides between the per-room store and Muse's memory rule.
+   Accepted: the translator, no change; door 4 decides.
 
 ### One-way doors
 

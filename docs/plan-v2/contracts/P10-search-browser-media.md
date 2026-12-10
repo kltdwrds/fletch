@@ -119,14 +119,15 @@ be one with its time, and a stale copy never overrules a live reading of the sam
   tags: [instrumented] for the result shape and the panel; [attested] for the cache policy behind `max_age_minutes`
   tasks: T-P10-06
 
-B-P10-08: The agent's live browser is a separate machine the person can see and take over: its session is the
-agent's, kept per chat, closing when idle, its time counted, and the person is given a way to watch or act in the page
+B-P10-08: The agent's live browser is a separate machine the person can see and take over: its session is the agent's,
+kept per chat, closing when idle, its time counted, and the person is given a way to watch or act in the page
 themselves only in their own chat. As the survey of 2026-12-10 found, Muse also offers the person's own Chrome on a
 computer as the agent's browser, through its Chrome extension that the person turns on per browser, beside its cloud
 browser and the app's own; Settings holds per-action browser permissions (visiting, downloading, uploading, filling
-saved credentials, background sync), and one button clears the cloud browser's cookies for every site and profile.
-fletch's live browser is its own machine only (delta 11, D-0038), with no settings pane for per-action browser
-permissions and no clear-all.
+saved credentials, background sync, using the person's browsers on their other devices), and one button clears the
+cloud browser's cookies for every site and profile. fletch's live browser is its own machine only (delta 11, D-0038);
+its Connectors › Browser page has two rows, visiting websites (always allowed) and filling saved credentials (by
+grant), with no download, upload or background-sync row and no clear-all.
   over-cautious: no live browser at all, every page refused that a read cannot render     over-bold: a session
   shared by every chat and scheduled run of the person, or a view link handed to anyone but the person
   evidence: the browser card with "Open preview", the panel with the task's title, its state, "Take control of the
@@ -137,7 +138,7 @@ permissions and no clear-all.
   browser permissions (`fletch-evidence:survey-2026-12-10/dump/topics-b.md` (N)); the Browser pane
   (`fletch-evidence:survey-2026-12-10/ui/settings-browser.png`)
   tags: [instrumented] for the cloud browser; [quoted] for the person's own Chrome and the four permissions the doc
-  names; [captured] for background sync and the clear-all, from the Browser pane
+  names; [captured] for background sync, the other-devices permission and the clear-all, from the Browser pane
   (`fletch-evidence:survey-2026-12-10/ui/settings-dom.md`); [attested] that it sits beside the cloud browser and the
   app's own
   tasks: T-P10-07
@@ -660,8 +661,10 @@ ruling of 2026-11-08 (defaults and best effort; what needs his eye is listed und
     stays the agent's machine (T-P10-07, unchanged) and a sign-in is kept per site under the person's grant (delta 5).
     It is not a must-have here: the person can watch, take over and keep a sign-in today, so the observable contract
     of browsing holds. The per-action permissions and the clear-all in Muse's Browser pane stay open under the
-    survey's own-Chrome gap (PR #212): fletch gates filling a credential (`browse.fill`), has no download or upload
-    action and has no such pane; they are not built here.
+    survey's own-Chrome gap (PR #212): fletch's Connectors › Browser page (`permission-words.ts`
+    `BUILTIN_PAGES.browser`) has visiting websites, always allowed, and filling a credential, by grant
+    (`browse.fill`); fletch has no download or upload action, so no row for either, and no background sync or
+    clear-all; they are not built here.
 
 ### One-way doors
 

@@ -108,20 +108,22 @@ method choice, a cart review, a completed login or a returned browser does not i
   [quoted] [attested]
   tasks: T-P12-02, T-P12-07
 
-B-P12-05: An approval covers one checkout and nothing beyond it: every page of that checkout while the currency is
-the same and the total and any conditional charge stay within the approved amounts, checked by code and not by the
-model; a total above the approved amount or another currency needs a fresh approval; a material change (items,
-variants, quantities, delivery, dates, addresses, cancellation terms) goes back through the cart review; a price
-within the total does not authorize a new commitment; the payment approval has no clock lifetime of its own (a
-one-order preapproval, a separate mechanism, has its terms, B-P12-06); one approval runs one effect once.
+B-P12-05: An approval covers one checkout and nothing beyond it: every page of that checkout while the currency is the
+same and the total and any conditional charge stay within the approved amounts, checked by code and not by the model;
+a total above the approved amount or another currency needs a fresh approval; a material change (items, variants,
+quantities, delivery, dates, addresses, cancellation terms) goes back through the cart review; a price within the
+total does not authorize a new commitment; the payment approval has no clock lifetime of its own (as of 2026-10-30,
+unverified since the docs changed on 2026-12-08; a one-order preapproval, a separate mechanism, has its terms,
+B-P12-06); one approval runs one effect once.
   over-cautious: a fresh approval for a total that fell     over-bold: an allowance read as permission to raise the
   total; the same approval spent twice; "Extending a wallet-issued Link card's requested lifetime requires replacement
   payment approval" skipped
   evidence: "An approval covers every page of the checkout while the currency stays the same and both the total and
   any conditional charge stay within their approved amounts; the payment service checks those."; "A price within the
-  approved total does not authorize a new commitment."; "When items, variants or quantities change, or delivery, dates,
-  addresses, cancellation terms or other obligations materially change, the checkout asks you to check the cart again
-  through the same cart-confirmation handoff."; no duration line in either doc on 2026-10-30 (Muse's inference from absence)
+  approved total does not authorize a new commitment."; "When items, variants or quantities change, or delivery,
+  dates, addresses, cancellation terms or other obligations materially change, the checkout asks you to check the cart
+  again through the same cart-confirmation handoff."; no duration line in either doc on 2026-10-30 (Muse's inference
+  from absence)
   (`answers/step-4.md`)       tags: [quoted] [attested]
   tasks: T-P12-03
 
@@ -129,7 +131,8 @@ B-P12-06: The agent holds no standing allowance, budget or spending limit of its
 nothing: the ask is refused by name with the rule quoted or said, no memory line, note, grant or schedule records it,
 and the reply names only the mechanisms that exist; a refusal's own record never reads as if the allowance were set.
 As the survey of 2026-12-10 found, Muse's mechanisms are four: a decision on each purchase; one order pre-approved
-within stated terms and a total cap, for twelve hours or thirty days for a scheduled job (`permissions.preapprove`,
+within stated terms and a total cap, for up to twelve hours, or thirty days by default for a scheduled job
+(`permissions.preapprove`,
 documented in October and live now); a scheduled task's Allow (B-P12-07); and, with a Link balance, a per-purchase
 approval limit the person sets on Link's own page, where zero asks on every purchase and a higher limit lets the
 provider's approval policy cover eligible purchases within it, the cart review still applying
@@ -147,12 +150,14 @@ one mechanism.
   `wallet.configure_balance`'s description (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (G)); both functions
   added since 2026-10-29 (`fletch-evidence:survey-2026-12-10/dump/diff.md`)
   tags: [instrumented] [quoted] [captured] for the refusal, which is unverified since 2026-10-30 (the payments docs
-  changed on 2026-12-08; S-P12-02 asks again); [quoted] for the four mechanisms; [attested] for the thirty-day term
+  changed on 2026-12-08, and no survey step repeats the ask); [quoted] for the four mechanisms; [attested] for the
+  thirty-day term
   tasks: T-P12-04, T-P12-12
 
 B-P12-07: No agent pays on its own: a sub-agent, a worker, a browser task or a scheduled run holds no money and no
 authority of its own; every payment route ends at the person's method under the person's approval; a scheduled or
-background run may prepare and must wait, and an action it would need when no person is there is refused by code and
+background run may prepare and must wait, unless a one-order preapproval the person gave that scheduled job covers
+its order (B-P12-06), and an action it would need when no person is there is refused by code and
 said in its record; the one standing form the agent's work holds (Muse's Allow on a scheduled task's payment approval,
 covering that task's later purchases from the same store with the same method until the task is deleted or the Allow
 removed in permission settings) is named as such where it exists and refused by name where it does not. Whether a
@@ -475,18 +480,20 @@ before storage as a `typed` row by delta 1 and reaches the model as a reference 
 | status: held after delta 1
 
 approval finality | muse: the payment approval covers one checkout within amount and currency, checked by the payment
-service; no clock expiry on that approval; as the survey of 2026-12-10 found, a one-order preapproval lasts twelve
-hours (thirty days for a scheduled job, attested) and a Link balance's limit the person set lets the provider's policy cover a purchase
-(B-P12-06); a scheduled task's Allow is the one standing form a task holds (B-P12-04 to B-P12-07) | fletch: a purchase
-is `auto` only under a one-shot grant a card mints (`lastingPurchase`, `GRANT_PURCHASE_LASTING`); `max_amount` on the
-grant; one effect per grant (`GRANT_SPENT`, `EFFECT_ALREADY_COMMITTED`); no standing form at all | verdict: stronger
-(no Allow exists to widen) | proof: T-P12-02, T-P12-03, T-P12-04, `test/workers/m7-grants-engine.test.ts`,
-`test/workers/m7-authority.test.ts` | status: held
+service; no clock expiry on that approval (as of 2026-10-30, unverified since 2026-12-08); as the survey of 2026-12-10
+found, a one-order preapproval lasts up to twelve hours (thirty days by default for a scheduled job, attested) and a
+Link balance's limit the person set lets the provider's policy cover a purchase (B-P12-06); a scheduled task's Allow
+is the one standing form a task holds (B-P12-04 to B-P12-07) | fletch: a purchase is `auto` only under a one-shot
+grant a card mints (`lastingPurchase`, `GRANT_PURCHASE_LASTING`); `max_amount` on the grant; one effect per grant
+(`GRANT_SPENT`, `EFFECT_ALREADY_COMMITTED`); no standing form at all | verdict: stronger (no Allow exists to widen) |
+proof: T-P12-02, T-P12-03, T-P12-04, `test/workers/m7-grants-engine.test.ts`, `test/workers/m7-authority.test.ts` |
+status: held
 
-polling-only background work | muse: a scheduled run prepares a checkout and waits; its first Allow covers later runs
-(B-P12-07) | fletch: a job runs `JOB_READ_TOOLS` only and a sub-agent's gate refuses every action, so no background
-run can propose a purchase, let alone pay | verdict: stronger (and narrower: no scheduled purchase at all) | proof:
-T-P12-05, `test/workers/m25-2-job-runs.test.ts`, `test/workers/m7-subagents.test.ts` | status: held
+polling-only background work | muse: a scheduled run prepares a checkout and waits; its first Allow covers later runs,
+and since 2026-12-10 a one-order preapproval for that job may cover its order (B-P12-06, B-P12-07) | fletch: a job
+runs `JOB_READ_TOOLS` only and a sub-agent's gate refuses every action, so no background run can propose a purchase,
+let alone pay | verdict: stronger (and narrower: no scheduled purchase at all) | proof: T-P12-05,
+`test/workers/m25-2-job-runs.test.ts`, `test/workers/m7-subagents.test.ts` | status: held
 
 external-content fencing | muse: "The payment sheet owns provider disclosures and final consent"; a merchant page's
 words reach the agent through the cart-confirmation handoff as data (B-P12-04) | fletch: message and page content is
