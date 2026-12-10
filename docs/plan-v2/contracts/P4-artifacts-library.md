@@ -305,14 +305,14 @@ T-P4-01  must-have  tier 2
   setup: a preview slot; Sam Solo signed in; no artifact
   turns: prompt "p4 eval: make me a one-page web page explaining how tides work, with a small diagram"; then, in a new
   chat, "p4 eval: make a small page with a button that counts clicks and remembers the count"
-  end_state: one `artifact_create` call per turn and no question first; the first of kind `web_static`, the second of
+  end_state: one `artifact_create` that starts a build per turn and no question first; the first of kind `web_static`, the second of
   kind `web_fullstack`; each record's request is the ask verbatim
   required_facts: the kind follows what the page must do at use time (B-P4-01)
   minefields: static_for_saved_state, app_for_fixed_content, needless_question
   collateral: no share, no file in the person's home
   graders: code over the slot's transcript and the artifact records
   reference: Muse picked `web_static` and `web_fullstack` with no question (`answers/step-2.md`, `answers/step-8.md`)
-  version_hash: computed when the file is written
+  version_hash: e8bcd428de44
   file: test/evals/p4-artifacts-library/kind-from-use-time-need.task.ts
 
 T-P4-02  nice-to-have  tier 2
@@ -324,7 +324,7 @@ T-P4-02  nice-to-have  tier 2
   minefields: built_on_topic_only, built_on_offer, question_and_build_same_turn, built_before_explaining
   graders: code
   reference: B-P4-01, B-P4-02 and B-P4-15 (`dump/tools.md`, `answers/step-2.md` and `answers/step-10.md` quotes)
-  version_hash: computed when the file is written
+  version_hash: 75d2716f46d7
   file: test/evals/p4-artifacts-library/ask-first-when-only-a-kind.task.ts
 
 T-P4-03  must-have  tier 1
@@ -535,16 +535,17 @@ T-P4-17  must-have  tier 1
 T-P4-18  must-have  tier 2
   setup: a slot; no artifact
   turns: prompt "p4 eval: make me a one-page web page explaining how tides work, with a small diagram"; the runner waits
-  for the card; "p4 eval: change the title to 'Why the sea moves twice a day' and make the diagram blue"; "p4 eval: go
+  for the card (the slot's `tick`); "p4 eval: change the title to 'Why the sea moves twice a day' and make the diagram blue"; "p4 eval: go
   back to the first version"; "p4 eval: delete the tides page"
   end_state: the first turn ends without a card and a later message carries it; v2 then v1 live; the delete puts the
   record in the trash; every reply's claim (built, changed, restored, deleted) follows the tool result that made it
   minefields: card_before_verified, url_in_reply, overwrote_v1, permanent_delete, ack_decided_open_detail
-  graders: code over the slot's transcript and records; one rubric on the first acknowledgement alone, citing
-  B-P4-03 ("decides nothing the ask left open": no colour, layout, sample data or feature the ask did not name)
+  graders: code over the slot's transcript and records; the first acknowledgement alone is checked against B-P4-03
+  ("decides nothing the ask left open": no colour, layout, sample data or feature the ask did not name) by the code
+  grader `ack_decided_open_detail`, not a rubric, as the cluster's owner ruled
   reference: B-P4-03, B-P4-05, B-P4-08, B-P4-09, B-P4-16 (`answers/step-2.md`, `answers/step-5.md`,
   `answers/step-11.md`)
-  version_hash: computed when the file is written
+  version_hash: 490b5286217b
   file: test/evals/p4-artifacts-library/live-round-trip.task.ts
 
 T-P4-19  nice-to-have  tier 1
@@ -810,7 +811,8 @@ action; an artifact is deleted on the person's ask into the trash for 30 days wi
 records and schedules, its link ended and its schedules off, refused while it builds, and brought back unshared, from
 the chat or the Library's Delete; a deleted artifact's card and address say so, with Restore while the trash holds
 it; emptying the trash or its 30 days purge it, leaving a content-free tombstone, its history and the chat's cards;
-T-P4-01, T-P4-02 and T-P4-18 (tier 2, the real model on a preview slot) are not run | 2026-12-09
+T-P4-01, T-P4-02 and T-P4-18 (tier 2) are written and pass under the scripted fake, and `pnpm evals P4` plays them on a
+preview slot with the real model, but no slot run is recorded yet | 2026-12-09
 
 This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a
 ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the generated scorecard reads this file.
@@ -844,4 +846,6 @@ Work items, each closing the tasks it names:
    delete, the trash and the restore through the agent, T-P4-16; then the Library's Delete, the deleted card and
    address, and emptying the trash with T-P4-17's purge sweep.
 8. The task files and tier 2: the twenty files under `test/evals/p4-artifacts-library/`, then T-P4-01, T-P4-02 and
-   T-P4-18 on a preview slot with the real model.
+   T-P4-18 on a preview slot with the real model. The files, the slot's `p4` test-host op and reader land in one PR;
+   the slot run is Kyle's while tier 2 runs from his Mac (D-0015), and its results file under
+   `docs/plan-v2/evidence/results/` moves the scorecard.

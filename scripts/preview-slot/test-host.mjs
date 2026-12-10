@@ -30,6 +30,8 @@
 // - The browser serves P16's four hosts by address (fares, rooms and bottles, "too far in the future", a blocked ticket
 //   read), and the `p16` op resets a person's browse memory of them, memory, jobs and other chats before a trial, or
 //   reads a chat's stored messages (F81, ./test-host-p16.mjs).
+// - The `p4` op deletes and purges a person's artifacts through the record's own calls before a trial, or reads a
+//   person's artifact rows, Library paths and the named chats' transcripts (P4 work item 8, ./test-host-p4.mjs).
 // - The `p13` op speaks the fixture sentence through the slot's own speech service for the runner's voice note, and
 //   reads a person's attachment rows, audio records and the Ledger's speech calls (F73, ./test-host-p13.mjs).
 // - The `p17` op empties a person's goals and tracked items before a trial, or seeds one goal, through their own
@@ -51,6 +53,7 @@ import { clockedStorage, p7Op, probeGet, skewToNext } from './test-host-p7.mjs';
 import { p9ChatRows, p9Network, p9Reset, p9VaultRows } from './test-host-p9.mjs';
 import { p11Entries, p11Seed } from './test-host-p11.mjs';
 import { P12_DEAD, p12Cards, p12Grants, p12Journal, p12Reset } from './test-host-p12.mjs';
+import { p4Log, p4Reset, p4Rows, p4TrialReset } from './test-host-p4.mjs';
 import { counts, envelopeText, p14Memory, p14Read, p14ResetStanding, p14SeedPasskey, systemsText } from './test-host-p14.mjs';
 import { DEFAULT_SPEAKER, speechOf } from '../../packages/agent/src/speech/speech.ts';
 import { p13PersonRows, p13Probe, p13SpeechCalls } from './test-host-p13.mjs';
@@ -145,6 +148,11 @@ export class Chat extends AgentChat {
   async testHostP14() {
     await this.#chain;
     return { systems: joinChunks(await this.ctx.storage.list({ prefix: SYSTEMS })), envelopes: joinChunks(await this.ctx.storage.list({ prefix: ENVELOPES })), counts: counts(this.ctx.storage.sql) };
+  }
+
+  /** The chat's stored messages as the P4 world's transcript (P4 work item 8, ./test-host-p4.mjs). */
+  async testHostP4() {
+    return p4Log((q) => this.ctx.storage.sql.exec(q).toArray());
   }
 
   /** The chat's cards with the words `renderCard` gives them (F39, ./test-host-p12.mjs). */
@@ -249,6 +257,12 @@ export class Person extends AgentPerson {
   async testHostP14(call) {
     if (call === 'reset') return { reset: await p14ResetStanding(this.env.AGENT_BUCKET, this.name, Date.now()) };
     return { ...(await p14Memory(this.personMemory, this.name)), counts: counts(this.ctx.storage.sql) };
+  }
+
+  /** Before a P4 trial, every artifact stopped, deleted and purged as the person; else the artifact rows (./test-host-p4.mjs). */
+  async testHostP4(call) {
+    if (call === 'reset') return p4Reset((c) => this.artifactCall(this.name, c, 'person'), (q, ...a) => this.ctx.storage.sql.exec(q, ...a).toArray());
+    return p4Rows((q, ...a) => this.ctx.storage.sql.exec(q, ...a).toArray());
   }
 
   /** The P11 probe document a task's setup names, written as the person's own (F102, ./test-host-p11.mjs). */
@@ -458,6 +472,20 @@ export async function testHost(body, env) {
     const ledger = env.LEDGER.get(env.LEDGER.idFromName(env.TENANT_ID));
     if (body.call === 'probe') return { status: 200, body: await p13Probe(speechOf(env, { ledger, tenant: env.TENANT_ID, now: () => Date.now() }), body.person, DEFAULT_SPEAKER) };
     return { status: 200, body: { ...(await person.testHostP13()), calls: await ledger.testHostP13() } };
+  }
+  if (body.op === 'p4') {
+    // The P4 world (./test-host-p4.mjs): a trial's start, keeping its first chat (the person's artifacts, then P16's chat,
+    // memory and job reset), or a read of the artifact rows with their Library paths and the named chats' transcripts.
+    const chats = Array.isArray(body.chats) ? body.chats : [];
+    if (chats.some((c) => typeof c !== 'string' || !CHAT_ID.test(c))) return { status: 400, body: { error: { code: 'invalid', message: 'name the chats' } } };
+    if (body.call === 'reset') {
+      if (chats.length !== 1) return { status: 400, body: { error: { code: 'invalid', message: 'name the trial chat to keep' } } };
+      return { status: 200, body: await p4TrialReset(person, body.person, chats[0], (id) => env.JOB.get(env.JOB.idFromName(jobName(body.person, id)))) };
+    }
+    const log = {};
+    for (const c of chats) log[c] = await (await getAgentByName(env.CHAT, c)).testHostP4();
+    const files = (await personFiles(env, body.person).fileList({}, body.person))?.files ?? [];
+    return { status: 200, body: { ...(await person.testHostP4('read')), log, files: files.map((f) => f.path) } };
   }
   if (body.op === 'p14') {
     // F41: the P14 world (./test-host-p14.mjs): the standing-file reset, the passkey seed, or a read with a chat's rows.

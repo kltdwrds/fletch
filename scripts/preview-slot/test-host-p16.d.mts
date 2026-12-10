@@ -7,4 +7,5 @@ type PersonStub = {
 };
 export declare const P16_DOMAINS: string[];
 export declare function p16Page(url: unknown): { status: number; markdown: string } | undefined;
+export declare function trialReset(person: Omit<PersonStub, "browseRecord">, owner: string, keep: string, job: (id: string) => { remove(by: string): Promise<unknown> }): Promise<{ deleted: string[]; jobs: string[] }>;
 export declare function p16Reset(person: PersonStub, owner: string, keep: string, job: (id: string) => { remove(by: string): Promise<unknown> }): Promise<{ reopened: string[]; deleted: string[]; jobs: string[] }>;
