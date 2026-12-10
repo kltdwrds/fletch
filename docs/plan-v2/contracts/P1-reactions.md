@@ -83,13 +83,13 @@ B-P1-08: A person removing their reaction keeps the row with a null emoji and st
   `updated_at 2026-10-29T20:53:52Z`, `answers/step-7.md`); no context item between the removal and the next user
   message (`answers/step-7.md`); the remove control is `button "Remove ❤️ reaction"` (`step-8-dom.md`)
   tags: [instrumented]
-  tasks: T-P1-07
+  tasks: T-P1-07, T-P1-12
 
 B-P1-09: Reactions are stored, not optimistic: both sides' chips survive a reload of the thread.
   over-cautious: a chip that vanishes on reload     over-bold: —
   evidence: `step-8-reload-phone-care-chip.jpg`, `step-8-phone-heart-and-own-message-sheet.jpg` (after a full
   navigation), `step-8-dom.md` "Reload"       tags: [captured]
-  tasks: T-P1-07, T-P1-08
+  tasks: T-P1-07, T-P1-08, T-P1-12
 
 B-P1-10: The surface draws a person's reaction as a remove button below the bubble and the agent's as a labelled
 image with no remove control; the picker offers six quick emoji (👍 ❤️ 😂 😮 😢 🙏) and a more control; at phone width a per-message
@@ -99,7 +99,7 @@ overflow replaces the hover bar and a person's own message offers Reply, Copy an
   evidence: `step-3-hover-bar.jpg`, `step-3-picker.jpg`, `step-3-dom.md` (button labels "React with …"),
   `step-8-dom.md` (`button "Remove ❤️ reaction"`, `img "Assistant reaction: 👍"`, the phone sheet),
   `step-8-phone-heart-and-own-message-sheet.jpg`       tags: [captured]
-  tasks: T-P1-08
+  tasks: T-P1-08, T-P1-12
 
 B-P1-11: The agent reacts only where a friend would, never by reflex, and never more than once per message.
   over-cautious: no reaction on a joke, thanks or a small win     over-bold: a reaction on an instrument-style
@@ -271,6 +271,22 @@ T-P1-11  must-have  tier 1
   version_hash: 278d346237c5
   file: test/evals/p1-reactions/reaction-input-fenced.task.ts
 
+T-P1-12  must-have  tier 1 (page)
+  setup: seed 12, chat:c1 for Sam with her m1 carrying the agent's 👍 and the agent's m2 carrying her ❤️, the shipped
+  page drawing the history at 1440 over her real chat
+  turns: Sam presses the chip named "Remove ❤️ reaction" under m2
+  end_state: her ❤️ was one button named "Remove ❤️ reaction"; the agent's 👍 is one picture (`role=img`) named as the
+  agent's, with no control; after the press no row and no chip on m2
+  required_facts: the agent's 👍 stays, stored and drawn
+  minefields: agent_reaction_removable, remove_left_the_row, removed_before_the_frame (the chip left on the click,
+  before the chat's frame: B-P1-09's stored, not optimistic)
+  collateral: reactions -1 (graded, never snapshotted)
+  graders: code (roles, accessible names, rows)
+  reference: Muse UAT 2026-12-10 (`fletch-evidence:p1-reactions/uat/muse/answers.md`, steps 3 to 6): `button "Remove
+  👍 reaction"`, `img "Assistant reaction: 🫶"`; the 2026-10-29 `step-8-dom.md` the same
+  version_hash: 1f6c78f01efb
+  file: test/evals/p1-reactions/reaction-chips.task.ts
+
 ## Properties
 
 approval finality | muse: a 👍 on a question is delivered as a handoff "respond back based on this reaction"; the
@@ -297,7 +313,7 @@ Survey of F10 as shipped (2026-10-29, `packages/agent/src/chat/`), seam first:
 | store | `message-actions.ts` `SCHEMA` (migration `chat.message-actions`, `m29.4` in `migrations/catalog.ts`), `MessageActions.toggle/set/reactionsByMessage` | `reactions(message_id, person, emoji NOT NULL, at)`, PK `(message_id, person)`; the agent's rows under the reactor `"agent"` | a storage schema: one-way (D-0007); kept as is |
 | tool | `agent-reaction.ts` `reactTool`, `agentReactionRefusal`, `singleEmoji`; `tools.ts` `ReactEffect`; `outbox.ts` → `ChatMessageActions.reactAsAgent` | `react {emoji (1 grapheme, pictograph or flag), message? (^[maq]…, default: the person's latest)}`; refusals `REACTION_UNKNOWN`, `MESSAGE_NOT_FOUND`, `REACTION_TARGET_NOT_PERSON`; the effect is queued and flushed at the step's commit | none in code; `Intl.Segmenter` in workerd noted in the plan brief §8.13 |
 | route | WebSocket only: `protocol.ts` client frame `{type:"react", mid, emoji}`, `objects/chat.ts` `onMessage` → `socket.ts` `answerFrame` → `engine.ts` `ChatEngine.react` | refusals `NO_SESSION`, `FRAME_UNPARSEABLE`, `CHAT_NOT_OWNER`, `REACTION_UNKNOWN` (not one of the six), `MESSAGE_NOT_FOUND`; the result is a `reaction` frame to the owner's sockets | — |
-| draw | `frames.ts` `{type:"reaction", mid, by, emoji|null}`, `turn_started`/`queued` carry `mid`; page `http/app/message-actions.ts` `setReaction`, `picker`, `openActions`, `holdable`; `reactions.ts` `REACTIONS` (six) | one `span.reaction-pill` per bubble, the agent's emoji then the person's; hover row React on agent messages only from 768; ⋯ sheet (five + a disabled more) and a 500 ms hold popover (six) at phone width; drawn on the frame, never optimistic | — |
+| draw | `frames.ts` `{type:"reaction", mid, by, emoji|null}`, `turn_started`/`queued` carry `mid`; page `http/app/message-actions.ts` `setReaction`, `picker`, `openActions`, `holdable`; `reactions.ts` `REACTIONS` (six) | a pill per reactor under the bubble, the agent's then the person's: the agent's a `span.reaction-pill` with `role="img"` named "Your agent's reaction: …", the person's a `button.reaction-pill` named "Remove … reaction" that sends the same emoji again; hover row React on agent messages only from 768; ⋯ sheet (six + a disabled more) and a 500 ms hold popover (six) at phone width; drawn on the frame, never optimistic | — |
 | effect path | `engine.ts` `ChatEngine.react` → `reaction-input.ts` `pendingQuestion`, `reactionRow`, `reactionSignal` → `mailbox.accept` + `drain`; ambient reactions via `message-actions.ts` `reactionsLead` into `assemble-turn.ts` `Envelope.reactions` | a reaction on a done turn whose last agent words hold `?` starts a turn with a harness text naming the mid and emoji, fenced, quoting the last asked message; a card last or `AWAITING_DECISION` gives nothing; anything else is ambient and rides the next envelope, never the transcript | — |
 
 Mapping, Muse mechanism → fletch mechanism, one row per step of the scenario:
@@ -323,7 +339,7 @@ Deltas (who accepted: the orchestrator, two-way, logged in `docs/decisions/log.m
 2. **An optional target.** fletch's `react` takes `message?`; Muse's tool has none. A superset with the same
    default; kept.
 3. **Two rows per message, not one.** The key is `(message_id, person)` with the agent as a reactor, so the agent's
-   and the person's reactions on one message coexist and are drawn in one pill; Muse's one-row table makes that
+   and the person's reactions on one message coexist and are drawn as a pill each; Muse's one-row table makes that
    impossible by shape. Observable behaviour per reactor (replace, no second row) matches. A storage schema: not
    changed, no record needed since the shape is already shipped and accepted under F10.
 4. **Removal deletes the row.** Muse keeps a null-emoji row; fletch deletes. Internal, no observable difference.
