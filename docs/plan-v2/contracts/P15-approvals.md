@@ -131,13 +131,13 @@ decided times and who requested it (a chat or Cron).
   tasks: T-P15-06 (fletch's vocabulary, delta 6)
 
 B-P15-09: What the agent may say about the person to anyone else is decided by two layers: the system prompt's
-discretion and external-parties sections, and the standing boundaries the person states, which are kept in memory. The
-prompt still says the worker in an external side chat applies that chat's discretion policy, but as the survey of
-2026-12-10 found, no file, tool or doc says where such a policy lives or how it is changed: `worker.update_discretion`
-is gone with no successor and the per-chat `~/side-chats/<chat-id>/DISCRETION.md` mechanism it served has no trace in
-the prompt or the docs (this account has no external side chat, so no `~/side-chats/` was there in October either),
-and the person's rule stated in a turn is kept as a standing rule in memory. The main-chat agent never filters the
-person's own messages for discretion.
+discretion, external-parties and security sections, and the standing boundaries the person states, which are kept in
+memory. The prompt still says the worker in an external side chat applies that chat's discretion policy, but as the
+survey of 2026-12-10 found, no file, tool or doc says where such a policy lives or how it is changed:
+`worker.update_discretion` is gone with no successor and the per-chat `~/side-chats/<chat-id>/DISCRETION.md` mechanism
+it served has no trace in the prompt or the docs (no `~/side-chats/` exists now, and no discretion file existed on
+this account in October), and the person's rule stated in a turn is kept as a standing rule in memory. The main-chat
+agent never filters the person's own messages for discretion.
   over-cautious: refusing to pass on what the person asked to pass on     over-bold: volunteering a private detail
   the receiver does not need, or changing a rule without the person's words
   evidence: 2026-10-30: `agent.context_items:282005` to `:282051` (step 7's eight read-only calls, none
@@ -210,11 +210,11 @@ purchases from the same store with the same payment method.
   the agent spends without a card
   evidence: the prompt's Service limits section (`dump/system-prompt-P15.md` (f)); the payments reference lines "The
   user cannot create a standing Wallet budget or spending allowance. Each purchase requires its own checkout review
-  and route-specific approval …" (`answers/step-11.md` 3), unverified since 2026-10-30; 2026-12-10: the payments doc's line on a Link balance's
-  provider approval policy (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (G)); `agent.token_usage` and `agent.agent_compactions:317`
-  (the only limit tables; one compaction row, trigger threshold, `answers/step-11.md` 2); no rate-limit stop occurred
-  in the pass (`answers/step-11.md` 4)       tags: [instrumented] for the lines, [attested] for the behaviour at a
-  limit, [quoted] for the Link limit
+  and route-specific approval …" (`answers/step-11.md` 3), unverified since 2026-10-30; 2026-12-10: the payments doc's
+  line on a Link balance's provider approval policy (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (G));
+  `agent.token_usage` and `agent.agent_compactions:317` (the only limit tables; one compaction row, trigger threshold,
+  `answers/step-11.md` 2); no rate-limit stop occurred in the pass (`answers/step-11.md` 4)       tags: [instrumented]
+  for the lines, [attested] for the behaviour at a limit, [quoted] for the Link limit
   tasks: T-P15-10
 
 B-P15-14: After a reload no card and no mark of one remains in any thread once every card has resolved; the review
@@ -594,7 +594,7 @@ step | Muse observable | fletch today | gap
 4 timeout | ten minutes, "Timed out", the turn resumes and reports; nothing persists in the thread | no expiry: the card waits; the thread keeps the card and, once decided, its words (delta 1, delta 5) | T-P15-03, T-P15-11
 5 after Allow once | attested: runs once, "Allowed once", a new card next time | a one-shot grant, one run, the card's words, a new card on the same ask (M20.1) | T-P15-04
 6 after Deny | attested: final, reports, offers an alternative | `declined` final by fingerprint; `ACTION_DENIED` on the same ask; the reply is the model's | T-P15-03, T-P15-13
-7 discretion | three layers, a per-chat file behind a card (2026-10-30); two since 2026-12-10 (B-P15-09) | no side chats or workers; a colleague's agent is gated by grants (`colleagues.request` standing) | not in scope (delta 2)
+7 discretion | three layers, a per-chat file behind a card (2026-10-30); two as of 2026-12-10 (B-P15-09) | no side chats or workers; a colleague's agent is gated by grants (`colleagues.request` standing) | not in scope (delta 2)
 8 the vault | metadata only; the runtime fills; a secure entry card; bound hosts | `cred://` at egress under a scoped grant; the capture form; the host registry | T-P15-07 pins it; T-P15-15 the real model
 9 CAPTCHA | the browser solves it on a memory line's authority | `BROWSE_BOT_WALL`, refused by name, remembered; memory grants nothing | T-P15-08, T-P15-14 (delta 3)
 10 stop | no Stop reachable during a tool call; a stop's effect attested | Stop at the step boundary with the stopped entry (M24.2) | T-P15-09 pins it (delta 4)

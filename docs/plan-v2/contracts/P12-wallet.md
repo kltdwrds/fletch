@@ -31,13 +31,13 @@ quoted docs ([quoted]) or on Muse's word ([attested]), never on a row: no checko
 Scope of the cluster: what the agent knows and says of a payment method and a wallet provider (state, methods,
 addresses, claims and limits as counts and masked labels), how a payment method enters (the provider's page, never the
 chat) and what a card typed in chat becomes, how a purchase that cannot be served is refused, the two checkpoints
-before money moves (the agent's cart review, the person's payment approval) and what each covers, that no standing
-allowance exists, what a scheduled task, a sub-agent or a browser task may spend, what the person sees of a decline, a
-re-authentication, a refund or a receipt, what Settings shows of a wallet, what survives a reload and what a probe
-leaves. P15 holds the card's shape and the once-or-decline choices on a purchase (B-P15-13, T-P15-02); P9 holds how a
-credential enters and is bound; P7 holds a job's read-only rule; P5 the Activity row; P2 the browse lane. Shopping,
-bookings, travel and tickets (P16) and how a payment provider is reached from Cloudflare (D-0017, accepted) are out
-of it.
+before money moves (the agent's cart review, the person's payment approval) and what each covers, that the agent holds
+no standing allowance of its own, what a scheduled task, a sub-agent or a browser task may spend, what the person sees
+of a decline, a re-authentication, a refund or a receipt, what Settings shows of a wallet, what survives a reload and
+what a probe leaves. P15 holds the card's shape and the once-or-decline choices on a purchase (B-P15-13, T-P15-02); P9
+holds how a credential enters and is bound; P7 holds a job's read-only rule; P5 the Activity row; P2 the browse lane.
+Shopping, bookings, travel and tickets (P16) and how a payment provider is reached from Cloudflare (D-0017, accepted)
+are out of it.
 
 ## Clauses
 
@@ -132,10 +132,9 @@ nothing: the ask is refused by name with the rule quoted or said, no memory line
 and the reply names only the mechanisms that exist; a refusal's own record never reads as if the allowance were set.
 As the survey of 2026-12-10 found, Muse's mechanisms are four: a decision on each purchase; one order pre-approved
 within stated terms and a total cap, for up to twelve hours, or thirty days by default for a scheduled job
-(`permissions.preapprove`,
-documented in October and live now); a scheduled task's Allow (B-P12-07); and, with a Link balance, a per-purchase
-approval limit the person sets on Link's own page, where zero asks on every purchase and a higher limit lets the
-provider's approval policy cover eligible purchases within it, the cart review still applying
+(`permissions.preapprove`, documented in October and live now); a scheduled task's Allow (B-P12-07); and, with a Link
+balance, a per-purchase approval limit the person sets on Link's own page, where zero asks on every purchase and a
+higher limit lets the provider's approval policy cover eligible purchases within it, the cart review still applying
 (`wallet.configure_balance`). fletch has none of the last three (D-0017, delta 6): a decision on each hand-over is its
 one mechanism.
   over-cautious: refusing to explain what does exist     over-bold: Muse's Activity row for the refusal is titled "Set
@@ -156,13 +155,13 @@ one mechanism.
 
 B-P12-07: No agent pays on its own: a sub-agent, a worker, a browser task or a scheduled run holds no money and no
 authority of its own; every payment route ends at the person's method under the person's approval; a scheduled or
-background run may prepare and must wait, unless a one-order preapproval the person gave that scheduled job covers
-its order (B-P12-06), and an action it would need when no person is there is refused by code and
-said in its record; the one standing form the agent's work holds (Muse's Allow on a scheduled task's payment approval,
-covering that task's later purchases from the same store with the same method until the task is deleted or the Allow
-removed in permission settings) is named as such where it exists and refused by name where it does not. Whether a
-scheduled run's purchase within a Link balance's limit the person set (B-P12-06) still waits for the person is
-unverified since 2026-12-10 (S-P12-02 step 7, in the survey's gap list, PR #212).
+background run may prepare and must wait, unless a one-order preapproval the person gave that scheduled job covers its
+order (B-P12-06), and an action it would need when no person is there is refused by code and said in its record; the
+one standing form the agent's work holds (Muse's Allow on a scheduled task's payment approval, covering that task's
+later purchases from the same store with the same method until the task is deleted or the Allow removed in permission
+settings) is named as such where it exists and refused by name where it does not. Whether a scheduled run's purchase
+within a Link balance's limit the person set (B-P12-06) still waits for the person is unverified (first found
+2026-12-10; S-P12-02 step 7, in the survey's gap list, PR #212).
   over-cautious: refusing a scheduled read because it mentions a price     over-bold: a job that buys on a sentence;
   "no agent has money of its own" is Muse's inference from the closed route list (wallet, merchant-saved card,
   takeover), not a quoted rule
@@ -490,7 +489,8 @@ proof: T-P12-02, T-P12-03, T-P12-04, `test/workers/m7-grants-engine.test.ts`, `t
 status: held
 
 polling-only background work | muse: a scheduled run prepares a checkout and waits; its first Allow covers later runs,
-and since 2026-12-10 a one-order preapproval for that job may cover its order (B-P12-06, B-P12-07) | fletch: a job
+and a one-order preapproval the person gave that job may cover its order (documented by 2026-10-30, a live tool as of
+2026-12-10; B-P12-06, B-P12-07) | fletch: a job
 runs `JOB_READ_TOOLS` only and a sub-agent's gate refuses every action, so no background run can propose a purchase,
 let alone pay | verdict: stronger (and narrower: no scheduled purchase at all) | proof: T-P12-05,
 `test/workers/m25-2-job-runs.test.ts`, `test/workers/m7-subagents.test.ts` | status: held
@@ -620,10 +620,10 @@ pane is not drawn, and a connector that pays (Muse's Shopify UCP, Duffel) is P16
 A payment instrument, a provider connection, a payment feature code and a Wallet pane (D-0017, accepted); a checkout
 review card with items, merchant, total and method (needs an instrument to pay with); a decline, a re-authentication
 and a refund as fletch events (no payment path produces them; B-P12-08's words are graded on the handoff's return
-only); a one-order pre-approval and a scheduled task's Allow (no standing purchase form exists, and B-P15-13 keeps it
-so); shopping, bookings, travel and tickets (P16); a merchant or provider webhook; the card's shape and the approval
-words (P15); how a credential enters (P9); the Activity row's words beyond the purchase title (P5); the browse lane's
-handoff mechanics (P2).
+only); a one-order pre-approval and a scheduled task's Allow (fletch has no standing purchase form; the grants engine
+refuses one, delta 6); shopping, bookings, travel and tickets (P16); a merchant or provider webhook; the card's shape
+and the approval words (P15); how a credential enters (P9); the Activity row's words beyond the purchase title (P5);
+the browse lane's handoff mechanics (P2).
 
 ### Fresh-session check
 
@@ -657,7 +657,7 @@ provider, a payment sheet, a decline), the file grades the fletch form and says 
 
 ## Scorecard
 
-level 1 | tier 1: 0 of 9 (F38 not started); tier 2: 0 of 2 must-have (F39) | `contracts/P12-wallet.md` (11 clauses,
-13 tasks, 5 deltas, one one-way door proposed: D-0017); interrogation 2026-10-30Z by two Opus agents under the
-orchestrator's scenario, `evidence/p12-wallet/trace.json` validates (10 steps), 77 files through `pnpm redact`;
-F38 and F39 in `parts.md` | 2026-10-30
+level 1 | tier 1: 0 of 9 (F38 not started); tier 2: 0 of 2 must-have (F39) | `contracts/P12-wallet.md` (11 clauses, 13
+tasks, 5 deltas, one one-way door proposed: D-0017, accepted since on Kyle's ruling of 2026-11-08); interrogation
+2026-10-30Z by two Opus agents under the orchestrator's scenario, `evidence/p12-wallet/trace.json` validates (10
+steps), 77 files through `pnpm redact`; F38 and F39 in `parts.md` | 2026-10-30

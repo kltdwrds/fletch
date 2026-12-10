@@ -368,9 +368,9 @@ audience on memory (`memory/disclosure.ts`, `chat/shared-context.ts`) | verdict:
 audience, not a second agent) | proof: T-P8-04, T-P8-08 | status: open
 
 approval finality | muse: a room rule that opens anything sensitive waits on a card; declining or timing out saves
-nothing (`dump/tools.md`, `everything`; 2026-11-08, unverified since 2026-12-10, B-P8-06) | fletch: P15's card,
-`retryable` until the owner answers; nothing on an outsider's word | verdict: same as of 2026-11-08 | proof: T-P8-05 |
-status: open
+nothing (`dump/tools.md`, `everything`; as of 2026-11-08, and its one source, the tool, is gone by 2026-12-10,
+B-P8-06) | fletch: P15's card, `retryable` until the owner answers; nothing on an outsider's word | verdict: same as
+of 2026-11-08 | proof: T-P8-05 | status: open
 
 ## Translation
 
