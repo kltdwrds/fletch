@@ -13,8 +13,8 @@ const CONTRACT = "docs/plan-v2/contracts/P17-goals.md";
 const text = () => readFileSync(join(repoRoot, CONTRACT), "utf8");
 const ids = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`);
 
-/** The tasks whose files wait on a later work item (the contract's Scorecard section). */
-const UNWRITTEN = ["01", "02", "06", "07", "11", "12"].map((n) => `T-P17-${n}`);
+/** The tasks whose files wait on a later work item (the contract's Scorecard section): none, since work item 3. */
+const UNWRITTEN: string[] = [];
 
 const disk: TaskLoader = {
   exists: (file) => existsSync(join(repoRoot, file)),
