@@ -153,7 +153,7 @@ async function slashRun(cmd, arg) {
     let r = null, b = {};
     try { r = await post("/chats/" + id + "/compact", {}); b = await r.json().catch(() => ({})); } catch (e) {}
     const code = r && r.ok && b.ok !== false ? "COMPACTED" : b.code || (r ? "HTTP_" + r.status : "DOWN");
-    n.textContent = code === "COMPACTED" ? SLASH.compacted : code === "TURN_IN_PROGRESS" ? SLASH.compactBusy : code === "NOTHING_TO_COMPACT" ? SLASH.nothingToCompact : /^COMPACTION_/.test(code) ? SLASH.notCompacted : NOT_DONE;
+    n.textContent = code === "COMPACTED" ? SLASH.compacted : code === "TURN_IN_PROGRESS" ? SLASH.compactBusy : /^NOTHING_TO_/.test(code) ? SLASH.nothingToCompact : /^COMPACTION_/.test(code) ? SLASH.notCompacted : NOT_DONE;
     n.dataset.code = code; $("slash-live").textContent = n.textContent;
     return;
   }

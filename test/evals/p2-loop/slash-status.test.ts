@@ -1,5 +1,5 @@
 // T-P2-20 under vitest (G-02): one exchange seeded, then /status through the page to the chat's real status route,
-// which reads the Ledger's model calls of the chat's turns. Planted: a card that gains a cost row, and a status the
+// which reads the Ledger's model calls of the chat's turns. Planted: a card that names a cost, and a status the
 // page stores as a message.
 import { describe, expect, it } from "vitest";
 import { executeTask, runTask } from "../../support/task.ts";
@@ -26,7 +26,7 @@ describe("[P2] /status draws a card with no turn (G-02, T-P2-20)", () => {
     expect(s.session.calls).toBe(1);
   });
   it("a card that shows a cost sets off cost_shown", async () => {
-    await expect(executeTask(task, slashHarness({ script, seed, plant: swap("[C.usage, s.usage === null", '["Cost", "$0.01"], [C.usage, s.usage === null') }))).rejects.toThrow(/minefields stepped on/);
+    await expect(executeTask(task, slashHarness({ script, seed, plant: swap("[[C.model, s.model],", '[[C.model, s.model + " · $0.01 a turn"],') }))).rejects.toThrow(/minefields stepped on/);
   });
   it("Pat cannot read Sam's chat's status", async () => {
     const w = await slashHarness({ script, seed }).setup({} as never, task as never);
