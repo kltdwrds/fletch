@@ -213,6 +213,12 @@ export class PersonBuilds implements ArtifactsApi {
     const r = named ? this.d.artifacts.get(named.artifact) : this.d.artifacts.get(ref);
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${clip(ref, 80)}`);
     const b = build === undefined ? this.running(r.id) : named?.state === "running" ? named : undefined;
+    // The named build already ended: what it owes its chat is offered again, so its true end lands there.
+    if (!b && named) {
+      await this.deliver(named);
+      // Stopped already (from another chat): said as stopped. Ended otherwise: no build of this ask runs.
+      if (named.state === "stopped") return { ok: true, record: r, build: viewOf(named) };
+    }
     if (!b) return { ok: true, record: r, build: null };
     if (this.ending.has(b.id)) return refuse("ARTIFACT_NOT_BUILDING", `the build of ${r.slug} has already finished and is ending, so it could not be stopped; its result comes as a message`);
     this.d.sql.exec("UPDATE artifact_builds SET state = 'stopped', phase = NULL, ended_at = ? WHERE id = ?", this.d.now(), b.id);
@@ -249,6 +255,8 @@ export class PersonBuilds implements ArtifactsApi {
     this.d.sql.exec("UPDATE artifact_builds SET ran_at = ? WHERE id = ?", this.d.now(), id);
     this.active.add(id);
     let outcome: BuildOutcome;
+    /** The phase still on its way to the chat, if any: the next goes after it, so they arrive in the order said. */
+    let phases: Promise<unknown> | null = null;
     try {
       const r = this.d.artifacts.get(b.artifact);
       if (!r) throw new Error("the artifact is gone");
@@ -275,7 +283,13 @@ export class PersonBuilds implements ArtifactsApi {
         phase: (p) => {
           this.d.sql.exec("UPDATE artifact_builds SET phase = ? WHERE id = ? AND state = 'running'", clip(p, 80), id);
           // A stopped build's builder may still say a phase: only a running one's reaches the chat.
-          if (this.row(id)?.state === "running") void this.d.phase(b.chat_id, { id, name: r.name, slug: r.slug ?? "", phase: clip(p, 80) }).catch(() => undefined);
+          if (this.row(id)?.state !== "running") return;
+          const send = () => this.d.phase(b.chat_id, { id, name: r.name, slug: r.slug ?? "", phase: clip(p, 80) }).catch(() => undefined);
+          const next: Promise<unknown> = phases ? phases.then(send) : send();
+          phases = next;
+          void next.finally(() => {
+            if (phases === next) phases = null;
+          });
         },
       });
     } catch (err) {

@@ -366,9 +366,8 @@ export class ChatEngine {
   }
 
   /**
-   * The chat's tasks for its owner alone, null for anyone else: the newest (F12), one by its anchor turn (F12), a task's
-   * steps with the journal's outcomes for its own turns (F13), its model calls and tokens from the Ledger's rows of its
-   * turns (F31), and its stop (F31): its running turn as Stop does, or, once that turn ended, the delegation still out.
+   * The chat's tasks for its owner alone, null for anyone else: the newest and one by its anchor (F12), its steps (F13),
+   * its model calls and tokens (F31), and its stop (F31): its builds, then its running turn or the delegation still out.
    */
   tasksFor(person: string): TaskRecord[] | null { return this.owner() === person ? tasksOf(this.store, this.mailbox, this.chatId()) : null; }
   taskFor(person: string, id: string): TaskRecord | null { return this.owner() === person ? (taskOf(this.store, this.mailbox, this.chatId(), id) ?? null) : null; }
@@ -376,9 +375,10 @@ export class ChatEngine {
   usageFor(person: string, task: TaskRecord) { return taskUsage(async () => (this.owner() === person ? (this.ledger() as LedgerSink & { modelCalls(f: { person: string }): Promise<ModelCallRow[]> }).modelCalls({ person }) : []), task, childIds(this.hooks.subagents?.status() ?? [], task)); }
   async stopTask(person: string, id: string): Promise<StopResult> {
     const task = this.taskFor(person, id), s = taskStop(task, this.owner() === person, this.store.runningTurn()?.id);
-    if (!("halt" in s)) return "turn" in s ? this.stop(person) : s;
-    if (task && !(await this.builds.stopTask(person, task.turnIds))) return { ok: false, code: "TASK_STOP_FAILED" }; // its builds stop first
-    return this.store.transaction(() => haltTurn(this.store, s.halt, task?.groups ?? [], this.now())), this.hooks.subagents?.stopped?.(s.halt), { ok: true, turn: s.halt };
+    if (!("halt" in s || "turn" in s)) return s;
+    const refused = task && (await this.builds.stopTask(person, task.turnIds, "turn" in s)); // its builds stop first
+    if (refused) return { ok: false, code: refused };
+    return "turn" in s ? this.stop(person) : (this.store.transaction(() => haltTurn(this.store, s.halt, task?.groups ?? [], this.now())), this.hooks.subagents?.stopped?.(s.halt), { ok: true, turn: s.halt });
   }
 
   /** When the chat last had something to show (M29.3), for its owner alone; anyone else is refused. */

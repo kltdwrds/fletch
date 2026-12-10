@@ -474,6 +474,69 @@ describe("[P4] a build's line in the asking chat (B-P4-04)", () => {
     expect(chat.history().builds).toEqual([]);
   });
 
+  it("brings the builder's phases to the chat in the order said, and holds no line whose removal came first", async () => {
+    const { w, chat } = await asked();
+    const b = w.host(sam.email).builds;
+    const d = (b as unknown as { d: { phase: (c: string, l: { phase: string | null }) => Promise<unknown> } }).d;
+    const phase = d.phase;
+    const arrived: Array<string | null> = [];
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    // The first phase's call is slow; the second must not overtake it.
+    d.phase = async (c, l) => {
+      if (l.phase === "checking the page") await slow;
+      arrived.push(l.phase);
+      return phase(c, l);
+    };
+    let finish!: () => void;
+    const finished = new Promise<void>((r) => (finish = r));
+    w.buildPort.builder = async (i) => {
+      i.phase("checking the page");
+      i.phase("fixing what the check found");
+      await finished;
+      return verified;
+    };
+    const done = b.step(w.buildPort.armed[0] as string);
+    await Promise.resolve();
+    release();
+    await new Promise((r) => setImmediate(r));
+    expect(arrived).toEqual(["checking the page", "fixing what the check found"]);
+    expect(chat.history().builds?.map((l) => l.phase)).toEqual(["fixing what the check found"]);
+    finish();
+    await done;
+    // A removal that reaches the chat before the line's start: the start that follows holds nothing.
+    chat.builds.change({ id: "late", phase: null }, false);
+    chat.builds.change({ id: "late", name: "Late", slug: "late", phase: "starting" }, true);
+    expect(chat.history().builds).toEqual([]);
+  });
+
+  it("stops the task's build too when Stop comes while the ask's own turn is still replying", async () => {
+    const w = authorityWorld({ stores: true, artifacts: true, seed: [sam], script: [script[0], script[1], { hold: "ack", step: { text: "Started." } }] });
+    w.buildPort.builder = heldBuilder().builder;
+    const said = w.say(sam.email, "p4 test: a page on tides");
+    await w.fake.reached("ack");
+    const chat = w.chats.harness(w.chatsOf(sam.email)[0] as string).instance;
+    void w.host(sam.email).builds.step(w.buildPort.armed[0] as string);
+    expect(await chat.stopTask(sam.email, chat.tasksFor(sam.email)?.[0]?.id as string)).toMatchObject({ ok: true });
+    expect(await w.host(sam.email).builds.call({ op: "status", ref: "how-tides-work" }, sam.email, "person")).toMatchObject({ status: { build: { state: "stopped" } } });
+    w.fake.drop("ack");
+    await said.catch(() => undefined);
+    expect(chat.history().builds).toEqual([]);
+  });
+
+  it("says a task whose build already ended is not running, and the build's own end lands instead of a stop", async () => {
+    const { w, chat, task } = await asked();
+    w.buildPort.builder = async () => verified;
+    // The build verified, but its chat could not take the notice: the line still holds the task running.
+    w.buildPort.unreachable = 1;
+    await w.host(sam.email).builds.step(w.buildPort.armed[0] as string);
+    expect(task()).toMatchObject({ status: "running" });
+    expect(await chat.stopTask(sam.email, task()?.id as string)).toEqual({ ok: false, code: "TASK_NOT_RUNNING" });
+    expect(chat.linksFor(sam.email)).toHaveLength(1);
+    expect(task()).toMatchObject({ status: "done" });
+    expect(w.transcriptOf(sam.email).some((b) => b.includes("stopped this task"))).toBe(false);
+  });
+
   it("stops the build on the Person when its task is stopped from Activity, and tells the agent so", async () => {
     const { w, chat, task } = await asked();
     w.buildPort.builder = heldBuilder().builder;

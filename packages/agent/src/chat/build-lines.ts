@@ -43,9 +43,9 @@ export function buildLine(store: ChatStore, id: string): BuildLine | undefined {
 export function changeBuild(store: ChatStore, c: BuildChange, start: boolean): BuildChange | null {
   const held = buildLine(store, c.id);
   if (c.phase === null) {
-    if (!held) return null;
+    // Taken off: remembered even before it was held, so a start that arrives later holds nothing.
     store.setMeta(KEY + c.id, "");
-    return c;
+    return held ? c : null;
   }
   if (held ? c.phase === BUILD_STARTING : !start || store.meta(KEY + c.id) === "" || store.hasNotice(KEY + c.id)) return null;
   const line = { name: c.name, slug: c.slug, phase: c.phase.trim().slice(0, PHASE_MAX) || BUILD_STARTING };
@@ -108,16 +108,25 @@ export class ChatBuilds {
 
   /**
    * Stop on an Activity task (F31): the builds its turns started and that still run are stopped on the Person, each by
-   * its id, so a newer build of the same artifact from another chat runs on. Whether every one stopped: the task says
-   * Stopped, and the agent reads that its build was stopped, only then, so these stop before the turn is halted.
+   * its id, so a newer build of the same artifact from another chat runs on. These stop before the turn is halted, so
+   * the task says Stopped, and the agent reads that its build was stopped, only once they did: null then, or why not.
+   * A build that already ended keeps its line until its own end notice lands, and the Person offers that notice again;
+   * a task held running by such a build alone is not running (`turn`: a task whose turn still runs stops that turn).
    */
-  async stopTask(person: string, turnIds: string[]): Promise<boolean> {
+  async stopTask(person: string, turnIds: string[], turn: boolean): Promise<"TASK_STOP_FAILED" | "TASK_NOT_RUNNING" | null> {
     const store = this.d.store();
+    let stopped = 0;
+    let ended = 0;
     for (const b of buildsStarted(store.rowsOfTurns(turnIds)).flatMap((id) => buildLine(store, id) ?? [])) {
       const r = await this.d.artifacts(person)?.call({ op: "stop", ref: b.slug, build: b.id }, person, "person").catch(() => undefined);
-      if (!r?.ok) return false;
+      if (!r?.ok) return "TASK_STOP_FAILED";
+      if (!("build" in r) || !r.build || r.build.state !== "stopped") {
+        ended++;
+        continue;
+      }
+      stopped++;
       this.change({ id: b.id, phase: null }, false);
     }
-    return true;
+    return !turn && ended > 0 && stopped === 0 ? "TASK_NOT_RUNNING" : null;
   }
 }
