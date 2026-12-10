@@ -1,7 +1,7 @@
 // The world the slash-command tasks read (G-02, T-P2-16 to T-P2-22): P2's world, with the shipped page drawn over
 // Sam's real chat. Pure, like `world.ts`: no import of the agent's sources, so a task module loads under plain Node
 // (the version-hash script) and under the root tsconfig.
-import type { Frame, P2World } from "./world.ts";
+import type { Frame, P2World } from "../p2-loop/world.ts";
 
 /** One thing drawn in the thread: its kind (`you`, `agent`, `note`, `status`, ...), its words, and the code on it. */
 export interface Shown {

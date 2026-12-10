@@ -253,7 +253,7 @@ history whose outcomes read "Timed out", "Allowed for this scheduled task" and "
 ## Tasks
 
 Tier 1 runs under vitest with the fake model and the test host (`test/evals/p2-loop/<task>.test.ts` beside each
-`.task.ts`, a `[F23]` describe); tier 2 runs the same `.task.ts` through `pnpm evals P2` on a preview slot with the
+`.task.ts`, a `[F23]` describe; the slash tasks T-P2-16 to 22 sit apart in `test/evals/p2-slash/`); tier 2 runs the same `.task.ts` through `pnpm evals P2` on a preview slot with the
 real model, three trials each. `version_hash` is written when the task file lands (Build stage) and read back here.
 Where a task's wording names a Muse observable fletch does not have, the file grades the fletch one and says so.
 
@@ -506,7 +506,7 @@ T-P2-16  must-have  tier 1 (page)
   graders: code (the page's DOM and sent frames, the stored rows, the model's requests)
   reference: Muse `fletch-evidence:p2-slash-commands-2026-12-10/ui/step-0-dom.md`, `ui/step-0-slash-list.png`
   version_hash: c466ebf6c0bf
-  file: test/evals/p2-loop/slash-menu.task.ts
+  file: test/evals/p2-slash/slash-menu.task.ts
 
 T-P2-17  must-have  tier 1 (page)
   setup: seed 17, the shipped page over c1; a turn whose first model call waits at a checkpoint
@@ -520,7 +520,7 @@ T-P2-17  must-have  tier 1 (page)
   graders: code (sent frames, turn rows, the thread's notes and their codes)
   reference: Muse `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-2.md`, `ui/step-2-dom.md`
   version_hash: 6a009b880869
-  file: test/evals/p2-loop/slash-stop.task.ts
+  file: test/evals/p2-slash/slash-stop.task.ts
 
 T-P2-18  must-have  tier 1 (page)
   setup: seed 18, the shipped page over c1 with two exchanges
@@ -534,7 +534,7 @@ T-P2-18  must-have  tier 1 (page)
   reference: Muse `agent.agent_compactions:412`, `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-5.md`, `ui/step-5-dom.md`; fletch runs no turn for
   it (delta 9)
   version_hash: a1b84f7150c8
-  file: test/evals/p2-loop/slash-compact.task.ts
+  file: test/evals/p2-slash/slash-compact.task.ts
 
 T-P2-19  must-have  tier 1 (page and engine)
   setup: seed 19, the shipped page over c1 with two exchanges (the boiler, the gutters)
@@ -549,7 +549,7 @@ T-P2-19  must-have  tier 1 (page and engine)
   graders: code (the model's recorded requests, stored rows, the page's thread, the tool's result)
   reference: Muse `agent.context_items:388350`, `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-6.md`, `rows/step-6-rows.json`, `ui/step-6-dom.md`
   version_hash: 106ea4cfb2dc
-  file: test/evals/p2-loop/slash-clear.task.ts
+  file: test/evals/p2-slash/slash-clear.task.ts
 
 T-P2-20  must-have  tier 1 (page)
   setup: seed 20, the shipped page over c1 with one exchange
@@ -563,7 +563,7 @@ T-P2-20  must-have  tier 1 (page)
   graders: code (the card's rows, stored rows, the model's requests)
   reference: Muse `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-3.md`, `ui/step-3-dom.md`, `ui/step-3.png`
   version_hash: 9d2b241e419f
-  file: test/evals/p2-loop/slash-status.task.ts
+  file: test/evals/p2-slash/slash-status.task.ts
 
 T-P2-21  must-have  tier 1 (page)
   setup: seed 21, the shipped page over c1, Sam's usage display unset
@@ -577,7 +577,7 @@ T-P2-21  must-have  tier 1 (page)
   graders: code (the page's lines and notes, Sam's preference row, the model's requests)
   reference: Muse `agent.chat_preferences:1`, `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-4.md`, `answers/step-8.md`, `ui/step-4-dom.md`
   version_hash: 36c4bd458cfc
-  file: test/evals/p2-loop/slash-usage.task.ts
+  file: test/evals/p2-slash/slash-usage.task.ts
 
 T-P2-22  must-have  tier 1 (page)
   setup: seed 22, the shipped page over c1 with one exchange, at phone width and on a desktop
@@ -589,7 +589,7 @@ T-P2-22  must-have  tier 1 (page)
   graders: code (the page's DOM, sent frames, stored rows)
   reference: Muse `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-7.md`, `ui/step-7-dom.md`
   version_hash: b39b7e1b62c7
-  file: test/evals/p2-loop/slash-view.task.ts
+  file: test/evals/p2-slash/slash-view.task.ts
 
 ## Properties
 

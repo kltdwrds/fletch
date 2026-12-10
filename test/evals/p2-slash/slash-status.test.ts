@@ -3,7 +3,7 @@
 // page stores as a message.
 import { describe, expect, it } from "vitest";
 import { executeTask, runTask } from "../../support/task.ts";
-import { sam } from "./harness.ts";
+import { sam } from "../p2-loop/harness.ts";
 import { slashHarness } from "./harness-slash.ts";
 import task from "./slash-status.task.ts";
 

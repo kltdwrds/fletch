@@ -16,9 +16,9 @@ import type { FakeStep } from "../../support/fake-model.ts";
 import type { TaskHarness, Turn } from "../../support/task.ts";
 import { authorityWorld } from "../../workers/support/authority-world.ts";
 import { page } from "../../workers/support/page-harness.ts";
-import { P2Tier1World, type Page, sam, settledReads } from "./harness.ts";
+import { P2Tier1World, type Page, sam, settledReads } from "../p2-loop/harness.ts";
 import type { Menu, Shown, SlashSeen, SlashWorld } from "./slash-world.ts";
-import type { Frame } from "./world.ts";
+import type { Frame } from "../p2-loop/world.ts";
 
 type Node = Page["log"];
 const PAGE_CHAT = "chat-ada";

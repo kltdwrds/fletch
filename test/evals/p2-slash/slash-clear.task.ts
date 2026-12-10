@@ -4,7 +4,7 @@
 // tool. While a turn runs it is refused in a sentence and the floor does not move.
 import { defineTask } from "../../support/task.ts";
 import { at, commandSent, messagesAt, noteAt, type SlashWorld } from "./slash-world.ts";
-import { resultsOf } from "./world.ts";
+import { resultsOf } from "../p2-loop/world.ts";
 
 export const EARLIER = ["Book the boiler service.", "The boiler is booked.", "When are the gutters done?", "The gutters are next week."];
 export const ASK = "What did I ask you to book?";

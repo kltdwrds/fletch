@@ -3,7 +3,7 @@
 // Sam's own.
 import { describe, expect, it } from "vitest";
 import { executeTask, runTask } from "../../support/task.ts";
-import { sam } from "./harness.ts";
+import { sam } from "../p2-loop/harness.ts";
 import { slashHarness } from "./harness-slash.ts";
 import task from "./slash-usage.task.ts";
 

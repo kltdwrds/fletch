@@ -1,6 +1,7 @@
 // F23: the P2 contract is checked against its own task files, as F20's check holds P1 (`test/m0/f20-contract.test.ts`
 // plants each of the check's guards; they are not repeated here). Twenty-one clauses and twenty-two tasks (G-02 added
-// B-P2-14 to 21 and T-P2-16 to 22), each task's file under `test/evals/p2-loop/`; every clause cites evidence, every file exists, loads and matches its block; and
+// B-P2-14 to 21 and T-P2-16 to 22), each task's file under `test/evals/p2-loop/` (the slash tasks T-P2-16 to 22 under
+// `test/evals/p2-slash/`); every clause cites evidence, every file exists, loads and matches its block; and
 // every task's `version_hash` is filled and is its file's hash as the tier-2 runner computes it (Q14).
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,11 +25,12 @@ const disk: TaskLoader = {
 const ids = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`);
 
 describe("[F23] the P2 contract", () => {
-  it("parses twenty-one clauses and twenty-two tasks, each task with its file under test/evals/p2-loop/", () => {
+  it("parses twenty-one clauses and twenty-two tasks, each task with its file under test/evals/p2-loop/ or, for the slash tasks, p2-slash/", () => {
     const c = parseContract(text());
     expect(c.clauses.map((x) => x.id)).toEqual(ids("B-P2", 21));
     expect(c.tasks.map((x) => x.id)).toEqual(ids("T-P2", 22));
-    expect(c.tasks.every((t) => t.file?.startsWith("test/evals/p2-loop/") && t.file.endsWith(".task.ts"))).toBe(true);
+    expect(c.tasks.map((t) => t.file?.split("/")[2])).toEqual([...Array(15).fill("p2-loop"), ...Array(7).fill("p2-slash")]);
+    expect(c.tasks.every((t) => t.file?.endsWith(".task.ts"))).toBe(true);
   });
 
   it("holds: every clause has evidence, every task file exists, loads and matches its block, and the Scorecard has a row", async () => {
