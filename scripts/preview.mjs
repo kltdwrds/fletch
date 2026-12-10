@@ -13,7 +13,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authMode, CLOUD_HOSTS, DEFAULT_TTL_HOURS, freeSlot, gcReason, leaseLabel, mintSecrets, origin, ownerTag, PREFIX, refusal, SECRETS, sha256Hex, slotPlan, stagingSlots, tokenForm, wranglerEnv } from './preview-plan.mjs';
-import { agentDir, CONFIG, account, deploySlot, deprovision, drainBucket, INVENTORY, knownSubdomain, needInventory, provision, readJson, tailOf, wranglerRunner, writeWhole } from './preview-pool.mjs';
+import { account, agentDir, CONFIG, deploySlot, deprovision, drainBucket, INVENTORY, knownSubdomain, needInventory, provision, readJson, tailOf, wranglerRunner, writeWhole } from './preview-pool.mjs';
 
 /** The account a new pool is made on unless `provision --account` names another (D-0008); an inventory names its own. */
 export const ACCOUNT_ID = '62b4c5143baaabf42b828a0d7a6b272e';
@@ -31,6 +31,7 @@ const USAGE = `usage: pnpm preview <command>
   token [--template id] [--group id] [--env-file path] [--admin-env NAME]   (Kyle's Mac) make or update the slot Workers' token
   staging convert         (Kyle's login, a clean main checkout) once: deploy main to the staging slot and mark its lease staging, its data kept
   staging deploy [--render]   (a clean main checkout; CI on merge) redeploy main to the staging slot, its secrets and data kept; --render adds the Renderer's container
+  staging prove <sha>     (CI after the deploy) read the staging slot's /health until it names <sha>, or refuse PREVIEW_STAGING_NOT_PROVEN
   staging status          the staging slot's lease, what it serves and its /health
   staging secrets         (Kyle's Mac: op and gh logins) mint or roll fletch-staging-deploy, store it in 1Password, set the workflow's secrets, dispatch it
   down --slot n --force   (Kyle's login) unstage the staging slot and release it: its data wiped, as \`down\` does`;
@@ -463,7 +464,7 @@ async function main(argv) {
     await stagingSecrets({ inv: needInventory(ctx), subdomain: knownSubdomain(ctx), log: console.log });
   } else if (command === 'staging') {
     const { stagingCommand } = await import('./preview-staging.mjs');
-    await stagingCommand(ctx, rest[0], { paid: flags.paid === true, render: flags.render === true, vars: varFlags(flags.var) });
+    await stagingCommand(ctx, rest[0], { paid: flags.paid === true, render: flags.render === true, vars: varFlags(flags.var), sha: rest[1] });
   } else if (command === 'gc') {
     const failures = await gc(ctx, { dryRun: flags['dry-run'] === true, slot: intFlag(flags.slot, 'slot'), force: flags.force === true });
     if (failures.length > 0) throw new Error(`preview: gc left ${failures.length}:\n- ${failures.join('\n- ')}`);

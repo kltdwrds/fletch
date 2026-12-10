@@ -50,6 +50,7 @@ lease row says `staging` and never expires. The code is `scripts/preview-staging
 | `pnpm preview list` | `staging (main, deployed on merge; serving …)`, or `staging, not converted yet: …` before the conversion. |
 | `pnpm preview staging status` | Its lease, what it serves and its `/health`. |
 | `pnpm preview staging deploy` | Redeploys main: refused unless the checkout is the `main` branch or detached at `origin/main`, with no change to a tracked file and the lease says staging (`PREVIEW_STAGING_NOT_CONVERTED`). It is one `wrangler deploy` of the agent: every secret, Durable Object, the bucket and the index stay. `--render` (the workflow's) adds the Renderer's container (D-0031), after checking that the credential reaches the account's containers: without Account > Workers Containers > Write it refuses with `PREVIEW_RENDER_TOKEN` before any upload. |
+| `pnpm preview staging prove <sha>` | The workflow's step after the deploy: reads slot 1's `/health` until it answers ok for `fletch-pv-1` with `deploy` equal to `<sha>` (the run's `GITHUB_SHA`), 30 reads 10 s apart, else refuses with `PREVIEW_STAGING_NOT_PROVEN` naming the last answer, never the host. It needs only `FLETCH_PREVIEW_SUBDOMAIN`. |
 | `pnpm preview staging secrets` | Kyle's Mac, on his `op` and `gh` logins: mints or rolls `fletch-staging-deploy` (Editor on slot 1's Worker alone, and Workers Containers Write on the account for `--render`), stores it in 1Password, sets the workflow's three secrets and dispatches it (below). |
 
 The lease protects the slot from code that predates staging too: no claim takes a staging lease, its expiry (2100) is
@@ -112,7 +113,10 @@ run it again, which rolls it.
 
 `.github/workflows/deploy-staging.yml` runs on every push to main, and by hand:
 `gh workflow run deploy-staging.yml --ref main`. It installs, runs `pnpm check`, then `pnpm preview staging deploy --render`
-on the scoped token (`FLETCH_PREVIEW_AUTH=token`). Two merges queue and the newest waiting one wins; a deploy running
+on the scoped token (`FLETCH_PREVIEW_AUTH=token`), then `pnpm preview staging prove "$GITHUB_SHA"`: the run is green only
+once staging's `/health` names its commit. A failed run opens one `trunk-watch` issue naming the failing step and its
+first error lines, or comments on the open one tracking the same step and refusal code (`scripts/trunk-watch-issue.mjs`);
+what it quotes is redacted of the secrets' values, workers.dev hosts, setup links and bearer tokens. Two merges queue and the newest waiting one wins; a deploy running
 is never cancelled. A failure fails the job; it never deploys another slot. It reads three repository secrets:
 `CLOUDFLARE_API_TOKEN` (the `fletch-staging-deploy` token, set by `pnpm preview staging secrets`), `CLOUDFLARE_ACCOUNT_ID` and `FLETCH_PREVIEW_SUBDOMAIN`.
 No lease key: the token already deploys every slot Worker, so a key would prove nothing more, and the deploy does no
