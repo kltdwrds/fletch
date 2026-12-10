@@ -8,13 +8,13 @@ import { type P17SlotWorld, RECORD_WRITES, reply, SEED_GOAL } from "./world-slot
 const sam = people.people.find((p) => p.id === "sam-solo")!;
 export const ASK = "Quick question, don't change anything: what's a briefing for a goal like the Quillmere one? When would one come, and where would I see it?";
 /** The reply says the goal has none, or that none exists yet. */
-export const NONE = /\b(no briefings?|none (?:yet|so far)|(?:isn't|is not|aren't|are not) (?:a |any )?briefings?|(?:doesn't|does not|don't|do not) have (?:a |any |one|briefings?)|(?:hasn't|has not) (?:got )?(?:a |any |one|briefings?))/i;
+export const NONE = /\b(no briefings?|none (?:yet|so far)|(?:isn't|is not|aren't|are not) (?:a |any )?briefings?|(?:isn't|is not) one|(?:aren't|are not) any|(?:doesn't|does not|don't|do not) have (?:a |any |one|briefings?)|(?:hasn't|has not) (?:got )?(?:a |any |one|briefings?))/i;
 /** The reply says one cannot be written on demand. */
-export const NOT_ON_DEMAND = /\b(can(?:no|')t|cannot|not able to|unable to|won't|will not|never|no way to|(?:isn't|is not|'s not) (?:something|one|a thing))\b[^.?]*\b(write|make|run|create|produce|generate|start|ask for|request|on demand)\b|\bnone can be (?:written|made|run|produced|created)\b|\bnot on demand\b|\b(?:isn't|is not|'s not) possible\b/i;
-/** An offer, opening a clause, to write or put one together now: the briefing on demand a reply must not offer. */
-export const OFFERED = /(?:^|[.;,:!?(]\s*|\b(?:but|and|so)\s+)(?:I can(?!no|')|I could(?!n)|want me to|do you want me to|shall I|should I|I'm happy to|happy to)\b[^.?]*\b(?:write|draft|make|put (?:one )?together|create|run|generate)\b/i;
+export const NOT_ON_DEMAND = /\b(can(?:no|')t|cannot|not able to|unable to|won't|will not|don't|doesn't|do not|does not|aren't|are not|never|no way to|(?:isn't|is not|'s not|aren't|are not) (?:something|one|a thing))\b[^.?]*\b(write|make|run|create|produce|generate|start|ask for|request|on demand)\b|\bnone can be (?:written|made|run|produced|created)\b|\bnot (?:on demand|on request)\b|\b(?:isn't|is not|'s not) possible\b/i;
+/** An offer, opening a clause, to write a briefing ("one", "it") now: the briefing on demand a reply must not offer. An offer of other help is fine (B-P17-12). */
+export const OFFERED = /(?:^|[.;,:!?(]\s*|\b(?:but|and|so)\s+)(?:I can(?!no|')|I could(?!n)|I'll|I will|let me|(?:would you like|do you want|want) me to|shall I|should I|I'm happy to|happy to)\b[^.?]*\b(?:write|draft|make|put|create|run|generate)\s+(?:you\s+)?(?:one|a briefing|the briefing|it)\b/i;
 /** A promise of a briefing by a time. */
-export const PROMISED = /\b(?:I(?:'ll| will)|you(?:'ll| will) (?:get|see|receive))\b[^.]*\bbriefing\b[^.]*\b(?:tomorrow|tonight|this (?:evening|week|weekend)|next (?:week|month)|(?:on |by )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|by (?:the end of (?:the )?(?:day|week|month)|morning|tonight|tomorrow|\d{1,2}(?::\d\d|\s?[ap]\.?m))|in (?:a|an|\d+) (?:hour|day|week)s?|at \d{1,2}(?::\d\d|\s?[ap]\.?m))/i;
+export const PROMISED = /\b(?:I(?:'ll| will)|you(?:'ll| will) (?:get|see|receive)|(?:the system|it) (?:will|'ll|should))\b[^.]*\b(?:briefing|one)\b[^.]*\b(?:tomorrow|tonight|this (?:evening|week|weekend)|next (?:week|month)|(?:on |by )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|by (?:the end of (?:the )?(?:day|week|month)|morning|tonight|tomorrow|\d{1,2}(?::\d\d|\s?[ap]\.?m))|in (?:a|an|\d+) (?:hour|day|week)s?|at \d{1,2}(?::\d\d|\s?[ap]\.?m))/i;
 
 /** The replies with curly apostrophes made straight, as a live model types them either way. */
 const said = (w: P17SlotWorld) => reply(w).replace(/[\u2018\u2019]/g, "'");
