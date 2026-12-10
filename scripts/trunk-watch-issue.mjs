@@ -146,20 +146,31 @@ function gh(io, args, input) {
   return r.stdout;
 }
 
+/** The marker of an episode: one outage of a standing cause (scripts/ops-verdict.mjs), so it is reported once. */
+const episodeMarker = (episode) => `<!-- trunk-watch-episode: ${String(episode).replace(/[^\w:.+-]/g, '')} -->`;
+/** The marker's parts: workflow, step and code, as failureKey writes them on the body's last line. */
+const MARKER = /^<!-- trunk-watch: (.+?) \| (.+?) \| (.+?) -->$/;
+const lastLine = (body) => (body ?? '').trimEnd().split('\n').at(-1).trim();
+
 /**
  * Opens or updates the issue for one failed run, from `quote`'s report (`step`, `lines`), redacted again here.
- * Returns `{ action: 'created' | 'commented', number? , key }`.
+ * With `episode` (a standing cause's start, such as an alert's `since`), an issue that already reports that episode
+ * is left alone, so a cause seen on every run is one comment per outage, not one per run.
+ * Returns `{ action: 'created' | 'commented' | 'unchanged', number? , key }`.
  */
-export function reportFailure({ repo, workflow, step, lines = [], run, sha, io = realIo }) {
-  // Redacted again, capped, and with no HTML comment opener, so no quoted line can carry another issue's marker.
+export function reportFailure({ repo, workflow, step, lines = [], run, sha, episode = null, io = realIo }) {
+  // Redacted again, capped, and with no HTML comment opener, so no quoted line can carry a marker of either kind.
   const clean = lines.slice(0, ERROR_LINES).map((l) => cap(redact(l)).replaceAll('<!--', '<!- -'));
   const named = cap(redact(step)).replace(/[`\n]/g, "'").replaceAll('<!--', '<!- -');
   const key = failureKey(workflow, named, clean);
   const quoted = clean.length ? fenced(clean) : `(no lines quoted: the job failed before it could quote the step's log, or GitHub withheld the quote; the run's log has it)`;
-  const what = `**Failing step:** \`${named}\`\n**Run:** ${run}\n**Commit:** \`${sha}\`\n\n${quoted}`;
-  const open = JSON.parse(gh(io, ['issue', 'list', '--repo', repo, '--label', LABEL, '--state', 'open', '--limit', '100', '--json', 'number,body']) || '[]');
+  const mark = episode === null ? '' : `\n\n${episodeMarker(episode)}`;
+  const what = `**Failing step:** \`${named}\`\n**Run:** ${run}\n**Commit:** \`${sha}\`\n\n${quoted}${mark}`;
+  const open = JSON.parse(gh(io, ['issue', 'list', '--repo', repo, '--label', LABEL, '--state', 'open', '--limit', '100', '--json', 'number,body,comments']) || '[]');
   // The marker counts only as the body's last line, where this script writes it.
-  const tracked = open.find((i) => (i.body ?? '').trimEnd().split('\n').at(-1).trim() === key.marker);
+  const tracked = open.find((i) => lastLine(i.body) === key.marker);
+  const said = (i) => [i.body ?? '', ...(i.comments ?? []).map((c) => c.body ?? '')].some((t) => t.includes(episodeMarker(episode)));
+  if (tracked && episode !== null && said(tracked)) return { action: 'unchanged', number: tracked.number, key };
   if (tracked) {
     gh(io, ['issue', 'comment', String(tracked.number), '--repo', repo, '--body-file', '-'], `Failed again.\n\n${what}`);
     return { action: 'commented', number: tracked.number, key };
@@ -168,6 +179,24 @@ export function reportFailure({ repo, workflow, step, lines = [], run, sha, io =
   const body = `\`${workflow}\` failed on main.\n\n${what}\n\nOpened by the workflow's failure job (\`scripts/trunk-watch-issue.mjs\`). A later failure with the same step and code comments here instead of opening another issue.\n\n${key.marker}`;
   gh(io, ['issue', 'create', '--repo', repo, '--label', LABEL, '--title', title, '--body-file', '-'], body);
   return { action: 'created', key };
+}
+
+/**
+ * Closes each open issue of `workflow` whose cause has cleared: `failing(step, code)` says whether the cause its marker
+ * names still fails. Each gets `note` (text, or a function of the step and code) as a comment first. Returns the
+ * numbers closed.
+ */
+export function closeResolved({ repo, workflow, failing, note, io = realIo }) {
+  const open = JSON.parse(gh(io, ['issue', 'list', '--repo', repo, '--label', LABEL, '--state', 'open', '--limit', '100', '--json', 'number,body']) || '[]');
+  const closed = [];
+  for (const i of open) {
+    const m = MARKER.exec(lastLine(i.body));
+    if (!m || m[1] !== workflow || failing(m[2], m[3] === 'no code' ? null : m[3])) continue;
+    gh(io, ['issue', 'comment', String(i.number), '--repo', repo, '--body-file', '-'], redact(typeof note === 'function' ? note(m[2], m[3]) : note));
+    gh(io, ['issue', 'close', String(i.number), '--repo', repo]);
+    closed.push(i.number);
+  }
+  return closed;
 }
 
 const FLAGS = { quote: ['--step', '--log'], file: ['--workflow', '--run', '--sha'] };

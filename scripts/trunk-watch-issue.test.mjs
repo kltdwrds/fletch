@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { errorLines, failureKey, fenced, LABEL, LINE_CHARS, parseArgs, quoteFailure, readReport, redact, reportFailure } from './trunk-watch-issue.mjs';
+import { closeResolved, errorLines, failureKey, fenced, LABEL, LINE_CHARS, parseArgs, quoteFailure, readReport, redact, reportFailure } from './trunk-watch-issue.mjs';
 
 // The trunk watch's failure report against a fake gh, through both steps (`quote` in the failed job, `file` in the job
 // that writes issues). The log plants a subdomain, a workers.dev host, setup tokens in each form a log writes them,
@@ -211,6 +211,12 @@ describe('trunk watch: a failed run becomes one issue', () => {
     assert.equal(r.action, 'created', 'issue 5 only quotes the marker; its own last line names another failure');
     const body = gh.calls.find((c) => c.argv[2] === 'create').input;
     assert.equal(body.split('<!--').length - 1, 1, 'a quoted line carries no comment opener; the marker is the only one');
+  });
+
+  it('closes only by the marker on the body\'s last line, never one quoted above it', () => {
+    const quoted = failureKey('ops', 'staging_down', []).marker;
+    const gh = fakeGh({ open: [{ number: 3, body: `\`\`\`\n${quoted}\n\`\`\`\n<!-- trunk-watch: deploy-staging | s | no code -->` }, { number: 4, body: `x\n${quoted}\n` }] });
+    assert.deepEqual(closeResolved({ repo: REPO, workflow: 'ops', failing: () => false, note: 'cleared', io: gh.io }), [4]);
   });
 
   it('deploy-staging logs each step to its own file and quotes the failed step\'s, with time limits that leave the report reachable', () => {
