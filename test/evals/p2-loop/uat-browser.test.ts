@@ -166,7 +166,7 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     //    one bubble whose titled link is an anchor (B-P2-10, delta 5), and no status left.
     await send(LOOKUP);
     await searchStarted;
-    const status = thread(pg).getByRole("status");
+    const status = thread(pg).getByRole("status").first();
     await status.waitFor();
     // Which words the status says is recorded, not asserted: fletch words it by tool where Muse words it for the task
     // (delta 6, held), and closing that difference must not need this file changed.
@@ -181,7 +181,7 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await chat.settled();
     await status.waitFor({ state: "detached" });
     // A reply's anchors are drawn when its turn ends, a little after its words.
-    await thread(pg).getByRole("link", { name: "Trams in Lisbon" }).waitFor();
+    await thread(pg).getByRole("link", { name: "Trams in Lisbon", exact: true }).waitFor();
     seen["1 reply"] = { last: (await entries(pg, sent)).at(-1), links: await links(pg), working: await working(pg) };
     const reply1 = seen["1 reply"] as { links: Array<{ name: string; href: string }> };
     expect({ ...(seen["1 reply"] as object), links: reply1.links.map((l) => [l.name, l.href]) }).toEqual({ last: { who: "agent", text: `Trams in Lisbon — ${ROUTE}` }, links: [["Trams in Lisbon", ARTICLE]], working: { status: [], stop: false } });
@@ -189,8 +189,11 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
 
     // 1b. B-P2-10: a bare URL is a link to it. How it is drawn (fletch's anchor, Muse's unfurled card) is recorded, not
     //     asserted: delta 5 holds the unfurl, and closing it must not need this file changed.
-    await say(BARE, ARTICLE);
+    // Waited for as a second link, not as the URL's text, which Muse's card does not show.
+    await send(BARE);
     await thread(pg).getByRole("link").nth(1).waitFor();
+    await chat.settled();
+    await pg.evaluate(SETTLED);
     seen["1b bare url"] = (await links(pg)).slice(1);
     expect((seen["1b bare url"] as Array<{ href: string }>).some((l) => l.href === ARTICLE)).toBe(true);
     await shot(pg, "step-1b-bare-url");
@@ -262,7 +265,7 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     expect((seen["7 reload"] as { links: string[] }).links).toEqual(expect.arrayContaining(["Trams", NOTES]));
     // The bare URL is still a link to the article, beside the titled one.
     expect((await links(again.pg)).filter((l) => l.href === ARTICLE).length).toBeGreaterThanOrEqual(2);
-    await thread(again.pg).getByRole("link", { name: "Trams in Lisbon" }).scrollIntoViewIfNeeded();
+    await thread(again.pg).getByRole("link", { name: "Trams in Lisbon", exact: true }).scrollIntoViewIfNeeded();
     await shot(again.pg, "step-7-reload-top");
     await thread(again.pg).getByRole("link", { name: new RegExp(NOTES.replace(".", "\\.")) }).scrollIntoViewIfNeeded();
     await shot(again.pg, "step-7-reload-file-card");
@@ -338,7 +341,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await say(BOILER, "The boiler is booked.");
     await say(GUTTERS, "The gutters are next week.");
 
-    // 1. B-P2-14: "/" lists the seven commands, the list filters as Sam types and follows the arrow keys, Escape closes it.
+    // 1. B-P2-14: "/" lists the seven commands, the list filters as Sam types and follows the arrow keys, Escape closes
+    //    it.
     await composer(pg).fill("/");
     await list().waitFor();
     seen["1 list"] = { options: await options(), expanded: await composer(pg).getAttribute("aria-expanded") };
@@ -364,7 +368,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     expect(seen["2 status"]).toEqual({ rows: 8, cost: false, newTurns: 0 });
     await shot(pg, "slash-2-status");
 
-    // 3. B-P2-20: /usage on says so in one line; the next reply shows its tokens in and out, never a cost; off stops it.
+    // 3. B-P2-20: /usage on says so in one line; the next reply shows its tokens in and out, never a cost; off stops
+    //    it.
     const tokenLine = /^Tokens: \d+ context in, \d+ response out$/;
     const tokens = () => thread(pg).getByRole("img", { name: tokenLine });
     await command("/usage on");
@@ -383,7 +388,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     seen["3 usage off"] = { lines: await tokens().count(), same: (await tokens().first().getAttribute("aria-label")) === onLine };
     expect(seen["3 usage off"]).toEqual({ lines: 1, same: true });
 
-    // 4. B-P2-16: /compact says it was done and folds the turns before the last message; the open page keeps drawing them.
+    // 4. B-P2-16: /compact says it was done and folds the turns before the last message; the open page keeps drawing
+    //    them.
     await command("/compact");
     await thread(pg).getByText("Context compacted", { exact: false }).waitFor();
     const drawnAfter = await thread(pg).innerText();
@@ -391,11 +397,14 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     expect(seen["4 compact"]).toEqual({ kept: true, folded: true });
     await shot(pg, "slash-4-compact");
 
-    // 5. B-P2-17, B-P2-18: /clear's note at once with no turn, every message kept; the next turn starts with nothing said
-    //    before it, and the history tool reads back what the thread draws: the shed, not the folded boiler (delta 12).
+    // 5. B-P2-17, B-P2-18: /clear's note at once with no turn, every message kept; the next turn starts with nothing
+    //    said before it, and the history tool reads back what the thread draws: the shed, not the folded boiler (delta
+    //    12).
     const beforeClear = turns();
     await command("/clear");
-    const cleared = thread(pg).getByText(/context.*cleared|cleared.*context/i).last();
+    // The note's words are fletch's (delta 12); any line saying the chat was cleared will do, as Muse's "Conversation
+    // cleared." would.
+    const cleared = thread(pg).getByText(/\bcleared\b/i).last();
     await cleared.waitFor();
     const drawnNow = await thread(pg).innerText();
     seen["5 clear"] = { note: await cleared.innerText(), newTurns: turns() - beforeClear, kept: [BOILER, GUTTERS, FENCE, SHED].filter((t) => !drawnNow.includes(t)) };
@@ -406,8 +415,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await say(ASK_BACK, READ_BACK);
     const asked = w.fake.requests.slice(firstAsk).map((r) => JSON.stringify(r));
     const has = (r: string | undefined) => ({ shed: !!r?.includes(SHED), boiler: !!r?.includes(BOILER) });
-    // Whether the last request carries the compacted boiler is recorded, not asserted: it is delta 9's gap (Muse's agent
-    // reads turns from before a compaction), and closing it must not need this file changed.
+    // Whether the last request carries the compacted boiler is recorded, not asserted: it is delta 9's gap (Muse's
+    // agent reads turns from before a compaction), and closing it must not need this file changed.
     seen["5 after clear"] = { firstRequest: has(asked[0]), lastRequest: has(asked.at(-1)) };
     expect({ first: has(asked[0]), shed: has(asked.at(-1)).shed }).toEqual({ first: { shed: false, boiler: false }, shed: true });
 
@@ -436,7 +445,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     expect(seen["6 stop"]).toEqual({ reply: false, note: [STOPPED_TEXT], working: { status: [], stop: false } });
     await shot(pg, "slash-6-stopped");
 
-    // 7. B-P2-21: /latest scrolls the thread back to its newest message; /activity opens the Activity tab. Neither is sent.
+    // 7. B-P2-21: /latest scrolls the thread back to its newest message; /activity opens the Activity tab. Neither is
+    //    sent.
     const sentNow = turns();
     const newest = thread(pg).getByText(LONG_ASK, { exact: true });
     await thread(pg).hover();
@@ -471,14 +481,14 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await shot(phone.pg, "slash-8-phone-activity");
     await phone.ctx.close();
 
-    // 9. B-P2-12, B-P2-17 after a reload: the cleared note and every message from the compaction on stay; the status card
-    //    was the page's (delta 10). Which compacted messages are drawn, and whether the status card is, are recorded,
-    //    not asserted: fletch drops both (deltas 9 and 10, held) where Muse keeps them, and closing either difference
-    //    must not need this file changed.
+    // 9. B-P2-12, B-P2-17 after a reload: the cleared note and every message from the compaction on stay; the status
+    //    card was the page's (delta 10). Which compacted messages are drawn, and whether the status card is, are
+    //    recorded, not asserted: fletch drops both (deltas 9 and 10, held) where Muse keeps them, and closing either
+    //    difference must not need this file changed.
     const again = await viewer(w, 1280, 800);
     await thread(again.pg).getByText(LONG_ASK, { exact: true }).waitFor();
     const reloaded = await thread(again.pg).innerText();
-    seen["9 reload"] = { kept: [SHED, ASK_BACK, READ_BACK, LONG_ASK].every((t) => reloaded.includes(t)), folded: [BOILER, GUTTERS, FENCE].filter((t) => reloaded.includes(t)), cleared: /context.*cleared|cleared.*context/i.test(reloaded), card: await thread(again.pg).getByRole("region", { name: "Chat status" }).count() };
+    seen["9 reload"] = { kept: [SHED, ASK_BACK, READ_BACK, LONG_ASK].every((t) => reloaded.includes(t)), folded: [BOILER, GUTTERS, FENCE].filter((t) => reloaded.includes(t)), cleared: reloaded.split("\n").some((l) => /\bcleared\b/i.test(l) && !l.includes(READ_BACK)), card: await thread(again.pg).getByRole("region", { name: "Chat status" }).count() };
     expect({ ...(seen["9 reload"] as object), folded: undefined, card: undefined }).toEqual({ kept: true, folded: undefined, cleared: true, card: undefined });
     await shot(again.pg, "slash-9-reload");
     await again.ctx.close();

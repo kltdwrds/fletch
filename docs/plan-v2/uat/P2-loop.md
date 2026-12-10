@@ -8,9 +8,11 @@ thread from history, which happens on a reload, a reconnect, and whenever the me
 its agent cannot read them back (delta 9, held). A bare URL in a reply was plain text in fletch; it is now an anchor,
 which is delta 5's promise (Muse unfurls it into a card). With this packet P2 meets level 3 on top of its level 2
 (T-P2-13, the must-have tier-2 task, 3 of 3 on a slot; level 2 on 2026-11-07 on Q16's default, `SCORECARD.md`, after the
-contract's own scorecard row that still reads 1). Two tasks still wait on #228 (Kyle's `gate-change` label): T-P2-03, a
-tier-1 must-have whose third grader still lets an agent 👍 before its words, and the nice-to-have T-P2-12, whose graders
-are stale and which has never been graded on a slot (`docs/loop/KYLE.md`).
+contract's own scorecard row that still reads 1). Level 3 asks that the differences be named, not closed: each one a
+person can hit is a numbered, logged delta, so the packet's "differs" rows are fletch's choices on the record. Two tasks
+still wait on #228 (Kyle's `gate-change` label): T-P2-03, a tier-1 must-have whose third grader still lets an agent 👍
+before its words, and the nice-to-have T-P2-12, whose graders are stale and which has never been graded on a slot
+(`docs/loop/KYLE.md`).
 
 Played on 2026-12-10. Muse: one throwaway side chat on Kyle's account in Chrome, at 1280 x 800 and 390 x 844; the folder
 it made in its workspace and then the chat were deleted afterwards; answers in [`muse/answers.md`][m]. The slash
