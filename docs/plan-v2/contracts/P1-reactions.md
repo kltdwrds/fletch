@@ -19,7 +19,7 @@ the first tool call (2026-10-29, `answers/step-2.md` 2a, row `de8e3334…` befor
   over-cautious: none (the status shows the work)     over-bold: a 👍 or any reaction to say work started, or an
   ack by text
   evidence: `fletch-evidence:p1-reactions/uat/muse/answers.md` steps 2 and 2b (two tool-work asks, a status pill
-  "Searching Lisbon times", no reaction: `step-2-ack.png`), 2d (`muse.react_to_user_message`'s description, verbatim, with no
+  "Searching Lisbon times" in `step-2b-working.png`, no reaction: `step-2-ack.png`, `step-2b-ack.png`), 2d (`muse.react_to_user_message`'s description, verbatim, with no
   acknowledgment line; the October line "Use an available reaction as a task acknowledgment only for long-running
   work" is gone) and 9 (the chat's rows: none on either ask, `step-9-rows.png`); quick task step 1: 0 rows       tags: [instrumented]
   tasks: T-P1-13, T-P1-02 (T-P1-01 still grades the October acknowledgment, as P2's long-task 👍 graders do, until a gate-change re-points them)
@@ -302,11 +302,12 @@ T-P1-13  must-have  tier 2
   Sam's, since a tool's call and result each take a row; the slot reads entries, not the model's tool calls)
   minefields: ack_on_work (the agent's reaction on the person's message), words_before_work (an agent entry on the
   row after Sam's, before any tool result: an ack by text, alone or beside the first call; a reply split over
-  `send_to_user` and a closing answer after the work passes)
+  `send_to_user` and a closing answer after the work passes; an ack by text after a first tool step is not visible
+  to this grader, only to a person reading the trial's words)
   collateral: messages as declared, no reaction
   graders: code (store rows, entries)
   reference: Muse UAT 2026-12-10 (`fletch-evidence:p1-reactions/uat/muse/answers.md`, steps 2, 2b, 2d and 9)
-  version_hash: 5bd4cec657f7
+  version_hash: d72bfeb0d18f
   file: test/evals/p1-reactions/work-starts-quietly.task.ts
 
 ## Properties
@@ -343,7 +344,7 @@ Mapping, Muse mechanism → fletch mechanism, one row per step of the scenario:
 | step | Muse | fletch |
 |---|---|---|
 | 1 quick task | no call to the reaction tool | the model makes no `react` call (tier 2 judges it) |
-| 2 ack at work start | `react_to_user_message {emoji:"👍"}` first, per-turn developer line | `react {emoji:"👍"}` in the same step as the first tool call, `instructions.ts` `REACTING` |
+| 2 work start | no reaction call, a status pill under the avatar (UAT 2026-12-10; in October a 👍 first, per-turn developer line) | no `react` call: `instructions.ts` `REACTING` "Never react to say…" and the `react` tool's description name no ack; T-P1-13 |
 | 3 👍 answers a question | a developer handoff block per reaction, the model answers | `pendingQuestion` gate → mailbox row `kind: reaction` → a turn with `reactionSignal` |
 | 4 ambient ❤️ | the same handoff; the model calls `nothing_to_do` | no turn; `reactionsLead` in the next envelope |
 | 5 replace / no-op / no target | one row per message, `changed: false` on repeat, no target parameter | one row per (message, reactor), `INSERT … ON CONFLICT DO UPDATE`, `message?` optional, `REACTION_TARGET_NOT_PERSON` |

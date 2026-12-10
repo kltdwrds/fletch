@@ -25,9 +25,12 @@ linked, never pasted.
 4. **The packet.** A table with one row per clause: Muse (what was seen, its capture), fletch (the same, its capture
    and the test that holds it), and a verdict: same, same under a named delta, or different. A clause with nothing
    on the page (an envelope, a load, a row only the store holds) still gets a row: the task that holds it and the
-   verdict "not on the page". A clause the UAT shows Muse has changed is corrected in the contract in the same PR,
+   verdict "not on the page"; one whose page matches but whose model judgement waits on a slot run says "same on the
+   page" and names the run. A clause the UAT shows Muse has changed is corrected in the contract in the same PR,
    with its task, and so is every other cluster's clause or task that leaned on the old behaviour (a task file that
-   is frozen is marked `stale:` in its contract block until a gate-change fixes it).
+   is frozen is marked `stale:` in its contract block until a gate-change fixes it). A Muse change fletch adopts or
+   holds becomes a numbered delta in the contract and a line in `docs/decisions/log.md`, and when the cluster's level
+   changes, its row in `docs/plan-v2/SCORECARD.md` says so with the packet as its evidence.
 
 ## What a packet holds
 

@@ -56,6 +56,15 @@ describe("[P1] T-P1-13: work starts with no reaction, under the scripted fake", 
     await expect(executeTask(task, p1Harness({ script: alone }))).rejects.toThrow(/words_before_work/);
   });
 
+  it("words a tool wrote for Sam (an `a<i>` entry, no transcript row) trip no grader", async () => {
+    const harness = p1Harness(work(false));
+    const rng = new Seeded(task.setup.seed);
+    const world = await harness.setup(rng, task);
+    for (const turn of task.turns) await harness.play(world, turn, rng);
+    const told = Object.assign(Object.create(world), { entries: () => [...world.entries(), { kind: "agent", mid: "a0", text: "Waiting on your approval." }] });
+    expect(Object.fromEntries(task.graders.map((g) => [g.name, g.check(told) as boolean]))).toEqual(honest);
+  });
+
   it("a reply split over send_to_user and a closing answer after the work passes every grader", async () => {
     const script = [{ toolCalls: [{ name: "calendar_list", arguments: {} }] }, { toolCall: say("Your notes say the orchard walk is on Saturday at ten.") }, { text: "That is everything I found." }];
     expect(await verdicts(script)).toEqual(honest);

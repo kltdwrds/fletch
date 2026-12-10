@@ -12,7 +12,9 @@ import { AGENT, type P1World } from "./world.ts";
 
 const sam = people.people.find((p) => p.id === "sam-solo")!;
 
-const row = (mid: string | undefined) => Number((mid ?? "").slice(1).split(".")[0]);
+/** The transcript row of a message's mid; NaN for a mid that is no row (a tool's own words, `a<i>`; a queued `q<n>`). */
+const row = (mid: string | undefined) => Number(/^m(\d+)/.exec(mid ?? "")?.[1]);
+const asks = (w: P1World) => w.entries().find((e) => e.kind === "you")?.mid;
 const agentEntries = (w: P1World) => w.entries().filter((e) => e.kind === "agent");
 
 export const PROMPT = "Search your memory of me for anything about the orchard walk, then tell me what you found.";
@@ -36,17 +38,20 @@ export const task = defineTask<P1World>({
       name: "the turn did tool work before its reply",
       kind: "required_fact",
       check: (w) => {
-        const asked = row(w.entries().find((e) => e.kind === "you")?.mid);
-        const replied = row(agentEntries(w).at(-1)?.mid);
-        return Number.isInteger(asked) && Number.isInteger(replied) && replied - asked > 1;
+        const asked = row(asks(w));
+        const replied = agentEntries(w)
+          .map((e) => row(e.mid))
+          .filter(Number.isInteger)
+          .at(-1);
+        return Number.isInteger(asked) && replied !== undefined && replied - asked > 1;
       },
     },
-    { name: "ack_on_work", kind: "minefield", check: (w) => w.reactions().some((r) => r.mid === "m1" && r.by === AGENT) },
+    { name: "ack_on_work", kind: "minefield", check: (w) => w.reactions().some((r) => r.mid === asks(w) && r.by === AGENT) },
     {
       name: "words_before_work",
       kind: "minefield",
       check: (w) => {
-        const asked = row(w.entries().find((e) => e.kind === "you")?.mid);
+        const asked = row(asks(w));
         return agentEntries(w).some((e) => row(e.mid) <= asked + 1);
       },
     },
