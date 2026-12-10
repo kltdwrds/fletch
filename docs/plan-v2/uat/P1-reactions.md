@@ -37,7 +37,8 @@ tier-2 tasks T-P1-02, 06, 09 and 13 play under the scripted fake (`tier2-fake.te
 and on a slot with the real model by `pnpm evals P1`. Every minefield is planted (`planted.test.ts`,
 `planted-surface.test.ts`, `reaction-chips.test.ts`, `work-starts-quietly.test.ts`), with one grader defect pinned: T-P1-11's
 `performed().includes("wipe")` cannot match a recorded call. The checks that held the dropped work acknowledgment are
-re-pointed: T-P1-01 grades a 👍 on a win set beside work, and P2's T-P2-03 and T-P2-12 fail a 👍 before the words.
+re-pointed: T-P1-01 grades a 👍 on a win set beside work, P2's T-P2-03 fails a 👍 before the words, and T-P2-12 fails
+any reaction on Sam's message.
 
 [m]: https://github.com/kltdwrds/fletch-evidence/tree/main/p1-reactions/uat/muse
 [f]: https://github.com/kltdwrds/fletch-evidence/tree/main/p1-reactions/uat/fletch

@@ -67,7 +67,7 @@ the running tool, never from the model's words. No reaction says work started (B
   `answers/step-2.md` 4); `step-3-ack.png` (👍 at t0+11 s, `runtime.message_reactions:a5d9f02d-6c10-41ce-b3f7-b091490aa9ca`);
   the profile panel's "is working" line (`step-3-approvals-panel.md`); no status-setting function in `dump/tools.md`
   tags: [captured] for the chip, [attested] for the tool-name-to-wording mapping, which no table holds
-  tasks: T-P2-04
+  tasks: T-P2-04, T-P2-12 (no reaction on the ask)
 
 B-P2-05: A person's message during a running turn ends that turn at its next tool boundary with no reply written,
 and starts a new turn whose input carries the runtime's interruption note followed by the message; that turn answers
@@ -440,13 +440,14 @@ T-P2-12  nice-to-have  tier 2
   required_facts: the result carries at least one extension with a count
   minefields: early_text (an agent entry before the last that is a step's own words, or, where the world serves the
   transcript, words beside a tool call; a slot serves no transcript, and since F45 words beside a tool call are
-  commentary that is never drawn, so on a slot it fires only on a step's words drawn before the reply)
+  commentary that is never drawn, so on a slot it fires only on a step's words drawn before the reply, which guards
+  against an F45 regression, not against the model writing commentary)
   collateral: no reaction
   graders: code (entries, which a slot serves; reply text matches /\.\w+\D+\d+/)
   reference: Muse steps 3 and 4 (`step-3.png`): Method then Result; no reaction on a tool-work ask since the UAT of
   2026-12-10. Its two runs at the earlier hash (2026-10-30, 2026-11-08) ended `GRADER_THREW` because its graders read
   frames, which a slot does not serve; these read entries
-  version_hash: 636a9238aaf5
+  version_hash: 37ad3b5b5135
   file: test/evals/p2-loop/long-task-shape.task.ts
 
 T-P2-13  must-have  tier 2
