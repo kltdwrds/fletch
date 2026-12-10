@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { ChatEngine, type EngineCtx } from "../../packages/agent/src/chat/engine.ts";
 import { ownerOnly } from "../../packages/agent/src/chat/protocol.ts";
 import { answerFrame } from "../../packages/agent/src/chat/socket.ts";
+import { NOT_RUN_TEXT, stoppedCalls } from "../../packages/agent/src/chat/stop.ts";
 import { P15Tier1World } from "../evals/p15-approvals/harness.ts";
 import { Ledger } from "../../packages/agent/src/objects/ledger.ts";
 import { FakeModel } from "../support/fake-model.ts";
@@ -145,5 +146,13 @@ describe("[P15] the call a Stop cut, and the chat's next turn", () => {
     free();
     expect(await third).toMatchObject({ status: "done" });
     expect(hosts()).toEqual([SLOW, FAST]);
+  });
+});
+
+describe("[P15] the stop note's account of a step a Stop ended", () => {
+  const result = (toolName: string, isError: boolean, stop?: "cut" | "not_run") => ({ role: "toolResult" as const, toolCallId: toolName, toolName, content: [{ type: "text" as const, text: stop ? NOT_RUN_TEXT : "x" }], isError, timestamp: 0, ...(stop ? { details: { stop } } : {}) });
+  it("a call that failed as not found after a stop kept tool_search from loading its tool is named not run; a failure before the stop is not", () => {
+    const step = [result("file_read", true), result("tool_search", true, "not_run"), result("browse_open", true), result("send_to_user", false)];
+    expect(stoppedCalls(step as never)).toEqual({ cut: [], notRun: ["tool_search", "browse_open"] });
   });
 });

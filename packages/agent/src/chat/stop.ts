@@ -20,8 +20,9 @@ export const NOT_RUN_TEXT = `${STOP_CODE}: the person stopped the turn before th
  * The controller a turn's calls are cut by, made as the turn starts, before its first await, so a Stop while it
  * starts aborts it. It keeps every cut call that has not settled, the ones the chat's earlier turns cut included, so a
  * turn stopped while it waited hands them on. `ready` resolves once all of those have settled, so their work cannot
- * land in this turn, or once this turn is stopped, which then ends with no request (`turn.ts`): a call that never
- * settles cannot hold the chat past the person's Stop.
+ * land in this turn's model requests and calls, or once this turn is stopped, which then ends with no request
+ * (`turn.ts`). A call that never settles holds every later turn until the person stops it; each Stop ends the waiting
+ * turn at once. A card's approved action runs in `decide()`, outside any turn, so it does not wait.
  */
 export class TurnCut extends AbortController {
   readonly abandoned = new Set<Promise<unknown>>();
@@ -104,9 +105,15 @@ export function stoppedText(aborted: number, effects: string[]): string {
   return `${STOPPED_TEXT}${queued}${done}`;
 }
 
-/** The last step's calls the stop cut while they ran, and those it kept from running, by tool name, read from their results' marks. */
+/**
+ * The last step's calls the stop cut while they ran, and those it kept from running, by tool name, read from their
+ * results' marks. A failed call after the first marked one is counted as not run too: a stop that kept `tool_search`
+ * from loading a namespace leaves that step's calls to its tools failing as not found, with no mark.
+ */
 export function stoppedCalls(results: readonly ToolResultMessage[]): { cut: string[]; notRun: string[] } {
-  const marked = (m: StopMark) => results.filter((r) => (r.details as { stop?: StopMark } | undefined)?.stop === m).map((r) => r.toolName);
+  const mark = (r: ToolResultMessage) => (r.details as { stop?: StopMark } | undefined)?.stop;
+  const first = results.findIndex((r) => mark(r));
+  const marked = (m: StopMark) => results.filter((r, i) => mark(r) === m || (m === "not_run" && first >= 0 && i > first && !mark(r) && r.isError)).map((r) => r.toolName);
   return { cut: marked("cut"), notRun: marked("not_run") };
 }
 
