@@ -268,7 +268,8 @@ function unsent(id, code) {
 // said in the chat's words; the code stays on the line for programs. BUILD-ONLY on the system: the agent's
 // bubble as a card (bubble-agent-card), the shield, the title and the sub line, Button rows across the foot.
 function card(c, where, chat) {
-  const d = el("div"); d.className = "card bubble-agent-card"; d.dataset.card = c.id;
+  // A named group, as Muse's card is, so assistive technology reads the ask before its choices.
+  const d = el("div"); d.className = "card bubble-agent-card"; d.dataset.card = c.id; d.setAttribute("role", "group"); d.setAttribute("aria-label", c.title);
   const mark = el("span"); mark.className = "t-2"; mark.append(icon("shield", "sm")); d.append(mark);
   const title = el("h3", c.title); d.append(title);
   // The harness's words about the card, on one muted line; an action id or the arguments are never drawn.
