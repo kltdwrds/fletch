@@ -30,10 +30,22 @@ under `packages/` does not need it.
    pnpm smoke
    ```
 
-   It takes about 35 s and prints one line a step: `PASS`, or `FAIL` with the reason and where the page was. Exit 0
-   means every step passed, 1 that one failed, and 2 that it could not run: the Worker did not answer `/health` in
-   120 s, Chromium did not launch, `--out` was not empty, or the run passed its 5-minute limit. A run stopped by a
-   signal exits 128 plus the signal. However it ends, it stops the Worker and removes its config and state.
+   It takes about 35 s and prints each step's line as the step ends: `PASS`, or `FAIL` with the reason and where the
+   page was. A step has 60 s (the chat step 90 s); past that it fails and is abandoned, so nothing it was doing lands
+   in the next step. The exit code says which:
+
+   - **0**: every step passed.
+   - **1**: the product is broken. A step failed, or the run passed its 5-minute limit after the walk began: then the
+     steps so far are already printed, the step in flight is printed as `FAIL ... still running`, and a last
+     `smoke: stopped:` line says how far it got.
+   - **2**: it could not run, so nothing was proven: the Worker did not answer `/health` in 120 s, Chromium did not
+     launch, `--out` was not empty, or the 5-minute limit came while booting.
+   - **128 plus the signal**: it was stopped.
+
+   On each of those exits it stops the Worker (SIGTERM, then SIGKILL to wrangler and its workerd after 5 s, said as
+   `the Worker ignored SIGTERM and was killed`) and removes its config and state. A second Ctrl-C skips the 5 s wait.
+   Only a SIGKILL of the smoke itself leaves them; then remove `packages/agent/wrangler.smoke-*.jsonc` and the
+   `fletch-smoke-*` folder in the system temp folder.
 2. Paste the last line (`smoke: all N steps passed; ...`) into the PR body. Nothing checks it: it is on trust, like
    the rest of the body.
 3. Read the captures in the git-ignored .smoke folder, one subfolder a run, one PNG per page and width (`library-390.png`), plus the
@@ -50,12 +62,15 @@ do not touch each other: each has its own config file, port, state, wrangler hom
   capture shows an empty account, never what a person with data sees. A change to the model's behaviour needs tier 2
   on a preview slot (`docs/runbooks/evals.md`).
 - **Some panes are skipped.** A connector's pane needs a connector, and Company a company deploy.
+- **Log out is clicked as a person does**: Settings opened, the button shown, then clicked. The open chat's page
+  is walked at the id `/app/chats` names, and a deploy that names none fails the reads step.
 - **A page passes on what it shows, not on how it looks.** A page passes when its view or pane is shown with the right
   title, the network settles, and nothing failed: no page error, console error, failed app request, or 401 once
   signed in. The captures are for a person to judge.
 - **It reaches no account** because of how it runs, not because of the environment you run it in. The Worker gets no
   `CLOUDFLARE_*` or `CF_*` variable and a wrangler home of its own, so no `wrangler login` session is in reach either,
-  and a config asking for a remote resource (`remote: true`) is refused before boot.
+  and a config asking for a remote resource is refused before boot: `remote: true` anywhere, or a binding wrangler dev
+  always serves from the account (`ai`, `ai_search`, `media`, `artifacts`, `k2`, `agent_memory`, `vpc_*`).
 
 ## Traps
 

@@ -15,15 +15,20 @@
 //   chat          a message with the model off ends its turn `turn_failed` with a code, and the page says so;
 //   sign out, in  Log out returns to sign-in and `/me` is 401; the passkey signs in again.
 // The deploy is fresh: the Library and the chats are only ever seen empty, and nothing here proves the model.
-// It prints one line a step and exits 0 when all pass, 1 when one failed (with a capture of the page), 2 when it could
-// not run or passed its time limit; 128 + the signal when stopped. Every exit stops the Worker and removes its files.
+// It prints each step's line as the step ends and exits 0 when all pass; 1 when one failed (with a capture of the page),
+// or when the run passed its time limit once the walk had begun (a product too slow or stuck to walk); 2 when it could
+// not run (no Worker, no browser, a refused --out, or the limit during boot); 128 + the signal when stopped. Each of
+// those exits stops the Worker (SIGTERM, then SIGKILL to wrangler and its workerd after 5 s) and removes its files;
+// only a SIGKILL of this process itself leaves them.
 //
 //   pnpm smoke [--out dir] [--keep]   captures in .smoke/<run id>/ (git-ignored), or in --out, which must be new or
 //                                     empty: nothing is ever deleted there. --keep leaves the Worker's state directory.
 //
 // The browser is playwright-core's Chromium (AGENTS.md, gotcha 5): `pnpm exec playwright-core install --with-deps
-// chromium`. FLETCH_SMOKE_WRANGLER names another wrangler binary; the tests point it at a fake one.
-import { spawn } from 'node:child_process';
+// chromium`. FLETCH_SMOKE_WRANGLER names another wrangler binary, and FLETCH_SMOKE_DEADLINE_MS and FLETCH_SMOKE_BOOT_MS
+// shorten the limits; the tests point them at a fake wrangler.
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -36,11 +41,17 @@ const AGENT = path.join(ROOT, 'packages/agent');
 export const WIDTHS = [1280, 390];
 /** The reads a signed-in owner makes on any deploy, each answering `ok: true`. */
 export const READS = ['/app/chats', '/app/library', '/app/profile', '/app/activity', '/app/jobs', '/app/approvals', '/app/shares'];
-/** The whole run's limit (a clean run takes about 35 s): past it the run stops with exit 2, never hangs. */
-export const DEADLINE_MS = 5 * 60_000;
-const BOOT_MS = 120_000;
-const STEP_MS = 60_000;
+const limit = (name, ms) => Number(process.env[name]) || ms;
+/** The whole run's limit (a clean run takes about 35 s): past it the run stops, never hangs. */
+export const DEADLINE_MS = limit('FLETCH_SMOKE_DEADLINE_MS', 5 * 60_000);
+const BOOT_MS = limit('FLETCH_SMOKE_BOOT_MS', 120_000);
+/** A step's limit: past it the step fails and is abandoned. The chat step waits for a turn, so it has longer. */
+export const STEP_MS = 60_000;
+const CHAT_STEP_MS = 90_000;
+/** How long a stopped Worker gets to exit on SIGTERM before wrangler and its children are killed. */
+export const STOP_MS = 5_000;
 const FETCH_MS = 15_000;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Nested Settings panes a fresh solo deploy cannot open: a connector's needs a connector, Company a company deploy. */
 export const UNWALKED_PANES = ['connector', 'company'];
 
@@ -72,12 +83,13 @@ export function walkPlan(pages, chatId, panes) {
   return out;
 }
 
-/** The step lines and the verdict: `{ text, failed }`. */
+/** A step's line, printed as the step ends. */
+export const stepLine = (s) => `${s.ok ? 'PASS' : 'FAIL'} ${s.name}${s.detail ? `: ${s.detail}` : ''}`;
+
+/** The last line and the verdict: `{ text, failed }`. */
 export function report(steps, out) {
-  const lines = steps.map((s) => `${s.ok ? 'PASS' : 'FAIL'} ${s.name}${s.detail ? `: ${s.detail}` : ''}`);
   const failed = steps.filter((s) => !s.ok).length;
-  lines.push(failed ? `smoke: ${failed} of ${steps.length} step(s) failed; captures in ${out}` : `smoke: all ${steps.length} steps passed; captures in ${out}`);
-  return { text: lines.join('\n'), failed };
+  return { text: failed ? `smoke: ${failed} of ${steps.length} step(s) failed; captures in ${out}` : `smoke: all ${steps.length} steps passed; captures in ${out}`, failed };
 }
 
 export function parseArgs(argv) {
@@ -109,17 +121,135 @@ export function isolatedEnv(env, home) {
   return out;
 }
 
-/** Where a config asks for a remote resource (`remote: true` anywhere in it), as dotted paths; none may be. */
+/** Bindings wrangler dev always serves from the account, `remote: true` or not. */
+export const REMOTE_KINDS = /^(ai|ai_search|media|artifacts|k2|agent_memory|vpc_.+)$/;
+
+/**
+ * Where a config asks for a remote resource, as dotted paths; none may: `remote: true` anywhere, and a binding of a
+ * kind wrangler dev serves remotely (REMOTE_KINDS) at the top or in an `env` block.
+ */
 export function remoteBindings(value, at = '') {
   if (Array.isArray(value)) return value.flatMap((v, i) => remoteBindings(v, `${at}[${i}]`));
   if (!value || typeof value !== 'object') return [];
-  return Object.entries(value).flatMap(([k, v]) => (k === 'remote' && v === true ? [at || '(top)'] : remoteBindings(v, at ? `${at}.${k}` : k)));
+  const bindingLevel = at === '' || /^env\.[^.]+$/.test(at);
+  return Object.entries(value).flatMap(([k, v]) => {
+    const here = at ? `${at}.${k}` : k;
+    if (k === 'remote' && v === true) return [at || '(top)'];
+    if (bindingLevel && REMOTE_KINDS.test(k) && v != null && !(Array.isArray(v) && v.length === 0)) return [here];
+    return remoteBindings(v, here);
+  });
 }
 
 /** `p`, or a rejection naming `what` after `ms`. */
 function within(ms, p, what) {
   let timer;
   return Promise.race([p, new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`${what} did not finish in ${ms / 1000} s`)), ms)))]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Runs the walk's steps one at a time: `step(name, fn, ms)` records `{ name, ok, detail }` and prints its line at once.
+ * A step fails on a thrown error, on anything `note`d while it ran, or on passing `ms`. A step past its limit is
+ * abandoned: each call it makes on a `guard`ed object after that throws, and the runner waits (up to `settleMs`) for the
+ * call it had in flight, so nothing it does lands in the next step.
+ */
+export function stepRunner({ print = (l) => console.log(l), shot = async () => {}, where = () => '', settleMs = 25_000 } = {}) {
+  const als = new AsyncLocalStorage();
+  let live = null;
+  let trouble = [];
+  const r = {
+    steps: [],
+    current: null,
+    stopped: false,
+    note: (msg) => trouble.push(msg),
+    guard: (target) =>
+      new Proxy(target, {
+        get(t, k) {
+          const v = Reflect.get(t, k);
+          if (typeof v !== 'function') return v;
+          return (...a) => {
+            const owner = als.getStore();
+            if (owner && owner !== live) throw new Error('the step was abandoned');
+            return v.apply(t, a);
+          };
+        },
+      }),
+    async step(name, fn, ms = STEP_MS) {
+      if (r.stopped) return;
+      trouble = [];
+      r.current = name;
+      const token = {};
+      live = token;
+      const p = als.run(token, fn);
+      let s;
+      try {
+        const detail = await within(ms, p, 'the step');
+        if (trouble.length) throw new Error(trouble.slice(0, 3).join('; '));
+        s = { name, ok: true, detail };
+      } catch (e) {
+        live = null;
+        await Promise.race([p.catch(() => {}), sleep(settleMs)]);
+        await shot(`FAIL ${name}`);
+        s = { name, ok: false, detail: `${e.message.split('\n')[0].slice(0, 300)}${where()}` };
+      }
+      live = null;
+      r.current = null;
+      if (r.stopped) return;
+      r.steps.push(s);
+      print(stepLine(s));
+    },
+  };
+  return r;
+}
+
+/** `pid`'s descendants, from a `ps -A -o pid=,ppid=` table: wrangler's workerd and whatever it started. */
+export function descendants(pid, table) {
+  const kids = new Map();
+  for (const line of table.split('\n')) {
+    const [c, p] = line.trim().split(/\s+/).map(Number);
+    if (c && p) kids.set(p, [...(kids.get(p) ?? []), c]);
+  }
+  const out = [];
+  for (let todo = [pid]; todo.length; ) {
+    for (const c of kids.get(todo.shift()) ?? []) {
+      out.push(c);
+      todo.push(c);
+    }
+  }
+  return out;
+}
+const psTable = () => {
+  try {
+    return execFileSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8' });
+  } catch {
+    return '';
+  }
+};
+const kill = (pids, sig) => {
+  for (const pid of pids) {
+    try {
+      process.kill(pid, sig);
+    } catch {}
+  }
+};
+const exited = (child) => child.exitCode !== null || child.signalCode !== null;
+
+/**
+ * Stops a child and everything it started: SIGTERM, up to `ms` to exit, then SIGKILL to it and to any descendant still
+ * there. Its pipes are closed after, so they hold nothing open. Returns 'stopped' or 'killed' (it ignored SIGTERM).
+ */
+export async function stopTree(child, ms = STOP_MS) {
+  const tree = descendants(child.pid, psTable());
+  let how = 'stopped';
+  if (!exited(child)) {
+    child.kill('SIGTERM');
+    for (const end = Date.now() + ms; !exited(child) && Date.now() < end; ) await sleep(100);
+    if (!exited(child)) how = 'killed';
+  }
+  kill(how === 'killed' ? [child.pid, ...tree] : tree, 'SIGKILL');
+  for (const end = Date.now() + 2000; !exited(child) && Date.now() < end; ) await sleep(50);
+  child.stdout?.destroy();
+  child.stderr?.destroy();
+  return how;
 }
 
 const freePort = () =>
@@ -133,7 +263,8 @@ const freePort = () =>
   });
 
 // What the run must undo however it ends: a finished walk, an error, its time limit, or a signal. Each undo is
-// synchronous, so the `exit` handler runs them too.
+// synchronous, so the `exit` handler runs them too; the Worker is stopped before them (stopWorker), and the undo for it
+// is the last resort, a SIGKILL to its whole tree.
 const undo = [];
 let undone = false;
 function cleanup() {
@@ -145,6 +276,13 @@ function cleanup() {
     } catch {}
   }
 }
+
+/** The Worker's wrangler process, once spawned, and the walk's step runner, once the walk begins. */
+let worker = null;
+let walking = null;
+/** Stops the Worker if one was started: 'stopped', 'killed' (it ignored SIGTERM) or 'none'. */
+const stopWorker = () => (worker ? stopTree(worker) : Promise.resolve('none'));
+const stoppedWords = { stopped: 'the Worker is stopped', killed: 'the Worker ignored SIGTERM and was killed', none: 'no Worker was started' };
 
 /** `wrangler dev` on this run's own config, state and home, with no credential: `{ origin, setup }`. */
 async function bootLocal({ runId, keep }) {
@@ -168,13 +306,14 @@ async function bootLocal({ runId, keep }) {
   // Not detached: a harness that stops this run's process group stops the Worker too, and wrangler stops workerd.
   const child = spawn(bin, ['dev', '-c', configName, '--env-file', vars, '--port', String(port), '--persist-to', path.join(state, 'state'), '--ip', '127.0.0.1'], { cwd: AGENT, env: isolatedEnv(process.env, path.join(state, 'home')), stdio: ['ignore', 'pipe', 'pipe'] });
   child.on('error', (e) => (failedToStart = e));
-  undo.push(() => child.exitCode === null && child.signalCode === null && child.kill('SIGTERM'));
+  worker = child;
+  undo.push(() => exited(child) || kill([child.pid, ...descendants(child.pid, psTable())], 'SIGKILL'));
   for (const s of [child.stdout, child.stderr]) s?.on('data', (d) => log.push(String(d)));
   const origin = `http://localhost:${port}`;
   const until = Date.now() + BOOT_MS;
   while (Date.now() < until && !failedToStart && child.exitCode === null) {
     if (await fetch(`${origin}/health`, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false)) return { origin, setup };
-    await new Promise((r) => setTimeout(r, 1000));
+    await sleep(1000);
   }
   const why = failedToStart ? `wrangler did not start (${failedToStart.message})` : child.exitCode !== null ? `wrangler dev exited ${child.exitCode}` : `wrangler dev did not answer /health in ${BOOT_MS / 1000} s`;
   throw new Error(`${why}; its last output:\n${log.join('').split('\n').slice(-15).join('\n')}`);
@@ -186,13 +325,18 @@ async function walk({ origin, out, setup }) {
   const { PAGES } = await import('../packages/agent/src/http/pages.ts');
   const settings = await import('../packages/agent/src/http/app/settings.ts');
   const TITLE = { ...settings.PANE_TITLE, ...settings.NESTED_TITLE };
-  const steps = [];
   const browser = await chromium.launch({ headless: true }).catch((e) => {
     throw new Error(`Chromium did not launch (${e.message.split('\n')[0]}); run \`pnpm exec playwright-core install --with-deps chromium\``);
   });
   undo.push(() => browser.process()?.kill('SIGKILL'));
   const ctx = await browser.newContext({ viewport: { width: WIDTHS[0], height: 800 }, serviceWorkers: 'block', timezoneId: 'UTC', locale: 'en-US' });
-  const pg = await ctx.newPage();
+  // Every step's work goes through `pg`, guarded, so a step abandoned at its limit cannot act in the next one.
+  const page = await ctx.newPage();
+  const shot = (name) => page.screenshot({ path: path.join(out, `${name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')}.png`), timeout: 10_000 }).catch(() => {});
+  const run = stepRunner({ shot, where: () => ` (page at ${new URL(page.url()).pathname})` });
+  walking = run;
+  const { step } = run;
+  const pg = run.guard(page);
   pg.setDefaultTimeout(15_000);
   pg.setDefaultNavigationTimeout(20_000);
   const cdp = await ctx.newCDPSession(pg);
@@ -200,26 +344,13 @@ async function walk({ origin, out, setup }) {
   await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
   // What went wrong on the page since the step began: page errors, console errors, and app requests that failed. A
   // 401 is expected only while no session is held; signed in, it is a failure like any other.
-  let trouble = [];
   let signedIn = false;
-  pg.on('pageerror', (e) => trouble.push(`page error: ${e.message.split('\n')[0].slice(0, 160)}`));
-  pg.on('console', (m) => m.type() === 'error' && !(!signedIn && /status of 401/.test(m.text())) && trouble.push(`console: ${m.text().slice(0, 160)}`));
-  pg.on('response', (r) => {
+  page.on('pageerror', (e) => run.note(`page error: ${e.message.split('\n')[0].slice(0, 160)}`));
+  page.on('console', (m) => m.type() === 'error' && !(!signedIn && /status of 401/.test(m.text())) && run.note(`console: ${m.text().slice(0, 160)}`));
+  page.on('response', (r) => {
     const p = new URL(r.url()).pathname;
-    if (r.status() >= 500 || (r.status() >= 400 && (p.startsWith('/app/') || p === '/me') && !(r.status() === 401 && !signedIn))) trouble.push(`${r.status()} ${r.request().method()} ${p}`);
+    if (r.status() >= 500 || (r.status() >= 400 && (p.startsWith('/app/') || p === '/me') && !(r.status() === 401 && !signedIn))) run.note(`${r.status()} ${r.request().method()} ${p}`);
   });
-  const shot = (name) => pg.screenshot({ path: path.join(out, `${name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '')}.png`), timeout: 10_000 }).catch(() => {});
-  const step = async (name, fn) => {
-    trouble = [];
-    try {
-      const detail = await within(STEP_MS, fn(), 'the step');
-      if (trouble.length) throw new Error(trouble.slice(0, 3).join('; '));
-      steps.push({ name, ok: true, detail });
-    } catch (e) {
-      await shot(`FAIL ${name}`);
-      steps.push({ name, ok: false, detail: `${e.message.split('\n')[0].slice(0, 300)} (page at ${new URL(pg.url()).pathname})` });
-    }
-  };
   const must = (cond, what) => {
     if (!cond) throw new Error(what);
   };
@@ -232,7 +363,7 @@ async function walk({ origin, out, setup }) {
   // waits for `load`: wait for the commit, then for the network to settle, which must happen.
   const open = async (p) => {
     await pg.goto(`${origin}${p}`, { waitUntil: 'commit' });
-    await pg.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => trouble.push(`${p}: the network did not settle in 15 s`));
+    await pg.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => run.note(`${p}: the network did not settle in 15 s`));
   };
 
   try {
@@ -262,7 +393,11 @@ async function walk({ origin, out, setup }) {
       for (const p of READS) {
         const r = await json(p);
         if (r.status !== 200 || r.body?.ok !== true) bad.push(`${p} ${r.status} ${r.body?.code ?? ''}`);
-        if (p === '/app/chats') chatId = r.body?.main ?? null;
+        if (p === '/app/chats') {
+          chatId = r.body?.main ?? null;
+          // The open chat's page is walked at its id; without one it would silently go unwalked.
+          if (r.status === 200 && !chatId) bad.push('/app/chats names no open chat (main)');
+        }
         if (p === '/app/profile' && r.body?.memory?.ok !== true) bad.push(`/app/profile memory ${r.body?.memory?.code ?? 'missing'}`);
       }
       must(bad.length === 0, bad.join('; '));
@@ -337,14 +472,14 @@ async function walk({ origin, out, setup }) {
       await pg.getByText(end.text, { exact: false }).first().waitFor({ state: 'visible', timeout: 5000 });
       await shot('chat refusal');
       return `${end.type} ${end.code}`;
-    });
-    await step('sign out: Log out returns to sign-in, /me is 401', async () => {
-      await open('/');
-      await pg.waitForURL(/\/chats\/[^/]+$/, { timeout: 15_000 });
+    }, CHAT_STEP_MS);
+    await step('sign out: Log out in Settings returns to sign-in, /me is 401', async () => {
+      // As a person does it: open Settings, see Log out, click it.
+      await open('/settings');
+      await shown('#logout', 'Log out in Settings');
       await pg.waitForFunction('typeof document.getElementById("logout")?.onclick === "function"');
-      await pg.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => trouble.push('/: the network did not settle in 15 s'));
       signedIn = false;
-      await Promise.all([pg.waitForURL(`${origin}/login`), evaluate('document.getElementById("logout").click()', 'Log out')]);
+      await Promise.all([pg.waitForURL(`${origin}/login`), pg.click('#logout')]);
       must((await state()) === 'authenticate', `sign-in says ${await state()}`);
       const me = await json('/me');
       must(me.status === 401, `/me answered ${me.status}`);
@@ -358,8 +493,11 @@ async function walk({ origin, out, setup }) {
   } finally {
     await within(10_000, browser.close(), 'closing Chromium').catch(() => browser.process()?.kill('SIGKILL'));
   }
-  return steps;
+  return run.steps;
 }
+
+/** Writes what is buffered on stdout and stderr, so an explicit exit loses no line. */
+const flush = () => Promise.all([process.stdout, process.stderr].map((s) => new Promise((r) => s.write('', r))));
 
 async function main(argv) {
   const o = parseArgs(argv);
@@ -368,14 +506,23 @@ async function main(argv) {
     return 2;
   }
   // Every way out stops the Worker and removes its files: a normal exit, the time limit, or a signal, from the start.
+  // A second signal while the Worker is stopping skips the wait: SIGKILL to its tree, the files removed, exit.
   process.on('exit', cleanup);
-  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
-    process.once(sig, () => {
-      console.error(`smoke: stopped by ${sig}; the Worker is stopped and its files removed`);
+  let stopping = false;
+  const stopAndExit = async (code, say) => {
+    if (stopping) {
       cleanup();
-      process.exit(128 + constants.signals[sig]);
-    });
-  }
+      process.exit(code);
+    }
+    stopping = true;
+    if (walking) walking.stopped = true;
+    const how = await stopWorker();
+    cleanup();
+    console.error(say(stoppedWords[how]));
+    await flush();
+    process.exit(code);
+  };
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => stopAndExit(128 + constants.signals[sig], (w) => `smoke: stopped by ${sig}; ${w} and its files removed`));
   const runId = `${new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')}-${randomBytes(3).toString('hex')}`;
   const out = o.out ?? path.join(ROOT, '.smoke', runId);
   try {
@@ -385,12 +532,18 @@ async function main(argv) {
     return 2;
   }
   console.log(`smoke: run ${runId}, captures in ${path.relative(process.cwd(), out) || '.'}`);
+  // Past the limit once the walk has begun, the product was too slow or stuck to walk: a failure (1), with the steps
+  // so far already printed and the one in flight named. Before it (booting, launching Chromium), the run could not run (2).
   const limit = setTimeout(() => {
-    console.error(`smoke: the run passed its ${DEADLINE_MS / 60_000}-minute limit; stopped`);
-    cleanup();
-    process.exit(2);
+    const walk = walking;
+    const at = `the run passed its ${DEADLINE_MS / 1000} s limit`;
+    if (walk) {
+      if (walk.current) console.log(stepLine({ name: walk.current, ok: false, detail: `still running when ${at}` }));
+      const failed = walk.steps.filter((s) => !s.ok).length + (walk.current ? 1 : 0);
+      console.log(`smoke: stopped: ${at} after ${walk.steps.length} step(s), ${failed} failed; captures in ${path.relative(process.cwd(), out) || '.'}`);
+    }
+    stopAndExit(walk ? 1 : 2, (w) => `smoke: ${walk ? 'stopped' : 'could not run'}: ${at}; ${w} and its files removed`);
   }, DEADLINE_MS);
-  limit.unref();
   try {
     let target;
     try {
@@ -405,13 +558,25 @@ async function main(argv) {
       console.log(r.text);
       return r.failed ? 1 : 0;
     } catch (e) {
-      console.error(`smoke: could not run: ${e.message}`);
-      return 2;
+      // Chromium did not launch, or the walk broke outside a step: with no step failed, it could not run.
+      const failed = walking?.steps.some((s) => !s.ok);
+      console.error(`smoke: ${failed ? 'stopped' : 'could not run'}: ${e.message}`);
+      return failed ? 1 : 2;
     }
   } finally {
     clearTimeout(limit);
-    cleanup();
+    if (!stopping) {
+      stopping = true;
+      const how = await stopWorker();
+      if (how === 'killed') console.error(`smoke: ${stoppedWords.killed}`);
+      cleanup();
+    }
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2));
+// An explicit exit: nothing left open (a pipe, a timer) can hold the run once it has its verdict.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const code = await main(process.argv.slice(2));
+  await flush();
+  process.exit(code);
+}

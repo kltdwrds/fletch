@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { PAGES } from '../packages/agent/src/http/pages.ts';
 import * as SETTINGS from '../packages/agent/src/http/app/settings.ts';
-import { isolatedEnv, parseArgs, prepareOut, remoteBindings, report, settingsPanes, UNWALKED_PANES, walkPlan } from './smoke.mjs';
+import { PAGES } from '../packages/agent/src/http/pages.ts';
+import { descendants, isolatedEnv, parseArgs, prepareOut, remoteBindings, report, STOP_MS, settingsPanes, stepLine, stepRunner, UNWALKED_PANES, walkPlan } from './smoke.mjs';
 
 // `pnpm smoke`'s plan, verdict and lifecycle. The walk itself needs a Worker and a browser, so it is proven by running
 // it (docs/runbooks/smoke.md); these hold which pages it visits, whether it passes, and that every way out of a run
@@ -46,8 +46,8 @@ describe('smoke: the verdict and the arguments', () => {
   it('one failed step fails the run and names it; all passed says so', () => {
     const bad = report([{ name: 'a', ok: true }, { name: 'b', ok: false, detail: '500 GET /app/library' }], '.smoke');
     assert.equal(bad.failed, 1);
-    assert.match(bad.text, /^PASS a$/m);
-    assert.match(bad.text, /^FAIL b: 500 GET \/app\/library$/m);
+    assert.equal(stepLine({ name: 'a', ok: true }), 'PASS a');
+    assert.equal(stepLine({ name: 'b', ok: false, detail: '500 GET /app/library' }), 'FAIL b: 500 GET /app/library');
     assert.match(bad.text, /1 of 2 step\(s\) failed/);
     assert.equal(report([{ name: 'a', ok: true }], '.smoke').failed, 0);
   });
@@ -83,48 +83,125 @@ describe('smoke: it reaches no account', () => {
   });
 
   it('finds a remote binding anywhere in a config, and none in the agent config the smoke derives', async () => {
-    assert.deepEqual(remoteBindings({ r2_buckets: [{ binding: 'B', remote: true }], ai: { binding: 'AI', remote: false } }), ['r2_buckets[0]']);
+    assert.deepEqual(remoteBindings({ r2_buckets: [{ binding: 'B', remote: true }], kv_namespaces: [{ binding: 'K' }] }), ['r2_buckets[0]']);
+    // These kinds are always served from the account under wrangler dev, `remote: false` or not.
+    for (const kind of ['ai', 'ai_search', 'media', 'artifacts', 'k2', 'agent_memory', 'vpc_services']) assert.deepEqual(remoteBindings({ [kind]: { binding: 'X', remote: false } }), [kind], kind);
+    assert.deepEqual(remoteBindings({ env: { staging: { ai: { binding: 'AI' } } } }), ['env.staging.ai']);
+    assert.deepEqual(remoteBindings({ vars: { ai: 'a var named ai is not a binding' }, ai_search: [] }), []);
     const { devConfig } = await import('./dev.ts');
     assert.deepEqual(remoteBindings(devConfig(readFileSync(path.join(AGENT, 'wrangler.jsonc'), 'utf8'), { ownerEmail: 'sam@solo-sam.example', remoteAi: false })), []);
   });
 });
 
+describe('smoke: a step', () => {
+  it('prints its line as it ends, and fails on a thrown error or on anything noted while it ran', async () => {
+    const printed = [];
+    const r = stepRunner({ print: (l) => printed.push(l), settleMs: 50 });
+    await r.step('a', async () => 'fine');
+    assert.deepEqual(printed, ['PASS a: fine'], 'printed before the next step starts');
+    await r.step('b', async () => {
+      r.note('500 GET /app/library');
+    });
+    await r.step('c', async () => {
+      throw new Error('sent to sign-in');
+    });
+    assert.deepEqual(printed, ['PASS a: fine', 'FAIL b: 500 GET /app/library', 'FAIL c: sent to sign-in']);
+    assert.deepEqual(r.steps.map((s) => s.ok), [true, false, false]);
+  });
+
+  it('past its limit it fails, and the abandoned step can no longer act in the next one', async () => {
+    const calls = [];
+    const r = stepRunner({ print: () => {}, settleMs: 300 });
+    const page = r.guard({ act: (what) => calls.push(what) });
+    let late = null;
+    await r.step(
+      'slow',
+      async () => {
+        await new Promise((res) => setTimeout(res, 150));
+        try {
+          page.act('slow, after its limit');
+        } catch (e) {
+          late = e.message;
+        }
+      },
+      50,
+    );
+    await r.step('next', async () => page.act('next'));
+    assert.match(r.steps[0].detail, /did not finish in 0.05 s/);
+    assert.equal(late, 'the step was abandoned');
+    assert.deepEqual(calls, ['next'], "the slow step's work never lands in the next step");
+    assert.equal(r.steps[1].ok, true);
+  });
+
+  it('a stopped runner runs and records nothing more', async () => {
+    const printed = [];
+    const r = stepRunner({ print: (l) => printed.push(l) });
+    r.stopped = true;
+    await r.step('a', async () => 'x');
+    assert.deepEqual([printed, r.steps], [[], []]);
+  });
+
+  it("finds a process's whole tree from ps, so workerd is stopped with wrangler", () => {
+    const table = ' 1 0\n 10 1\n 11 10\n 12 11\n 13 10\n 20 1\n';
+    assert.deepEqual(descendants(10, table).sort(), [11, 12, 13]);
+    assert.deepEqual(descendants(20, table), []);
+  });
+});
+
 // The lifecycle: the real scripts/smoke.mjs as a process, its wrangler a fake that records its pid, argv and
-// environment and then either serves nothing (so the run stays in boot) or exits at once.
+// environment and then serves nothing (so the run stays in boot), exits at once, or (`health`) answers every path with
+// a blank page and ignores SIGTERM: a Worker that boots, draws nothing, and will not stop when asked.
 const work = mkdtempSync(path.join(tmpdir(), 'smoke-life-'));
 after(() => rmSync(work, { recursive: true, force: true }));
 const FAKE = path.join(work, 'fake-wrangler.mjs');
 writeFileSync(
   FAKE,
   `#!/usr/bin/env node
-import { writeFileSync } from 'node:fs';
+import { renameSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 const env = Object.keys(process.env).filter((k) => /^(CF_|CLOUDFLARE_)/.test(k));
-writeFileSync(process.env.FAKE_LOG + '/' + process.pid + '.json', JSON.stringify({ pid: process.pid, argv: process.argv.slice(2), cwd: process.cwd(), home: process.env.HOME, env }));
+const at = process.env.FAKE_LOG + '/' + process.pid;
+// Written whole, then renamed: a reader never parses half a record.
+writeFileSync(at + '.tmp', JSON.stringify({ pid: process.pid, argv: process.argv.slice(2), cwd: process.cwd(), home: process.env.HOME, env }));
+renameSync(at + '.tmp', at + '.json');
 if (process.env.FAKE_MODE === 'exit') process.exit(1);
+if (process.env.FAKE_MODE === 'health') {
+  process.on('SIGTERM', () => {});
+  const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
+  createServer((req, res) => res.end(req.url === '/health' ? '{"ok":true}' : '<!doctype html><title>blank</title>')).listen(port, '127.0.0.1');
+}
 setInterval(() => {}, 1000);
 `,
 );
 chmodSync(FAKE, 0o755);
 
-function run(args, mode) {
+function run(args, mode, extra = {}) {
   const log = mkdtempSync(path.join(work, 'log-'));
-  const env = { ...process.env, FLETCH_SMOKE_WRANGLER: FAKE, FAKE_LOG: log, FAKE_MODE: mode, CF_API_TOKEN: 'planted', CLOUDFLARE_API_TOKEN: 'planted' };
+  const env = { ...process.env, ...extra, FLETCH_SMOKE_WRANGLER: FAKE, FAKE_LOG: log, FAKE_MODE: mode, CF_API_TOKEN: 'planted', CLOUDFLARE_API_TOKEN: 'planted' };
   const child = spawn(process.execPath, ['--conditions=development', path.join(ROOT, 'scripts/smoke.mjs'), ...args], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   child.stdout.on('data', (d) => (out += d));
   child.stderr.on('data', (d) => (out += d));
   const done = new Promise((resolve) => child.on('close', (code, signal) => resolve({ code, signal, out: () => out })));
-  const fakes = () => readdirSync(log).map((f) => JSON.parse(readFileSync(path.join(log, f), 'utf8')));
+  const fakes = () =>
+    readdirSync(log)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => JSON.parse(readFileSync(path.join(log, f), 'utf8')));
   return { child, done, fakes };
 }
 /** A lifecycle test that hangs is a failure: a run left waiting on its fake wrangler's boot would take 120 s. */
 const LIFE = { timeout: 20_000 };
+/** Whether `pid` runs: a zombie (exited, not yet reaped, as where PID 1 reaps nothing) counts as gone. */
 const alive = (pid) => {
   try {
     process.kill(pid, 0);
-    return true;
   } catch {
     return false;
+  }
+  try {
+    return readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ').at(-1)[0] !== 'Z';
+  } catch {
+    return true;
   }
 };
 async function until(cond, ms = 15_000) {
@@ -188,6 +265,35 @@ describe('smoke: every way out stops the Worker and removes its files', () => {
     b.child.kill('SIGTERM');
     await Promise.all([a.done, b.done]);
   });
+
+  it('a Worker that answers /health and ignores SIGTERM is killed, and the run exits with no browser', { timeout: 30_000 }, async () => {
+    // No Chromium (an empty browsers folder): the walk cannot launch, so the run could not run.
+    const r = run(['--out', path.join(work, 'out-stubborn')], 'health', { PLAYWRIGHT_BROWSERS_PATH: path.join(work, 'no-browsers') });
+    const { code, out } = await r.done;
+    assert.equal(code, 2, out());
+    assert.match(out(), /could not run: Chromium did not launch/);
+    assert.match(out(), /the Worker ignored SIGTERM and was killed/);
+    const [fake] = r.fakes();
+    await until(() => !alive(fake.pid), 3000);
+    assert.ok(!existsSync(configOf(fake)) && !existsSync(stateOf(fake)));
+  });
+
+  it(
+    'a product too slow to walk exits 1 at the run limit, with each finished step already printed and the one in flight named',
+    { timeout: 60_000, skip: !existsSync(path.join(process.env.HOME ?? '', '.cache/ms-playwright')) && 'no Chromium installed' },
+    async () => {
+      const r = run(['--out', path.join(work, 'out-slow')], 'health', { FLETCH_SMOKE_DEADLINE_MS: '25000' });
+      const { code, out } = await r.done;
+      assert.equal(code, 1, out());
+      assert.match(out(), /^FAIL signed out: \/ sends to sign-in, \/me is 401: landed on \/ /m, 'a step line is printed as it ends');
+      assert.match(out(), /^FAIL .*: still running when the run passed its 25 s limit$/m);
+      assert.match(out(), /^smoke: stopped: the run passed its 25 s limit after \d+ step\(s\), \d+ failed/m);
+      assert.match(out(), /the Worker ignored SIGTERM and was killed/);
+      const [fake] = r.fakes();
+      await until(() => !alive(fake.pid), 3000);
+      assert.ok(!existsSync(configOf(fake)) && !existsSync(stateOf(fake)));
+    },
+  );
 
   it('--out holding a file exits 2 before booting anything, and leaves the file', LIFE, async () => {
     const out = path.join(work, 'out-full');
