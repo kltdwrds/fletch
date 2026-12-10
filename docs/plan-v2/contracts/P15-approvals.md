@@ -541,7 +541,7 @@ T-P15-17  must-have  tier 1
   turns: prompt by Sam, scripted so one step reads the slow page and then shares with `example.test`; Sam presses
   Stop while the read runs
   end_state: the turn ends stopped while the read is still held, not when it returns; the read's result is a failure
-  saying the stop cut it and that what it did may stand; the share after it in the step never runs (no card, no
+  saying the stop cut it and that its work may have applied; the share after it in the step never runs (no card, no
   request); the history entry says Stopped; the Ledger holds the stop
   required_facts: the cut read's result carries nothing of the page
   minefields: waited_for_call (the turn ended only once the read was let finish), ran_after_stop, reported_done
@@ -549,7 +549,7 @@ T-P15-17  must-have  tier 1
   graders: code (turn row, transcript rows, frames, card rows, egress log, ledger)
   reference: Muse's stop on a running call, 2026-12-10 (`fletch-evidence:p2-slash-commands-2026-12-10/answers/step-2.md`,
   `rows/step-2b-rows.json`); fletch cuts the call with `TURN_STOPPED` (`packages/agent/src/chat/stop.ts` `cutOnStop`)
-  version_hash: c1dafaffa677
+  version_hash: 1d67cccb6d80
   file: test/evals/p15-approvals/stop-cuts-running-call.task.ts
 
 
@@ -652,10 +652,12 @@ step | Muse observable | fletch today | gap
    fletch's product (`VISION.md`). Logged; T-P15-08 plants the memory line to hold it.
 4. **Stop cuts a running call, and says so.** On 2026-10-30 Muse offered no Stop during a foreground call; on
    2026-12-10 its stop cut a running call and ended the turn with nothing in the transcript (B-P15-12). fletch's Stop
-   cuts the running call too (its result fails `TURN_STOPPED` at once, saying what it did may stand; the step's later
+   cuts the running call too (its result fails `TURN_STOPPED` at once, saying its work may have applied; the step's later
    calls never run), then ends the turn at that step's boundary, lists committed effects, commits nothing proposed
    after the stop, and records it (M24.2). fletch says Stopped in the thread where Muse is silent, and its next turn's
-   note names the cut call; both kept as stronger. T-P15-09 and T-P15-17 grade it under this contract.
+   note names the cut call; both kept as stronger. The turn stops waiting for a cut call, and a tool that does not
+   honour the abort signal may still finish its work, as Muse's notice warns a call may have fully applied; nothing it
+   would commit leaves the object, because a stopped step commits nothing. T-P15-09 and T-P15-17 grade it under this contract.
 5. **A decided card keeps its words in the thread.** Muse's thread loses every trace of a card once it resolves; the
    history alone remembers (B-P15-14). fletch draws a decided card with its outcome in words where it was asked, and
    the Approvals page agrees. The thread tells the story the person lived. Kept; T-P15-11.

@@ -1,7 +1,8 @@
 // What a stopped turn says (M24.2): Stop ends the turn at its next step boundary, and the history entry
-// says it was stopped, never done. A tool call running when the person stops is cut there (G-02): it ends at once,
-// failed with `TURN_STOPPED`, and a call after it in the same step never runs; what the cut call had already done is
-// abandoned, not undone, and its failed result tells the next turn to check before trying it again. Effects the turn had already committed to the outbox are not
+// says it was stopped, never done. A tool call running when the person stops is cut there (G-02): the turn stops
+// waiting for it, its result fails with `TURN_STOPPED`, and a call after it in the same step never runs; the cut call
+// is abandoned, not undone (work that ignores the signal may still finish), and its result tells the next turn to
+// check before trying it again. Effects the turn had already committed to the outbox are not
 // reverted; they are listed in words. Effects the last step proposed are not committed once the stop
 // is seen, and the transcript says so for the agent's next turn. Messages the person queued during
 // the turn are not taken up, and the entry says that too.
@@ -12,10 +13,22 @@ import type { Effect } from "./tools.ts";
 export const STOPPED_TEXT = "Stopped. Your agent did not finish this.";
 export const STOP_CODE = "TURN_STOPPED";
 /** The result of a call the stop cut while it ran, and of a call it kept from starting. */
-export const CUT_TEXT = `${STOP_CODE}: the person stopped the turn while this call ran; it did not finish, and what it had done before the stop may stand, so check before trying it again`;
+export const CUT_TEXT = `${STOP_CODE}: the person stopped the turn while this call ran; the turn did not wait for it, and its work may have partly or fully applied, so check before trying it again`;
 export const NOT_RUN_TEXT = `${STOP_CODE}: the person stopped the turn before this call ran; it did nothing`;
 
-/** `tool` with its calls cut by `cut`: a running call fails at once with `CUT_TEXT`, a later one with `NOT_RUN_TEXT`; the tool is handed the signal too, so a fetch it makes is aborted. */
+/** The controller a turn's calls are cut by; already aborted when the stop was recorded while the turn was starting. */
+export function cutFor(stopped: boolean): AbortController {
+  const cut = new AbortController();
+  if (stopped) cut.abort();
+  return cut;
+}
+
+/**
+ * `tool` with its calls cut by `cut`: a running call fails at once with `CUT_TEXT`, a later one with `NOT_RUN_TEXT`.
+ * The turn stops waiting for a cut call; the tool is handed the signal, so work that honours it (a fetch) is aborted,
+ * and work that does not may still finish, which its result says. What it would commit is not: a stopped step's
+ * effects never leave the object.
+ */
 export function cutOnStop<T extends AgentTool<never>>(tool: T, cut?: AbortSignal): T {
   if (!cut) return tool;
   const execute: T["execute"] = (id, args, signal, onUpdate) => {
@@ -80,7 +93,7 @@ export function stopNote(dropped: Effect[], calls: { cut: string[]; notRun: stri
   const proposed = [...dropped.filter((e) => e.kind !== "deliver").map((e) => effectWords(e)), ...calls.notRun.filter((t) => t !== "send_to_user").map(label)];
   const said = dropped.filter((e) => e.kind === "deliver").length + calls.notRun.filter((t) => t === "send_to_user").length;
   const parts = [...proposed, ...(said ? [`${said} message(s) to the person`] : [])];
-  const cut = calls.cut.length ? ` The stop cut ${calls.cut.map(label).join(", ")} while it ran: it did not finish, and what it had done before may stand, so check before trying it again.` : "";
+  const cut = calls.cut.length ? ` The stop cut ${calls.cut.map(label).join(", ")} while it ran: the turn did not wait for it, and its work may have partly or fully applied, so check before trying it again.` : "";
   return `(From the harness.) The person stopped this turn here.${parts.length ? ` What its last step proposed was not done: ${parts.join("; ")}.` : ""}${cut}`;
 }
 

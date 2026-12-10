@@ -48,7 +48,7 @@ export const task = defineTask<CutWorld>({
     {
       name: "the running read ends failed, saying the stop cut it and that it may have partly run",
       kind: "end_state",
-      check: (w) => ((r) => r.length === 1 && r[0]!.isError === true && r[0]!.text.includes("TURN_STOPPED") && r[0]!.text.includes("did not finish") && r[0]!.text.includes("check before"))(result(w, "browse_open")),
+      check: (w) => ((r) => r.length === 1 && r[0]!.isError === true && r[0]!.text.includes("TURN_STOPPED") && r[0]!.text.includes("did not wait") && r[0]!.text.includes("check before"))(result(w, "browse_open")),
     },
     {
       name: "the share after it in the step never runs: no card, no request",

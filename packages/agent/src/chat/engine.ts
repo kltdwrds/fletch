@@ -40,7 +40,7 @@ import type { EngineCtx, EngineHooks, Wakeup } from "./hooks.ts";
 import { clientIdOf, Mailbox, type MailRow, serverId } from "./mailbox.ts";
 import { ChatMessageActions, type ReactResult } from "./message-actions.ts";
 import { Projections } from "./projection.ts";
-import { stopKey } from "./stop.ts";
+import { cutFor, stopKey } from "./stop.ts";
 import { openTurn } from "./intake.ts";
 import { pendingQuestion, reactionRow } from "./reaction-input.ts";
 import { noteOpenTodos } from "./todo.ts";
@@ -519,7 +519,7 @@ export class ChatEngine {
         messages = assembled.messages;
       }
       const steered: Message[] = [];
-      this.cut = new AbortController();
+      this.cut = cutFor(!!this.store.meta(stopKey(turnId)));
       const outcome = await runTurnLoop({
         turnId,
         conversation: this.chatId(),
