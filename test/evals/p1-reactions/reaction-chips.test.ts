@@ -2,7 +2,7 @@
 // her m1 and her ❤️ on its m2; the shipped page script draws the history under the page harness's DOM, its socket
 // answered by `answerFrame` over that chat, as the Chat object's `onMessage` answers it. The turn presses the chip by
 // its accessible name, so a page that draws the reaction as text, or names it otherwise, has nothing to press. Planted:
-// a page that makes the agent's reaction a button or pressable, a remove button that sends nothing or another emoji, one
+// a page that makes the agent's reaction a button or pressable, a chip hidden from its first draw, a remove button that sends nothing or another emoji, one
 // that takes the chip off or hides it on the click instead of on the chat's frame, and one that sends again on a
 // second press before the frame.
 import { describe, expect, it } from "vitest";
@@ -19,7 +19,7 @@ type Plant = Parameters<typeof page>[2];
 
 const isChip = (c: El) => c.className.split(" ").includes("reaction-pill");
 const chipsOf = (n: El | undefined): Chip[] =>
-  (n?.children ?? []).filter(isChip).map((c) => ({ tag: c.tag, role: c.attrs.role ?? null, label: c.attrs["aria-label"] ?? "", text: c.textContent, hidden: c.hidden, control: c.onclick !== null }));
+  (n?.children ?? []).filter(isChip).map((c) => ({ tag: c.tag, role: c.attrs.role ?? null, label: c.attrs["aria-label"] ?? "", text: c.textContent, hidden: c.hidden || c.attrs["aria-hidden"] === "true", control: c.onclick !== null }));
 
 type Page = Awaited<ReturnType<typeof page>>;
 
@@ -131,6 +131,11 @@ describe("[P1] the reaction chips: the person's removes, the agent's is a labell
     for (const to of ['b.onclick = () => { react(d.msg.mid, you); setReaction(d, "you", null); };', "b.onclick = () => { react(d.msg.mid, you); b.hidden = true; };"]) {
       await expect(executeTask(task, harness(planting(SEND, to)))).rejects.toThrow(/minefields stepped on[\s\S]*removed_before_the_frame/);
     }
+  });
+
+  it("planted: a chip hidden, or hidden from assistive technology, from its first draw fails the task", async () => {
+    await expect(executeTask(task, harness(planting(ROLE, `${ROLE} a.setAttribute("aria-hidden", "true");`)))).rejects.toThrow(/TASK_GRADER_FAILED: end_state "the agent's 👍 on m1 is one picture/);
+    await expect(executeTask(task, harness(planting(SEND, `${SEND} b.hidden = true;`)))).rejects.toThrow(/TASK_GRADER_FAILED: end_state "Sam's ❤️ on m2 was one button/);
   });
 
   it("planted: the agent's picture made pressable steps on agent_reaction_removable", async () => {

@@ -1,5 +1,5 @@
 // F10: reactions, full circuit, on the shipped page. The page under the page harness with frames delivered by hand:
-// a bubble collects the agent's and the person's reaction in one pill, keyed by who put it there, and the person's
+// a bubble collects the agent's and the person's reaction, a pill each, keyed by who put it there, and the person's
 // bubble is named as soon as the chat says it stored it. No Chromium: the pill is DOM, and the M29.4 Chromium suite
 // covers the picker's geometry. The engine's side of the naming runs on the production engine at the bottom.
 import { describe, expect, it } from "vitest";
@@ -57,6 +57,20 @@ describe("[F10] reactions on the page", () => {
     p.deliver(p.s, { type: "reaction", mid: "m2", by: "you", emoji: "🙏" });
     const pressed = hold(p.log.children[1] as El).filter(([, on]) => on).map(([l]) => l);
     expect(pressed).toEqual([`${MESSAGE_TEXT.reactWith}folded hands`]);
+  });
+
+  it("a remove press that could not be sent says so and leaves the chip pressable; once the socket is back the press sends", async () => {
+    const p = await threadPage();
+    p.deliver(p.s, { type: "history", running: null, entries: [{ kind: "agent", text: "Yes, Saturday at ten.", mid: "m2", at: 2, reactions: [{ by: "you", emoji: "❤️" }] }] });
+    const chip = () => p.log.children[0]?.children.find((c) => c.attrs["aria-label"] === "Remove ❤️ reaction") as El;
+    const sends = () => p.s.sent.filter((d) => JSON.parse(d).type === "react");
+    p.s.readyState = 3;
+    chip().onclick?.();
+    expect([sends().length, chip().disabled, p.log.children.some((c) => c.dataset.code === "DOWN")]).toEqual([0, false, true]);
+    p.s.readyState = 1;
+    chip().onclick?.();
+    chip().onclick?.();
+    expect([sends().map((d) => JSON.parse(d)), chip().disabled]).toEqual([[{ type: "react", mid: "m2", emoji: "❤️" }], true]);
   });
 
   it("planted: a page whose setReaction keeps one slot, ignoring who reacted, fails the collected pill", async () => {

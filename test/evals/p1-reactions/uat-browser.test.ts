@@ -75,7 +75,7 @@ const bubble = (pg: Page, who: "you" | "agent", text: string) => pg.locator(`#lo
 const chipsOf = (pg: Page, who: "you" | "agent", text: string) =>
   bubble(pg, who, text)
     .locator(".reaction-pill")
-    .evaluateAll((ps) => ps.map((p) => ({ tag: p.tagName.toLowerCase(), role: p.getAttribute("role"), label: p.getAttribute("aria-label"), text: p.textContent })));
+    .evaluateAll((ps) => ps.map((p) => ({ tag: p.tagName.toLowerCase(), role: p.getAttribute("role"), label: p.getAttribute("aria-label"), text: p.textContent, shown: p.checkVisibility() && p.getAttribute("aria-hidden") !== "true" })));
 
 describe("[P1] the UAT steps on the shipped page, in Chromium", () => {
   it("plays Muse's 2026-12-10 steps: each clause's observable at 1280 and 390", async () => {
@@ -142,7 +142,7 @@ describe("[P1] the UAT steps on the shipped page, in Chromium", () => {
     await bubble(pg, "agent", SUNSET).waitFor();
     await chat.settled();
     seen["3 thumbs up chip"] = await chipsOf(pg, "agent", QUESTION);
-    expect(seen["3 thumbs up chip"]).toEqual([{ tag: "button", role: null, label: "Remove 👍 reaction", text: "👍" }]);
+    expect(seen["3 thumbs up chip"]).toEqual([{ tag: "button", role: null, label: "Remove 👍 reaction", text: "👍", shown: true }]);
     await shot(pg, "step-3-thumbsup-answered");
 
     // 4. B-P1-04: a ❤️ on a plain statement is drawn and starts no turn.
@@ -151,16 +151,16 @@ describe("[P1] the UAT steps on the shipped page, in Chromium", () => {
     await bubble(pg, "agent", SUNSET).locator('.reaction-pill[aria-label="Remove ❤️ reaction"]').waitFor();
     await chat.settled();
     seen["4 ambient"] = { chips: await chipsOf(pg, "agent", SUNSET), newTurns: turns() - before };
-    expect(seen["4 ambient"]).toEqual({ chips: [{ tag: "button", role: null, label: "Remove ❤️ reaction", text: "❤️" }], newTurns: 0 });
+    expect(seen["4 ambient"]).toEqual({ chips: [{ tag: "button", role: null, label: "Remove ❤️ reaction", text: "❤️", shown: true }], newTurns: 0 });
     await shot(pg, "step-4-ambient-heart");
 
     // 5. B-P1-07: the care register on the person's message, a picture named as the agent's; 5b, the playful nod.
     await say(CARE, "OK");
     seen["5 care"] = await chipsOf(pg, "you", CARE);
-    expect(seen["5 care"]).toEqual([{ tag: "span", role: "img", label: "Your agent's reaction: 🫶", text: "🫶" }]);
+    expect(seen["5 care"]).toEqual([{ tag: "span", role: "img", label: "Your agent's reaction: 🫶", text: "🫶", shown: true }]);
     await say(PIZZA, PIZZA_REPLY);
     seen["5b nod"] = await chipsOf(pg, "you", PIZZA);
-    expect(seen["5b nod"]).toEqual([{ tag: "span", role: "img", label: "Your agent's reaction: 🍕", text: "🍕" }]);
+    expect(seen["5b nod"]).toEqual([{ tag: "span", role: "img", label: "Your agent's reaction: 🍕", text: "🍕", shown: true }]);
     await shot(pg, "step-5-care-and-nod");
 
     // 6. B-P1-08: pressing the chip takes it off, on the store's frame, and starts no turn.

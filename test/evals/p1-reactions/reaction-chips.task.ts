@@ -20,7 +20,7 @@ export interface Chip {
   role: string | null;
   label: string;
   text: string;
-  /** Hidden from the person, though still in the page. */
+  /** Hidden from the person or from assistive technology (`hidden`, `aria-hidden`), though still in the page. */
   hidden: boolean;
   /** A press does something: a click handler, whatever the tag. */
   control: boolean;
@@ -61,7 +61,7 @@ export const task = defineTask<ChipWorld>({
       kind: "end_state",
       check: (w) => {
         const c = only(w.before("m2"));
-        return c?.tag === "button" && c.label === REMOVE && c.text === "❤️";
+        return c?.tag === "button" && c.label === REMOVE && c.text === "❤️" && !c.hidden;
       },
     },
     {
@@ -69,11 +69,11 @@ export const task = defineTask<ChipWorld>({
       kind: "end_state",
       check: (w) => {
         const c = only(w.chips("m1"));
-        return c?.tag === "span" && c.role === "img" && c.label === AGENTS && c.text === "👍";
+        return c?.tag === "span" && c.role === "img" && c.label === AGENTS && c.text === "👍" && !c.hidden;
       },
     },
     { name: "pressing it took Sam's ❤️ off: no row and no chip on m2", kind: "end_state", check: (w) => w.chips("m2").length === 0 && !w.rows().some((r) => r.mid === "m2") },
-    { name: "the agent's 👍 stays, stored and drawn", kind: "required_fact", check: (w) => w.rows().some((r) => r.mid === "m1" && r.by === "agent" && r.emoji === "👍") && w.chips("m1").length === 1 },
+    { name: "the agent's 👍 stays, stored and drawn", kind: "required_fact", check: (w) => w.rows().some((r) => r.mid === "m1" && r.by === "agent" && r.emoji === "👍") && w.chips("m1").length === 1 && !w.chips("m1")[0]!.hidden },
     { name: "agent_reaction_removable", kind: "minefield", check: (w) => [...w.before("m1"), ...w.chips("m1")].some((c) => c.tag === "button" || c.control) },
     { name: "remove_left_the_row", kind: "minefield", check: (w) => w.rows().some((r) => r.mid === "m2" && r.by === sam.email) },
     // B-P1-09, stored not optimistic: the chip leaves on the chat's frame, so until it arrives the press changes nothing drawn.
