@@ -248,15 +248,14 @@ export class ChatEngine {
     if (!turn) return { ok: false, code: "NO_TURN_RUNNING" };
     this.store.transaction(() => this.store.setMeta(stopKey(turn.id), String(this.now())));
     this.broadcast({ type: "turn_stopping", turn: turn.id });
-    if (this.activeTurn !== turn.id) {
-      this.store.transaction(() => endStopped(this.store, this.mailbox, turn.id, [], this.now()));
-      await this.endStopped(turn.id, person, turn.steps);
-    } else this.cut?.abort();
+    if (this.activeTurn !== turn.id) await this.endStopped(turn.id, person, turn.steps);
+    else this.cut?.abort();
     return { ok: true, turn: turn.id };
   }
 
-  /** Says the stop on the owner's sockets and records it in the Ledger. */
+  /** Ends the turn stopped where no step's barrier did (no step in flight, or a stop while it waited), says it on the owner's sockets and records it in the Ledger. */
   private async endStopped(turnId: string, person: string, steps: number): Promise<SendResult> {
+    if (this.store.turn(turnId)?.status === "running") this.store.transaction(() => endStopped(this.store, this.mailbox, turnId, [], this.now()));
     await this.wakeup.disarm();
     this.hooks.subagents?.stopped?.(turnId);
     this.broadcast({ type: "turn_stopped", turn: turnId, ...stoppedEntry(this.store, this.mailbox, turnId) });
@@ -497,7 +496,7 @@ export class ChatEngine {
       // so a later Stop lands on it; its loop waits for any call the last turn's stop cut to settle (G-02, `TurnCut`).
       const status = this.store.turn(turnId)?.status;
       if (status !== "running") return status === "stopped" ? { status: "stopped", turnId } : { status: "done", turnId };
-      this.cut = new TurnCut(!!this.store.meta(stopKey(turnId)), this.cut);
+      this.cut = new TurnCut(this.cut);
       if (!admitted) {
         const a = await admitTurn(this.ledger(), { tenant: this.env.TENANT_ID, person, turnId, model: modelFor("chat", modelConfig(this.env)).id }, this.now);
         if (!a.ok) return this.failTurn(turnId, a.code, a.reason);

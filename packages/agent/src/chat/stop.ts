@@ -1,9 +1,9 @@
 // What a stopped turn says (M24.2): Stop ends the turn at its next step boundary, and the history entry
 // says it was stopped, never done. A tool call running when the person stops is cut there (G-02): the turn stops
 // waiting for it, its result fails with `TURN_STOPPED`, and a call after it in the same step never runs; the cut call
-// is abandoned, not undone (work that ignores the signal may still finish), so the chat's next turn waits for it to
-// settle before it starts, and its result tells that turn to check before trying it again. Effects the turn had already committed to the outbox are not
-// reverted; they are listed in words. Effects the last step proposed are not committed once the stop
+// is abandoned, not undone (work that ignores the signal may still finish), so the chat's next turn asks nothing
+// until it settles (`TurnCut`), and its result tells that turn to check before trying it again. Effects the turn had
+// already committed to the outbox are not reverted; they are listed in words. Effects the last step proposed are not committed once the stop
 // is seen, and the transcript says so for the agent's next turn. Messages the person queued during
 // the turn are not taken up, and the entry says that too.
 import type { AgentTool } from "@earendil-works/pi-agent-core";
@@ -17,19 +17,26 @@ export const CUT_TEXT = `${STOP_CODE}: the person stopped the turn while this ca
 export const NOT_RUN_TEXT = `${STOP_CODE}: the person stopped the turn before this call ran; it did nothing`;
 
 /**
- * The controller a turn's calls are cut by, made as the turn starts so a Stop while it starts aborts it (already
- * aborted when the stop was recorded first). It keeps the calls it cut until each settles, and `ready` resolves once
- * the calls the chat's last turn cut have settled, so their work cannot land in this turn, or once this turn is
- * stopped, so a call that never settles cannot hold the chat past the person's Stop.
+ * The controller a turn's calls are cut by, made as the turn starts, before its first await, so a Stop while it
+ * starts aborts it. It keeps every cut call that has not settled, the ones the chat's earlier turns cut included, so a
+ * turn stopped while it waited hands them on. `ready` resolves once all of those have settled, so their work cannot
+ * land in this turn, or once this turn is stopped, which then ends with no request (`turn.ts`): a call that never
+ * settles cannot hold the chat past the person's Stop.
  */
 export class TurnCut extends AbortController {
   readonly abandoned = new Set<Promise<unknown>>();
   readonly ready: Promise<unknown>;
-  constructor(stopped: boolean, last?: TurnCut) {
+  constructor(last?: TurnCut) {
     super();
-    if (stopped) this.abort();
-    const stop = new Promise((r) => (this.signal.aborted ? r(undefined) : this.signal.addEventListener("abort", r, { once: true })));
-    this.ready = Promise.race([Promise.allSettled(last?.abandoned ?? []), stop]);
+    for (const run of last?.abandoned ?? []) this.keep(run);
+    const stop = new Promise((r) => this.signal.addEventListener("abort", r, { once: true }));
+    this.ready = Promise.race([Promise.allSettled([...this.abandoned]), stop]);
+  }
+  /** Holds a cut call until it settles. */
+  keep(run: Promise<unknown>): void {
+    const settled = () => this.abandoned.delete(run);
+    this.abandoned.add(run);
+    run.then(settled, settled);
   }
 }
 
@@ -49,10 +56,8 @@ export function cutOnStop<T extends AgentTool<never>>(tool: T, cut?: TurnCut): T
     if (cut.signal.aborted) return Promise.resolve(stoppedResult("not_run"));
     return new Promise((resolve, reject) => {
       const run = tool.execute(id, args, signal ? AbortSignal.any([signal, cut.signal]) : cut.signal, onUpdate);
-      const settled = () => cut.abandoned.delete(run);
       const onCut = () => {
-        cut.abandoned.add(run);
-        run.then(settled, settled);
+        cut.keep(run);
         resolve(stoppedResult("cut"));
       };
       cut.signal.addEventListener("abort", onCut, { once: true });

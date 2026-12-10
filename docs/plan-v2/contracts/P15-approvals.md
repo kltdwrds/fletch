@@ -660,8 +660,9 @@ step | Muse observable | fletch today | gap
    signal yet, so a cut call's own work (a navigation, a job registration, a memory write) may still complete after the
    stop, as Muse's notice warns a call may have fully applied. Where Muse ends the process, fletch holds the chat's
    next turn: it runs no call until every call the stop cut has settled, so that work cannot land over what the next
-   turn does, and its check before trying again reads the settled state; a Stop of that waiting turn ends it at once,
-   so a call that never settles cannot hold the chat (`TurnCut`, `test/workers/p15-stop-cut.test.ts`). T-P15-09 and
+   turn does, and its check before trying again reads the settled state. A Stop of that waiting turn ends it at once
+   with no model request, and hands the unsettled call on to the turn after it, so a call that never settles cannot
+   hold the chat past a Stop and cannot land later either (`TurnCut`, `test/workers/p15-stop-cut.test.ts`). T-P15-09 and
    T-P15-17 grade it under this contract.
 5. **A decided card keeps its words in the thread.** Muse's thread loses every trace of a card once it resolves; the
    history alone remembers (B-P15-14). fletch draws a decided card with its outcome in words where it was asked, and

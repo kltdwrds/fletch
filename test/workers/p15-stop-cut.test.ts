@@ -1,13 +1,12 @@
 // P15, G-02: a Stop that lands while a turn is still starting (its Ledger admission and its assembly awaited, before
-// the first model request) cuts the first step's calls too: they never run, and the turn ends stopped after that step.
-// The company instructions the assembly awaits are held open until after the stop, so the stop lands in that window.
+// the first model request) ends it there: no model request, no call, nothing sent. The company instructions the
+// assembly awaits are held open until after the stop, so the stop lands in that window.
 // A call the stop cut while it ran is abandoned, not undone, so the chat's next turn runs no call until it settles:
 // Sam stops a slow page load, asks for another page, and the stopped load cannot land over the one she asked for.
 import { describe, expect, it } from "vitest";
 import { ChatEngine, type EngineCtx } from "../../packages/agent/src/chat/engine.ts";
 import { ownerOnly } from "../../packages/agent/src/chat/protocol.ts";
 import { answerFrame } from "../../packages/agent/src/chat/socket.ts";
-import { NOT_RUN_TEXT } from "../../packages/agent/src/chat/stop.ts";
 import { P15Tier1World } from "../evals/p15-approvals/harness.ts";
 import { Ledger } from "../../packages/agent/src/objects/ledger.ts";
 import { FakeModel } from "../support/fake-model.ts";
@@ -19,8 +18,8 @@ const T0 = Date.UTC(2026, 11, 10, 9, 0, 0);
 type Frame = Record<string, unknown>;
 
 describe("[P15] a Stop while the turn is starting", () => {
-  it("cuts the first step's calls: none runs, nothing is sent, and the turn ends stopped; the next turn runs its calls", async () => {
-    const fake = new FakeModel([{ toolCall: { name: "send_to_user", arguments: { text: "On it." } } }]);
+  it("ends it before its first request: no call runs, nothing is sent, and the turn ends stopped; the next turn runs its calls", async () => {
+    const fake = new FakeModel([]);
     let reached = () => {};
     let release = () => {};
     const assembling = new Promise<void>((r) => (reached = r));
@@ -54,12 +53,12 @@ describe("[P15] a Stop while the turn is starting", () => {
     release();
     expect(await turn).toMatchObject({ status: "stopped" });
 
-    const results = chat.rows("SELECT body FROM messages ORDER BY seq").map((r) => JSON.parse(String(r.body)) as { role: string; toolName?: string; isError?: boolean; content: Array<{ type: string; text?: string }> }).filter((m) => m.role === "toolResult");
-    expect(results.map((m) => [m.toolName, m.isError, m.content.some((c) => c.text?.includes(NOT_RUN_TEXT))])).toEqual([["send_to_user", true, true]]);
+    const results = chat.rows("SELECT body FROM messages ORDER BY seq").map((r) => JSON.parse(String(r.body)) as { role: string }).filter((m) => m.role !== "user");
+    expect(results).toEqual([]);
     expect(frames.filter((f) => f.type === "message")).toEqual([]);
     expect(chat.rows("SELECT COUNT(*) AS n FROM outbox")).toEqual([{ n: 0 }]);
     expect(chat.rows("SELECT status, code FROM turns")).toEqual([{ status: "stopped", code: "TURN_STOPPED" }]);
-    expect(fake.requests).toHaveLength(1);
+    expect(fake.requests).toHaveLength(0);
 
     // The next turn has its own controller: its calls run and its message is sent.
     fake.enqueue({ toolCall: { name: "send_to_user", arguments: { text: "Starting now." } } }, { text: "Started." });
@@ -118,14 +117,33 @@ describe("[P15] the call a Stop cut, and the chat's next turn", () => {
     expect(reads.at(-1)?.text).toContain("FAST PAGE");
   });
 
-  it("a cut call that never settles cannot hold the chat past the next Stop: that turn ends stopped and runs nothing", async () => {
-    const { world, free, hosts } = await slowLoad([loadSlow, openFast]);
+  it("a cut call that never settles cannot hold the chat past the next Stop: that turn ends stopped with no request and nothing said", async () => {
+    const { world, free, hosts } = await slowLoad([loadSlow, { text: "WORDS AFTER STOP" }]);
+    const asked = world.w.fake.requests.length;
+    const said = world.frames("c1").length;
     const next = world.chat().send({ person: sam.email, text: `open https://${FAST}/ instead` });
     await drain();
     expect(await answerFrame(sam.email, JSON.stringify({ type: "stop" }), world.chat())).toBeNull();
     expect(await next).toMatchObject({ status: "stopped" });
-    expect(hosts()).toEqual([]);
-    expect(world.rows().filter((r) => r.role === "toolResult" && r.tool === "browse_live").map((r) => r.text.includes(NOT_RUN_TEXT))).toEqual([false, true]);
+    expect([world.w.fake.requests.length, hosts()]).toEqual([asked, []]);
+    expect(world.frames("c1").slice(said).filter((f) => f.type === "delta")).toEqual([]);
+    expect(world.rows().filter((r) => r.role === "assistant" && r.text.includes("WORDS AFTER STOP"))).toEqual([]);
+    expect(world.turns().map((t) => t.status)).toEqual(["stopped", "stopped"]);
     free();
+  });
+
+  it("a turn stopped while it waited hands the cut call on: the turn after it still waits, so the stopped load never lands last", async () => {
+    const { world, free, hosts } = await slowLoad([loadSlow, openFast, { text: "Opened fast." }]);
+    const waiting = world.chat().send({ person: sam.email, text: `open https://${FAST}/ instead` });
+    await drain();
+    expect(await answerFrame(sam.email, JSON.stringify({ type: "stop" }), world.chat())).toBeNull();
+    expect(await waiting).toMatchObject({ status: "stopped" });
+    const asked = world.w.fake.requests.length;
+    const third = world.chat().send({ person: sam.email, text: `please open https://${FAST}/` });
+    await drain();
+    expect([world.w.fake.requests.length, hosts()]).toEqual([asked, []]);
+    free();
+    expect(await third).toMatchObject({ status: "done" });
+    expect(hosts()).toEqual([SLOW, FAST]);
   });
 });

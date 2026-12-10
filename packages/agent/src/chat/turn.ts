@@ -103,8 +103,10 @@ async function turnLoop(o: TurnLoopOptions): Promise<TurnOutcome> {
   // cut by a Stop too, wrapped as they are pushed.
   const push = o.tools.push.bind(o.tools);
   o.tools.push = (...added) => push(...added.map((t) => cutOnStop(t, o.cut)));
-  // A call the chat's last turn was stopped in may still be running: no call of this turn starts until it settles.
+  // A call an earlier turn's Stop cut may still be running: this turn asks nothing until it settles, and a Stop
+  // while it waits ends the turn there, with no request.
   await o.cut?.ready;
+  if (o.cut?.signal.aborted) return { status: "done", steps: 0, paused: false, stopped: true };
   await runAgentLoopContinue(
     { messages: o.messages, tools: o.tools },
     {
