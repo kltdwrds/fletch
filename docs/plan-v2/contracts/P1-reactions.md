@@ -22,7 +22,7 @@ the first tool call (2026-10-29, `answers/step-2.md` 2a, row `de8e3334…` befor
   "Searching Lisbon times", no reaction: `step-2-ack.png`), 2d (`muse.react_to_user_message`'s description, verbatim, with no
   acknowledgment line; the October line "Use an available reaction as a task acknowledgment only for long-running
   work" is gone) and 9 (the chat's rows: none on either ask, `step-9-rows.png`); quick task step 1: 0 rows       tags: [instrumented]
-  tasks: T-P1-13, T-P1-02 (T-P1-01 still grades the October acknowledgment; it is re-pointed in a gate-change PR)
+  tasks: T-P1-13, T-P1-02 (T-P1-01 still grades the October acknowledgment, as P2's long-task 👍 graders do, until a gate-change re-points them)
 
 B-P1-02: A person's reaction on an assistant message starts an agent turn whose input names the reacted message's
 text and the emoji and offers a no-reply escape; no event row of a reaction kind is written.
