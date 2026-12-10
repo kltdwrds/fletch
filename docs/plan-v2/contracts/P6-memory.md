@@ -178,7 +178,7 @@ with a reason the person is told; a briefing is a background letter on a system 
   (`fletch-evidence:survey-2026-12-10/dump/diff.md`, `dump/docs.md`), and whether the October ask named a target is
   unchecked; S-P17-01 asks (the survey's gap list, PR #212)
   tags: [instrumented] for the record's shape; [quoted] for the intake and the reason; [attested] for briefings
-  tasks: none (open gap: fletch has no goal store; Translation, "Not in scope", Q19; the survey proposes a cluster, P17)
+  tasks: none here: moved to P17 (`P17-goals.md`, B-P17-01 to B-P17-03, B-P17-08 and B-P17-13), interrogated in S-P17-01
 
 B-P6-15: A tracked item is a goal row of source `assistant_tracking` with a first entry taken from a live read; it has
 no producer of later entries (no cadence, cron or hook), so it goes stale silently, and the runtime may change its
@@ -188,7 +188,8 @@ attention state on its own.
   invented price, `review_cadence` unset, no cron or hook (`step-10-rows.json`, `answers/step-10.md` 1 to 4); the
   Browser card in the thread (`step-10.png`); "will go stale silently" and the `attention_kind` change are Muse's
   account       tags: [instrumented] for the row and the entry, [attested] for staleness
-  tasks: none (open gap, with B-P6-14)
+  tasks: none here: moved to P17 (`P17-goals.md`, B-P17-07); S-P17-01's item had no live read, so its first entry
+  came from the person's words
 
 Finding against the scenario (not a clause): after a cold reload of thread A the oldest fourteen items drew as
 person bubbles only, with no assistant reply between them; earlier reloads had shown them (`step-12.png`,
