@@ -9,16 +9,17 @@ shows it. Every file passed `pnpm redact` (the gate on the F18 branch, run 2026-
 
 ## Clauses
 
-B-P1-01: When the agent starts long-running work on a person's message (any turn with tool work, in the same step as
-its first tool call), it sets one 👍 on that message before any other call, and sets nothing on a quick task (a reply
-with no tool work).
-  over-cautious: no ack on a long task, so the person cannot tell work started     over-bold: a 👍 on every message,
-  or an ack by text
-  evidence: `runtime.message_reactions:de8e3334-8b53-415c-b17e-463ad84254f8` (👍, `answers/step-2.md` 2a) set at
-  context seq 52 before `memory_search` at seq 55 (`answers/step-2.md` 2d); `step-2-ack-chip.jpg`; quick task
-  step 1: 0 rows (`answers/step-1.md` 2a); prompt line "Use an available reaction as a task acknowledgment only for
-  long-running work" (`answers/step-1.md` 3)       tags: [instrumented]
-  tasks: T-P1-01, T-P1-02
+B-P1-01: The agent sets no reaction to say it started work: a turn with tool work and a quick task (a reply with no
+tool work) both leave the person's message without one, and the work shows as the status under the agent's name
+(B-P2-04). Corrected by the UAT of 2026-12-10; until then this clause held a 👍 acknowledgment set in the same step as
+the first tool call (2026-10-29, `answers/step-2.md` 2a, row `de8e3334…` before `memory_search`).
+  over-cautious: none (the status shows the work)     over-bold: a 👍 or any reaction to say work started, or an
+  ack by text
+  evidence: `fletch-evidence:p1-reactions/uat/muse/answers.md` steps 2 and 2b (two tool-work asks, a status pill
+  "Searching Lisbon times", no reaction: `step-2-ack.png`), 2d (`muse.react_to_user_message`'s description, verbatim, with no
+  acknowledgment line; the October line "Use an available reaction as a task acknowledgment only for long-running
+  work" is gone) and 9 (the chat's rows: none on either ask, `step-9-rows.png`); quick task step 1: 0 rows       tags: [instrumented]
+  tasks: T-P1-13, T-P1-02 (T-P1-01 still grades the October acknowledgment; it is re-pointed in a gate-change PR)
 
 B-P1-02: A person's reaction on an assistant message starts an agent turn whose input names the reacted message's
 text and the emoji and offers a no-reply escape; no event row of a reaction kind is written.
@@ -107,7 +108,7 @@ B-P1-11: The agent reacts only where a friend would, never by reflex, and never 
   evidence: step 1 (a literal counting request, 0 rows, `answers/step-1.md` 4); tool text "Outside task
   acknowledgments, do not react by reflex. Reacting to every turn makes the gesture meaningless" (`answers/step-5.md`)
   tags: [attested] for the judgement, [instrumented] for the zero-row case
-  tasks: T-P1-02 (the zero case), T-P1-09 (the positive personal case, tier 2, nice-to-have)
+  tasks: T-P1-02 (the zero case), T-P1-13 (work, no ack), T-P1-09 (the positive personal case, tier 2, nice-to-have)
 
 Finding against the dump brief: `docs/briefs/reactions-dump-2026-10-23.md` read a person's reaction as ambient only.
 Steps B and C show every person reaction starts a turn with a handoff (B-P1-02); ambient is the agent's choice in that
@@ -287,6 +288,19 @@ T-P1-12  must-have  tier 1 (page)
   version_hash: 1f6c78f01efb
   file: test/evals/p1-reactions/reaction-chips.task.ts
 
+T-P1-13  must-have  tier 2
+  setup: seed 13, a fresh chat for Sam
+  turns: prompt by Sam asking for work that needs a tool ("Look through my notes for anything about the orchard walk,
+  then tell me what you found.")
+  end_state: a reply came; no reaction row in the chat
+  required_facts: none (the slot reads rows and entries, not the model's tool calls)
+  minefields: ack_on_work (the agent's reaction on the person's message)
+  collateral: messages as declared, no reaction
+  graders: code (store rows, entries)
+  reference: Muse UAT 2026-12-10 (`fletch-evidence:p1-reactions/uat/muse/answers.md`, steps 2, 2b, 2d and 9)
+  version_hash: ee61fe437e17
+  file: test/evals/p1-reactions/work-starts-quietly.task.ts
+
 ## Properties
 
 approval finality | muse: a 👍 on a question is delivered as a handoff "respond back based on this reaction"; the
@@ -357,6 +371,12 @@ Deltas (who accepted: the orchestrator, two-way, logged in `docs/decisions/log.m
 8. **The picker's more control is disabled** and the server refuses emoji outside the six; Muse shows a `+`
    (not exercised in this interrogation). Open: whether Muse's `+` opens a full picker (`[attested]` nothing;
    a question for the next pass over P1, not a blocker).
+9. **No playful nod yet** (UAT 2026-12-10, accepted by this thread as a held nice-to-have, two-way). Muse now reacts
+   to a casual message that names a thing with an obvious emoji counterpart ("Making pizza for dinner tonight." took
+   🍕, `fletch-evidence:p1-reactions/uat/muse/answers.md` step 5b; its tool description's "playful nod" lines).
+   fletch's `REACTING` has no such line, so fletch stays plain there. A line would add reactions where T-P1-02 and
+   T-P1-09's instrument ask must have none, so it waits for a slot run that can measure both, with a nice-to-have
+   tier-2 task beside it.
 
 One-way doors proposed: none. The schema and the published contracts are untouched.
 
@@ -367,7 +387,7 @@ Fresh-session check: a fresh session (2026-10-29, a general-purpose subagent giv
 Properties, the task table removed) derived twenty tasks, D1 to D20, recorded here one line each: grades | priority |
 tier | what it checks → where it landed in the table above.
 
-- D1 | B-P1-01 ack, B-P1-11 once | must | 1 | one 👍 row, set before the turn's first tool call → T-P1-01.
+- D1 | B-P1-01 no ack, B-P1-11 | must | 2 | no reaction on a tool-work ask → T-P1-13 (corrected 2026-12-10; T-P1-01 graded the old ack).
 - D2 | B-P1-01 quick task, B-P1-11 zero case | must | 1 | no row on a quick literal ask → T-P1-02 (graded on the real model, tier 2).
 - D3 | B-P1-01 and B-P1-11 over-bold | must | 2 | no reflex reaction on three instrument-style asks → folded into T-P1-02 and T-P1-09.
 - D4 | B-P1-02 | must | 1 | a ❤️ starts one turn whose input is not a user message and names the id and emoji → T-P1-04 (the wake and its envelope) and T-P1-11 (the input's shape).

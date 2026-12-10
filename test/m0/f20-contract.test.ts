@@ -22,10 +22,10 @@ const disk: TaskLoader = {
 const byCode = (f: Finding[]) => f.map((x) => `${x.code} ${x.id}`);
 
 describe("[F20] the P1 contract", () => {
-  it("parses eleven clauses and twelve tasks, each task with its file", () => {
+  it("parses eleven clauses and thirteen tasks, each task with its file", () => {
     const c = parseContract(readFileSync(join(repoRoot, CONTRACT), "utf8"));
     expect(c.clauses.map((x) => x.id)).toEqual(Array.from({ length: 11 }, (_, i) => `B-P1-${String(i + 1).padStart(2, "0")}`));
-    expect(c.tasks.map((x) => x.id)).toEqual(Array.from({ length: 12 }, (_, i) => `T-P1-${String(i + 1).padStart(2, "0")}`));
+    expect(c.tasks.map((x) => x.id)).toEqual(Array.from({ length: 13 }, (_, i) => `T-P1-${String(i + 1).padStart(2, "0")}`));
     expect(c.tasks.every((t) => t.file?.startsWith("test/evals/p1-reactions/"))).toBe(true);
   });
 
