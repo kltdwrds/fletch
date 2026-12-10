@@ -103,6 +103,8 @@ export class PersonArtifacts implements ArtifactsApi {
   jobs?: { disable(id: string): Promise<unknown> };
   /** Each app's calls in order, so two writes never read the same store. */
   private readonly running = new Map<string, Promise<unknown>>();
+  /** Artifacts a delete is ending: no new action starts on one, so none lands in the trash after it. */
+  private readonly closing = new Set<string>();
 
   constructor(sql: SqlStorage, bucket: ArtifactBucket, owner: string, now: () => number, journal?: ArtifactJournal) {
     this.sql = sql;
@@ -229,17 +231,43 @@ export class PersonArtifacts implements ArtifactsApi {
    * Moves an artifact to D-0028's trash (delta 8, B-P4-16): the record leaves every listing and lookup, so its address,
    * its actions and a revision find nothing; its versions, store, call records and schedules stay with it, untouched.
    * Its public links end and its refresh jobs are turned off. The person's ask is the confirmation; journaled `delete`.
-   * A running build refuses it first (`builds.ts`).
+   * A running build refuses it first (`builds.ts`). An app action already running finishes first, and a later one finds
+   * nothing. The links and jobs end before the record is marked, so a link or job that could not be ended refuses the
+   * delete whole, saying what was already ended, and nothing comes back on a restore.
    */
   private async trash(ref: string, by: ArtifactActor): Promise<ArtifactResult> {
     const r = this.find(ref);
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
+    // Set before the first wait, so an action asked from now on is refused, and those already queued finish first.
+    this.closing.add(r.id);
+    try {
+      return await this.close(r, by);
+    } finally {
+      this.closing.delete(r.id);
+    }
+  }
+
+  private async close(r: Row, by: ArtifactActor): Promise<ArtifactResult> {
+    await this.running.get(r.id);
+    let ended: string[] = [];
+    try {
+      ended = (await this.shares?.endArtifactShares(r.id)) ?? [];
+    } catch {
+      return refuse("ARTIFACT_UNAVAILABLE", `${r.slug}'s public link could not be ended, so it was not deleted; try again`);
+    }
+    const schedules = this.schedulesOf(r.id);
+    const off: string[] = [];
+    for (const job of schedules) {
+      const d = (await this.jobs?.disable(job).catch(() => null)) as { ok?: boolean; code?: string } | null | undefined;
+      // A job the person already removed is off for good.
+      if (d === null || (d && d.ok === false && d.code !== "JOB_ARCHIVED" && d.code !== "JOB_UNKNOWN")) {
+        const done = [...(ended.length ? [`its public link was ended`] : []), ...(off.length ? [`refresh job(s) ${off.join(", ")} were turned off`] : [])];
+        return refuse("ARTIFACT_UNAVAILABLE", `${r.slug}'s refresh job ${job} could not be turned off, so it was not deleted${done.length ? `; ${done.join(" and ")}` : ""}; try again`);
+      }
+      off.push(job);
+    }
     const at = this.now();
     this.sql.exec("UPDATE artifacts SET removed_at = ? WHERE id = ?", at, r.id);
-    const ended = (await this.shares?.endArtifactShares(r.id)) ?? [];
-    const schedules = this.schedulesOf(r.id);
-    // A job that could not be turned off still runs nothing: its refresh finds no live app and changes nothing.
-    for (const job of schedules) await this.jobs?.disable(job).catch(() => undefined);
     await this.record(artifactRow({ owner: this.owner, by, action: "delete", id: r.id, at }), r.id);
     return { ok: true, record: this.view(r), trash: { until: at + TRASH_MS, sharesEnded: ended.length, schedules } };
   }
@@ -519,6 +547,7 @@ export class PersonArtifacts implements ArtifactsApi {
     if (!args || typeof args !== "object" || Array.isArray(args) || JSON.stringify(args).length > STORE_MAX) return refuse("ARTIFACT_INVALID", "an action's arguments are one JSON object");
     const runner = this.runner;
     if (!runner) return refuse("HOST_CODE_UNAVAILABLE", "this deploy has no Worker Loader, which runs an app's actions; nothing ran");
+    if (this.closing.has(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is being deleted; nothing ran`);
     return this.queued(r.id, async (): Promise<ArtifactResult> => {
       const done = once ? this.sql.exec<{ outcome: string }>("SELECT outcome FROM artifact_calls WHERE id = ?", once).toArray()[0] : undefined;
       if (done) return done.outcome === "DONE" ? { ok: true, record: this.view(r), action: name, result: null } : refuse("ARTIFACT_ACTION_FAILED", `${name} already ran for this step: ${done.outcome}; nothing ran again`);
