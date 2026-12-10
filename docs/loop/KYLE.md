@@ -30,7 +30,7 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   deploy workflow, so it waits for the `gate-change` label once its review fixes are in.
 - **The copy the ops watcher signs in on** (credential: a Cloudflare token's scope): the watcher
   (`docs/runbooks/ops-watcher.md`) signs in on a private copy of staging's code every five minutes. Nothing in CI can
-  point that copy at a new deploy, because the staging token edits the staging Worker alone (D-0008), so it is
+  point that copy at a new deploy, because the staging Worker is the one Worker the staging token may edit (D-0008), so it is
   refreshed by hand (the runbook's step 7) and `/status` says when it lags. Either leave it, and let a job after each
   staging deploy walk a leased slot signed in instead (#209 proposes that job, a wider trigger than D-0015 as written,
   which runs on PRs touching the agent; it would not refresh the copy), or let the staging token edit the copy too.
