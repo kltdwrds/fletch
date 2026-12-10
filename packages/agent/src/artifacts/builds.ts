@@ -9,7 +9,8 @@
 import { type AppSide, REFRESH_ACTION } from "./apps.ts";
 import { fence } from "../context/fence.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
-import { type ArtifactActor, type ArtifactCall, type ArtifactRecord, type ArtifactRefusal, type ArtifactResult, type ArtifactsApi, type BuildView, type PersonArtifacts, REQUEST_MAX, slugOf, WEB_KINDS, type WebKind } from "./store.ts";
+import type { ArtifactActor, ArtifactCall, ArtifactRecord, ArtifactRefusal, ArtifactResult, ArtifactsApi, BuildView } from "./calls.ts";
+import { type PersonArtifacts, REQUEST_MAX, slugOf, WEB_KINDS, type WebKind } from "./store.ts";
 
 export const BUILDS_SCHEMA = `CREATE TABLE IF NOT EXISTS artifact_builds (
   id TEXT PRIMARY KEY, artifact TEXT NOT NULL, op TEXT NOT NULL, request TEXT NOT NULL, chat_id TEXT NOT NULL,
@@ -144,6 +145,13 @@ export class PersonBuilds implements ArtifactsApi {
         if (r && this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running and would replace the restored version when it ends; stop it first, or restore once it ends`);
         return this.d.artifacts.call(c, requester, by);
       }
+      case "delete": {
+        // Never while its build runs (B-P4-16): the build would end on a record that is gone.
+        const r = this.d.artifacts.get(c.ref);
+        const b = r ? this.running(r.id) : undefined;
+        if (r && b) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running, so it was not deleted; stop the build first, or delete it once the build ends`);
+        return this.d.artifacts.call(c, requester, by);
+      }
       case "status": {
         const r = await this.d.artifacts.call(c, requester, by);
         if (!r.ok || !("status" in r) || !r.status.slug) return r;
@@ -185,6 +193,7 @@ export class PersonBuilds implements ArtifactsApi {
     // finishes that record rather than making a second beside it.
     const left = this.d.artifacts.get(slugOf(String(c.name ?? "")));
     const last = left ? this.latest(left.id)?.state : undefined;
+    if (left && this.d.artifacts.deleting(left.id)) return refuse("ARTIFACT_UNAVAILABLE", `${left.slug} is being deleted, so nothing was built`);
     if (left && left.liveVersion === null && left.kind === c.kind && (last === "stopped" || last === "failed")) return this.start(left, "create", request, String(c.chatId), c.refresh === true);
     const made = this.d.artifacts.create({ name: c.name, kind: c.kind as WebKind });
     if (!("id" in made)) return made;
@@ -193,21 +202,23 @@ export class PersonBuilds implements ArtifactsApi {
 
   private async revise(c: Extract<ArtifactCall, { op: "revise" }>): Promise<ArtifactResult> {
     const r = this.d.artifacts.get(c.ref);
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${clip(c.ref, 80)}`);
+    if (!r) return this.d.artifacts.missing(c.ref);
     if (c.kind !== undefined && c.kind !== r.kind) return refuse("ARTIFACT_KIND_CHANGE", `${r.slug} is ${r.kind}; a change of kind is a new artifact, and its saved data would not carry over. Ask whether to make a new one; nothing was built`);
     const request = words(c.request, REQUEST_MAX, "request");
     if (typeof request !== "string") return request;
     const off = this.kindRefusal(r.kind);
     if (off) return off;
     if (this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running; steer it or stop it instead`);
+    if (this.d.artifacts.deleting(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is being deleted, so nothing was built`);
     return this.start(r, "revise", request, String(c.chatId));
   }
 
   private async steer(ref: string, direction: string): Promise<ArtifactResult> {
     const r = this.d.artifacts.get(ref);
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${clip(ref, 80)}`);
+    if (!r) return this.d.artifacts.missing(ref);
     const b = this.running(r.id);
     if (!b) return refuse("ARTIFACT_NOT_BUILDING", `no build of ${r.slug} is running; to change it, revise it`);
+    if (this.d.artifacts.deleting(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is being deleted, so the direction was not taken`);
     if (this.ending.has(b.id)) return refuse("ARTIFACT_NOT_BUILDING", `the build of ${r.slug} has finished and its result is being saved, so the direction was not taken; revise it to change it`);
     const text = words(direction, DIRECTION_MAX, "direction");
     if (typeof text !== "string") return text;
@@ -222,7 +233,7 @@ export class PersonBuilds implements ArtifactsApi {
   private async stop(ref: string, build?: string): Promise<ArtifactResult> {
     const named = build === undefined ? undefined : this.row(build);
     const r = named ? this.d.artifacts.get(named.artifact) : this.d.artifacts.get(ref);
-    if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${clip(ref, 80)}`);
+    if (!r) return this.d.artifacts.missing(ref);
     const b = build === undefined ? this.running(r.id) : named?.state === "running" ? named : undefined;
     // The named build already ended: what it owes its chat is offered again, so its true end lands there.
     if (!b && named) {

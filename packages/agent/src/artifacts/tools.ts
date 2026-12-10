@@ -14,7 +14,7 @@ import { BUILD_STARTING, type BuildChange } from "../chat/build-lines.ts";
 import { Type } from "@earendil-works/pi-ai";
 import { refreshScheduleRefusal, Schedule_, type ScheduleInput } from "../jobs/tools.ts";
 import type { Namespace, ToolSpec } from "../tools/registry.ts";
-import type { ArtifactRecord, ArtifactResult, ArtifactStatus, ArtifactsApi, BuildView, Inspection } from "./store.ts";
+import type { ArtifactRecord, ArtifactResult, ArtifactStatus, ArtifactsApi, BuildView, Inspection, TrashedRecord, TrashState } from "./calls.ts";
 
 const RefParams = Type.Object({ slug: Type.String({ description: "The artifact's slug, or its id, from artifact_list." }) });
 const ListParams = Type.Object({});
@@ -131,8 +131,10 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     description: "List everything the person has made: web pages and apps, and audio pieces, each with its slug or id, kind and name. Answer \"what have I made\" from this, never from the chat.",
     parameters: ListParams,
     execute: async () => {
-      const r = (await run({ op: "list" })) as { artifacts: ArtifactRecord[] };
-      return text(r.artifacts.length ? r.artifacts.map(recordLine).join("\n") : "The person has made no artifacts.", { artifacts: r.artifacts.map((a) => ({ id: a.id, kind: a.kind, name: a.name })) });
+      const r = (await run({ op: "list" })) as { artifacts: ArtifactRecord[]; trash?: TrashedRecord[] };
+      const trash = (r.trash ?? []).map((t) => `${recordLine(t)}, in the trash until ${iso(t.until)}`);
+      const live = r.artifacts.length ? r.artifacts.map(recordLine).join("\n") : "The person has made no artifacts.";
+      return text(trash.length ? `${live}\nIn the trash (artifact_untrash brings one back):\n${trash.join("\n")}` : live, { artifacts: r.artifacts.map((a) => ({ id: a.id, kind: a.kind, name: a.name })), trash: (r.trash ?? []).map((t) => t.slug) });
     },
   };
   const status: ToolSpec<typeof RefParams> = {
@@ -195,6 +197,35 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     execute: async (_id, p) => {
       const r = (await run({ op: "restore", ref: p.slug, n: p.version })) as { record: ArtifactRecord; changed: boolean };
       return text(r.changed ? `RESTORED: v${r.record.liveVersion} of ${r.record.slug} is live again; no version was added, and every other version is still listed.` : `UNCHANGED: v${r.record.liveVersion} of ${r.record.slug} was already live.`, { slug: r.record.slug, live: r.record.liveVersion });
+    },
+  };
+  const remove: ToolSpec<typeof RefParams> = {
+    name: "artifact_delete",
+    kind: "observation",
+    mutates: true,
+    label: "Delete a page or app",
+    description: "Only when the person asks to delete an artifact: their ask is the confirmation, so do not ask again. It goes to the trash for 30 days with its versions and an app's saved data, its public link ends and its refresh schedules stop; artifact_untrash brings it back while it is there. Refused ARTIFACT_BUILDING while its build runs: say so, and nothing was deleted. An audio piece (by its id) is removed to the person's audio trash instead, with no expiry; audio_restore brings it back.",
+    parameters: RefParams,
+    execute: async (_id, p) => {
+      const r = (await run({ op: "delete", ref: p.slug })) as { record: ArtifactRecord; trash: TrashState };
+      const t = r.trash;
+      if (r.record.kind === "audio" || r.record.kind === "episode") return text(`REMOVED: the audio piece "${r.record.name}" is in the person's audio trash, which has no expiry, so it stays until they restore it (audio_restore with id ${r.record.id}); it is not in the 30-day trash.`, { id: r.record.id, until: null });
+      const ended = t.sharesEnded ? ` Its public link ended (${t.sharesEnded}).` : "";
+      const jobs = t.schedules.length ? ` Its refresh schedule${t.schedules.length > 1 ? "s were" : " was"} turned off (${t.schedules.join(", ")}).` : "";
+      return text(`DELETED: ${r.record.slug} is in the trash until ${iso(t.until as number)}, with its versions${r.record.kind === "web_fullstack" ? " and its saved data" : ""}.${ended}${jobs} It can be brought back until then.`, { slug: r.record.slug, until: t.until });
+    },
+  };
+  const untrash: ToolSpec<typeof RefParams> = {
+    name: "artifact_untrash",
+    kind: "observation",
+    mutates: true,
+    label: "Bring back a deleted page or app",
+    description: "Only when the person asks to bring back an artifact they deleted, while artifact_list shows it in the trash. It comes back with its versions and an app's saved data, unshared; its refresh schedules stay off until the person turns them on (jobs_enable with each id).",
+    parameters: RefParams,
+    execute: async (_id, p) => {
+      const r = (await run({ op: "untrash", ref: p.slug })) as { record: ArtifactRecord; trash: TrashState };
+      const jobs = r.trash.schedules.length ? ` Its refresh schedules are off: call jobs_enable with ${r.trash.schedules.join(", ")} if the person wants them back.` : "";
+      return text(`BACK: ${r.record.slug} is out of the trash with its versions; v${r.record.liveVersion} is live and it is not shared.${jobs}`, { slug: r.record.slug, schedules: r.trash.schedules });
     },
   };
   const inspect: ToolSpec<typeof InspectParams> = {
@@ -320,5 +351,5 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
       return text(r.build ? `STOPPED: the build of ${r.record.slug} was stopped; ${left}.` : `NOTHING TO STOP: no build of ${r.record.slug} is running; ${left}.`, { slug: r.record.slug, stopped: r.build !== null });
     },
   };
-  return { name: "artifacts", description: "the web pages, apps and audio pieces the person has made: build, change, steer or stop a page or app; list them; read one's record, versions and history; go back to an earlier version; share a page by public link; call an app's declared actions; inspect how one works", deferral: "names", tools: [create, revise, steer, stop, list, status, share, restore, inspect, action] as ToolSpec[] };
+  return { name: "artifacts", description: "the web pages, apps and audio pieces the person has made: build, change, steer or stop a page or app; list them; read one's record, versions and history; go back to an earlier version; share a page by public link; call an app's declared actions; inspect how one works; delete one to the trash and bring it back", deferral: "names", tools: [create, revise, steer, stop, list, status, share, restore, inspect, action, remove, untrash] as ToolSpec[] };
 }

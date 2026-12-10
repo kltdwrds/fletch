@@ -11,7 +11,7 @@
 // can always navigate itself: the shell's `frame-src 'self'` (`APP_PAGE_HEADERS`) keeps that navigation on the deploy,
 // so a page's script carries nothing off it in an address.
 import { PAGE_CSP } from "../artifacts/builder.ts";
-import type { ArtifactCall, ArtifactResult } from "../artifacts/store.ts";
+import type { ArtifactCall, ArtifactResult } from "../artifacts/calls.ts";
 import { withShim } from "../artifacts/apps.ts";
 
 const PATH = /^\/app\/artifacts\/([^/]+)(\/frame|\/preview|\/restore|\/pin|\/rename|\/actions\/[^/]+)?$/;

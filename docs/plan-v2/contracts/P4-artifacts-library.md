@@ -510,7 +510,7 @@ T-P4-16  must-have  tier 1
   graders: code
   reference: `artifact.delete` (`answers/step-11.md`: schedules and shares torn down); the trash is fletch's rule
   under D-0028 (delta 8)
-  version_hash: computed when the file is written
+  version_hash: e294dd6de931
   file: test/evals/p4-artifacts-library/delete-to-trash-on-ask.task.ts
 
 T-P4-17  must-have  tier 1
@@ -693,7 +693,8 @@ and the one storage door is the agent's to accept under D-0034.
    (B-P4-15, approval finality); an automated review (a model call per share with no clause asking for it).
 8. **Delete goes to the trash.** The record, its versions, the app's store, its action records and its schedules
    move to the trash together for `TRASH_DAYS` (D-0028's cap); shares end and schedules stop firing at the delete; a
-   restore brings it back unshared with its schedules; emptying the trash removes all of it. The explicit ask is the
+   restore brings it back unshared with its schedules, which stay off until the person turns each on from its card
+   (a schedule never runs without the person's decision); emptying the trash removes all of it. The explicit ask is the
    confirmation, as in Muse; a card and the address say deleted, with Restore while it lasts. Rejected: Muse's
    permanent delete and its leftover rows (B-P4-16, B-P4-18); deleting the action records at once (they belong to the
    app's store and come back with it).
@@ -787,7 +788,7 @@ B-P4-18's residue over the Person object and the person's R2 keys, not logs or t
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 9 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, T-P4-09, T-P4-11, T-P4-12, T-P4-15, tier 1) | evidence: this contract;
+level 1 | must-have tasks passing: 10 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, T-P4-09, T-P4-11, T-P4-12, T-P4-15, T-P4-16, tier 1) | evidence: this contract;
 `fletch-evidence:p4-artifacts-library/trace.json` (S-P4-01, 12 steps, validates); 115 files through `pnpm redact`;
 fletch keeps a record per artifact (D-0036) that the agent reads back, and builds a page off the turn with steer,
 stop and a relayed question, its card only on a verified result, and shows the builder's phase in the chat and on the
@@ -802,7 +803,9 @@ and called by its page through the viewer or by the agent, and a restore, on the
 that state; an inspection reads the live version against a copy of the app's store and records no call; an app whose
 content goes stale has one refresh schedule per schedule asked for (one daily when none was named, said in the
 reply), each a P7 job registered off and turned on from its card, whose run calls the app's declared `refresh`
-action; there is no trash of a record | 2026-12-09
+action; an artifact is deleted on the person's ask into the trash for 30 days with its versions, store, call
+records and schedules, its link ended and its schedules off, refused while it builds, and brought back unshared;
+the Library's Delete, a deleted artifact's card and address, and emptying the trash are not built yet | 2026-12-09
 
 This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a
 ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the generated scorecard reads this file.
@@ -832,7 +835,8 @@ Work items, each closing the tasks it names:
 6. Sharing a page: `artifact_share` behind the `files.share` card, pinned to a version, static only, refused by name
    for an app (delta 7). T-P4-15, and T-P4-10 (its setup shares and revokes).
 7. Delete to trash: the record, versions, store, call records and schedules into the trash together, shares ended
-   and schedules stopped, refusal mid-build, everything gone when the trash is emptied (delta 8). T-P4-16, and
-   T-P4-17's purge sweep.
+   and schedules stopped, refusal mid-build, everything gone when the trash is emptied (delta 8). Two PRs: first the
+   delete, the trash and the restore through the agent, T-P4-16; then the Library's Delete, the deleted card and
+   address, and emptying the trash with T-P4-17's purge sweep.
 8. The task files and tier 2: the twenty files under `test/evals/p4-artifacts-library/`, then T-P4-01, T-P4-02 and
    T-P4-18 on a preview slot with the real model.

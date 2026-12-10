@@ -156,6 +156,11 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   can never name that step: only `artifact_create` registers one, off, and the person turns it on from its
   `jobs_enable` card. An app with a schedule must declare a writing `refresh` action, or its build saves nothing.
   Rejected: a model step that rebuilds the page each morning (a build per run, and a new version each day).
+- 2026-12-09 Deleting an artifact (T-P4-16) marks its record `removed_at` and leaves its versions, store, call records
+  and schedule rows keyed to it, so the trash needs no table of its own and a restore clears one column. The delete
+  ends its public links and turns its refresh jobs off; a restore brings the jobs back off, to be turned on from their
+  cards, since a schedule runs only on the person's decision. Rejected: a separate artifact trash table (a copy of
+  rows that already say which artifact they are), and re-enabling the jobs on restore without a card.
 - 2026-12-10 A refresh runs under its job's purpose, so it has a P7 job's reach: a GET or HEAD to any public host with
   no credential (`publicHostFor`), and never a `cred://` reference or a surrogate. An action the person or the agent
   calls keeps the narrower reach of every caller, the Vault's public list. The refresh job's card says it may read

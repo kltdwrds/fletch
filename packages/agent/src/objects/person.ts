@@ -16,7 +16,8 @@ import { type AttachmentCall, PersonAttachments } from "../attachments/store.ts"
 import { type AttachmentLinkCall, runAttachmentCall } from "../attachments/links.ts";
 import { attachmentDeps } from "../attachments/wiring.ts";
 import { type AudioCall, PersonAudio, settingsVoiceSet } from "../speech/audio.ts";
-import { type ArtifactActor, type ArtifactCall, PersonArtifacts } from "../artifacts/store.ts";
+import type { ArtifactActor, ArtifactCall } from "../artifacts/calls.ts";
+import { PersonArtifacts } from "../artifacts/store.ts";
 import { type GoalActor, type GoalCall, PersonGoals } from "../goals/store.ts";
 import { cutOffBuilds, PersonBuilds } from "../artifacts/builds.ts";
 import { codeRunner } from "../artifacts/apps.ts";
@@ -41,6 +42,7 @@ import { restorePersonal } from "../lifecycle/bundle.ts";
 import { completeConversion, conversionBundle, ConversionState, finishOffboarding, type OffboardingDeps, purgeWork, startOffboarding } from "../lifecycle/offboarding.ts";
 import type { MemoryWriteInput, WriteContext } from "../memory/tools.ts";
 import { PersonJobIndex } from "../person/job-index.ts";
+import { jobName } from "./job.ts";
 import { forgetProducers } from "../person/forget-producers.ts";
 import { type ChatsCall, type OpenResult, PersonChats, runChatsCall } from "../person/chats.ts";
 import { asNotify, type DeliveryCall, type DeliveryInput, PersonDelivery, runCall } from "../delivery/service.ts";
@@ -428,23 +430,20 @@ export class Person extends Agent<Env> {
     this.artifactsInstance.shares = this.links;
     // An app's actions run as Code Mode's Dynamic Workers, an app's own egress with no credential their only network (delta 9).
     if (this.env.LOADER) this.artifactsInstance.runner = codeRunner(appCodeFor({ env: this.env, exports: this.ctx.exports as never }, this.name));
+    // An audio piece is deleted by P13's removal, to the person's `trash/` with no expiry (delta 12).
+    this.artifactsInstance.removeAudio = (id) => this.audioCall(this.name, { op: "remove", id });
+    // A delete turns the app's refresh jobs off (delta 8): each is the `Job` object named for this person.
+    this.artifactsInstance.jobs = { disable: (id) => (this.env.JOB.get(this.env.JOB.idFromName(jobName(this.name, id))) as unknown as { disable(by: string): Promise<unknown> }).disable(this.name) };
     return this.artifactsInstance;
   }
   private buildsInstance?: PersonBuilds;
   /** The person's builds (P4 delta 2): started by a tool, run here by the alarm (`buildStep`), ended as a message in the asking chat. */
   private get builds(): PersonBuilds {
     this.buildsInstance ??= new PersonBuilds({
-      sql: this.ctx.storage.sql,
-      artifacts: this.artifacts,
-      owner: this.name,
-      now: () => Date.now(),
-      builder: modelBuilder({ ...this.modelDeps(), person: this.name }),
-      snapshot: snapshotWith(browserOf(this.env)),
-      arm: async (id, ms = 0) => void (await this.schedule(new Date(Date.now() + ms), "buildStep", id)),
-      notify: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n),
-      phase: async (chatId, line) => (await getAgentByName(this.env.CHAT, chatId)).buildPhase(this.name, line),
-      // An app runs its actions as a Dynamic Worker (delta 9), so a deploy with no Worker Loader builds pages alone.
-      apps: () => (this.env.LOADER ? null : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy has no Worker Loader, which an app with saved state needs; a static page can be built" }),
+      sql: this.ctx.storage.sql, artifacts: this.artifacts, owner: this.name, now: () => Date.now(), snapshot: snapshotWith(browserOf(this.env)),
+      builder: modelBuilder({ ...this.modelDeps(), person: this.name }), arm: async (id, ms = 0) => void (await this.schedule(new Date(Date.now() + ms), "buildStep", id)),
+      notify: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n), phase: async (chatId, line) => (await getAgentByName(this.env.CHAT, chatId)).buildPhase(this.name, line),
+      apps: () => (this.env.LOADER ? null : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy has no Worker Loader, which an app with saved state needs; a static page can be built" }), // an app runs as a Dynamic Worker (delta 9)
     });
     return this.buildsInstance;
   }

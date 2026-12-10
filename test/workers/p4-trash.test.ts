@@ -1,0 +1,289 @@
+// P4 delta 8, B-P4-16: a delete moves an artifact to the trash for 30 days with its versions, its app's store, call
+// records and schedules; its public link ends, its actions and revisions find nothing, and its refresh jobs are turned
+// off. A delete while its build runs is refused ARTIFACT_BUILDING. Brought back, it is unshared with all of it.
+import { describe, expect, it } from "vitest";
+import type { AppSide } from "../../packages/agent/src/artifacts/apps.ts";
+import { artifactsNamespace } from "../../packages/agent/src/artifacts/tools.ts";
+import { TRASH_MS } from "../../packages/agent/src/files/versions.ts";
+import { authorityWorld, person } from "./support/authority-world.ts";
+
+const sam = person("sam-solo");
+const page = (h: string) => new TextEncoder().encode(`<!doctype html><html><head></head><body><h1>${h}</h1></body></html>`);
+const TALLY: AppSide = {
+  actions: [
+    { name: "count", writes: false, about: "reads the tally" },
+    { name: "refresh", writes: true, about: "adds one" },
+  ],
+  store: { tally: [{ id: 1, n: 0 }] },
+  code: "const actions = { count: async (s) => s.tally[0].n, refresh: async (s) => { s.tally[0].n += 1; return s.tally[0].n; } };",
+};
+
+async function world() {
+  const w = authorityWorld({ stores: true, artifacts: true, apps: true, jobs: true, seed: [sam], script: [] });
+  const a = w.host(sam.email).artifacts;
+  const b = w.host(sam.email).builds;
+  const { chatId } = (await w.host(sam.email).chats.open(w.clock.now)) as { chatId: string };
+  const made = (name: string, kind: "web_static" | "web_fullstack") => {
+    const r = a.create({ name, kind });
+    if (!("id" in r)) throw new Error(r.code);
+    return r.id;
+  };
+  const tides = made("Tides", "web_static");
+  for (const n of [1, 2]) {
+    w.clock.now += 60_000;
+    await a.saveVersion(tides, { request: `p4 test: tides ${n}`, build: `b${n}`, verifiedAt: w.clock.now, bytes: page(`Tides ${n}`), mediaType: "text/html" }, "agent");
+  }
+  const tally = made("Tally", "web_fullstack");
+  await a.saveVersion(tally, { request: "p4 test: a tally", build: "b1", verifiedAt: w.clock.now, bytes: page("Tally"), mediaType: "text/html", app: TALLY }, "agent");
+  return { w, a, b, chatId, tides, tally };
+}
+
+describe("[P4 B-P4-16] delete to the trash", () => {
+  it("ends the share, refuses the app's actions, turns its job off, and brings it back unshared with its data", async () => {
+    const { w, a, b, chatId } = await world();
+    w.clock.now += 60_000;
+    const shared = await a.call({ op: "share", ref: "tides", n: 2 }, sam.email, "person");
+    expect(shared).toMatchObject({ ok: true });
+    expect((await w.http(sam.email, "POST", "/app/artifacts/tally/actions/refresh", { args: {} })).body).toMatchObject({ ok: true, result: 1 });
+    const job = "refresh-tally-test";
+    await w.jobOf(sam.email, job).instance.define({ owner: sam.email, by: `agent:${sam.email}`, def: { id: job, title: "Refresh Tally", chat: chatId, owner: { kind: "chat", id: chatId }, stop: { kind: "turned_off" }, noGateReason: "a refresh", timing: { schedule: { kind: "daily", at: "06:00" }, zone: "UTC", jitterSeconds: 0 }, gate: null, steps: [{ kind: "artifact_refresh" }], ceilingTokens: 1000, instructions: "refresh tally" } } as never);
+    await w.jobOf(sam.email, job).instance.enable(sam.email);
+    await a.call({ op: "schedule", ref: "tally", job }, sam.email, "agent");
+
+    w.clock.now += 60_000;
+    const at = w.clock.now;
+    const gone = await b.call({ op: "delete", ref: "tides" }, sam.email, "agent");
+    expect(gone).toMatchObject({ ok: true, trash: { until: at + TRASH_MS, sharesEnded: 1, schedules: [] } });
+    expect(await b.call({ op: "delete", ref: "tally" }, sam.email, "agent")).toMatchObject({ ok: true, trash: { sharesEnded: 0, schedules: [job] } });
+
+    // Gone from every lookup, kept whole in the trash.
+    expect(a.list().map((r) => r.slug)).toEqual([]);
+    expect(await a.call({ op: "list" }, sam.email, "agent")).toMatchObject({ trash: expect.arrayContaining([expect.objectContaining({ slug: "tally", until: at + TRASH_MS }), expect.objectContaining({ slug: "tides", until: at + TRASH_MS })]) });
+    expect(w.personHarness(sam.email)?.rows("SELECT COUNT(*) AS n FROM shares")[0]?.n).toBe(0);
+    expect((await w.http(sam.email, "POST", "/app/artifacts/tally/actions/refresh", { args: {} })).body).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
+    expect(await b.call({ op: "revise", ref: "tides", request: "p4 test: more", chatId }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
+    expect(w.jobOf(sam.email, job).instance.status()).toMatchObject({ status: "disabled" });
+    expect(w.jobOf(sam.email, job).alarmAt).toBeNull();
+    // A refresh that ran anyway finds no live app and changes nothing.
+    expect(await b.call({ op: "refresh", job, run: "r:0" }, sam.email, "job")).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
+    const rows = (q: string) => w.personHarness(sam.email)?.rows(q) ?? [];
+    expect(rows("SELECT COUNT(*) AS n FROM artifact_versions")[0]?.n).toBe(3);
+    expect(JSON.parse(String(rows("SELECT store FROM artifact_stores")[0]?.store))).toEqual({ tally: [{ id: 1, n: 1 }] });
+    expect(rows("SELECT action FROM artifact_calls")).toHaveLength(1);
+
+    w.clock.now += 60_000;
+    // Back from the trash: both versions, unshared; the app's data as it was and its job still off.
+    expect(await b.call({ op: "untrash", ref: "tides" }, sam.email, "agent")).toMatchObject({ ok: true, record: { slug: "tides", liveVersion: 2, shared: false }, trash: { until: null } });
+    expect(await b.call({ op: "untrash", ref: "tally" }, sam.email, "agent")).toMatchObject({ ok: true, trash: { schedules: [job] } });
+    expect((await w.http(sam.email, "POST", "/app/artifacts/tally/actions/count", { args: {} })).body).toMatchObject({ ok: true, result: 1 });
+    expect(w.jobOf(sam.email, job).instance.status()).toMatchObject({ status: "disabled" });
+    const history = await a.call({ op: "status", ref: "tides" }, sam.email, "agent");
+    expect(history.ok && "status" in history && history.status.history.map((h) => h.action)).toEqual(["create", "edit", "share", "delete", "untrash"]);
+  });
+
+  it("lets an action already running finish first, and refuses the delete whole when a link or a job cannot be ended", async () => {
+    const { w, a, b } = await world();
+    // An action waiting on the runner when the delete arrives finishes first; one asked while it deletes runs nothing.
+    const runner = a.runner as NonNullable<typeof a.runner>;
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    a.runner = async (code, input) => {
+      await held;
+      return runner(code, input);
+    };
+    const pressed = a.call({ op: "action", ref: "tally", action: "refresh" }, sam.email, "person");
+    const deleting = b.call({ op: "delete", ref: "tally" }, sam.email, "agent");
+    const late = a.call({ op: "action", ref: "tally", action: "refresh" }, sam.email, "person");
+    release();
+    expect(await pressed).toMatchObject({ ok: true, result: 1 });
+    expect(await deleting).toMatchObject({ ok: true });
+    expect(await late).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    const rows = (q: string) => w.personHarness(sam.email)?.rows(q) ?? [];
+    expect(JSON.parse(String(rows("SELECT store FROM artifact_stores")[0]?.store))).toEqual({ tally: [{ id: 1, n: 1 }] });
+    expect(rows("SELECT action FROM artifact_calls")).toHaveLength(1);
+
+    // A link that cannot be ended, or a job that cannot be turned off, leaves the page live and says so.
+    await a.call({ op: "share", ref: "tides", n: 2 }, sam.email, "person");
+    const links = w.host(sam.email).links;
+    const end = links.endArtifactShares.bind(links);
+    links.endArtifactShares = async () => {
+      throw new Error("r2 down");
+    };
+    expect(await b.call({ op: "delete", ref: "tides" }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    expect(a.get("tides")).toBeDefined();
+    links.endArtifactShares = end;
+    await a.call({ op: "schedule", ref: "tally", job: "some-job" }, sam.email, "agent");
+    await b.call({ op: "untrash", ref: "tally" }, sam.email, "agent");
+    await a.call({ op: "schedule", ref: "tally", job: "other-job" }, sam.email, "agent");
+    a.jobs = { disable: async () => ({ ok: false, code: "JOB_UNAVAILABLE" }) };
+    const refused = await b.call({ op: "delete", ref: "tally" }, sam.email, "agent");
+    expect(refused).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    expect(!refused.ok && refused.reason).toMatch(/could not be turned off, so it was not deleted/);
+    expect(a.get("tally")).toBeDefined();
+  });
+
+  it("keeps an app closed until its last delete ends, ends a link made during a delete, and removes an audio piece by P13's removal", async () => {
+    const { w, a, b, tides } = await world();
+    const rows = (q: string) => w.personHarness(sam.email)?.rows(q) ?? [];
+    const links = w.host(sam.email).links;
+    const end = links.endArtifactShares.bind(links);
+    // Two deletes at once: the first fails, and the second still holds the app closed until it ends.
+    let ends = 0;
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    links.endArtifactShares = async (id) => {
+      ends += 1;
+      if (ends === 1) throw new Error("p4 test: r2 down");
+      await held;
+      return end(id);
+    };
+    const first = b.call({ op: "delete", ref: "tally" }, sam.email, "agent");
+    const second = b.call({ op: "delete", ref: "tally" }, sam.email, "agent");
+    expect(await first).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    expect(await a.call({ op: "action", ref: "tally", action: "refresh" }, sam.email, "person")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    release();
+    expect(await second).toMatchObject({ ok: true });
+    expect(rows("SELECT action FROM artifact_calls")).toEqual([]);
+    links.endArtifactShares = end;
+
+    // A first share whose link lands after the delete ended the page's links ends its own, and shares nothing.
+    const make = links.shareArtifact.bind(links);
+    let open: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      open = r;
+    });
+    links.shareArtifact = async (...x) => {
+      await gate;
+      return make(...x);
+    };
+    const sharing = a.call({ op: "share", ref: "tides", n: 2 }, sam.email, "person");
+    expect(await b.call({ op: "delete", ref: "tides" }, sam.email, "agent")).toMatchObject({ ok: true });
+    open();
+    expect(await sharing).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
+    expect(links.artifactShared(tides)).toBe(false);
+
+    // An audio piece goes to P13's audio trash, which has no expiry, and the agent is told so.
+    const saved = (await w.host(sam.email).audio.call({ op: "save", kind: "audio", bytes: new Uint8Array([0xff, 0xf3, 0x44, 0xc4]), durationMs: 1200, voice: "asteria", model: "@cf/deepgram/aura-1", source: "p4 test: tides read aloud" }, sam.email)) as { item: { id: string } };
+    const del = artifactsNamespace(b, sam.email).tools.find((x) => x.name === "artifact_delete");
+    expect(JSON.stringify(await del?.execute("d1", { slug: saved.item.id }))).toContain("no expiry");
+    expect(rows("SELECT removed_at FROM audio_items")).toEqual([{ removed_at: w.clock.now }]);
+    expect(a.list().map((x) => x.id)).not.toContain(saved.item.id);
+    expect(a.trashed().map((x) => x.id)).not.toContain(saved.item.id);
+  });
+
+  it("starts no build while a delete is under way, and says an artifact already in the trash is there, and until when", async () => {
+    const { w, a, b, chatId } = await world();
+    // The delete is held in its first wait, ending the page's links.
+    const links = w.host(sam.email).links;
+    const end = links.endArtifactShares.bind(links);
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    links.endArtifactShares = async (id) => {
+      await held;
+      return end(id);
+    };
+    const armed = w.buildPort.armed.length;
+    const deleting = b.call({ op: "delete", ref: "tides" }, sam.email, "agent");
+    expect(await b.call({ op: "revise", ref: "tides", request: "p4 test: make it blue", chatId }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    release();
+    expect(await deleting).toMatchObject({ ok: true });
+    expect(w.buildPort.armed).toHaveLength(armed);
+    const again = await b.call({ op: "delete", ref: "tides" }, sam.email, "agent");
+    expect(again).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
+    expect(!again.ok && again.reason).toContain(`in the trash until ${new Date(w.clock.now + TRASH_MS).toISOString()}`);
+    // A create that would finish a stopped first build's record waits for that record's delete too.
+    await b.call({ op: "create", name: "Moon", kind: "web_static", request: "p4 test: moon", chatId }, sam.email, "agent");
+    await b.call({ op: "stop", ref: "moon" }, sam.email, "agent");
+    let free: () => void = () => {};
+    const hold = new Promise<void>((r) => {
+      free = r;
+    });
+    links.endArtifactShares = async (id) => {
+      await hold;
+      return end(id);
+    };
+    const going = b.call({ op: "delete", ref: "moon" }, sam.email, "agent");
+    expect(await b.call({ op: "create", name: "Moon", kind: "web_static", request: "p4 test: moon", chatId }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    free();
+    expect(await going).toMatchObject({ ok: true });
+  });
+
+  it("says deleted on every path, holds an untrash and a restore off a delete still closing, and ends a late link at the untrash", async () => {
+    const { w, a, b, chatId } = await world();
+    const links = w.host(sam.email).links;
+    const end = links.endArtifactShares.bind(links);
+    // A restore that lands while a delete is closing changes nothing, and an untrash waits for the last delete to end.
+    let ends = 0;
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    links.endArtifactShares = async (id) => {
+      ends += 1;
+      if (ends === 2) await held;
+      return end(id);
+    };
+    const first = b.call({ op: "delete", ref: "tides" }, sam.email, "agent");
+    const second = b.call({ op: "delete", ref: "tides" }, sam.email, "agent");
+    const restoring = a.call({ op: "restore", ref: "tides", n: 1 }, sam.email, "person");
+    expect(await first).toMatchObject({ ok: true });
+    expect(await restoring).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
+    expect(await a.call({ op: "untrash", ref: "tides" }, sam.email, "person")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    release();
+    expect(await second).toMatchObject({ ok: true });
+    links.endArtifactShares = end;
+    // In the trash, every call by its name says it was deleted, so nothing is made again beside it.
+    const said = [
+      await b.call({ op: "revise", ref: "tides", request: "p4 test: blue", chatId }, sam.email, "agent"),
+      await b.call({ op: "steer", ref: "tides", direction: "p4 test: blue" }, sam.email, "agent"),
+      await b.call({ op: "stop", ref: "tides" }, sam.email, "agent"),
+      await b.call({ op: "restore", ref: "tides", n: 1 }, sam.email, "person"),
+      await a.call({ op: "share", ref: "tides" }, sam.email, "person"),
+      await a.call({ op: "inspect", ref: "tides" }, sam.email, "agent"),
+      await a.call({ op: "rename", ref: "tides", name: "p4 test" }, sam.email, "person"),
+    ];
+    expect(said.map((x) => (x.ok ? "ok" : x.code))).toEqual(Array(7).fill("ARTIFACT_DELETED"));
+    expect(await a.call({ op: "untrash", ref: "tides" }, sam.email, "person")).toMatchObject({ ok: true, record: { liveVersion: 2 } });
+
+    // A link that lands after the delete, whose own ending then fails, is ended at the untrash, never served again.
+    const make = links.shareArtifact.bind(links);
+    let open: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      open = r;
+    });
+    links.shareArtifact = async (...x) => {
+      await gate;
+      return make(...x);
+    };
+    const sharing = a.call({ op: "share", ref: "tides", n: 2 }, sam.email, "person");
+    expect(await b.call({ op: "delete", ref: "tides" }, sam.email, "agent")).toMatchObject({ ok: true });
+    links.endArtifactShares = async () => {
+      throw new Error("p4 test: r2 down");
+    };
+    open();
+    expect(await sharing).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
+    const tides = a.trashed().find((x) => x.slug === "tides")?.id as string;
+    expect(links.artifactShared(tides)).toBe(true);
+    expect(await a.call({ op: "untrash", ref: "tides" }, sam.email, "person")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    links.endArtifactShares = end;
+    expect(await a.call({ op: "untrash", ref: "tides" }, sam.email, "person")).toMatchObject({ ok: true });
+    expect(links.artifactShared(tides)).toBe(false);
+  });
+
+  it("refuses a delete while the build runs, and leaves nothing in the trash after 30 days to bring back", async () => {
+    const { w, a, b, chatId } = await world();
+    await b.call({ op: "create", name: "Draft", kind: "web_static", request: "p4 test: a draft", chatId }, sam.email, "agent");
+    expect(await b.call({ op: "delete", ref: "draft" }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_BUILDING" });
+    expect(a.get("draft")).toBeDefined();
+    await b.call({ op: "delete", ref: "tides" }, sam.email, "agent");
+    w.clock.now += TRASH_MS;
+    expect(await b.call({ op: "untrash", ref: "tides" }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_NOT_FOUND" });
+    expect(await a.call({ op: "list" }, sam.email, "agent")).not.toHaveProperty("trash");
+  });
+});
