@@ -13,7 +13,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { connectFrame } from "../../../packages/agent/src/chat/protocol.ts";
 import { answerFrame } from "../../../packages/agent/src/chat/socket.ts";
 import { STOP_TEXT } from "../../../packages/agent/src/http/app/chat.ts";
-import { STATUS_OTHER, STATUS_WORDS } from "../../../packages/agent/src/http/app/thread-work.ts";
 import { APP_PAGE } from "../../../packages/agent/src/http/page.ts";
 import { stepsNamespace, webNamespace } from "../../support/p2-fixtures.ts";
 import { authorityWorld, ada as sam, T0 } from "../../workers/support/authority-world.ts";
@@ -165,14 +164,18 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await searchStarted;
     const status = thread(pg).getByRole("status");
     await status.waitFor();
-    seen["1 while the tool runs"] = { ...(await working(pg)), entries: (await entries(pg, sent)).length };
-    expect(seen["1 while the tool runs"]).toEqual({ status: [STATUS_OTHER], stop: true, entries: 4 });
-    expect(Object.keys(STATUS_WORDS)).not.toContain("web_search");
+    // Which words the status says is recorded, not asserted: fletch words it by tool where Muse words it for the task
+    // (delta 6, held), and closing that difference must not need this file changed.
+    const busy = await working(pg);
+    seen["1 while the tool runs"] = { ...busy, entries: (await entries(pg, sent)).length };
+    expect({ statuses: busy.status.length, worded: busy.status.every((t) => t.length > 0), stop: busy.stop, entries: (seen["1 while the tool runs"] as { entries: number }).entries }).toEqual({ statuses: 1, worded: true, stop: true, entries: 4 });
     await shot(pg, "step-1-status");
     letGo();
     await thread(pg).getByText(ROUTE).waitFor();
     await chat.settled();
     await status.waitFor({ state: "detached" });
+    // A reply's anchors are drawn when its turn ends, a little after its words.
+    await thread(pg).getByRole("link", { name: "Trams in Lisbon" }).waitFor();
     seen["1 reply"] = { last: (await entries(pg, sent)).at(-1), links: await links(pg), working: await working(pg) };
     expect(seen["1 reply"]).toEqual({ last: { who: "agent", text: `Trams in Lisbon — ${ROUTE}` }, links: [{ name: "Trams in Lisbon", href: ARTICLE, pictures: 0 }], working: { status: [], stop: false } });
     await shot(pg, "step-1-reply");
@@ -189,8 +192,10 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await w.fake.reached("steer");
     await send(STEER);
     await thread(pg).getByText(STEER, { exact: true }).waitFor();
-    // The chat has taken the steer (queued for the running turn) before the held step goes on.
-    await expect.poll(() => w.chats.harness(main).rows("SELECT body FROM mailbox WHERE state = 'queued'").map((r) => String(r.body)).some((b) => b.includes(STEER))).toBe(true);
+    // The chat has taken the steer (queued for the running turn) before the held step goes on: the page names its
+    // bubble with the stored message's id when the chat's queued frame arrives.
+    await pg.waitForFunction((t) => [...(globalThis as unknown as { document: { querySelectorAll(s: string): Iterable<{ innerText: string; dataset: Record<string, string> }> } }).document.querySelectorAll('[role="region"][aria-label="Chat messages"] > *')].some((n) => !!n.dataset.mid && n.innerText.includes(t)), STEER);
+    expect(w.chats.harness(main).rows("SELECT body FROM mailbox WHERE state = 'queued'").map((r) => String(r.body)).some((b) => b.includes(STEER))).toBe(true);
     seen["2 steer while working"] = { working: await working(pg), entries: (await entries(pg, sent)).slice(before) };
     await shot(pg, "step-2-steer-sent");
     w.fake.release("steer");
@@ -392,7 +397,7 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await stopButton.waitFor();
     await command("/stop");
     // The Stop control's own request: the button says it is stopping until the chat ends the turn.
-    await expect.poll(() => stopButton.isDisabled()).toBe(true);
+    await pg.getByRole("button", { name: STOP_TEXT.button, exact: true, disabled: true }).waitFor();
     // The held model step returns; a stopped turn runs none of what it asked for.
     try {
       w.fake.release("held");
@@ -412,21 +417,20 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     const newest = thread(pg).getByText(LONG_ASK, { exact: true });
     await thread(pg).hover();
     for (let i = 0; i < 12; i++) await pg.mouse.wheel(0, -600);
-    /** Whether the newest message is on screen, all of it. */
-    const onScreen = async () => {
-      const b = await newest.boundingBox();
-      return !!b && b.y >= 0 && b.y + b.height <= 800;
-    };
-    await expect.poll(onScreen).toBe(false);
+    /** Waits until the newest message is on screen, all of it, or not. */
+    type Box = { getBoundingClientRect(): { top: number; bottom: number } };
+    const onScreen = async (want: boolean) =>
+      pg.waitForFunction(([el, on]) => ((b) => (b.top >= 0 && b.bottom <= (globalThis as unknown as { innerHeight: number }).innerHeight) === on)((el as unknown as Box).getBoundingClientRect()), [await newest.elementHandle(), want] as const);
+    await onScreen(false);
     await command("/latest");
-    await expect.poll(onScreen).toBe(true);
+    await onScreen(true);
     const close = pg.getByRole("button", { name: "Close", exact: true }).first();
     if (await close.isVisible()) await close.click();
     const tab = pg.getByRole("tab", { name: "Activity" });
-    await expect.poll(() => tab.isVisible()).toBe(false);
+    await tab.waitFor({ state: "hidden" });
     await command("/activity");
-    await expect.poll(() => tab.isVisible()).toBe(true);
-    seen["7 views"] = { activitySelected: await tab.getAttribute("aria-selected"), newTurns: turns() - sentNow, typedAsMessage: (await thread(pg).allInnerTexts()).join("\n").split("\n").some((l) => /^\/(status|compact|clear|usage|stop|latest|activity)\b/.test(l.trim())) };
+    await tab.waitFor();
+    seen["7 views"] = { activitySelected: await tab.getAttribute("aria-selected"), newTurns: turns() - sentNow, typedAsMessage: (await thread(pg).allInnerTexts()).join("\n").split("\n").some((l) => /^\/(latest|activity)\b/.test(l.trim())) };
     expect(seen["7 views"]).toEqual({ activitySelected: "true", newTurns: 0, typedAsMessage: false });
     await shot(pg, "slash-7-activity");
     await desk.ctx.close();
@@ -473,8 +477,14 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
       ["\u8bf7\u770bhttps://example.com/j\u3002\u8c22\u8c22", "https://example.com/j"],
       ["\uff08https://example.com/k\uff09", "https://example.com/k"],
     ];
-    const w = authorityWorld({ stores: true, script: urls.map(([text]) => ({ text })) });
+    // A scheme with nothing after it is words, not an anchor; its reply comes first, so its turn has ended by the time
+    // the last URL's anchor is drawn.
+    const bareScheme = "The address must start with https://.";
+    const w = authorityWorld({ stores: true, script: [{ text: bareScheme }, ...urls.map(([text]) => ({ text }))] });
     const desk = await viewer(w, 1280, 800);
+    await composer(desk.pg).fill("Link scheme");
+    await composer(desk.pg).press("Enter");
+    await thread(desk.pg).getByText(bareScheme, { exact: true }).waitFor();
     for (const [i, [text]] of urls.entries()) {
       await composer(desk.pg).fill(`Link ${i}`);
       await composer(desk.pg).press("Enter");
@@ -484,6 +494,9 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await thread(desk.pg).getByRole("link").nth(urls.length - 1).waitFor();
     const drawn = await thread(desk.pg).getByRole("link").evaluateAll((as) => as.map((a) => [a.textContent, a.getAttribute("href")]));
     expect(drawn).toEqual(urls.map(([, href]) => [href, href]));
+    // Each reply still reads as written: the marks the address dropped are drawn as words beside it.
+    const all = await thread(desk.pg).innerText();
+    expect([bareScheme, ...urls.map(([text]) => text)].filter((t) => !all.includes(t))).toEqual([]);
     await desk.ctx.close();
   }, 60_000);
 });

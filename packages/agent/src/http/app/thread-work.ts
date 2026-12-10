@@ -144,7 +144,10 @@ ${CAPTURE_ITEM_SCRIPT}function linked(d) {
     at = m.index + m[0].length;
     if (m[3]) {
       // A sentence's closing punctuation stays words, not part of the address.
-      const url = m[3].replace(/[.,;:!?*_~'\u2019\u2026]+$/, ""); at = m.index + url.length;
+      const url = m[3].replace(/[.,;:!?*_~'\u2019\u2026]+$/, "");
+      // A scheme with no address after it (\`https://.\` in a sentence about addresses) stays words.
+      if (!/^https?:\\/\\/./i.test(url)) { b.append(m[0]); continue; }
+      at = m.index + url.length;
       const a = el("a", url); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; b.append(a);
       continue;
     }
