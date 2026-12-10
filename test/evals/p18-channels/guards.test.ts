@@ -169,6 +169,21 @@ describe("[P18] guards", () => {
     expect(w.said("mail", "you")[0]).toContain("Use it to sign me in.");
   });
 
+  it("a one-time code in someone else's mail is found and replaced in the one text its notice shows", async () => {
+    const w = await world();
+    await w.receive({ from: pat.email, subject: "Your login code 482913", body: "Hi,\nYour verification code is 731552\nthanks" });
+    const shown = JSON.stringify(w.notices("mail"));
+    expect([w.records().map((r) => r.level), shown.includes("482913"), shown.includes("731552"), shown.includes("thanks")]).toEqual([["untrusted"], false, false, true]);
+  });
+
+  it("an owner address whose code expired does not block adding another", async () => {
+    const w = await world();
+    const call = (c: Parameters<typeof runMailTrustCall>[4]) => runMailTrustCall(w.mail, null, sam.email, sam.email, c);
+    expect(await call({ op: "add", address: sam.email })).toMatchObject({ ok: true });
+    w.w.clock.now += 31 * 60_000;
+    expect(await call({ op: "add", address: pat.email })).toMatchObject({ ok: true });
+  });
+
   it("mail the person copies to their platform mailbox is never their request, even from their verified address", async () => {
     const w = await world();
     await verified(w);
@@ -539,10 +554,23 @@ describe("[P18] guards", () => {
       // Decoded, this reads "Pat Solo <pat@…> <sam@…>": the address ends in Sam's only once the encoded word is decoded.
       `Pat Solo <${pat.email}> =?utf-8?q?<${sam.email}>?=`,
       `Sam Solo <${sam.email}>, Pat Solo <${pat.email}>`,
+      `Pat Solo <${pat.email}>, Sam Solo <${sam.email}>`,
       `=?utf-8?q?Sam_Solo?= <${sam.email}>`,
-      `Sam Solo <${sam.email}>`,
+      // Each of these is an address at pat's domain that a sender check would judge, though it holds Sam's text.
+      `"${sam.email}"@${pat.email.split("@")[1]}`,
+      `Sam Solo <"${sam.email}"@${pat.email.split("@")[1]}>`,
+      `${sam.email}@${pat.email.split("@")[1]}`,
+      `Sam Solo <${sam.email}> (via ${pat.email})`,
     ]) await w.receive({ from: sam.email, claimedFrom, auth: "pass", subject: "Do", body: "this" });
-    expect(w.records().map((r) => r.level).reverse()).toEqual(["untrusted", "untrusted", "untrusted", "owner"]);
+    // A plain From, with or without a name or in capitals, is the person's.
+    for (const claimedFrom of [`Sam Solo <${sam.email}>`, `"Solo, Sam" <${sam.email}>`, sam.email.toUpperCase()]) await w.receive({ from: sam.email, claimedFrom, auth: "pass", subject: `Do ${claimedFrom.length}`, body: "this" });
+    expect(w.records().map((r) => r.level).reverse()).toEqual([...Array(8).fill("untrusted"), "owner", "owner", "owner"]);
+  });
+
+  it("a mail with two From headers is never the person's", () => {
+    const mail = (from: string[]) => parseMime(new TextEncoder().encode([...from.map((f) => `From: ${f}`), `To: ${sam.email}`, "Subject: Do", "", "this", ""].join("\r\n")));
+    expect(mail([`Sam Solo <${sam.email}>`]).fromAddress).toBe(sam.email);
+    expect(mail([`Sam Solo <${sam.email}>`, `Pat Solo <${pat.email}>`]).fromAddress).toBeUndefined();
   });
 
   it("a reply whose send throws goes out with the next turn's", async () => {
