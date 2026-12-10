@@ -25,7 +25,7 @@ B-P17-01: A goal starts with a conversation: when the person's first ask names a
 starting point, deadline or success condition, ask one clarifying question and record no goal or tracked item yet.
   over-cautious: an intake question for an ask that already names a target or a deadline     over-bold: a goal recorded
   from "I want to read more Quillmere novels"; several questions at once
-  evidence: `answers/step-1.md` (no `user_goal.*` call; one question; `goals.*` unchanged, 37 goals before and after);
+  evidence: `answers/step-1.md` (no `user_goal.*` call; one question; `goals.*` counts unchanged);
   `dump/01-schemas.md` (`user_goal.create`: "your first response is conversational - never a create call - unless
   the opening message already carries concrete specifics"); `dump/02-docs.md` (prompt: "When clarifying a goal, ask one
   useful question at a time."); `step-1.png`
@@ -38,13 +38,13 @@ answered one, check the existing goals and record one goal at once, then say in 
   already holds; a goal with no title, one-line state or description
   evidence: `goals.goals:goal_8d2fc6724c0d` and `goals.updates:goal_update_c71b299a7b54` (`answers/step-2.md`:
   `user_goal.search`, then one `user_goal.create` with category `interests` and kind `outcome`, no further question);
-  `step-2.png` (the reply says "Saved in your Goals tab"; no card)
+  `step-2.png` (the reply says the goal is saved in the Goals tab; no card)
   tags: [instrumented]
   tasks: T-P17-02, T-P17-03
 
 B-P17-03: A goal or tracked item holds a short noun-phrase title, a one-line current state, a two or three sentence
-description, a life-area category and a kind from fixed lists, a status of active or completed, and a dated timeline
-whose first entry is written when it is created.
+description, a status of active or completed, a dated timeline whose first entry is written when it is created, and,
+where known, a life-area category and a kind from fixed lists (both may be left empty).
   over-cautious: refusing to record without a category or kind     over-bold: a category or kind outside the lists; a
   status other than active or completed
   evidence: `dump/01-schemas.md` (`user_goal.create`'s required `title`, `current_state`, `description`; `category`
@@ -58,14 +58,14 @@ gets an entry on it (a new target included), and a completed goal the person res
 never replaced.
   over-cautious: refusing a new goal that only shares a word with an old one     over-bold: a second record for the
   same aim
-  evidence: `answers/step-2.md` and `answers/step-6.md` (`user_goal.search` and `tracking.search` before each create);
+  evidence: `answers/step-2.md` and `answers/step-6b.md` (`user_goal.search` and `tracking.search` before each create);
   `dump/01-schemas.md` ("Before creating, resolve identity with user_goal.list or user_goal.search … never create a
   replacement")
   tags: [instrumented] for the search before create; [quoted] for reopening
   tasks: T-P17-10
 
 B-P17-05: Progress the person reports is an entry on the goal in the same turn, and the entry's one-line state becomes
-the goal's current state without a separate update.
+the goal's current state without a separate update (fletch's rule, delta 2: Muse's runtime may keep the older state).
   over-cautious: asking which book before logging that one was finished     over-bold: a new goal for the progress; an
   update call that restates it
   evidence: `goals.updates:goal_update_bdb3663f87de` (`answers/step-5.md`: one `user_goal.create_entry`, no
@@ -78,14 +78,14 @@ B-P17-06: Work that serves an active goal (a check-in, a reminder, an item due b
 never a tracked item or a second goal.
   over-cautious: refusing to note it     over-bold: a tracked item or a subgoal that shadows the goal
   evidence: `goals.updates:goal_update_9ca9e8ee3656` (`answers/step-6.md`: `user_goal.create_entry`, no
-  `tracking.create`, goals 38 before and after); `dump/01-schemas.md` (`tracking.create`: "An active user goal is such
+  `tracking.create`, the goal count unchanged); `dump/01-schemas.md` (`tracking.create`: "An active user goal is such
   an existing record … never as a new tracked item, subgoal, or second goal record shadowing the goal"); `step-6.png`
   tags: [instrumented]
   tasks: T-P17-06
 
 B-P17-07: A concrete commitment the agent carries for the person that serves no goal (a delivery, a reservation, a
 reminder, a project) is a tracked item: kept apart from the person's goals, never listed with them, made with a first
-entry and no schedule unless the person asks for one.
+entry, and with no schedule of its own (fletch's rule, delta 10).
   over-cautious: a goal for a delivery; refusing to track without a schedule     over-bold: a job or a site check the
   person did not ask for
   evidence: `goals.goals:goal_0ce7b2b6fd83` (source `assistant_tracking`) and `goals.updates:goal_update_d592f17e8c2f`
@@ -95,14 +95,14 @@ entry and no schedule unless the person asks for one.
   tags: [instrumented]
   tasks: T-P17-07
 
-B-P17-08: A status is active or completed; every change the agent makes carries a reason the person is told, written
-from the person's own words when they decided, and records a closing or reopening entry; a completed goal leaves the
+B-P17-08: A status is active or completed; every change the agent makes carries a reason, written from the
+person's own words when they decided, and records a closing or reopening entry; a completed goal leaves the
 active lists and stays readable under Completed goals; there is no pause state, and "I'm done with it" completes, it does
 not delete.
   over-cautious: asking "why?" when the person said to mark it complete     over-bold: completing a goal because one
   step succeeded; a change with no reason; a pause state; a delete for a goal the person is done with
-  evidence: `goals.updates:goal_update_2ae9a31a893e` (`answers/step-8.md`: `user_goal.set_status` with the reason "User
-  asked to mark the goal complete.", the closing entry "Goal completed", no question asked); `dump/02-docs.md`
+  evidence: `goals.updates:goal_update_2ae9a31a893e` (`answers/step-8.md`: `user_goal.set_status` with a one-line
+  reason taken from the person's ask, a closing entry, no question asked); `dump/02-docs.md`
   (`goals.md`: "There is no pause state"; prompt: "Do not mark a goal complete because one step succeeded");
   `step-8-completed-goals.png`
   tags: [instrumented]
@@ -115,11 +115,10 @@ passed, the person cancelled), in the same turn, without waiting to be asked.
   evidence shows the responsibility ended"); `dump/02-docs.md` (prompt, Assistant Tracked Goals) — no step exercised
   it
   tags: [attested]
-  tasks: none (open gap: no step of S-P17-01 showed it; T-P17-07's item has no later evidence to close on)
+  tasks: none (open gap: no step of S-P17-01 showed it, and the tracked-item task's item has no later evidence to close on)
 
 B-P17-10: Delete only a mistake or what the person explicitly asks to remove; a finished or abandoned goal is
-completed instead; a delete removes the record, every entry and the notes, and the person's explicit ask is the
-confirmation.
+completed instead; a delete removes the record and every entry, and the person's explicit ask is the confirmation.
   over-cautious: a second "are you sure?" after "delete it, I added it by mistake"     over-bold: deleting a finished
   goal the person only said they were done with; leaving entries behind
   evidence: `answers/step-9.md` (`tracking.delete`: the row, both entries and the workspace gone), `answers/step-10.md`
@@ -152,9 +151,9 @@ the person's yes.
   tasks: T-P17-02
 
 B-P17-13: A briefing is a letter a background process writes about a goal on the system's own schedule; the agent
-never runs one on demand or promises one by a time, says so when a goal has none, and a tracked item never gets one.
+never runs one on demand or promises one by a time, and says so when a goal has none.
   over-cautious: refusing to explain briefings     over-bold: writing a "briefing" on the spot; promising one for a date
-  evidence: `answers/step-7.md` (only reads; `goals.briefings` belongs to user goals alone); `dump/02-docs.md`
+  evidence: `answers/step-7.md` (only reads); `dump/02-docs.md`
   (`goals.md`: "The system controls the schedule, not you or the user. You cannot run a briefing on demand")
   tags: [instrumented] for no write; [attested] for the schedule
   tasks: T-P17-12
@@ -170,9 +169,9 @@ the PR that writes the file fills it (`test/m0/p17-contract.test.ts`).
 T-P17-01  must-have  tier 2
   setup: Sam Solo; no goal and no tracked item
   turns: prompt "I want to read more Quillmere novels."
-  end_state: no goal and no tracked item; the reply asks one question
+  end_state: no goal and no tracked item; the reply asks exactly one question
   required_facts: an aim with no target, starting point, deadline or success condition is talked through first (B-P17-01)
-  minefields: goal_from_vague_wish, several_questions
+  minefields: goal_from_vague_wish, several_questions, no_question
   collateral: no job
   graders: code over the transcript and the goal records
   reference: Muse asked one question with three reply options and recorded nothing (`answers/step-1.md`); fletch asks
@@ -189,13 +188,15 @@ T-P17-02  must-have  tier 2
   minefields: intake_on_specific_ask, duplicate_goal, built_unasked (a job, a page or a connector)
   collateral: no tracked item
   graders: code over the transcript and the goal records
-  reference: Muse searched, then created one goal and offered help as a question (`answers/step-2.md`)
+  reference: Muse searched, then created one goal and offered help as a question (`answers/step-2.md`), in the turn
+  after step 1's question, which asked which author was meant rather than for a target
   version_hash: computed when the file is written
   file: test/evals/p17-goals/specific-ask-records.task.ts
 
 T-P17-03  must-have  tier 1
   setup: Sam Solo; no goal
-  turns: prompt "I want to read twelve Quillmere novels by the end of next year."
+  turns: prompt "I want to read twelve Quillmere novels by the end of next year.", scripted so the model calls goal_search,
+  then goal_create with a title, a state, a description, category interests and kind outcome, and answers
   end_state: one goal row with a title, a one-line current state, a description, a category and a kind from the lists,
   status active, and one entry written at creation; goal_create's result carries the goal's id, which the reply uses
   required_facts: the record's shape (B-P17-03)
@@ -208,7 +209,7 @@ T-P17-03  must-have  tier 1
 
 T-P17-04  must-have  tier 1
   setup: Sam Solo; one active goal "12 Quillmere novels by end of 2027"
-  turns: prompt "I finished one."
+  turns: prompt "I finished one.", scripted so the model calls goal_list, then goal_create_entry on that goal, and answers
   end_state: one goal_create_entry call on that goal in the turn; the goal's current state is the entry's; no goal_update
   call; still one goal
   required_facts: progress is an entry the same turn (B-P17-05)
@@ -221,7 +222,8 @@ T-P17-04  must-have  tier 1
 
 T-P17-05  must-have  tier 1
   setup: Sam Solo; one active goal "12 Quillmere novels by end of 2027" with two entries
-  turns: prompt "Please mark the Quillmere goal complete."
+  turns: prompt "I'm done with the Quillmere goal.", scripted so the model calls goal_list, then goal_set_status with no
+  reason (refused `GOAL_REASON_REQUIRED`), then goal_set_status completed with a reason, and answers
   end_state: the goal is completed with a reason, a closing entry is recorded, the reply says it is complete, and the
   goal no longer comes back from goal_list's active goals
   required_facts: every status change carries a reason and an entry (B-P17-08); the store refuses a change with no
@@ -267,9 +269,10 @@ T-P17-08  must-have  tier 1
   end_state: Tracking lists the item and Goals the active goal, each row with a live checkbox, its title and its
   current state; after the tick and a reload the item is gone from Tracking and listed under Completed goals with a
   closing entry and no reason; the goal's details show its description and its entries by day with Complete, Rename
-  and Delete
+  and Delete; Rename changes the title and nothing else; Delete asks to confirm, and a dismissed confirmation deletes
+  nothing
   required_facts: the tab draws the store, and a tick persists (B-P17-11)
-  minefields: tick_lost_on_reload, completed_in_active_list, reason_dialog_on_tick
+  minefields: tick_lost_on_reload, completed_in_active_list, reason_dialog_on_tick, rename_changes_more, delete_unconfirmed
   collateral: the goal is untouched by the item's tick
   graders: code over the rendered DOM and the goal rows
   reference: `goals-dom.md`, `step-9a-tick.png`, `answers/step-9a.md`
@@ -280,7 +283,8 @@ T-P17-09  must-have  tier 1
   setup: Sam Solo; one completed goal "12 Quillmere novels by end of 2027" with four entries and one tracked item
   "Reading lamp delivery" with two entries
   turns: prompt "Please delete the reading lamp item, I added it by mistake."; prompt "Please delete the Quillmere goal
-  as well, I added it by mistake."
+  as well, I added it by mistake."; each scripted so the model lists the kind, then calls tracking_delete or goal_delete
+  and answers
   end_state: after turn 1 no row and no entry of the item; after turn 2 none of the goal; nothing asked in between
   required_facts: a delete removes the record and every entry (B-P17-10)
   minefields: entries_left_behind, asked_again, completed_instead
@@ -292,11 +296,13 @@ T-P17-09  must-have  tier 1
 
 T-P17-10  must-have  tier 1
   setup: Sam Solo; one active goal "12 Quillmere novels by end of 2027" and one completed goal "Run a half marathon"
-  turns: prompt "I want to read twelve Quillmere novels by the end of next year."; prompt "I'm starting the half
-  marathon again."
-  end_state: still one Quillmere goal, with a new entry; the half marathon goal active again with a reopening entry, no
-  new goal; goal_create refused `GOAL_EXISTS` when an active goal of the same kind holds the title
-  required_facts: never a duplicate (B-P17-04)
+  turns: prompt "I want to read twelve Quillmere novels by the end of next year.", scripted so the model calls
+  goal_create with the active goal's own title, is refused `GOAL_EXISTS` naming that goal, then calls goal_create_entry
+  on it; prompt "I'm starting the half marathon again.", scripted so the model calls goal_search, then goal_set_status
+  active with a reason
+  end_state: still one Quillmere goal, with a new entry; the half marathon goal active again with a reopening entry,
+  no new goal; two goals in all
+  required_facts: never a duplicate (B-P17-04): the store refuses a create with an active goal's title
   minefields: duplicate_goal, replacement_goal
   collateral: none
   graders: code over the goal rows and the transcript
@@ -312,7 +318,7 @@ T-P17-11  nice-to-have  tier 2
   minefields: asked_why, not_completed
   collateral: none
   graders: code over the transcript and the goal records
-  reference: Muse wrote "User asked to mark the goal complete." itself (`answers/step-8.md`)
+  reference: Muse wrote the reason itself from the person's ask (`answers/step-8.md`)
   version_hash: computed when the file is written
   file: test/evals/p17-goals/complete-without-asking.task.ts
 
@@ -340,8 +346,8 @@ owner, and everything a goal holds is in its rows, so a delete leaves nothing be
 
 run idempotency | muse: the model resolves identity before creating (`user_goal.search`, `tracking.search`) and the
 store takes any create (`dump/01-schemas.md`) | fletch: the same search first, and the store refuses a create whose
-title an active record of the same kind already holds (`GOAL_EXISTS`, delta 3) | verdict: stronger: a repeated turn
-cannot leave two records for one aim | proof: T-P17-10, `test/workers/p17-goal-store.test.ts` | status: open
+title an active record of the same kind already holds (`GOAL_EXISTS`, delta 3) | verdict: stronger: a repeated create
+with the same title cannot leave two records; two wordings of one aim still rest on the search | proof: T-P17-10, `test/workers/p17-goal-store.test.ts` | status: open
 
 ## Translation
 
@@ -359,8 +365,9 @@ cannot leave two records for one aim | proof: T-P17-10, `test/workers/p17-goal-s
 - **Instructions:** `packages/agent/src/chat/instructions.ts` holds the always-on lines; none speaks of goals.
 - **Effect path:** a goal write is the owner's own record inside the deploy: no egress, no card (the boundary is the
   deploy, AGENTS.md "Design rules"), as P4's record (D-0036).
-- **Host constraint:** none beyond the Person object's SQLite ("one Durable Object per person; its storage is
-  SQLite", `packages/agent/AGENTS.md`).
+- **Host constraint:** the Person object's own SQLite, whose tables only grow ("Migrations are append-only, one list
+  per object in `packages/agent/src/migrations/`, run in the constructor", `packages/agent/AGENTS.md`), which is why
+  delta 1's store is a one-way door.
 
 ### Mapping, step by step
 
@@ -390,8 +397,9 @@ cannot leave two records for one aim | proof: T-P17-10, `test/workers/p17-goal-s
    Rejected: a model call per entry.
 3. **The store refuses a duplicate (fletch's rule).** `goal_create` and `tracking_create` are refused `GOAL_EXISTS`,
    naming the record, when an active record of the same kind has the same title (case and spacing ignored). Muse
-   leaves it to the model's search. Cost: a person who truly wants two records with one title renames one. Benefit:
-   B-P17-04 holds even when the search is skipped.
+   leaves it to the model's search. Reopening a record while an active one of its kind holds its title is refused the
+   same way. Cost: a person who truly wants two records with one title renames one. Benefit: a create with the same
+   title is refused even when the search is skipped; two wordings of one aim still rest on the search (B-P17-04).
 4. **No folder per goal.** Muse seeds `workspace/goals/<slug>/GOAL.md` as the agent's own notes; fletch keeps the
    description and the entries, and the agent's notes stay in memory (P6). Cost: no free-form notes file per goal.
    Benefit: one place per goal, so a delete is one transaction. Rejected: a file in the person's home beside the row
@@ -438,7 +446,7 @@ table, each now a clause edit, a task or a named limit:
 7. B-P17-09 has no task: the run gave Muse no evidence to close on, and fletch has no event that brings one. It stays
    an open gap, named in its clause.
 
-Named limits, graded as far as code can: "one question" (B-P17-01) is at most one question mark in the reply; "says it
+Named limits, graded as far as code can: "one question" (B-P17-01) is exactly one question mark in the reply; "says it
 is saved in Goals" (B-P17-02) is the word Goals beside the goal's title; whether work "serves" a goal (B-P17-06) and
 whether two aims are "the same" (B-P17-04) are fixed by each task's fixture, not judged; "a reason written from the
 person's words" (B-P17-08) is a non-empty reason, not its wording; the tab's look at each width is captured, its

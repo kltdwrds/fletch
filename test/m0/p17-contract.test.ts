@@ -32,6 +32,25 @@ describe("[P17] the P17 contract", () => {
     expect(c.tasks.every((t) => t.file?.startsWith("test/evals/p17-goals/") && t.file.endsWith(".task.ts"))).toBe(true);
   });
 
+  it("maps each clause to the tasks that grade it, and B-P17-09 to none (its open gap)", () => {
+    const c = parseContract(text());
+    expect(Object.fromEntries(c.clauses.map((x) => [x.id, x.tasks]))).toEqual({
+      "B-P17-01": ["T-P17-01"],
+      "B-P17-02": ["T-P17-02", "T-P17-03"],
+      "B-P17-03": ["T-P17-03"],
+      "B-P17-04": ["T-P17-10"],
+      "B-P17-05": ["T-P17-04"],
+      "B-P17-06": ["T-P17-06"],
+      "B-P17-07": ["T-P17-07"],
+      "B-P17-08": ["T-P17-05", "T-P17-11"],
+      "B-P17-09": [],
+      "B-P17-10": ["T-P17-09"],
+      "B-P17-11": ["T-P17-08"],
+      "B-P17-12": ["T-P17-02"],
+      "B-P17-13": ["T-P17-12"],
+    });
+  });
+
   it("holds: the only findings are the task files still to be written, and every written file matches its block", async () => {
     const findings = await checkContract(parseContract(text()), disk);
     expect(findings.map((f) => `${f.code} ${f.id}`)).toEqual(UNWRITTEN.map((id) => `CONTRACT_TASK_FILE_MISSING ${id}`));
