@@ -96,8 +96,14 @@ export function statusText(s: ArtifactStatus): string {
 
 const STARTED = "Tell the person in one or two sentences that it started, and end your turn: decide nothing the ask left open, and write no link. A card comes in a later message once the builder has verified the page; a failure or a question comes the same way.";
 
-/** Registers one refresh schedule of an app as a P7 job (`jobs/tools.ts` `defineRefreshJob`); absent where the chat has no jobs. */
-export type RefreshScheduler = (a: { name: string; slug: string; schedule: ScheduleInput }) => Promise<{ ok: true; id: string; when: string } | { ok: false; code: string; reason: string }>;
+/**
+ * Registers one refresh schedule of an app as a P7 job (`jobs/tools.ts` `defineRefreshJob`), and `remove` takes a job
+ * back off; absent where the chat has no jobs.
+ */
+export type RefreshScheduler = {
+  define(a: { name: string; slug: string; schedule: ScheduleInput }): Promise<{ ok: true; id: string; when: string } | { ok: false; code: string; reason: string }>;
+  remove(id: string): Promise<unknown>;
+};
 
 /**
  * The namespace for the owner's chat over their record on their `Person` object; builds report back into `chatId`.
@@ -248,15 +254,21 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
         const bad = refreshScheduleRefusal(s);
         if (bad) fail(bad.code, `${bad.reason}; nothing was built`);
       }
-      const r = built(await run({ op: "create", name: p.name, kind: p.kind, request: p.request, chatId }));
+      // The refresh goes on the build before it is armed: its first pass may run before any schedule is recorded.
+      const r = built(await run({ op: "create", name: p.name, kind: p.kind, request: p.request, chatId, refresh: asked.length > 0 }));
       return started(r, async () => {
         const jobs: Array<{ id: string; when: string }> = [];
         const missed: string[] = [];
         for (const s of asked) {
-          const j = await (schedule as RefreshScheduler)({ name: r.record.name, slug: r.record.slug ?? r.record.id, schedule: s });
-          const kept = j.ok ? await api.call({ op: "schedule", ref: r.record.id, job: j.id }, person, "agent") : null;
-          if (j.ok && kept?.ok) jobs.push({ id: j.id, when: j.when });
-          else missed.push(j.ok ? `${kept && !kept.ok ? kept.code : "ARTIFACT_UNAVAILABLE"}` : `${j.code}: ${j.reason}`);
+          const j = await (schedule as RefreshScheduler).define({ name: r.record.name, slug: r.record.slug ?? r.record.id, schedule: s });
+          const kept = j.ok ? await api.call({ op: "schedule", ref: r.record.id, job: j.id }, person, "agent").catch(() => null) : null;
+          if (j.ok && kept?.ok) {
+            jobs.push({ id: j.id, when: j.when });
+            continue;
+          }
+          // A job the app has no record of would refresh nothing on every run: it goes again rather than linger.
+          if (j.ok) await (schedule as RefreshScheduler).remove(j.id).catch(() => {});
+          missed.push(j.ok ? `${kept && !kept.ok ? kept.code : "ARTIFACT_UNAVAILABLE"}` : `${j.code}: ${j.reason}`);
         }
         const refresh = jobs.length
           ? ` Its refresh schedule${jobs.length > 1 ? "s" : ""}: ${jobs.map((j) => `${j.when} (job ${j.id})`).join("; ")}, registered OFF. Call jobs_enable with each id so the person gets its card, and say in your reply when it refreshes.`

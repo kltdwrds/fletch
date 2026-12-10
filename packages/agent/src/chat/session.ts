@@ -95,7 +95,7 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   // Artifacts (P4): the owner's record, so a colleague's turn gets none.
   const artifacts = ownTurn ? hooks.artifacts?.(person) : undefined;
   const jobs = hooks.jobs;
-  const refresh = jobs ? (a: Parameters<typeof defineRefreshJob>[2]) => defineRefreshJob(jobs, { principal: person, chatId: d.chatId, zone: store.meta("timeZone"), now: d.now() }, a) : undefined;
+  const refresh = jobs ? { define: (a: Parameters<typeof defineRefreshJob>[2]) => defineRefreshJob(jobs, { principal: person, chatId: d.chatId, zone: store.meta("timeZone"), now: d.now() }, a), remove: (id: string) => jobs.remove(person, id) } : undefined;
   if (artifacts) namespaces.push(artifactsNamespace(artifacts, person, d.chatId, d.build, refresh));
   // Goals and tracked items (P17): the owner's record too.
   const goals = ownTurn ? hooks.goals?.(person) : undefined;

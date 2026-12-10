@@ -78,7 +78,7 @@ export type ArtifactCall =
   | { op: "restore"; ref: string; n: number }
   | { op: "pin"; ref: string; pinned: boolean }
   | { op: "rename"; ref: string; name: string }
-  | { op: "create"; name: string; kind: string; request: string; chatId: string }
+  | { op: "create"; name: string; kind: string; request: string; chatId: string; refresh?: boolean }
   | { op: "revise"; ref: string; request: string; kind?: string; chatId: string }
   | { op: "steer"; ref: string; direction: string }
   | { op: "stop"; ref: string; build?: string }
@@ -96,8 +96,8 @@ export type ArtifactCall =
   | { op: "action"; ref: string; action: string; args?: Record<string, unknown> }
   /** Records that P7 job `job` refreshes the app (B-P4-20): `artifact_create` registers the job, then this. */
   | { op: "schedule"; ref: string; job: string }
-  /** A refresh schedule's run: the `refresh` action of the app job `job` was recorded for, as actor `job`. */
-  | { op: "refresh"; job: string };
+  /** A refresh schedule's run: the `refresh` action of the app job `job` was recorded for, as actor `job`, once per `run` key. */
+  | { op: "refresh"; job: string; run: string };
 
 export type ArtifactResult =
   | { ok: true; artifacts: ArtifactRecord[] }
@@ -274,7 +274,8 @@ export class PersonArtifacts implements ArtifactsApi {
         // A job registered with the app's create runs before its first build may have verified: nothing to refresh yet.
         if (this.find(row.artifact)?.live_version === null) return refuse("ARTIFACT_NOT_BUILT", "the app has no finished version yet, so there was nothing to refresh");
         // Under the job's own purpose (`job:<id>`), which reaches public hosts by GET with no credential, as a job's reads do.
-        return this.action(row.artifact, REFRESH_ACTION, {}, "job", `job:${job}`);
+        // Once per run and step: a job's alarm that replays the step finds its call record and runs nothing again.
+        return this.action(row.artifact, REFRESH_ACTION, {}, "job", `job:${job}`, `refresh:${job}:${String(c.run ?? "")}`);
       }
       case "pin":
         return this.change(c.ref, by, "pin", (r) => (r.pinned === 1) !== Boolean(c.pinned), (r) => this.sql.exec("UPDATE artifacts SET pinned = ?, updated_at = ? WHERE id = ?", c.pinned ? 1 : 0, this.now(), r.id));
@@ -550,7 +551,7 @@ export class PersonArtifacts implements ArtifactsApi {
    * hands back is kept only for an action declared as writing (B-P4-12). Each call is one call record, with its action,
    * actor, time and outcome and none of its arguments. An undeclared name is refused and runs nothing.
    */
-  private async action(ref: string, name: string, args: Record<string, unknown>, by: ArtifactActor, purpose: string = APP_PURPOSE): Promise<ArtifactResult> {
+  private async action(ref: string, name: string, args: Record<string, unknown>, by: ArtifactActor, purpose: string = APP_PURPOSE, once?: string): Promise<ArtifactResult> {
     const r = this.find(ref);
     if (!r) return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${String(ref).slice(0, 80)}`);
     const app = r.kind === "web_fullstack" ? this.appOf(r) : null;
@@ -560,6 +561,8 @@ export class PersonArtifacts implements ArtifactsApi {
     const runner = this.runner;
     if (!runner) return refuse("HOST_CODE_UNAVAILABLE", "this deploy has no Worker Loader, which runs an app's actions; nothing ran");
     return this.queued(r.id, async (): Promise<ArtifactResult> => {
+      const done = once ? this.sql.exec<{ outcome: string }>("SELECT outcome FROM artifact_calls WHERE id = ?", once).toArray()[0] : undefined;
+      if (done) return done.outcome === "DONE" ? { ok: true, record: this.view(r), action: name, result: null } : refuse("ARTIFACT_ACTION_FAILED", `${name} already ran for this step: ${done.outcome}; nothing ran again`);
       // The code and its declaration are the version live when this action's turn comes, not when it was asked.
       const now = this.find(r.id);
       const live = now ? this.appOf(now) : null;
@@ -570,7 +573,7 @@ export class PersonArtifacts implements ArtifactsApi {
       const kept = run.ok && decl.writes ? JSON.stringify(run.store) : null;
       const outcome = !run.ok ? run.code : kept !== null && kept.length > STORE_MAX ? "ARTIFACT_STORE_TOO_LARGE" : "DONE";
       if (outcome === "DONE" && kept !== null) this.sql.exec("INSERT INTO artifact_stores (artifact, store, updated_at) VALUES (?, ?, ?) ON CONFLICT (artifact) DO UPDATE SET store = excluded.store, updated_at = excluded.updated_at", r.id, kept, this.now());
-      this.sql.exec("INSERT INTO artifact_calls (id, artifact, action, actor, at, outcome) VALUES (?, ?, ?, ?, ?, ?)", rid(), r.id, name, by, this.now(), outcome);
+      this.sql.exec("INSERT INTO artifact_calls (id, artifact, action, actor, at, outcome) VALUES (?, ?, ?, ?, ?, ?)", once ?? rid(), r.id, name, by, this.now(), outcome);
       if (!run.ok) return refuse("ARTIFACT_ACTION_FAILED", `${name} failed: ${run.code}: ${run.reason.slice(0, 300)}; nothing was saved`);
       if (outcome !== "DONE") return refuse("ARTIFACT_ACTION_FAILED", `${name} handed back a store over ${STORE_MAX} characters; nothing was saved`);
       return { ok: true, record: this.view(r), action: name, result: run.result };

@@ -14,7 +14,8 @@ import { type ArtifactActor, type ArtifactCall, type ArtifactRecord, type Artifa
 export const BUILDS_SCHEMA = `CREATE TABLE IF NOT EXISTS artifact_builds (
   id TEXT PRIMARY KEY, artifact TEXT NOT NULL, op TEXT NOT NULL, request TEXT NOT NULL, chat_id TEXT NOT NULL,
   state TEXT NOT NULL, phase TEXT, reason TEXT, question TEXT, directions TEXT NOT NULL DEFAULT '[]',
-  started_at INTEGER NOT NULL, ran_at INTEGER, ended_at INTEGER, notice TEXT, delivered_at INTEGER, tries INTEGER NOT NULL DEFAULT 0
+  started_at INTEGER NOT NULL, ran_at INTEGER, ended_at INTEGER, notice TEXT, delivered_at INTEGER, tries INTEGER NOT NULL DEFAULT 0,
+  refresh INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS artifact_builds_artifact ON artifact_builds (artifact, started_at)`;
 
@@ -75,7 +76,7 @@ export interface BuildsDeps {
   apps: () => { code: string; reason: string } | null;
 }
 
-type BRow = { id: string; artifact: string; op: "create" | "revise"; request: string; chat_id: string; state: BuildView["state"]; phase: string | null; reason: string | null; question: string | null; directions: string; started_at: number; ran_at: number | null; ended_at: number | null; notice: string | null; delivered_at: number | null; tries: number };
+type BRow = { id: string; artifact: string; op: "create" | "revise"; request: string; chat_id: string; state: BuildView["state"]; phase: string | null; reason: string | null; question: string | null; directions: string; started_at: number; ran_at: number | null; ended_at: number | null; notice: string | null; delivered_at: number | null; tries: number; refresh: number };
 
 const refuse = (code: ArtifactRefusal["code"], reason: string): ArtifactRefusal => ({ ok: false, code, reason });
 /** The person's words, whole, or why not: an ask past its cap is refused, never cut to a prefix and built as if whole. */
@@ -154,9 +155,10 @@ export class PersonBuilds implements ArtifactsApi {
     }
   }
 
-  private start(record: ArtifactRecord, op: BRow["op"], request: string, chatId: string): Promise<ArtifactResult> {
+  /** `refresh`: the create asked for a refresh schedule, kept on the build before it is armed, so its first pass knows. */
+  private start(record: ArtifactRecord, op: BRow["op"], request: string, chatId: string, refresh = false): Promise<ArtifactResult> {
     const id = crypto.randomUUID();
-    this.d.sql.exec("INSERT INTO artifact_builds (id, artifact, op, request, chat_id, state, started_at) VALUES (?, ?, ?, ?, ?, 'running', ?)", id, record.id, op, request, chatId, this.d.now());
+    this.d.sql.exec("INSERT INTO artifact_builds (id, artifact, op, request, chat_id, state, started_at, refresh) VALUES (?, ?, ?, ?, ?, 'running', ?, ?)", id, record.id, op, request, chatId, this.d.now(), refresh ? 1 : 0);
     // A build whose alarm could not be set would never run and would block every later build: it ends failed here.
     return this.d.arm(id).then(
       () => ({ ok: true as const, record, build: viewOf(this.row(id) as BRow) }),
@@ -183,10 +185,10 @@ export class PersonBuilds implements ArtifactsApi {
     // finishes that record rather than making a second beside it.
     const left = this.d.artifacts.get(slugOf(String(c.name ?? "")));
     const last = left ? this.latest(left.id)?.state : undefined;
-    if (left && left.liveVersion === null && left.kind === c.kind && (last === "stopped" || last === "failed")) return this.start(left, "create", request, String(c.chatId));
+    if (left && left.liveVersion === null && left.kind === c.kind && (last === "stopped" || last === "failed")) return this.start(left, "create", request, String(c.chatId), c.refresh === true);
     const made = this.d.artifacts.create({ name: c.name, kind: c.kind as WebKind });
     if (!("id" in made)) return made;
-    return this.start(made, "create", request, String(c.chatId));
+    return this.start(made, "create", request, String(c.chatId), c.refresh === true);
   }
 
   private async revise(c: Extract<ArtifactCall, { op: "revise" }>): Promise<ArtifactResult> {
@@ -288,7 +290,7 @@ export class PersonBuilds implements ArtifactsApi {
         earlier,
         previous: live?.ok ? live.bytes : null,
         previousApp: this.d.artifacts.liveApp(r.id),
-        refresh: this.d.artifacts.scheduled(r.id),
+        refresh: b.refresh === 1 || this.d.artifacts.scheduled(r.id),
         directions: () => JSON.parse(this.row(id)?.directions ?? "[]") as string[],
         stopped: () => this.row(id)?.state !== "running",
         phase: (p) => {
@@ -343,7 +345,7 @@ export class PersonBuilds implements ArtifactsApi {
     // An app's version is its page and its declared actions together (delta 9): a build that gave no actions saves nothing.
     if (outcome.status === "verified" && r?.kind === "web_fullstack" && !outcome.app) outcome = { status: "failed", reason: "the app's build declared no actions" };
     // An app with a refresh schedule is refreshed through its `refresh` action (B-P4-20): a build without one saves nothing.
-    if (outcome.status === "verified" && r && outcome.app && this.d.artifacts.scheduled(r.id) && !outcome.app.actions.some((a) => a.name === REFRESH_ACTION && a.writes)) outcome = { status: "failed", reason: `the app has a refresh schedule but its build declared no writing ${REFRESH_ACTION} action` };
+    if (outcome.status === "verified" && r && outcome.app && (b.refresh === 1 || this.d.artifacts.scheduled(r.id)) && !outcome.app.actions.some((a) => a.name === REFRESH_ACTION && a.writes)) outcome = { status: "failed", reason: `the app has a refresh schedule but its build declared no writing ${REFRESH_ACTION} action` };
     // `savedN`: a build cut off after its version was saved ends on that version, saving nothing again.
     let version = r ? savedN : undefined;
     if (version === undefined && outcome.status === "verified" && r) {

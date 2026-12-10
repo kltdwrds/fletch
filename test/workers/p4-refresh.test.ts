@@ -70,6 +70,42 @@ describe("[P4 B-P4-20] an app's refresh schedule", () => {
     expect(rows("SELECT action, actor, outcome FROM artifact_calls")).toEqual([{ action: "refresh", actor: "job", outcome: "DONE" }]);
     expect(job.store.runs()).toEqual([expect.objectContaining({ phase: "done", signal: "nothing_to_report" })]);
     expect(w.noticesOf(sam.email)).toHaveLength(notices);
+    // The job's alarm replaying the same run's step finds its call record and refreshes nothing again; a new run does.
+    const runId = (job.store.runs()[0] as { runId: string }).runId;
+    expect(await a.call({ op: "refresh", job: id as string, run: `${runId}:0` }, sam.email, "job")).toMatchObject({ ok: true });
+    expect(JSON.parse(String(rows("SELECT store FROM artifact_stores")[0]?.store))).toEqual({ tides: [{ id: 1, day: 1 }] });
+    expect(rows("SELECT action FROM artifact_calls")).toHaveLength(1);
+    await w.fireJob(sam.email, id as string);
+    expect(JSON.parse(String(rows("SELECT store FROM artifact_stores")[0]?.store))).toEqual({ tides: [{ id: 1, day: 2 }] });
+  });
+
+  it("keeps the asked refresh on the first build before any schedule is recorded, and takes back a job the app could not record", async () => {
+    const w = authorityWorld({ stores: true, artifacts: true, apps: true, jobs: true, seed: [sam], script: [] });
+    const b = w.host(sam.email).builds;
+    const seen: BuildInput[] = [];
+    w.buildPort.builder = async (i) => {
+      seen.push(i);
+      return { status: "verified", bytes: page("Tides"), mediaType: "text/html", app: { ...TIDES, actions: [TIDES.actions[0] as AppSide["actions"][0]] } };
+    };
+    // The build is armed by the create, so its first pass can run before artifact_create records the schedule.
+    expect(await b.call({ op: "create", name: "Tide one", kind: "web_fullstack", request: "p4 test: tides", chatId: "c", refresh: true }, sam.email, "agent")).toMatchObject({ ok: true });
+    await b.step(w.buildPort.armed.at(-1) as string);
+    expect(seen[0]?.refresh).toBe(true);
+    expect(w.host(sam.email).artifacts.get("tide-one")?.liveVersion).toBeNull();
+
+    // The schedule's record fails: the job just registered is removed, and the agent is told it will not refresh.
+    const call = b.call.bind(b);
+    b.call = async (c, r, by) => (c.op === "schedule" ? { ok: false, code: "ARTIFACT_UNAVAILABLE", reason: "p4 test: the record is down" } : call(c, r, by));
+    w.fake.enqueue(
+      { toolCall: { id: "l1", name: "tool_search", arguments: { load: ["artifacts"] } } },
+      { toolCall: { id: "c1", name: "artifact_create", arguments: { name: "Beach tides", kind: "web_fullstack", request: "p4 test: a fresh tide table every morning", refresh: [{ kind: "daily", at: "06:00" }] } } },
+      { text: "It will not refresh." },
+    );
+    await w.say(sam.email, "p4 test: a fresh tide table every morning");
+    expect(w.jobIds(sam.email)).toEqual([]);
+    expect(w.transcriptOf(sam.email).some((m) => m.includes("NOT SCHEDULED: 1 refresh schedule(s)"))).toBe(true);
+    const made = w.personHarness(sam.email)?.rows("SELECT b.refresh FROM artifact_builds b JOIN artifacts a ON a.id = b.artifact WHERE a.slug = 'beach-tides'");
+    expect(made).toEqual([{ refresh: 1 }]);
   });
 
   it("refreshes nothing before the first version, then reaches public hosts as the job with no credential, refuses a restore that would drop refresh, and unschedules with the job", async () => {
