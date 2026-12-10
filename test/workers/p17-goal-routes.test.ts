@@ -33,6 +33,16 @@ describe("[P17] the Goals tab's routes", () => {
     expect((await w.http(sam.email, "GET", "/app/goals")).body).toMatchObject({ goals: [{ id }] });
   });
 
+  it("Completed goals come newest first, whichever kind finished last", async () => {
+    const { w, id } = await seeded();
+    const lamp = await w.host(sam.email).goals.call({ op: "create", kind: "tracked", input: { title: "Reading lamp delivery", currentState: "Ordered.", description: "Due December 18." } }, sam.email, "agent");
+    if (!lamp.ok || !("record" in lamp)) throw new Error(JSON.stringify(lamp));
+    await w.http(sam.email, "POST", `/app/goals/${lamp.record.id}/status`, { status: "completed" });
+    w.clock.now += 60_000;
+    await w.http(sam.email, "POST", `/app/goals/${id}/status`, { status: "completed" });
+    expect(((await w.http(sam.email, "GET", "/app/goals")).body.completed as Array<{ id: string }>).map((r) => r.id)).toEqual([id, lamp.record.id]);
+  });
+
   it("a deploy with no goal store answers GOALS_UNAVAILABLE", async () => {
     const w = authorityWorld({ stores: true, seed: [sam] });
     expect((await w.http(sam.email, "GET", "/app/goals")).body).toMatchObject({ ok: false, code: "GOALS_UNAVAILABLE" });
