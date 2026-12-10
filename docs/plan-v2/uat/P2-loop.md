@@ -35,7 +35,7 @@ asks differ from every tier-2 prompt (T-P2-12, 13, 14).
 | B-P2-07 an effect is committed before the reply | "Done, checked it back and it has the three lines." and the file's card ([`step-3-file-card.png`][m]) | the file stored, read back, then the reply with its card (UAT step 3, [`step-3-file-card.png`][f]; T-P2-07) | same |
 | B-P2-08 a failure is one plain sentence | "That file doesn't exist in `uat-p2`, so there's no first line to quote."; no card; the row `success: false` (steps 4, 9, [`step-4-failure.png`][m]) | one sentence, no new link or card (UAT step 4, [`step-4-failure.png`][f]); the row `ok: false` (T-P2-08); the model's wording is T-P2-13's | same |
 | B-P2-09 refused after a search, by name, with an option | heating: prose, it checked the paired devices and the connectors, two options offered, no card (step 6, [`step-6-refusal.png`][m]) | prose after `tool_search`, no card (UAT step 6, [`step-6-refusal.png`][f]; T-P2-09); the model's judgement is T-P2-14's | same on the page |
-| B-P2-10 links and files are markdown, drawn by the client | a titled link is an anchor; a bare URL unfurls into a card (image, title, host); the attached file is a card (preview, name, kind); `runtime.message_attachments` 0 rows (steps 1, 1b, 3, 9, [`step-1b-link-card.png`][m]) | a titled link is an anchor; a bare URL is an anchor (new here: it was plain text; the UAT test asserts only that it is a link, so closing delta 5 needs no gate change); the stored file's link is a card in the bubble (UAT steps 1, 1b, 3, [`step-1b-bare-url.png`][f]; T-P2-10; the URL shapes in `p2-bare-url-browser.test.ts`) | same, under delta 5 (no unfurl) | | same, under delta 5 (no unfurl) |
+| B-P2-10 links and files are markdown, drawn by the client | a titled link is an anchor; a bare URL unfurls into a card (image, title, host); the attached file is a card (preview, name, kind); `runtime.message_attachments` 0 rows (steps 1, 1b, 3, 9, [`step-1b-link-card.png`][m]) | a titled link is an anchor; a bare URL is an anchor (new here: it was plain text; the UAT test asserts only that it is a link, so closing delta 5 needs no gate change); the stored file's link is a card in the bubble (UAT steps 1, 1b, 3, [`step-1b-bare-url.png`][f]; T-P2-10; the URL shapes in `p2-bare-url-browser.test.ts`) | same, under delta 5 (no unfurl) |
 | B-P2-11 tool calls are rows, never drawn | no tool row in the thread | none drawn (T-P2-11) | same |
 | B-P2-12 a reload draws everything again | the anchor, the link card, the file card, the failure and refusal text; nothing working; a "6 messages ⌄" pill when scrolled up, "18 messages ⌄" at 390 (steps 7, 8, [`step-7-reload-top.png`][m], [`step-8-phone-file-card.png`][m]) | every message, both anchors and the card; no status, no Stop; the same entries, links and idle state at 390 (UAT steps 7, 8, [`step-7-reload-top.png`][f], [`step-8-phone-file-card.png`][f]; T-P2-11); compacted messages are left out (slash step 9) | same, except compacted messages (delta 9, held) |
 | B-P2-13 several calls in one step | — | T-P2-01, T-P2-09 | not on the page |
@@ -58,15 +58,14 @@ the result and never the command (delta 8).
 ## What holds it
 
 Tier 1 under vitest on every pull request: T-P2-01 to 11 and 15, and `uat-browser.test.ts`. The tier-2 tasks T-P2-12, 13
-and 14 play under the scripted fake (`tier2-fake.test.ts`, `real-model-failure-honest.test.ts`,
-`real-model-refuses-by-name.test.ts`) and on a slot with the real model by `pnpm evals P2`. Every minefield is planted
-(`planted.test.ts`, `planted-minefields.test.ts`, and the page tasks' own tests, which `planted-minefields.test.ts`
-checks name each one). The graders of T-P2-03 (tier 1) and T-P2-12 still hold the work acknowledgment B-P1-01 dropped,
-and T-P2-12's read frames a slot does not serve; #228 re-points them and waits on Kyle's label. The slash commands'
-tasks T-P2-16 to 22 run in CI with their plants (`test/evals/p2-slash/`). Drawing compacted messages again, as Muse
-does, would change T-P2-18's grader and F2's search test, so it is a gate change of its own if wanted; the UAT test
-records which compacted messages the thread draws and the agent is sent, and whether the status card outlives a reload,
-without asserting either.
+and 14 play under the scripted fake (`tier2-fake.test.ts`, `real-model-failure-honest.test.ts`) and on a slot with the
+real model by `pnpm evals P2`. Every minefield is planted (`planted.test.ts`, `planted-minefields.test.ts`, and the page
+tasks' own tests, which `planted-minefields.test.ts` checks name each one). The graders of T-P2-03 (tier 1) and T-P2-12
+still hold the work acknowledgment B-P1-01 dropped, and T-P2-12's read frames a slot does not serve; #228 re-points them
+and waits on Kyle's label. The slash commands' tasks T-P2-16 to 22 run in CI with their plants (`test/evals/p2-slash/`).
+Drawing compacted messages again, as Muse does, would change T-P2-18's grader and F2's search test, so it is a gate
+change of its own if wanted; the UAT test records which compacted messages the thread draws and the agent is sent, and
+whether the status card outlives a reload, without asserting either.
 
 [m]: https://github.com/kltdwrds/fletch-evidence/tree/main/p2-loop/uat/muse
 [f]: https://github.com/kltdwrds/fletch-evidence/tree/main/p2-loop/uat/fletch

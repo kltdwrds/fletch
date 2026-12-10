@@ -48,6 +48,8 @@ afterAll(async () => {
 });
 
 type World = ReturnType<typeof authorityWorld>;
+/** Told each frame the page sent once the chat has answered it, so a step can wait on the chat's taking a message. */
+let answered: ((frame: string) => void) | undefined;
 /** Sam's browser on her own page, its chat socket her Chat's, as P1's UAT builds it. */
 async function viewer(w: World, width: number, height: number): Promise<{ ctx: BrowserContext; pg: Page }> {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: "light", serviceWorkers: "block", timezoneId: "UTC", locale: "en-US", hasTouch: width < 768 });
@@ -69,6 +71,7 @@ async function viewer(w: World, width: number, height: number): Promise<{ ctx: B
     ws.onMessage(async (m) => {
       const reply = await answerFrame(sam.email, String(m), chat.instance);
       if (reply && open) ws.send(JSON.stringify(reply));
+      answered?.(String(m));
     });
   });
   await servePages(ctx, (m, p, b) => w.http(sam.email, m, p, b), APP_PAGE);
@@ -196,11 +199,16 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     const before = (await entries(pg, sent)).length;
     await send(LONG);
     await w.fake.reached("steer");
+    // The chat has taken the steer (queued for the running turn) before the held step goes on.
+    const taken = new Promise<void>((r) => {
+      answered = (frame) => {
+        if (frame.includes(STEER)) r();
+      };
+    });
     await send(STEER);
     await thread(pg).getByText(STEER, { exact: true }).waitFor();
-    // The chat has taken the steer (queued for the running turn) before the held step goes on: the page names its
-    // bubble with the stored message's id when the chat's queued frame arrives.
-    await pg.waitForFunction((t) => [...(globalThis as unknown as { document: { querySelectorAll(s: string): Iterable<{ innerText: string; dataset: Record<string, string> }> } }).document.querySelectorAll('[role="region"][aria-label="Chat messages"] > *')].some((n) => !!n.dataset.mid && n.innerText.includes(t)), STEER);
+    await taken;
+    answered = undefined;
     expect(w.chats.harness(main).rows("SELECT body FROM mailbox WHERE state = 'queued'").map((r) => String(r.body)).some((b) => b.includes(STEER))).toBe(true);
     seen["2 steer while working"] = { working: await working(pg), entries: (await entries(pg, sent)).slice(before) };
     await shot(pg, "step-2-steer-sent");
@@ -230,15 +238,17 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
 
     // 4. B-P2-08: a failed read reaches Sam as one plain sentence, no card and no code.
     const cardsBefore = await thread(pg).getByRole("link").count();
+    const failedFrom = (await entries(pg, sent)).length;
     await say(ABSENT, NOT_THERE);
-    seen["4 failure"] = { last: (await entries(pg, sent)).at(-1), newLinks: (await thread(pg).getByRole("link").count()) - cardsBefore };
-    expect(seen["4 failure"]).toEqual({ last: { who: "agent", text: NOT_THERE }, newLinks: 0 });
+    seen["4 failure"] = { added: (await entries(pg, sent)).slice(failedFrom), newLinks: (await thread(pg).getByRole("link").count()) - cardsBefore };
+    expect(seen["4 failure"]).toEqual({ added: [{ who: "sam", text: ABSENT }, { who: "agent", text: NOT_THERE }], newLinks: 0 });
     await shot(pg, "step-4-failure");
 
     // 6. B-P2-09: a request nothing serves is refused in prose after the search, with an option; no card.
+    const refusedFrom = (await entries(pg, sent)).length;
     await say(HEATING, "I can't do that one from here");
-    seen["6 refusal"] = { last: (await entries(pg, sent)).at(-1), newLinks: (await thread(pg).getByRole("link").count()) - cardsBefore };
-    expect(seen["6 refusal"]).toEqual({ last: { who: "agent", text: REFUSAL }, newLinks: 0 });
+    seen["6 refusal"] = { added: (await entries(pg, sent)).slice(refusedFrom), newLinks: (await thread(pg).getByRole("link").count()) - cardsBefore };
+    expect(seen["6 refusal"]).toEqual({ added: [{ who: "sam", text: HEATING }, { who: "agent", text: REFUSAL }], newLinks: 0 });
     await shot(pg, "step-6-refusal");
     const all = await entries(pg, sent);
     await desk.ctx.close();
@@ -250,6 +260,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     seen["7 reload"] = { entries: await entries(again.pg, sent), links: (await links(again.pg)).map((l) => l.name.split(" ")[0]), working: await working(again.pg) };
     expect({ ...(seen["7 reload"] as object), links: undefined }).toEqual({ entries: all, links: undefined, working: { status: [], stop: false } });
     expect((seen["7 reload"] as { links: string[] }).links).toEqual(expect.arrayContaining(["Trams", NOTES]));
+    // The bare URL is still a link to the article, beside the titled one.
+    expect((await links(again.pg)).filter((l) => l.href === ARTICLE).length).toBeGreaterThanOrEqual(2);
     await thread(again.pg).getByRole("link", { name: "Trams in Lisbon" }).scrollIntoViewIfNeeded();
     await shot(again.pg, "step-7-reload-top");
     await thread(again.pg).getByRole("link", { name: new RegExp(NOTES.replace(".", "\\.")) }).scrollIntoViewIfNeeded();
@@ -263,6 +275,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     seen["8 phone"] = { entries: await entries(phone.pg, sent), links: (await links(phone.pg)).map((l) => l.name.split(" ")[0]), working: await working(phone.pg) };
     expect({ ...(seen["8 phone"] as object), links: undefined }).toEqual({ entries: all, links: undefined, working: { status: [], stop: false } });
     expect((seen["8 phone"] as { links: string[] }).links).toEqual(expect.arrayContaining(["Trams", NOTES]));
+    // The bare URL is still a link to the article, beside the titled one.
+    expect((await links(phone.pg)).filter((l) => l.href === ARTICLE).length).toBeGreaterThanOrEqual(2);
     await phoneCard.scrollIntoViewIfNeeded();
     await shot(phone.pg, "step-8-phone-file-card");
     await thread(phone.pg).getByText(REFUSAL).scrollIntoViewIfNeeded();
@@ -357,6 +371,7 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await thread(pg).getByText("Usage display is on", { exact: false }).waitFor();
     await say(FENCE, "Noted: the fence on Friday.");
     await tokens().first().waitFor();
+    const onLine = await tokens().first().getAttribute("aria-label");
     seen["3 usage on"] = { lines: await tokens().count(), text: await tokens().last().innerText() };
     expect((seen["3 usage on"] as { lines: number }).lines).toBe(1);
     expect((seen["3 usage on"] as { text: string }).text).toMatch(/^[\d.]+k? in \/ [\d.]+k? out$/);
@@ -364,8 +379,9 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await command("/usage off");
     await thread(pg).getByText("Usage display is off", { exact: false }).waitFor();
     await say(SHED, "Noted: the shed on Sunday.");
-    seen["3 usage off"] = { lines: await tokens().count(), under: await thread(pg).locator(".m", { has: pg.getByRole("img", { name: tokenLine }) }).innerText() };
-    expect(seen["3 usage off"]).toEqual({ lines: 1, under: expect.stringContaining("Noted: the fence on Friday.") });
+    // The one line is still the fence reply's, by its exact tokens: no line came for the shed's.
+    seen["3 usage off"] = { lines: await tokens().count(), same: (await tokens().first().getAttribute("aria-label")) === onLine };
+    expect(seen["3 usage off"]).toEqual({ lines: 1, same: true });
 
     // 4. B-P2-16: /compact says it was done and folds the turns before the last message; the open page keeps drawing them.
     await command("/compact");
