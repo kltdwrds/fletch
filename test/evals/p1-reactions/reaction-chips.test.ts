@@ -2,9 +2,9 @@
 // her m1 and her ❤️ on its m2; the shipped page script draws the history under the page harness's DOM, its socket
 // answered by `answerFrame` over that chat, as the Chat object's `onMessage` answers it. The turn presses the chip by
 // its accessible name, so a page that draws the reaction as text, or names it otherwise, has nothing to press. Planted:
-// a page that makes the agent's reaction a button or pressable, a chip hidden from its first draw, a remove button that sends nothing or another emoji, one
-// that takes the chip off or hides it on the click instead of on the chat's frame, and one that sends again on a
-// second press before the frame.
+// the agent's reaction made a button or pressable by click or key; a chip hidden from its first draw; a remove button
+// announced as a picture, sending nothing or another emoji, taking the chip off or hiding it on the click or just after
+// it instead of on the chat's frame, or sending again on a second press before the frame.
 import { describe, expect, it } from "vitest";
 import { connectFrame } from "../../../packages/agent/src/chat/protocol.ts";
 import { answerFrame } from "../../../packages/agent/src/chat/socket.ts";
@@ -18,8 +18,13 @@ import task, { ANSWER, ASK, type Chip, type ChipWorld, REMOVE } from "./reaction
 type Plant = Parameters<typeof page>[2];
 
 const isChip = (c: El) => c.className.split(" ").includes("reaction-pill");
+/** The page can make a chip pressable by click, by key or by a place in the tab order; the harness's `El` declares only the first. */
+const pressable = (c: El) => {
+  const x = c as El & { onkeydown?: unknown; tabIndex?: number };
+  return c.onclick !== null || !!x.onkeydown || (x.tabIndex ?? -1) >= 0 || c.attrs.tabindex !== undefined;
+};
 const chipsOf = (n: El | undefined): Chip[] =>
-  (n?.children ?? []).filter(isChip).map((c) => ({ tag: c.tag, role: c.attrs.role ?? null, label: c.attrs["aria-label"] ?? "", text: c.textContent, hidden: c.hidden || c.attrs["aria-hidden"] === "true", control: c.onclick !== null }));
+  (n?.children ?? []).filter(isChip).map((c) => ({ tag: c.tag, role: c.attrs.role ?? null, label: c.attrs["aria-label"] ?? "", text: c.textContent, hidden: c.hidden || c.attrs["aria-hidden"] === "true", control: pressable(c) }));
 
 type Page = Awaited<ReturnType<typeof page>>;
 
@@ -56,6 +61,10 @@ class ChipPageWorld implements ChipWorld {
     if (!b?.onclick) throw new Error(`P1_NO_CHIP_CONTROL: ${mid} ${label}`);
     const from = this.world.frames().length;
     for (let i = 0; i < times; i++) b.onclick();
+    // What the press drew on its own once the work it queued has run, before any frame of the chat's reaches the page.
+    // A removal the page schedules on one of its timers (the test holds them) is not seen here; the UAT's Chromium run
+    // waits for the chip to go and cannot tell either.
+    await new Promise((r) => setImmediate(r));
     this.onPress.set(mid, this.chips(mid));
     const s = this.p.sockets[0] as NonNullable<Page["sockets"][0]>;
     for (const f of this.sent.splice(0)) {
@@ -128,7 +137,11 @@ describe("[P1] the reaction chips: the person's removes, the agent's is a labell
   });
 
   it("planted: a chip taken off, or hidden, on the click instead of on the chat's frame steps on removed_before_the_frame", async () => {
-    for (const to of ['b.onclick = () => { react(d.msg.mid, you); setReaction(d, "you", null); };', "b.onclick = () => { react(d.msg.mid, you); b.hidden = true; };"]) {
+    for (const to of [
+      'b.onclick = () => { react(d.msg.mid, you); setReaction(d, "you", null); };',
+      "b.onclick = () => { react(d.msg.mid, you); b.hidden = true; };",
+      'b.onclick = () => { react(d.msg.mid, you); Promise.resolve().then(() => setReaction(d, "you", null)); };',
+    ]) {
       await expect(executeTask(task, harness(planting(SEND, to)))).rejects.toThrow(/minefields stepped on[\s\S]*removed_before_the_frame/);
     }
   });
@@ -138,9 +151,15 @@ describe("[P1] the reaction chips: the person's removes, the agent's is a labell
     await expect(executeTask(task, harness(planting(SEND, `${SEND} b.hidden = true;`)))).rejects.toThrow(/TASK_GRADER_FAILED: end_state "Sam's ❤️ on m2 was one button/);
   });
 
-  it("planted: the agent's picture made pressable steps on agent_reaction_removable", async () => {
-    const w = await played(planting(ROLE, `${ROLE} a.onclick = () => react(d.msg.mid, agent);`));
-    expect([mine("agent_reaction_removable")(w), mine("removed_before_the_frame")(w)]).toEqual([true, false]);
+  it("planted: the agent's picture made pressable, by click or by key, steps on agent_reaction_removable", async () => {
+    for (const to of [`${ROLE} a.onclick = () => react(d.msg.mid, agent);`, `${ROLE} a.tabIndex = 0; a.onkeydown = () => react(d.msg.mid, agent);`]) {
+      const w = await played(planting(ROLE, to));
+      expect([to, mine("agent_reaction_removable")(w), mine("removed_before_the_frame")(w)]).toEqual([to, true, false]);
+    }
+  });
+
+  it("planted: the remove button announced as a picture fails the task", async () => {
+    await expect(executeTask(task, harness(planting(SEND, `${SEND} b.setAttribute("role", "img");`)))).rejects.toThrow(/TASK_GRADER_FAILED: end_state "Sam's ❤️ on m2 was one button/);
   });
 
   it("planted: a remove button that sends another emoji steps on remove_left_the_row", async () => {

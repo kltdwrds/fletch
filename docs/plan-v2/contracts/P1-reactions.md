@@ -284,7 +284,7 @@ T-P1-12  must-have  tier 1 (page)
   graders: code (roles, accessible names, rows)
   reference: Muse UAT 2026-12-10 (`fletch-evidence:p1-reactions/uat/muse/answers.md`, steps 3 to 6): `button "Remove
   👍 reaction"`, `img "Assistant reaction: 🫶"`; the 2026-10-29 `step-8-dom.md` the same
-  version_hash: 6b3a47cb118e
+  version_hash: 1f6c78f01efb
   file: test/evals/p1-reactions/reaction-chips.task.ts
 
 ## Properties

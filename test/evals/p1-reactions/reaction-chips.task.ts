@@ -22,7 +22,7 @@ export interface Chip {
   text: string;
   /** Hidden from the person or from assistive technology (`hidden`, `aria-hidden`), though still in the page. */
   hidden: boolean;
-  /** A press does something: a click handler, whatever the tag. */
+  /** A press does something: a click or key handler, or a place in the tab order, whatever the tag. */
   control: boolean;
 }
 
@@ -61,7 +61,7 @@ export const task = defineTask<ChipWorld>({
       kind: "end_state",
       check: (w) => {
         const c = only(w.before("m2"));
-        return c?.tag === "button" && c.label === REMOVE && c.text === "❤️" && !c.hidden;
+        return c?.tag === "button" && c.role === null && c.label === REMOVE && c.text === "❤️" && !c.hidden;
       },
     },
     {
