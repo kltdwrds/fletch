@@ -16,7 +16,7 @@ import { type IngressStub, type MailDirectory, pushRoutes } from "./ingress-rout
 import { PERSON_HEADER } from "./identity.ts";
 import { available, hostOf } from "../host.ts";
 import { unavailable } from "@qyvr/host";
-import { APP_PAGE, MANIFEST, SERVICE_WORKER } from "./page.ts";
+import { APP_PAGE, APP_PAGE_HEADERS, MANIFEST, SERVICE_WORKER } from "./page.ts";
 import { pageOf, wantsPage } from "./pages.ts";
 import { type VaultDirectory, vaultRoutes } from "./vault-routes.ts";
 import { type DeliveryDirectory, deliveryRoutes } from "./delivery-routes.ts";
@@ -77,7 +77,7 @@ export interface Directory {
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 /** The page, on every path of the grammar (pages.ts) and, with a 404, to a browser on any other; the shell draws which. */
-const appPage = (status = 200) => new Response(APP_PAGE, { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+const appPage = (status = 200) => new Response(APP_PAGE, { status, headers: APP_PAGE_HEADERS });
 const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export async function route(request: Request, env: Env, props: AgentProps | null, dir: Directory): Promise<Response> {

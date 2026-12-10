@@ -14,7 +14,7 @@ import { type Browser, type BrowserContext, chromium, type Page } from "playwrig
 import { underCsp } from "../../../packages/agent/src/artifacts/builder.ts";
 import { connectFrame } from "../../../packages/agent/src/chat/protocol.ts";
 import { answerFrame } from "../../../packages/agent/src/chat/socket.ts";
-import { APP_PAGE } from "../../../packages/agent/src/http/page.ts";
+import { APP_PAGE, APP_PAGE_HEADERS } from "../../../packages/agent/src/http/page.ts";
 import { pageOf } from "../../../packages/agent/src/http/pages.ts";
 import type { FakeStep } from "../../support/fake-model.ts";
 import type { Snapshot } from "../../support/scenario.ts";
@@ -44,6 +44,8 @@ export class P4Viewer extends P4Build implements P4ViewerWorld {
   browser: Browser | null = null;
   shots: string | null = null;
   plant: P4ViewerPlant = {};
+  /** Every request the page or a frame made off the deploy, each refused. */
+  readonly offDeploy: string[] = [];
   private readonly cardsRead: CardRead[] = [];
   private readonly viewersRead: ViewerRead[] = [];
   private readonly isolated: IsolationRead[] = [];
@@ -106,12 +108,15 @@ export class P4Viewer extends P4Build implements P4ViewerWorld {
     await ctx.route("**/*", async (r) => {
       const req = r.request();
       const url = new URL(req.url());
-      if (url.origin !== PAGE_ORIGIN) return r.abort();
+      if (url.origin !== PAGE_ORIGIN) {
+        this.offDeploy.push(url.href);
+        return r.abort();
+      }
       const session = ((await req.allHeaders()).cookie ?? "").split(/;\s*/).includes(`${SESSION}=${CANARY}`);
       if (url.pathname.startsWith("/app/") && !req.isNavigationRequest() && req.frame().parentFrame() !== null) appCalls.push({ path: url.pathname, session });
       if (req.method() !== "GET") writes.push(`${req.method()} ${url.pathname}`);
       if (!session) return r.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "UNAUTHENTICATED" }) });
-      if (req.method() === "GET" && pageOf(url.pathname)) return r.fulfill({ status: 200, contentType: "text/html", body: html });
+      if (req.method() === "GET" && pageOf(url.pathname)) return r.fulfill({ status: 200, headers: APP_PAGE_HEADERS, body: html });
       const body = req.postData();
       const a = await this.w.http(sam.email, req.method(), url.pathname + url.search, body ? JSON.parse(body) : undefined);
       let headers = Object.fromEntries(a.headers);

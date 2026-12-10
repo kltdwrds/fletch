@@ -41,6 +41,13 @@ export { APP_VIEWS };
  */
 export const PAGE_CSS = `${TOKENS_CSS}${BUNDLE_CSS}\n${SHELL_CSS}${SETTINGS_CSS}${GOALS_FEED_CSS}${CONNECTORS_CSS}${SEARCH_CSS}${CHATS_FILTER_CSS}${CHAT_CSS}${PANEL_CSS}${ACTIVITY_CSS}${LIBRARY_CSS}${ARTIFACT_VIEWER_CSS}${AUDIO_CSS}`;
 
+/**
+ * The shell's response headers. `frame-src 'self'` holds an artifact's frame on the deploy: a sandboxed frame may always
+ * navigate itself, and the embedding page's `frame-src` is what every such navigation is checked against, so a page's
+ * script cannot carry what it shows off the deploy in an address (B-P4-06).
+ */
+export const APP_PAGE_HEADERS = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "content-security-policy": "frame-src 'self'" };
+
 export const APP_PAGE = `<!doctype html>
 <html lang="en">
 <head>
