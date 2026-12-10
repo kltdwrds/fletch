@@ -47,7 +47,7 @@ export const SLASH_TEXT = {
   clearBusy: "Not cleared: your agent is working. Use /clear again once the turn ends.",
   clearAwaiting: "Not cleared: your agent is waiting for your decision on its request. Answer it, or send a new message, then use /clear.",
   compacting: "Compacting the context…",
-  compacted: "Context compacted: your agent now works from a summary of the earlier turns. Nothing was deleted, though the earlier messages leave this view the next time the chat is drawn again.",
+  compacted: "Context compacted: your agent now works from a summary of the earlier turns. Nothing was deleted, though the messages before your last one leave this view the next time the chat is drawn again.",
   nothingToCompact: "Nothing to compact yet: there are no earlier turns to fold into a summary.",
   notCompacted: "Not compacted: the summary could not be made just now. Try again.",
   usageIsOn: "Usage display is on: each new reply shows its context tokens in and response tokens out.",

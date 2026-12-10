@@ -55,7 +55,8 @@ in the thread, fletch's in the thread where the reply will stand, with "Working 
 draws a file card as its own item with its own React, Reply and More options, fletch inside the reply's bubble; Muse
 shows a jump pill ("6 messages ⌄") when scrolled up, fletch none; Muse's bubbles carry a usage caption ("78.5k in / 96
 out") on this account. Muse stores /status, /usage and /clear as a message and a reply; fletch draws the result and
-never the command (delta 8). Muse's thread is a live log that reads new replies out; fletch's is a region named "Chat
+never the command (delta 8). Muse's command list is plain rows under a text box; fletch's is a listbox of options under
+a combobox (T-P2-16). Muse's thread is a live log that reads new replies out; fletch's is a region named "Chat
 messages", so a redraw from history is never read out as new messages (a logged choice).
 
 ## What holds it

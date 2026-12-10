@@ -399,8 +399,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await thread(pg).getByText(SLASH_TEXT.usageIsOn, { exact: false }).waitFor();
     await say(FENCE, "Noted: the fence on Friday.");
     await tokens().first().waitFor();
-    seen["3 usage on"] = { lines: await tokens().count(), text: await tokens().last().innerText(), replies: await withLine() };
-    expect({ ...(seen["3 usage on"] as object), text: undefined }).toEqual({ lines: 1, text: undefined, replies: ["Noted: the fence on Friday."] });
+    seen["3 usage on"] = { lines: await tokens().count(), text: await tokens().last().innerText(), replies: await withLine(), cost: /cost|\$|USD/i.test(await thread(pg).innerText()) };
+    expect({ ...(seen["3 usage on"] as object), text: undefined }).toEqual({ lines: 1, text: undefined, replies: ["Noted: the fence on Friday."], cost: false });
     await shot(pg, "slash-3-usage-on");
     await command("/usage off");
     await thread(pg).getByText(SLASH_TEXT.usageIsOff, { exact: false }).waitFor();
@@ -418,6 +418,7 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     const compacted = thread(pg).getByText(/\bcompacted\b/i).last();
     await compacted.waitFor();
     expect([SLASH_TEXT.notCompacted, SLASH_TEXT.compactBusy]).not.toContain((await compacted.innerText()).trim());
+    await chat.settled();
     const drawnAfter = await thread(pg).innerText();
     seen["4 compact"] = { kept: [BOILER, GUTTERS, FENCE, SHED].every((t) => drawnAfter.includes(t)), folded: w.chats.harness(main).rows("SELECT seq FROM messages WHERE compacted = 1").length > 0 };
     expect((seen["4 compact"] as { kept: boolean }).kept).toBe(true);
@@ -455,9 +456,15 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await composer(pg).press("Enter");
     await w.fake.reached("held");
     await stopButton.waitFor();
+    // The chat has taken the stop before the held model step returns.
+    const stopTaken = new Promise<void>((r) => {
+      answered = (frame) => {
+        if (JSON.parse(frame).type === "stop") r();
+      };
+    });
     await command("/stop");
-    // The Stop control's own request: the button says it is stopping until the chat ends the turn.
-    await pg.getByRole("button", { name: STOP_TEXT.button, exact: true, disabled: true }).waitFor();
+    await stopTaken;
+    answered = undefined;
     // The held model step returns; a stopped turn runs none of what it asked for.
     try {
       w.fake.release("held");

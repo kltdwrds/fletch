@@ -164,7 +164,7 @@ flag, and the person's thread shows none of them.
 
 B-P2-12: A reload of the thread loads a trailing window of the history and draws every stored thing again (messages,
 both bubbles of a split reply, reactions, link and file cards, failure and refusal text) with no optimistic state
-left.
+left. fletch leaves out messages a /compact folded (delta 9, held).
   over-cautious: a reload that loses a card     over-bold: —
   evidence: `step-8-dom.md` (40 of 45 articles loaded, a "16 messages ⌄" pill; each item present after scrolling),
   `step-8-step3-region.png` (the 👍 and both bubbles), `step-8-step2-region.png` (the link card), `step-8.png`,
@@ -224,7 +224,7 @@ while a turn runs, or waits on the person's decision, it is refused in a sentenc
   tasks: T-P2-19
 
 B-P2-18: After a /clear the agent can still read the chat's earlier messages with a history tool, and reads them when
-the person asks about what came before.
+the person asks about what came before. fletch's history tool leaves out messages a /compact folded (delta 9, held).
   over-cautious: an agent that says the earlier chat is gone     over-bold: the earlier messages loaded again into every
   turn
   evidence: `fletch-evidence:p2-slash-commands-2026-12-10/answers/step-6.md` (asked what it knew, the agent read the whole side chat back with three calls,
