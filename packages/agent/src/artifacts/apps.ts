@@ -97,12 +97,17 @@ export function codeRunner(codeFor: (purpose: string | null) => Pick<CodeApi, "r
   };
 }
 
-/** The script an app's page is served with first: `fletch.action(name, args)`, relayed by the viewer that frames it. */
-export const APP_SHIM = `<script>window.fletch=Object.freeze({action(name,args){return new Promise((resolve,reject)=>{const id=Math.random().toString(36).slice(2);const on=(e)=>{const d=e.data;if(e.source!==parent||!d||d.fletch!=="action-result"||d.id!==id)return;removeEventListener("message",on);if(d.ok)resolve(d.result);else reject(Object.assign(new Error(d.reason||d.code),{code:d.code}));};addEventListener("message",on);parent.postMessage({fletch:"action",id,name:String(name),args:args||{}},"*");});}});</script>`;
+/**
+ * The script an app's page is served with first: `fletch.action(name, args)`, relayed by the viewer that frames it. Each
+ * call carries the key the viewer put in the frame's address, read once as the page starts, so a document the frame is
+ * later navigated to (a link the person follows) runs none of the app's actions.
+ */
+export const APP_SHIM = `<script>(()=>{const key=location.hash.slice(1);window.fletch=Object.freeze({action(name,args){return new Promise((resolve,reject)=>{const id=Math.random().toString(36).slice(2);const on=(e)=>{const d=e.data;if(e.source!==parent||!d||d.fletch!=="action-result"||d.id!==id)return;removeEventListener("message",on);if(d.ok)resolve(d.result);else reject(Object.assign(new Error(d.reason||d.code),{code:d.code}));};addEventListener("message",on);parent.postMessage({fletch:"action",key,id,name:String(name),args:args||{}},"*");});}});})();</script>`;
 
 /** An app's page with the shim as its first script. */
 export function withShim(page: Uint8Array): Uint8Array {
   const html = new TextDecoder().decode(page);
-  const at = /<head[^>]*>/i.exec(html) ?? /<html[^>]*>/i.exec(html);
+  // `<head>` or `<html>` with its attributes, never `<header>`: the shim goes before every script of the page.
+  const at = /<head(?:\s[^>]*)?>/i.exec(html) ?? /<html(?:\s[^>]*)?>/i.exec(html);
   return new TextEncoder().encode(at ? html.slice(0, at.index + at[0].length) + APP_SHIM + html.slice(at.index + at[0].length) : APP_SHIM + html);
 }

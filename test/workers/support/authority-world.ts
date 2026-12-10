@@ -179,7 +179,11 @@ export function authorityWorld(o: WorldOptions = {}) {
   const appLoader = new FakeLoader();
   /** Every request an app's code got through to the Vault, with the person and purpose it went under. */
   const appNet: Array<{ url: string; headers: Array<[string, string]>; body?: string; person: string; purpose: string }> = [];
-  const appVault = { egress: async (req: { url: string; method: string; headers: Array<[string, string]>; body?: string }, ctx: { person: string; purpose: string }) => (appNet.push({ url: req.url, headers: req.headers, ...(req.body !== undefined ? { body: req.body } : {}), ...ctx }), { ok: true as const, status: 200, headers: [] as Array<[string, string]>, body: "app net ok" }) } as unknown as VaultEgress;
+  // The Vault's own plan over each app request (its public hosts and `publicHostFor`), then a 200 kept in `appNet`.
+  const appVault = {
+    egress: (req: { url: string; method: string; headers: Array<[string, string]>; body?: string }, ctx: { person: string; purpose: string }) =>
+      egressFetch({ fetch: async () => (appNet.push({ url: req.url, headers: req.headers, ...(req.body !== undefined ? { body: req.body } : {}), ...ctx }), new Response("app net ok")), reveal: async () => ({ ok: false, code: "EGRESS_CRED_UNKNOWN", reason: "none" }), audit: () => {}, now: () => clock.now, hosts: rulesFor([]), publicHost: publicHostFor(ctx.purpose) }, req, ctx),
+  } as unknown as VaultEgress;
   if (o.apps) buildPort.apps = null;
   const persons = new Map<string, ObjectHarness<{ authority: PersonAuthority; chats: PersonChats; memory: MemoryService; files: PersonFiles; links: PersonLinks; audio: PersonAudio; artifacts: PersonArtifacts; builds: PersonBuilds; goals: PersonGoals; tree: PersonTree; jobs: PersonJobIndex; sql: DurableObjectStorage["sql"] }>>();
   const host = (email: string) => {

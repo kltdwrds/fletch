@@ -336,27 +336,40 @@ export class PersonArtifacts implements ArtifactsApi {
     const sha256 = await sha(v.bytes);
     const put = await this.bucket.put(this.key(id), v.bytes, { httpMetadata: { contentType: v.mediaType }, customMetadata: { sha256 } });
     if (!put) return refuse("ARTIFACT_UNAVAILABLE", "the store refused the version's bytes, so no version was saved");
-    // The store this version leaves, read after the last await so no action's write lands in between: the saved one,
-    // with each table this version declares and the store lacks added.
-    let store: string | null = null;
-    if (v.app) {
-      const had = this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0];
-      const kept = had ? (JSON.parse(had.store) as Record<string, unknown>) : {};
-      for (const [table, rows] of Object.entries(v.app.store)) if (!Object.hasOwn(kept, table)) kept[table] = rows;
-      store = JSON.stringify(kept);
-      if (store.length > STORE_MAX) {
-        await this.bucket.delete(this.key(id)).catch(() => undefined);
-        return refuse("ARTIFACT_INVALID", `the app's saved store with this version's new tables would be over ${STORE_MAX} characters, so no version was saved`);
+    // The version goes live in the app's queue, after any action already running has written its store, so that write
+    // never replaces the tables this version adds, and every action queued after it runs this version's code.
+    const commit = this.queued(r.id, async () => {
+      // The store this version leaves: the saved one, with each table this version declares and the store lacks added.
+      let store: string | null = null;
+      if (v.app) {
+        const had = this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0];
+        const kept = had ? (JSON.parse(had.store) as Record<string, unknown>) : {};
+        for (const [table, rows] of Object.entries(v.app.store)) if (!Object.hasOwn(kept, table)) kept[table] = rows;
+        store = JSON.stringify(kept);
+        if (store.length > STORE_MAX) return null;
       }
+      const n = (this.versions(r.id)[0]?.n ?? 0) + 1;
+      this.sql.exec("INSERT INTO artifact_versions (artifact, n, request, build, verified_at, bytes_key, size, sha256, app) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", r.id, n, request, v.build, v.verifiedAt, id, v.bytes.byteLength, sha256, v.app ? JSON.stringify({ actions: v.app.actions, code: v.app.code }) : null);
+      // An app's store is made from its first declared store; a later version keeps what was saved (B-P4-09, B-P4-12)
+      // and adds each table it declares that the store lacks, with its first rows.
+      if (v.app) this.sql.exec("INSERT INTO artifact_stores (artifact, store, updated_at) VALUES (?, ?, ?) ON CONFLICT(artifact) DO UPDATE SET store = excluded.store, updated_at = excluded.updated_at", r.id, store as string, this.now());
+      this.sql.exec("UPDATE artifacts SET live_version = ?, updated_at = ? WHERE id = ?", n, this.now(), r.id);
+      return n;
+    });
+    const n = await commit;
+    if (n === null) {
+      await this.bucket.delete(this.key(id)).catch(() => undefined);
+      return refuse("ARTIFACT_INVALID", `the app's saved store with this version's new tables would be over ${STORE_MAX} characters, so no version was saved`);
     }
-    const n = (this.versions(r.id)[0]?.n ?? 0) + 1;
-    this.sql.exec("INSERT INTO artifact_versions (artifact, n, request, build, verified_at, bytes_key, size, sha256, app) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", r.id, n, request, v.build, v.verifiedAt, id, v.bytes.byteLength, sha256, v.app ? JSON.stringify({ actions: v.app.actions, code: v.app.code }) : null);
-    // An app's store is made from its first declared store; a later version keeps what was saved (B-P4-09, B-P4-12)
-    // and adds each table it declares that the store lacks, with its first rows.
-    if (v.app) this.sql.exec("INSERT INTO artifact_stores (artifact, store, updated_at) VALUES (?, ?, ?) ON CONFLICT(artifact) DO UPDATE SET store = excluded.store, updated_at = excluded.updated_at", r.id, store as string, this.now());
-    this.sql.exec("UPDATE artifacts SET live_version = ?, updated_at = ? WHERE id = ?", n, this.now(), r.id);
     const journaled = await this.record(artifactRow({ owner: this.owner, by, action: n === 1 ? "create" : "edit", id: r.id, at: this.now() }), r.id);
     return { ok: true, record: this.view(this.find(r.id) as Row), n, journaled };
+  }
+
+  /** Runs `work` in the artifact's queue, after every action and save queued before it (B-P4-12). */
+  private queued<T>(artifact: string, work: () => Promise<T>): Promise<T> {
+    const turn = (this.running.get(artifact) ?? Promise.resolve()).then(work);
+    this.running.set(artifact, turn.catch(() => {}));
+    return turn;
   }
 
   /** A version's bytes (the live one unless `n` names another), checked against its row; the owner alone. */
@@ -454,10 +467,15 @@ export class PersonArtifacts implements ArtifactsApi {
     if (!args || typeof args !== "object" || Array.isArray(args) || JSON.stringify(args).length > STORE_MAX) return refuse("ARTIFACT_INVALID", "an action's arguments are one JSON object");
     const runner = this.runner;
     if (!runner) return refuse("HOST_CODE_UNAVAILABLE", "this deploy has no Worker Loader, which runs an app's actions; nothing ran");
-    const turn = (this.running.get(r.id) ?? Promise.resolve()).then(async (): Promise<ArtifactResult> => {
+    return this.queued(r.id, async (): Promise<ArtifactResult> => {
+      // The code and its declaration are the version live when this action's turn comes, not when it was asked.
+      const now = this.find(r.id);
+      const live = now ? this.appOf(now) : null;
+      const decl = live?.actions.find((a) => a.name === name);
+      if (!live || !decl) return refuse("ARTIFACT_ACTION_UNDECLARED", `${r.slug}'s live version declares no action ${name.slice(0, 40)}, and nothing ran`);
       const row = this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0];
-      const run = await runner(app.code, { action: name, args, store: JSON.parse(row?.store ?? "{}") }, APP_PURPOSE);
-      const kept = run.ok && declared.writes ? JSON.stringify(run.store) : null;
+      const run = await runner(live.code, { action: name, args, store: JSON.parse(row?.store ?? "{}") }, APP_PURPOSE);
+      const kept = run.ok && decl.writes ? JSON.stringify(run.store) : null;
       const outcome = !run.ok ? run.code : kept !== null && kept.length > STORE_MAX ? "ARTIFACT_STORE_TOO_LARGE" : "DONE";
       if (outcome === "DONE" && kept !== null) this.sql.exec("INSERT INTO artifact_stores (artifact, store, updated_at) VALUES (?, ?, ?) ON CONFLICT (artifact) DO UPDATE SET store = excluded.store, updated_at = excluded.updated_at", r.id, kept, this.now());
       this.sql.exec("INSERT INTO artifact_calls (id, artifact, action, actor, at, outcome) VALUES (?, ?, ?, ?, ?, ?)", rid(), r.id, name, by, this.now(), outcome);
@@ -465,8 +483,6 @@ export class PersonArtifacts implements ArtifactsApi {
       if (outcome !== "DONE") return refuse("ARTIFACT_ACTION_FAILED", `${name} handed back a store over ${STORE_MAX} characters; nothing was saved`);
       return { ok: true, record: this.view(r), action: name, result: run.result };
     });
-    this.running.set(r.id, turn.catch(() => {}));
-    return turn;
   }
 
   async purgeAll(): Promise<number> {

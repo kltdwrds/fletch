@@ -103,12 +103,14 @@ async function artShow(slug) {
   body.replaceChildren();
   const fr = el("iframe"); fr.setAttribute("sandbox", "allow-scripts"); fr.setAttribute("title", s.name); fr.setAttribute("referrerpolicy", "no-referrer");
   fr.dataset.version = String(s.liveVersion);
-  fr.src = "/app/artifacts/" + encodeURIComponent(slug) + "/frame?v=" + s.liveVersion;
+  // The frame's key, in its address: an app's shim sends it with each action, so only this document's actions are relayed.
+  fr.dataset.key = crypto.randomUUID();
+  fr.src = "/app/artifacts/" + encodeURIComponent(slug) + "/frame?v=" + s.liveVersion + "#" + fr.dataset.key;
   body.append(fr);
 }
 window.addEventListener("message", async (e) => {
   const fr = document.querySelector("#viewer-body iframe"), d = e.data, slug = artOpened;
-  if (!slug || !fr || e.source !== fr.contentWindow || !d || d.fletch !== "action" || typeof d.name !== "string") return;
+  if (!slug || !fr || e.source !== fr.contentWindow || e.origin !== "null" || !d || d.fletch !== "action" || d.key !== fr.dataset.key || typeof d.name !== "string") return;
   let out;
   try {
     const res = await post("/app/artifacts/" + encodeURIComponent(slug) + "/actions/" + encodeURIComponent(d.name), { args: d.args && typeof d.args === "object" ? d.args : {} });

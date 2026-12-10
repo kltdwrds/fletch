@@ -6,7 +6,7 @@
 // shape is D-0037's.
 
 import { describe, expect, it } from "vitest";
-import { ACTION_RESULT_MAX, type AppSide, actionScript, CODE_MAX, checkApp, STORE_MAX } from "../../packages/agent/src/artifacts/apps.ts";
+import { ACTION_RESULT_MAX, APP_SHIM, type AppSide, actionScript, CODE_MAX, checkApp, STORE_MAX, withShim } from "../../packages/agent/src/artifacts/apps.ts";
 import { SCRIPT_MAX, workerId } from "../../packages/agent/src/code/run.ts";
 import type { FakeStep } from "../support/fake-model.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
@@ -101,6 +101,54 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     expect((await t.act("notes")).body).toMatchObject({ ok: true, result: 1 });
   });
 
+  it("saves a new version after an action already running, so its new tables stay, and runs a later action on its code", async () => {
+    const t = await app();
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    const ran: string[] = [];
+    // The test's runner: version two's code adds ten, and the first action waits for the test.
+    t.a.runner = async (code, input) => {
+      const store = structuredClone(input.store) as { counter: Array<{ count: number }> };
+      const by = code.includes("p4-plus-ten") ? 10 : 1;
+      ran.push(`${input.action}+${by}`);
+      if (ran.length === 1) await held;
+      store.counter[0]!.count += by;
+      return { ok: true, result: store.counter[0]!.count, store };
+    };
+    const first = t.a.call({ op: "action", ref: t.id, action: "increment", args: {} }, sam.email, "person");
+    await Promise.resolve();
+    const V2: AppSide = { ...COUNTER, store: { counter: [{ id: 1, count: 0 }], notes: [] }, code: `${COUNTER.code}\n// p4-plus-ten` };
+    // The version enters the app's queue once its bytes are stored, behind the running action; an action asked after comes after it.
+    const store = t.a as unknown as { queued: (id: string, work: () => Promise<unknown>) => Promise<unknown> };
+    const queued = store.queued.bind(t.a);
+    let entered: () => void = () => {};
+    const inQueue = new Promise<void>((r) => {
+      entered = r;
+    });
+    store.queued = (id, work) => {
+      const turn = queued(id, work);
+      entered();
+      return turn;
+    };
+    const saved = t.a.saveVersion(t.id, { request: "p4 test: also keep notes", build: "b2", verifiedAt: t.w.clock.now, bytes: page("Counter two"), mediaType: "text/html", app: V2 }, "agent");
+    await inQueue;
+    const second = t.a.call({ op: "action", ref: t.id, action: "increment", args: {} }, sam.email, "person");
+    release();
+    expect(await first).toMatchObject({ ok: true, result: 1 });
+    expect(await saved).toMatchObject({ ok: true, n: 2 });
+    expect(await second).toMatchObject({ ok: true, result: 11 });
+    expect(ran).toEqual(["increment+1", "increment+10"]);
+    expect(Object.keys(t.store()).sort()).toEqual(["counter", "notes"]);
+  });
+
+  it("serves an app's page with its shim before every script, never inside a <header>", () => {
+    const html = new TextDecoder().decode(withShim(new TextEncoder().encode('<!doctype html><body><header id="top">Top</header><script>fletch.action("getcount")</script></body>')));
+    expect(html.indexOf(APP_SHIM)).toBeGreaterThanOrEqual(0);
+    expect(html.indexOf(APP_SHIM)).toBeLessThan(html.indexOf('<header id="top">'));
+  });
+
   it("keeps an action's result and store within what one run hands back, and code within one script", async () => {
     const t = await app();
     const BIG: AppSide = {
@@ -163,7 +211,7 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     // An app whose code tries the person's credentials each way it could, beside one plain public read.
     const probe = (init: string, url = "https://api.example.com/v1/me") => `async () => { const r = await fetch(${JSON.stringify(url)}, ${init}); return r.headers.get("x-qyvr-egress-refused") || r.status; }`;
     const NET: AppSide = {
-      actions: ["header", "query", "body", "surrogate", "stray", "twice", "escaped", "tides"].map((name) => ({ name, writes: false, about: `p4 test: ${name}` })),
+      actions: ["header", "query", "body", "surrogate", "stray", "twice", "escaped", "tides", "hn"].map((name) => ({ name, writes: false, about: `p4 test: ${name}` })),
       store: {},
       code: `const actions = {
   header: ${probe(`{ headers: { authorization: "Bearer cred://github" } }`)},
@@ -174,6 +222,7 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
   twice: ${probe("{}", "https://api.example.com/v1/me?key=cred%253A%252F%252Fgithub")},
   escaped: ${probe(`{ method: "POST", body: '{"token":"cred\\u003a//github"}' }`)},
   tides: ${probe("{}", "https://tides.example.com/today")},
+  hn: ${probe("{}", "https://hacker-news.firebaseio.com/v0/item/1.json")},
 };`,
     };
     const made = t.a.create({ name: "Net probe", kind: "web_fullstack" });
@@ -181,10 +230,12 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     t.w.clock.now += 60_000;
     await t.a.saveVersion(made.id, { request: "p4 test: a probe", build: "b9", verifiedAt: t.w.clock.now, bytes: page("Probe"), mediaType: "text/html", app: NET }, "agent");
     for (const name of ["header", "query", "body", "surrogate", "stray", "twice", "escaped"]) expect((await t.w.http(sam.email, "POST", `/app/artifacts/net-probe/actions/${name}`, { args: {} })).body, name).toMatchObject({ ok: true, result: "APP_EGRESS_CREDENTIAL" });
-    expect((await t.w.http(sam.email, "POST", "/app/artifacts/net-probe/actions/tides", { args: {} })).body).toMatchObject({ ok: true, result: 200 });
-    expect(t.w.appNet).toEqual([{ url: "https://tides.example.com/today", headers: expect.any(Array), person: sam.email, purpose: "app_action" }]);
+    // An action reaches only the public hosts any caller reaches, under the Vault's own plan: no other host (D-0037).
+    expect((await t.w.http(sam.email, "POST", "/app/artifacts/net-probe/actions/tides", { args: {} })).body).toMatchObject({ ok: true, result: "EGRESS_HOST_DENIED" });
+    expect((await t.w.http(sam.email, "POST", "/app/artifacts/net-probe/actions/hn", { args: {} })).body).toMatchObject({ ok: true, result: 200 });
+    expect(t.w.appNet).toEqual([{ url: "https://hacker-news.firebaseio.com/v0/item/1.json", headers: expect.any(Array), person: sam.email, purpose: "app_action" }]);
     // The same code run with no network is its own Worker, and its outbound reaches nothing.
-    const run = await t.a.runner?.(NET.code, { action: "tides", args: {}, store: {} }, null);
+    const run = await t.a.runner?.(NET.code, { action: "hn", args: {}, store: {} }, null);
     expect(run).toMatchObject({ ok: true, result: "APP_EGRESS_NONE" });
     expect(t.w.appNet).toHaveLength(1);
   });
