@@ -14,6 +14,7 @@ import { JOB_ID } from "../jobs/body.ts";
 import { nextSlotAfter } from "../jobs/schedule.ts";
 import { runWord, statusWords } from "../jobs/status-words.ts";
 import type { JobStatus } from "../jobs/store.ts";
+import type { GoalCall, GoalRecord, GoalResult } from "../goals/store.ts";
 import type { ChatEntry, ChatsCall } from "../person/chats.ts";
 import { SPEAKERS } from "../speech/speech.ts";
 import { type AttachmentDirectory, attachmentRoutes } from "./attachment-routes.ts";
@@ -65,6 +66,8 @@ export interface AppDirectory extends ConnectorReads {
   /** The usage display /usage on|off sets (G-02), the person's own preference in their `Person`. */
   usagePref?(person: string): Promise<{ ok: true; usage: boolean } | Refusal>;
   usagePrefSet?(person: string, on: unknown): Promise<{ ok: true; usage: boolean } | Refusal>;
+  /** The person's goals and tracked items (P17, D-0039), each call decided by their own `Person` as the person. */
+  goals?(person: string, call: GoalCall): Promise<GoalResult>;
   /** The person's uploads (M24.3): their `Person` keeps the rows and decides every read; the bytes are in the bucket. */
   attachments?: AttachmentDirectory;
   /** One chat's newest tasks (F12), answered by that `Chat` for its owner alone. */
@@ -82,6 +85,10 @@ export interface AppDirectory extends ConnectorReads {
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 const failed = (r: unknown) => (r as { ok?: boolean }).ok === false;
 const statusOf = (code: string) => (/NOT_OWNER|NOT_YOURS/.test(code) ? 403 : /NOT_FOUND|UNKNOWN/.test(code) ? 404 : /MAIN_REFUSED|EXISTS|IN_PROGRESS/.test(code) ? 409 : 400);
+/** A goal route's record id and what it does to it (P17): read with none, or status, rename or delete. */
+const GOAL_PATH = /^\/app\/goals\/((?:goal|tracked)_[0-9a-f-]{36})(?:\/(status|rename|delete))?$/;
+/** A goal or tracked item as the Goals tab draws a row: its title, its current state under it, and what it is. */
+const goalItem = (r: GoalRecord) => ({ id: r.id, title: r.title, sub: r.currentState, kind: r.kind, done: r.status === "completed", completedAt: r.completedAt });
 const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Decided cards the Approvals page keeps showing, the latest first. */
 export const DECIDED_SHOWN = 20;
@@ -343,6 +350,26 @@ export async function appRoutes(request: Request, url: URL, person: string, dir:
   }
 
   if (url.pathname === "/app/loops" && request.method === "GET") return answer(await dir.loops(person));
+  // The Goals tab (P17, B-P17-11): both active lists and Completed goals in one read, a record's details, and the
+  // person's own tick, rename and delete. A tick is the person's (delta 9): no reason is asked, and the store records it.
+  if (url.pathname === "/app/goals" || GOAL_PATH.test(url.pathname)) {
+    const goals = dir.goals;
+    if (!goals) return json({ ok: false, code: "GOALS_UNAVAILABLE", reason: "this deploy keeps no goals" }, 400);
+    const call = (c: GoalCall) => part(() => goals(person, c));
+    if (url.pathname === "/app/goals" && request.method === "GET") {
+      const lists = await Promise.all([call({ op: "list", kind: "tracked" }), call({ op: "list", kind: "goal" }), call({ op: "list", kind: "tracked", status: "completed" }), call({ op: "list", kind: "goal", status: "completed" })]);
+      const bad = lists.find(failed);
+      if (bad) return answer(bad);
+      const [tracking, active, doneT, doneG] = lists.map((r) => (r as { records: GoalRecord[] }).records.map(goalItem));
+      const completed = [...(doneT ?? []), ...(doneG ?? [])].sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+      return json({ ok: true, tracking, goals: active, completed });
+    }
+    const [, id, act] = GOAL_PATH.exec(url.pathname) ?? [];
+    if (id && !act && request.method === "GET") return answer(await call({ op: "get", id }));
+    if (id && act === "status" && request.method === "POST") return answer(await call({ op: "status", id, status: body.status as never }));
+    if (id && act === "rename" && request.method === "POST") return answer(await call({ op: "rename", id, title: String(body.title ?? "") }));
+    if (id && act === "delete" && request.method === "POST") return answer(await call({ op: "delete", id }));
+  }
   const reads = await connectorRoutes(request, url, person, dir);
   if (reads) return reads;
 

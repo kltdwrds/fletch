@@ -13,8 +13,10 @@ import { type El, page } from "./support/page-harness.ts";
 const settle = async () => {
   for (let i = 0; i < 40; i++) await new Promise((r) => setImmediate(r));
 };
+// The person's goal record as `GET /app/goals` answers it with nothing in it (P17): every group empty.
+const EMPTY_STORE = { ok: true, tracking: [], goals: [], completed: [] };
 const open = async (layout: Parameters<typeof page>[1] = {}) => {
-  const p = await page({ onSend() {} }, layout);
+  const p = await page({ onSend() {}, fetch: async (path) => (path === "/app/goals" ? Response.json(EMPTY_STORE) : null) }, layout);
   await settle();
   return p;
 };
@@ -77,7 +79,7 @@ describe("[M27.7] the Goals page frame on the system", () => {
     expect(APP_PAGE).toMatch(/<main id="feed" hidden><div class="qf-page qf-page--768"><div class="qf-page-in feed-page">/);
   });
 
-  it("with no store each group says it is empty in words, and the error Card is not shown", async () => {
+  it("with an empty store each group says it is empty in words, and the error Card is not shown", async () => {
     const p = await open();
     await p.ui.show("goals");
     await settle();
@@ -156,7 +158,7 @@ describe("[M27.7] the Goals error Card", () => {
     held[0]?.({ tracking: [{ id: "old", title: "Old" }], goals: [] });
     await slow;
     expect([rowsOf(p.byId("goals-goals")).map((r) => r.goal), p.byId("goals-tracking").children[0]?.textContent, p.byId("goals-error").hidden]).toEqual([["new"], GOALS_TEXT.trackingEmpty, true]);
-    // The route's own load draws the empty answer, since no store exists, and clears a shown error.
+    // The route's own load reads the store (here empty), draws its answer and clears a shown error.
     await p.draw.goalsLoad(async () => {
       throw new Error("x");
     });
