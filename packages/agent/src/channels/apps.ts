@@ -47,7 +47,8 @@ export function channelProviderOf(_env: unknown): ChannelProvider | ChannelRefus
 }
 
 /** The app a chat carries, in the `Chat` object's SQLite: one row, or none for a chat no app carries. */
-export const CHAT_SCHEMA = "CREATE TABLE IF NOT EXISTS chat_channel (id INTEGER PRIMARY KEY CHECK (id = 1), app TEXT NOT NULL)";
+export const CHAT_SCHEMA = `CREATE TABLE IF NOT EXISTS chat_channel (id INTEGER PRIMARY KEY CHECK (id = 1), app TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS chat_channel_sent (mid TEXT PRIMARY KEY);`;
 type Sql = Pick<SqlStorage, "exec">;
 export const boundApp = (sql: Sql): ChannelApp | null => {
   const app = sql.exec<{ app: string }>("SELECT app FROM chat_channel WHERE id = 1").toArray()[0]?.app;
@@ -73,11 +74,25 @@ export function appOnly(chat: SocketChat, app: ChannelApp | null): SocketChat {
   };
 }
 
+/** The agent's messages in the chat not yet sent out through the app, in order; each is marked sent as it is taken. */
+function unsent(sql: Sql, chat: Pick<SocketChat, "history">): string[] {
+  const out: string[] = [];
+  for (const e of chat.history().entries) {
+    if (e.kind !== "agent" || !e.text.trim()) continue;
+    // A message already sent, by this turn or an earlier one, is skipped.
+    if (sql.exec("SELECT 1 FROM chat_channel_sent WHERE mid = ?", e.mid).toArray().length) continue;
+    sql.exec("INSERT INTO chat_channel_sent (mid) VALUES (?)", e.mid);
+    out.push(e.text.trim());
+  }
+  return out;
+}
+
 /**
- * The linked app as one more client of the chat's frames: when a turn ends, what the agent said since the person's
- * last message goes out through the app, so the runtime, never the model, picks where a reply goes (B-P18-04).
+ * The linked app as one more client of the chat's frames: when any turn ends (a reply, a continuation after a card, a
+ * handoff), each agent message not yet sent goes out through the app, once, so the runtime, never the model, picks
+ * where a reply goes (B-P18-04). What the chat held before it was bound is marked sent by `bind`.
  */
-export function channelTap(chat: Pick<SocketChat, "history">, forward: (text: string) => void): { send(data: string): void } {
+export function channelTap(sql: Sql, chat: Pick<SocketChat, "history">, forward: (text: string) => void): { send(data: string): void } {
   return {
     send(data: string) {
       if (!data.includes('"turn_done"')) return;
@@ -88,25 +103,25 @@ export function channelTap(chat: Pick<SocketChat, "history">, forward: (text: st
         return;
       }
       if (frame.type !== "turn_done") return;
-      const entries = chat.history().entries;
-      const since = entries.findLastIndex((e) => e.kind === "you");
-      const said = entries.slice(since + 1).flatMap((e) => (e.kind === "agent" && e.text.trim() ? [e.text.trim()] : []));
+      const said = unsent(sql, chat);
       if (said.length) forward(said.join("\n\n"));
     },
   };
 }
 
 /** The chat's clients beyond the page's sockets: the linked app's tap, when the chat carries one (`objects/chat.ts`). */
-export const channelClients = (sql: Sql, chat: Pick<SocketChat, "history">, forward: (text: string) => void) => (boundApp(sql) ? [channelTap(chat, forward)] : []);
+export const channelClients = (sql: Sql, chat: Pick<SocketChat, "history">, forward: (text: string) => void) => (boundApp(sql) ? [channelTap(sql, chat, forward)] : []);
 
 /**
  * What a chat answers its owner's `Person` alone (`objects/chat.ts`): which app it carries, and the person's own words
  * from outside the page (an app's message, mail from a verified address), kept once per id, the turn left to run.
  */
-export function chatChannelCalls(chat: { owner(): string | null; send(i: SendInput): Promise<SendResult> }, sql: Sql, defer: (p: Promise<unknown>) => void) {
+export function chatChannelCalls(chat: Pick<SocketChat, "history"> & { owner(): string | null; send(i: SendInput): Promise<SendResult> }, sql: Sql, defer: (p: Promise<unknown>) => void) {
   return {
     bind(person: string, app: ChannelApp | null): { ok: true } | { ok: false; code: "CHAT_NOT_OWNER" } {
       if (chat.owner() !== person) return { ok: false, code: "CHAT_NOT_OWNER" };
+      // What the chat already holds stays in the page: only what the agent says from now on goes out through the app.
+      if (app) unsent(sql, chat);
       bindApp(sql, app);
       return { ok: true };
     },

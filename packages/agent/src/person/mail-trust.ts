@@ -10,12 +10,16 @@
 // the table's triggers refuse an update or a delete (B-P18-12).
 
 export const SCHEMA = `
-CREATE TABLE IF NOT EXISTS mail_owners (address TEXT PRIMARY KEY, state TEXT NOT NULL, code_hash TEXT, expires_at INTEGER, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS mail_owners (address TEXT PRIMARY KEY, state TEXT NOT NULL, code_hash TEXT, expires_at INTEGER, at INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS mail_records (seq INTEGER PRIMARY KEY AUTOINCREMENT, mail TEXT NOT NULL, level TEXT NOT NULL, outcome TEXT NOT NULL, summary TEXT NOT NULL, by TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE TRIGGER IF NOT EXISTS mail_records_no_update BEFORE UPDATE ON mail_records BEGIN SELECT RAISE(ABORT, 'MAIL_RECORD_APPEND_ONLY'); END;
 CREATE TRIGGER IF NOT EXISTS mail_records_no_delete BEFORE DELETE ON mail_records BEGIN SELECT RAISE(ABORT, 'MAIL_RECORD_APPEND_ONLY'); END;`;
 
 export const CODE_TTL_MS = 30 * 60_000;
+/** Wrong codes before the pending address is dropped, the wait before a code is mailed again, and the one address that may wait at a time. */
+export const CODE_TRIES = 5;
+export const RESEND_AFTER_MS = 60_000;
+export const PENDING_MAX = 1;
 const ADDRESS = /^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/;
 
 /** The platform's sender check on the mail (SPF, DKIM and DMARC alignment); absent when the platform gave none. */
@@ -76,11 +80,15 @@ export class MailTrust {
     const a = norm(address);
     if (!ADDRESS.test(a)) return { ok: false, code: "MAIL_OWNER_INVALID", reason: "one email address" };
     if (this.isOwner(a)) return { ok: false, code: "MAIL_OWNER_EXISTS", reason: `${a} is already verified` };
+    const now = this.now();
+    const live = this.sql.exec<{ address: string; at: number }>("SELECT address, at FROM mail_owners WHERE state = 'pending' AND expires_at > ?", now).toArray();
+    const same = live.find((r) => r.address === a);
+    if (same && now - Number(same.at) < RESEND_AFTER_MS) return { ok: false, code: "MAIL_OWNER_TOO_SOON", reason: "a code was just mailed to that address; wait a minute before asking for another" };
+    if (!same && live.length >= PENDING_MAX) return { ok: false, code: "MAIL_OWNER_TOO_MANY", reason: "another address is waiting for its code; verify or remove it first" };
     const [n = 0] = crypto.getRandomValues(new Uint32Array(1));
     const code = String(n % 1_000_000).padStart(6, "0");
-    const now = this.now();
     this.sql.exec(
-      "INSERT INTO mail_owners (address, state, code_hash, expires_at, at) VALUES (?, 'pending', ?, ?, ?) ON CONFLICT(address) DO UPDATE SET state = 'pending', code_hash = excluded.code_hash, expires_at = excluded.expires_at, at = excluded.at",
+      "INSERT INTO mail_owners (address, state, code_hash, expires_at, at) VALUES (?, 'pending', ?, ?, ?) ON CONFLICT(address) DO UPDATE SET state = 'pending', code_hash = excluded.code_hash, expires_at = excluded.expires_at, at = excluded.at, tries = 0",
       a, await sha256(`${a}:${code}`), now + CODE_TTL_MS, now,
     );
     return { ok: true, address: a, code };
@@ -97,7 +105,12 @@ export class MailTrust {
     const r = this.sql.exec<{ state: string; code_hash: string | null; expires_at: number | null }>("SELECT state, code_hash, expires_at FROM mail_owners WHERE address = ?", a).toArray()[0];
     const bad = { ok: false as const, code: "MAIL_OWNER_CODE_INVALID", reason: "that code is wrong or no longer works; ask for a new one" };
     if (r?.state !== "pending" || !r.code_hash || Number(r.expires_at) <= this.now()) return bad;
-    if ((await sha256(`${a}:${String(code ?? "").trim()}`)) !== r.code_hash) return bad;
+    if ((await sha256(`${a}:${String(code ?? "").trim()}`)) !== r.code_hash) {
+      // A code is six digits: after a few wrong ones the address is dropped, so guessing cannot make it the person's.
+      this.sql.exec("UPDATE mail_owners SET tries = tries + 1 WHERE address = ?", a);
+      this.sql.exec("DELETE FROM mail_owners WHERE address = ? AND state = 'pending' AND tries >= ?", a, CODE_TRIES);
+      return bad;
+    }
     this.sql.exec("UPDATE mail_owners SET state = 'active', code_hash = NULL, expires_at = NULL, at = ? WHERE address = ?", this.now(), a);
     return { ok: true, address: a };
   }

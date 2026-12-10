@@ -103,7 +103,13 @@ function directory(env: Env): Directory {
     channelHook: {
       provider: () => channelProviderOf(env),
       // One agent for one person (VISION.md): the deploy's owner is the one person a link can belong to.
-      personFor: async () => (JSON.parse(hostOf(env).memberSeed) as Array<{ email: string; role: string }>).find((m) => m.role === "owner")?.email ?? null,
+      personFor: async () => {
+        try {
+          return (JSON.parse(hostOf(env).memberSeed) as Array<{ email: string; role: string }>).find((m) => m.role === "owner")?.email ?? null;
+        } catch {
+          return null;
+        }
+      },
       linked: async (person, app, secret, account) => (await getAgentByName(env.PERSON, person)).channelLinked(app, secret, account),
       inbound: async (person, m) => (await getAgentByName(env.PERSON, person)).channelInbound(m),
     },

@@ -91,7 +91,7 @@ export function channelsNamespace(api: ChannelsApi, d: ChannelsToolDeps): Namesp
     mutates: true,
     label: "record how a mail was handled",
     description:
-      "Once you have finished with a mail in this turn (answered, filed, looked into, or decided nothing is needed), append how: handled with the calls that did it, reviewed_no_action, or needs_attention. It adds to the mail's record and never changes an earlier entry.",
+      "Once you have finished with a mail in this turn (answered, filed, looked into, or decided nothing is needed), append how: handled with the calls that did it, reviewed_no_action, or needs_attention. It adds to the mail's record and never changes an earlier entry. Cite only calls whose results you have already seen: a call made in the same step as this one cannot be cited yet.",
     parameters: RecordParams,
     execute: async (_id, p) => {
       const outcome = String(p.outcome ?? "");

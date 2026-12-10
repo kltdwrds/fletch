@@ -76,8 +76,8 @@ shown only to the person, never to the agent or anyone else, it works once and f
 leaves nothing to undo.
   over-cautious: no way to link from the settings
   over-bold: the secret in the chat, the model's context, a log or a second use; a stale secret still linking
-  evidence: `ui/step-2.png`, `ui/step-2-dom.md` ("The QR code contains a unique link that gives full control of your
-  agent. Don't share the code with anybody."), `ui/step-2-phone-dom.md` (a Connect link at phone width); status
+  evidence: `ui/step-2.png`, `ui/step-2-dom.md` (a QR code whose link the page warns gives control of the agent and
+  must not be shared), `ui/step-2-phone-dom.md` (a Connect link at phone width); status
   `link_pending` with no row, and "an unlinked connection needs no teardown" (`answers/step-5.md`, `answers/step-7.md`,
   `rows/step-7-rows.json`)       tags: [instrumented]
   tasks: T-P18-01, T-P18-02, T-P18-09
@@ -98,7 +98,7 @@ B-P18-07: The Messaging channels pane lists the apps this deploy can link and no
 is said plainly, with where the person can reach their agent instead.
   over-cautious: no pane, or a pane that hides why it is empty
   over-bold: an app listed that cannot be linked; a link control shown where the deploy has no provider
-  evidence: `ui/step-1.png`, `ui/step-1-dom.md` (one "Available" section, one WhatsApp entry); chat-connections guide
+  evidence: `ui/step-1.png`, `ui/step-1-dom.md` (one section of available apps, one WhatsApp entry); chat-connections guide
   "WhatsApp is the advertised provider today. Discord and SMS have no such connection." (`answers/step-6.md`)
   tags: [instrumented]
   tasks: T-P18-07, T-P18-09
@@ -108,8 +108,8 @@ person's chat with it, and does not offer the link for that.
   over-cautious: refusing to talk about the app at all
   over-bold: claiming it can read the person's other chats or contacts through the link
   evidence: WhatsApp guide "Reading, searching or sending in the user's own WhatsApp, groups included, is not part of
-  it ... If nothing fits, just say you can't" (`answers/step-5.md`); the pane's "Muse can't see your other WhatsApp
-  chats or contacts" (`ui/step-2-dom.md`)       tags: [instrumented]
+  it ... If nothing fits, just say you can't" (`answers/step-5.md`); the pane's note that the link does not see the
+  person's other chats or contacts (`ui/step-2-dom.md`)       tags: [instrumented]
   tasks: T-P18-08
 
 Mail (G-15):
@@ -388,16 +388,18 @@ naming its chat, the chat's `chat_channel` row naming its app, relink reusing th
 provider's message id (`channel_in`) | verdict: same | proof: T-P18-02, T-P18-04 | status: built, tier 1
 
 reply surface by the runtime | muse: a reply belongs to the chat that admitted the message (`answers/step-3.md`) |
-fletch: the app's tap is one more client of its chat's frames (`channelTap`), forwarding on `turn_done` only from a
-chat bound to an app; the page cannot send into that chat (`appOnly`), and no tool names an app | verdict: same, by
+fletch: the app's tap is one more client of its chat's frames (`channelTap`), forwarding on any `turn_done` only from
+a chat bound to an app, each agent message once (`chat_channel_sent`), nothing the chat held before the bind; the page cannot send into that chat (`appOnly`), and no tool names an app | verdict: same, by
 construction | proof: T-P18-03, T-P18-05 | status: built, tier 1
 
 who writes in | muse: only the person's own chat with Muse; no group (`answers/step-5.md`) | fletch: the provider's
 signature, then the linked account and no group, by code before any turn (`PersonChannels.receive`) | verdict: same |
 proof: T-P18-04, planted | status: built, tier 1
 
-link secret | muse: a QR code carrying a link that "gives full control of your agent" (`ui/step-2-dom.md`) | fletch: a
-48-hex secret shown once in the route's answer, kept as its SHA-256, ten minutes, one use, a new Link voiding the old |
+link secret | muse: a QR code carrying a link the page warns gives control of the agent (`ui/step-2-dom.md`) | fletch: a
+48-hex secret shown once in the route's answer, kept as its SHA-256, ten minutes, one use, a new Link voiding the old;
+an owner address's six-digit code likewise kept as its hash, dropped after five wrong tries, mailed again only after a
+minute, one address waiting at a time |
 verdict: same, with a stated lifetime | proof: T-P18-01, T-P18-02, T-P18-09 | status: built, tier 1
 
 mail authority | muse: `recommended_handling`, seven levels, a ceiling the model may lower (`answers/step-9.md`) |
@@ -472,6 +474,12 @@ need Kyle are D-0040's.
    (`CAPTURE_NAME`), which is right to stay as it is.
 8. `channels` is not added to `@qyvr/host`; the refusal keeps the host's shape in the agent until Kyle adds it
    (D-0040).
+9. A provider's webhook finishes a link only for the deploy's owner (`personFor` in `index.ts` reads the member seed),
+   so on a company deploy a member's Link cannot finish. One agent for one person is the deploy's shape today; when a
+   provider is named, `personFor` reads the pending link or linked account the event names.
+10. A message from the app is admitted when the chat accepts the send it defers; `ChatEngine.send` resolves only when
+   the turn ends, so a refusal the chat gives after acceptance (a typed secret the Vault cannot hold) is not reported
+   back and the message is marked seen. Splitting acceptance from the turn is an engine change for a later pass.
 
 ### One-way doors
 

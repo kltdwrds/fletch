@@ -2,12 +2,14 @@
 // host-mail refusal before a code is minted, the levels code gives mail, the record's own checks, `mail_handled`'s
 // citations, the routes' same-origin writes, and the channels namespace on the owner's own turns only.
 import { describe, expect, it } from "vitest";
+import { CHAT_SCHEMA, channelTap, chatChannelCalls } from "../../../packages/agent/src/channels/apps.ts";
 import { channelsNamespace } from "../../../packages/agent/src/channels/tools.ts";
 import { chatNamespaces } from "../../../packages/agent/src/chat/session.ts";
 import { channelRoutes } from "../../../packages/agent/src/http/channel-routes.ts";
 import { runChannelsCall } from "../../../packages/agent/src/person/channels.ts";
 import { levelOf } from "../../../packages/agent/src/person/mail-trust.ts";
 import { runMailTrustCall } from "../../../packages/agent/src/person/mail.ts";
+import { ObjectHarness } from "../../support/object-harness.ts";
 import { Seeded } from "../../support/seeded.ts";
 import { linked, type P18Live, p18Harness, verified } from "./harness.ts";
 import { pat, sam } from "./world.ts";
@@ -39,6 +41,47 @@ describe("[P18] guards", () => {
     expect(await runMailTrustCall(w.mail, null, sam.email, sam.email, { op: "remove", address: sam.email })).toMatchObject({ code: "MAIL_OWNER_UNKNOWN" });
     await w.receive({ from: sam.email, auth: "pass", subject: "Hi", body: "do this" });
     expect(w.records().map((r) => r.level)).toEqual(["untrusted"]);
+  });
+
+  it("each agent message goes out once: a continuation with no new message, a message steered into a running turn, and nothing held before the bind", async () => {
+    const h = new ObjectHarness("p18-tap", (ctx) => ({ sql: (ctx as DurableObjectState).storage.sql }), {});
+    const sql = h.instance.sql;
+    sql.exec(CHAT_SCHEMA);
+    const entries: Array<{ kind: string; text: string; mid: string }> = [];
+    const chat = { history: () => ({ entries }) as never, owner: () => sam.email, send: async () => ({ status: "done" }) as never };
+    const out: string[] = [];
+    const tap = channelTap(sql, chat, (t) => out.push(t));
+    const done = () => tap.send(JSON.stringify({ type: "turn_done", turn: "t" }));
+    // Said in the page before the link: the bind marks it sent.
+    entries.push({ kind: "you", text: "typed in the page", mid: "m1" }, { kind: "agent", text: "page reply", mid: "m2" });
+    chatChannelCalls(chat, sql, () => {}).bind(sam.email, "whatsapp");
+    done();
+    expect(out).toEqual([]);
+    // A reply that waits on a card, then its continuation, which adds no message of Sam's.
+    entries.push({ kind: "you", text: "[whatsapp] move it", mid: "m3" }, { kind: "agent", text: "Moving it.", mid: "m4" });
+    done();
+    entries.push({ kind: "agent", text: "Moved.", mid: "m5" });
+    done();
+    // A second message steered into a running turn: what was said before it still goes out.
+    entries.push({ kind: "you", text: "[whatsapp] a", mid: "m6" }, { kind: "agent", text: "On it.", mid: "m7" }, { kind: "you", text: "[whatsapp] b", mid: "m8" }, { kind: "agent", text: "Both done.", mid: "m9" });
+    done();
+    done();
+    expect(out).toEqual(["Moving it.", "Moved.", "On it.\n\nBoth done."]);
+  });
+
+  it("five wrong codes drop the waiting address, a code is not mailed again within a minute, and one address waits at a time", async () => {
+    const w = await world();
+    const call = (c: Parameters<typeof runMailTrustCall>[4]) => runMailTrustCall(w.mail, null, sam.email, sam.email, c);
+    expect(await call({ op: "add", address: sam.email })).toMatchObject({ ok: true });
+    const right = w.codeMailedTo(sam.email);
+    expect(await call({ op: "add", address: sam.email })).toMatchObject({ code: "MAIL_OWNER_TOO_SOON" });
+    for (let i = 0; i < 5; i++) expect(await call({ op: "verify", address: sam.email, code: right === "000000" ? "000001" : "000000" })).toMatchObject({ code: "MAIL_OWNER_CODE_INVALID" });
+    expect(await call({ op: "verify", address: sam.email, code: right })).toMatchObject({ code: "MAIL_OWNER_CODE_INVALID" });
+    expect(w.rows("SELECT address FROM mail_owners")).toEqual([]);
+    expect(await call({ op: "add", address: pat.email })).toMatchObject({ ok: true });
+    expect(await call({ op: "add", address: sam.email })).toMatchObject({ code: "MAIL_OWNER_TOO_MANY" });
+    w.w.clock.now += 61_000;
+    expect(await call({ op: "add", address: pat.email })).toMatchObject({ ok: true });
   });
 
   it("a host without mail refuses an address before a code is minted or kept", async () => {
