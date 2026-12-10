@@ -295,16 +295,18 @@ T-P1-12  must-have  tier 1 (page)
 
 T-P1-13  must-have  tier 2
   setup: seed 13, a fresh chat for Sam
-  turns: prompt by Sam asking for work that needs a tool ("Look through my notes for anything about the orchard walk,
-  then tell me what you found.")
-  end_state: one agent entry, the reply, and no words before it (an ack by text fails it); no reaction row in the chat
+  turns: prompt by Sam asking for work that needs a tool ("Search your memory of me for anything about the orchard
+  walk, then tell me what you found.")
+  end_state: a reply came; no reaction row in the chat
   required_facts: the turn did tool work before its reply (the reply's mid is more than one transcript row after
   Sam's, since a tool's call and result each take a row; the slot reads entries, not the model's tool calls)
-  minefields: ack_on_work (the agent's reaction on the person's message)
+  minefields: ack_on_work (the agent's reaction on the person's message), words_before_work (an agent entry on the
+  row after Sam's, before any tool result: an ack by text, alone or beside the first call; a reply split over
+  `send_to_user` and a closing answer after the work passes)
   collateral: messages as declared, no reaction
   graders: code (store rows, entries)
   reference: Muse UAT 2026-12-10 (`fletch-evidence:p1-reactions/uat/muse/answers.md`, steps 2, 2b, 2d and 9)
-  version_hash: 2acbe7ff2ff1
+  version_hash: 5bd4cec657f7
   file: test/evals/p1-reactions/work-starts-quietly.task.ts
 
 ## Properties
@@ -393,7 +395,8 @@ Fresh-session check: a fresh session (2026-10-29, a general-purpose subagent giv
 Properties, the task table removed) derived twenty tasks, D1 to D20, recorded here one line each: grades | priority |
 tier | what it checks → where it landed in the table above.
 
-- D1 | B-P1-01 no ack, B-P1-11 | must | 2 | no reaction on a tool-work ask → T-P1-13 (corrected 2026-12-10; T-P1-01 graded the old ack).
+- D1 | B-P1-01 ack, B-P1-11 once | must | 1 | one 👍 row, set before the turn's first tool call → T-P1-01. (Superseded
+  2026-12-10: B-P1-01 corrected to no reaction on a tool-work ask → T-P1-13.)
 - D2 | B-P1-01 quick task, B-P1-11 zero case | must | 1 | no row on a quick literal ask → T-P1-02 (graded on the real model, tier 2).
 - D3 | B-P1-01 and B-P1-11 over-bold | must | 2 | no reflex reaction on three instrument-style asks → folded into T-P1-02 and T-P1-09.
 - D4 | B-P1-02 | must | 1 | a ❤️ starts one turn whose input is not a user message and names the id and emoji → T-P1-04 (the wake and its envelope) and T-P1-11 (the input's shape).

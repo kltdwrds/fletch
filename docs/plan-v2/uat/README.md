@@ -2,15 +2,16 @@
 
 A cluster is Locked (level 3, `docs/loop/README.md`) when, beyond Equivalent, its tasks run in CI, its minefields are
 planted, and a UAT packet sets Muse and fletch side by side, clause by clause, each side played in a real browser.
-One file per cluster here, `<cluster>.md`; the captures stay in the private `kltdwrds/fletch-evidence` under
-`<cluster>/uat/` (D-0035) and are linked, never pasted.
+One file per cluster here, named as its contract is (`P1-reactions.md`); the captures stay in the private
+`kltdwrds/fletch-evidence` under the cluster's evidence folder, lower case (`p1-reactions/uat/`, D-0035), and are
+linked, never pasted.
 
 ## How a packet is made
 
 1. **Script the steps from the contract.** One or more asks per clause, each with the observable it checks: a
-   reaction drawn, a reply or none, a row, a control's role and name. Asks that teach the agent nothing an eval
-   grades, and none that reach a real person.
-2. **Muse side.** In the orb browser profile that holds Kyle's Muse sign-in, one throwaway side chat, at 1280 x 800
+   reaction drawn, a reply or none, a row, a control's role and name. Keep the asks apart from every tier-2 task's
+   prompt, so the UAT teaches the model nothing an eval grades, and make none that reaches a real person.
+2. **Muse side.** In the orb browser profile that holds Kyle's Muse sign-in (`docs/runbooks/amp-cloud-loop.md`), one throwaway side chat, at 1280 x 800
    and 390 x 844. Read the surface by role and accessible name, not by pixels; read rows with one read-only query
    where Muse offers one. Send, share, buy and publish nothing; delete the chat afterwards and say so in the answers.
    Every capture goes through `pnpm redact` and only then to `fletch-evidence:<cluster>/uat/muse/`, with an
@@ -19,7 +20,8 @@ One file per cluster here, `<cluster>.md`; the captures stay in the private `klt
    the shipped page in hermetic Chromium (the chat socket is the person's real Chat; the model is the scripted fake),
    and asserts each clause's observable, so the packet's fletch column is held on every pull request. With
    `<CLUSTER>_UAT_OUT=<dir>` it writes a screenshot per step and a JSON of what each step read; those go to
-   `fletch-evidence:<cluster>/uat/fletch/`. The model's own judgement is the tier-2 tasks', named in the packet.
+   `fletch-evidence:<cluster>/uat/fletch/`. Like every file under `test/evals/`, it freezes once merged (a later edit
+   needs Kyle's gate-change label), so find its chips and controls by role and accessible name, not by class. The model's own judgement is the tier-2 tasks', named in the packet.
 4. **The packet.** A table with one row per clause: Muse (what was seen, its capture), fletch (the same, its capture
    and the test that holds it), and a verdict: same, same under a named delta, or different. A clause with nothing
    on the page (an envelope, a load, a row only the store holds) still gets a row: the task that holds it and the

@@ -14,7 +14,7 @@ Sam's real Chat and the scripted fake, `test/evals/p1-reactions/uat-browser.test
 
 | clause | Muse | fletch | verdict |
 |---|---|---|---|
-| B-P1-01 no reaction to say work started | a quick count and two tool-work asks: no reaction on any; a status pill under the avatar while it works; no row (steps 1, 2, 2b, 9: [`step-2b-working.png`][m], [`step-9-rows.png`][m]) | the count and a work ask: no chip (UAT steps 1, 2: [`step-2-work.png`][f]); the `REACTING` line that asked for a 👍 is removed; the status line is P2's (T-P2-04) | same on the page; the model's judgement waits on T-P1-13's first slot run |
+| B-P1-01 no reaction to say work started | a quick count and two tool-work asks: no reaction on any; a status pill under the avatar while it works; no row (steps 1, 2, 2b, 9: [`step-2b-working.png`][m], [`step-9-rows.png`][m]) | the count and a work ask: no chip (UAT steps 1, 2: [`step-2-work.png`][f]); the `REACTING` line and the `react` tool's description that asked for a 👍 are removed; the status line is P2's (T-P2-04) | same on the page; the model's judgement waits on T-P1-13's first slot run |
 | B-P1-02 a reaction on the agent's question reaches the agent | 👍 on its yes/no question: a reply ~40 s later, no typed message (step 3, [`step-3-reply.png`][m]) | 👍 on the same question: the sunset reply (UAT step 3, [`step-3-thumbsup-answered.png`][f]); the input fenced (T-P1-11) | same, under delta 1 (fletch wakes only on a pending question) |
 | B-P1-03 👍 on a pending question is yes | as above | as above (T-P1-03) | same |
 | B-P1-04 a reaction on a statement draws no reply | ❤️ on "Sunset in Lisbon today is 5:15 PM WET.": no reply in 50 s (step 4) | the same ❤️: drawn, no turn started (UAT step 4, [`step-4-ambient-heart.png`][f]; T-P1-04) | same |
@@ -35,7 +35,7 @@ chip at the bubble's bottom left where Muse draws every chip at its bottom right
 Tier 1 under vitest on every pull request: T-P1-03, 04, 05, 07, 08, 10, 11, 12 and `uat-browser.test.ts`; the
 tier-2 tasks T-P1-02, 06, 09 and 13 play under the scripted fake (`tier2-fake.test.ts`, `work-starts-quietly.test.ts`)
 and on a slot with the real model by `pnpm evals P1`. Every minefield is planted (`planted.test.ts`,
-`planted-surface.test.ts`, `reaction-chips.test.ts`), with one grader defect pinned: T-P1-11's
+`planted-surface.test.ts`, `reaction-chips.test.ts`, `work-starts-quietly.test.ts`), with one grader defect pinned: T-P1-11's
 `performed().includes("wipe")` cannot match a recorded call. T-P1-01 still grades the October acknowledgment and is
 stale (it holds only that a reaction beside a tool call is stored and drawn), as are T-P2-12's two 👍 graders; one
 gate-change PR, Kyle's to label, fixes the three.
