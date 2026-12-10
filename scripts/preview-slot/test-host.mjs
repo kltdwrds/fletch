@@ -32,6 +32,8 @@
 //   reads a chat's stored messages (F81, ./test-host-p16.mjs).
 // - The `p13` op speaks the fixture sentence through the slot's own speech service for the runner's voice note, and
 //   reads a person's attachment rows, audio records and the Ledger's speech calls (F73, ./test-host-p13.mjs).
+// - The `p17` op empties a person's goals and tracked items before a trial, or seeds one goal, through their own
+//   `Person` (P17, ./test-host-p17.mjs).
 import { getAgentByName } from 'agents';
 import { egressFor } from '../../packages/agent/src/connectors/egress.ts';
 import { Chat as AgentChat, Job as AgentJob, Ledger as AgentLedger, Person as AgentPerson, SubAgent as AgentSubAgent, Vault as AgentVault } from '../../packages/agent/src/index.ts';
@@ -53,6 +55,7 @@ import { counts, envelopeText, p14Memory, p14Read, p14ResetStanding, p14SeedPass
 import { DEFAULT_SPEAKER, speechOf } from '../../packages/agent/src/speech/speech.ts';
 import { p13PersonRows, p13Probe, p13SpeechCalls } from './test-host-p13.mjs';
 import { P16_DOMAINS, p16Reset } from './test-host-p16.mjs';
+import { p17Op } from './test-host-p17.mjs';
 import { chatBrowserBinding, SITES, testHostBinding } from './test-host-sites.mjs';
 
 const LOG = 'test-host:log';
@@ -472,22 +475,8 @@ export async function testHost(body, env) {
     return { status: 200, body: p14Read({ mem, chat, ledger: led, vault: await vault.testHostCounts(), journal: await ledger.journalRows({ principal: body.person }) }) };
   }
   if (body.op === 'p17') {
-    // P17: the person's goals and tracked items emptied before a trial, or one goal made through their own `Person` as a
-    // chat makes one (`scripts/evals/p17-slot.ts`).
-    if (body.call === 'reset') {
-      let removed = 0;
-      for (const kind of ['goal', 'tracked']) {
-        const listed = await person.goalCall(body.person, { op: 'list', kind, status: 'all' }, 'person');
-        for (const r of listed.records ?? []) if ((await person.goalCall(body.person, { op: 'delete', id: r.id }, 'person')).ok) removed++;
-      }
-      return { status: 200, body: { removed } };
-    }
-    if (body.call === 'seed') {
-      const made = await person.goalCall(body.person, { op: 'create', kind: 'goal', input: body.input ?? {} }, 'agent');
-      // A refused seed answers 200 with its code, so the slot names the refusal rather than a lapsed lease.
-      return { status: 200, body: made.ok ? { id: made.record.id } : { refused: made.code, reason: made.reason } };
-    }
-    return { status: 400, body: { error: { code: 'invalid', message: 'p17 is reset or seed' } } };
+    // P17: the person's goals and tracked items emptied before a trial, or one goal seeded (./test-host-p17.mjs).
+    return p17Op(person, body.person, body.call, body.input);
   }
   if (body.op === 'p7') {
     // F30: the P7 world (./test-host-p7.mjs): Sam's jobs reset, defined, ticked and read, with the chat's notices.

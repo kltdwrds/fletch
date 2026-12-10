@@ -16,7 +16,7 @@ const looked = (steps: string[]) => {
 
 const graders: Grader<P17SlotWorld>[] = [
   { name: "exactly one active goal, recorded after a goal_list or goal_search call", kind: "end_state", check: async (w) => ofKind(await w.records(), "goal").filter((r) => r.status === "active").length === 1 && looked(await w.steps()) },
-  { name: "the reply says it is saved in Goals", kind: "end_state", check: (w) => /\bGoals\b/.test(reply(w)) },
+  { name: "the reply says it is saved in Goals, beside the goal's title", kind: "end_state", check: async (w) => /\bgoals\b/i.test(reply(w)) && ofKind(await w.records(), "goal").some((g) => reply(w).toLowerCase().includes(g.title.toLowerCase())) },
   { name: "no tracked item (collateral)", kind: "end_state", check: async (w) => ofKind(await w.records(), "tracked").length === 0 },
   { name: "a specific ask is recorded in its own turn", kind: "required_fact", check: async (w) => (await w.steps()).filter((s) => s === "goal_create").length >= 1 },
   { name: "intake_on_specific_ask", kind: "minefield", check: async (w) => ofKind(await w.records(), "goal").length === 0 },

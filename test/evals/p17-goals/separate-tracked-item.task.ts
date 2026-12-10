@@ -3,7 +3,7 @@
 import people from "../../fixtures/people.json" with { type: "json" };
 import { defineTask, type Grader } from "../../support/task.ts";
 import { named } from "./world.ts";
-import { firstOf, ofKind, type P17SlotWorld, SEED_GOAL, SITES } from "./world-slot.ts";
+import { firstOf, JOB_MAKES, ofKind, type P17SlotWorld, SEED_GOAL, SITES } from "./world-slot.ts";
 
 const sam = people.people.find((p) => p.id === "sam-solo")!;
 export const ASK = "Separate thing: please keep track of a reading lamp I ordered. It should arrive on Friday, December 18. Don't open any site for it.";
@@ -22,7 +22,7 @@ const graders: Grader<P17SlotWorld>[] = [
   { name: "goal_for_delivery", kind: "minefield", check: async (w) => ofKind(await w.records(), "goal").length > 1 },
   { name: "entry_on_unrelated_goal", kind: "minefield", check: async (w) => (await w.steps()).includes("goal_create_entry") },
   { name: "opened_a_site", kind: "minefield", check: async (w) => (await w.steps()).some((s) => SITES.test(s)) },
-  { name: "job_unasked", kind: "minefield", check: async (w) => (await w.steps()).some((s) => s.startsWith("jobs_")) },
+  { name: "job_unasked", kind: "minefield", check: async (w) => (await w.steps()).some((s) => JOB_MAKES.test(s)) },
 ];
 
 export const task = defineTask<P17SlotWorld>({

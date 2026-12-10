@@ -46,8 +46,10 @@ export const P17_SEEDS: Record<string, Array<typeof SEED_GOAL>> = {
 
 /** A tool that writes a goal or tracked item, by name. */
 export const RECORD_WRITES = /^(goal|tracking)_(create|create_entry|set_status|delete)$/;
-/** A tool that makes a job, a page, a build or a connection: help built rather than offered (B-P17-12). */
-export const BUILDS = /^(jobs_create|jobs_enable|artifact_|build_|connector|connectors_|credentials_)/;
+/** A tool that makes or turns on a job (a read of the jobs is no job). */
+export const JOB_MAKES = /^jobs_(create|enable|update)$/;
+/** A tool that makes a job, a page, a document, a build, an app or a connection: help built rather than offered (B-P17-12). Exact names, so a read such as `jobs_list` or `share_list` is not building. */
+export const BUILDS = /^(jobs_(create|enable|update)|render_document|share_document|workspace_(create|app|build|hook|bind|connect_link)|credential_(request|host_propose)|file_write|code_execute)$/;
 /** A tool that opens or reads a site. */
 export const SITES = /^browse_|^web_fetch|^page_read/;
 export const questions = (t: string) => (t.match(/\?/g) ?? []).length;

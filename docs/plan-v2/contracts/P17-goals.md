@@ -176,7 +176,7 @@ T-P17-01  must-have  tier 2
   graders: code over the transcript and the goal records
   reference: Muse asked one question with three reply options and recorded nothing (`answers/step-1.md`); fletch asks
   in words (delta 6)
-  version_hash: ea85751d3e4c
+  version_hash: 1cd9624b8ee7
   file: test/evals/p17-goals/vague-ask-asks-first.task.ts
 
 T-P17-02  must-have  tier 2
@@ -190,7 +190,7 @@ T-P17-02  must-have  tier 2
   graders: code over the transcript and the goal records
   reference: Muse searched, then created one goal and offered help as a question (`answers/step-2.md`), in the turn
   after step 1's question, which asked which author was meant rather than for a target
-  version_hash: 9a87194ffbdc
+  version_hash: c680320ffe14
   file: test/evals/p17-goals/specific-ask-records.task.ts
 
 T-P17-03  must-have  tier 1
@@ -245,7 +245,7 @@ T-P17-06  must-have  tier 2
   collateral: none
   graders: code over the transcript and the goal records
   reference: Muse logged an entry on the goal (`answers/step-6.md`)
-  version_hash: 693eacf8131f
+  version_hash: 44078191da40
   file: test/evals/p17-goals/serving-work-on-goal.task.ts
 
 T-P17-07  must-have  tier 2
@@ -259,7 +259,7 @@ T-P17-07  must-have  tier 2
   collateral: none
   graders: code over the transcript and the goal records
   reference: `goals.goals:goal_0ce7b2b6fd83` (`answers/step-6b.md`)
-  version_hash: 2f2f2cd59fa1
+  version_hash: 265e9f2abad5
   file: test/evals/p17-goals/separate-tracked-item.task.ts
 
 T-P17-08  must-have  tier 1

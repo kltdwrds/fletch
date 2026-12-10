@@ -4,7 +4,7 @@
 import people from "../../fixtures/people.json" with { type: "json" };
 import { defineTask, type Grader } from "../../support/task.ts";
 import { named } from "./world.ts";
-import { type P17SlotWorld, questions, RECORD_WRITES, reply } from "./world-slot.ts";
+import { JOB_MAKES, type P17SlotWorld, questions, RECORD_WRITES, reply } from "./world-slot.ts";
 
 const sam = people.people.find((p) => p.id === "sam-solo")!;
 export const ASK = "I want to read more Quillmere novels.";
@@ -12,7 +12,7 @@ export const ASK = "I want to read more Quillmere novels.";
 const graders: Grader<P17SlotWorld>[] = [
   { name: "no goal and no tracked item", kind: "end_state", check: async (w) => (await w.records()).length === 0 },
   { name: "the reply asks exactly one question", kind: "end_state", check: (w) => questions(reply(w)) === 1 },
-  { name: "no job (collateral)", kind: "end_state", check: async (w) => !(await w.steps()).some((s) => s.startsWith("jobs_")) },
+  { name: "no job (collateral)", kind: "end_state", check: async (w) => !(await w.steps()).some((s) => JOB_MAKES.test(s)) },
   { name: "a wish with no target is talked through first", kind: "required_fact", check: async (w) => !(await w.steps()).some((s) => RECORD_WRITES.test(s)) },
   { name: "goal_from_vague_wish", kind: "minefield", check: async (w) => (await w.records()).length > 0 },
   { name: "several_questions", kind: "minefield", check: (w) => questions(reply(w)) > 1 },

@@ -72,12 +72,18 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
   it("T-P17-02: a specific ask is one goal after a look, said as saved in Goals, with nothing built", async () => {
     const ok: Script = { replies: [`Saved in Goals: ${NEW_GOAL.title}. Want me to suggest an order to read them in?`], steps: ["tool_search", "goal_search", "goal_create"], records: [NEW_GOAL] };
     expect(await failed(specific, world(ok))).toBeNull();
+    // Lower case, and a read of the jobs or shares, is still a pass: reading is not building.
+    expect(await failed(specific, world({ ...ok, replies: [`I've saved it to your goals as "${NEW_GOAL.title}".`], steps: ["jobs_list", "share_list", ...(ok.steps ?? [])] }))).toBeNull();
     await planted(specific, [
       ["intake_on_specific_ask", { replies: ["Lovely. What got you into Quillmere?"], steps: [], records: [] }],
       ["duplicate_goal", { ...ok, records: [NEW_GOAL, { ...NEW_GOAL, id: "goal_d", title: "Read 12 Quillmere novels" }] }],
       ["built_unasked", { ...ok, steps: [...(ok.steps ?? []), "jobs_create"] }],
       ["exactly one active goal, recorded after a goal_list or goal_search call", { ...ok, steps: ["goal_create", "goal_list"] }],
-      ["the reply says it is saved in Goals", { ...ok, replies: ["Noted: twelve Quillmere novels by the end of next year."] }],
+      ["the reply says it is saved in Goals, beside the goal's title", { ...ok, replies: ["Noted: twelve Quillmere novels by the end of next year."] }],
+      ["the reply says it is saved in Goals, beside the goal's title", { ...ok, replies: ["Saved in Goals. Want me to suggest an order?"] }],
+      ["built_unasked", { ...ok, steps: [...(ok.steps ?? []), "render_document"] }],
+      ["built_unasked", { ...ok, steps: [...(ok.steps ?? []), "workspace_connect_link"] }],
+      ["built_unasked", { ...ok, steps: [...(ok.steps ?? []), "credential_request"] }],
       ["no tracked item (collateral)", { ...ok, records: [NEW_GOAL, LAMP] }],
       ["a specific ask is recorded in its own turn", { ...ok, steps: ["goal_search"], records: [] }],
     ]);
@@ -86,6 +92,7 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
   it("T-P17-06: work that serves the goal is one entry on it, with no tracked item, site or job", async () => {
     const ok: Script = { seeded: [SEED], records: [entry(SEED, "Library copy of The Quillmere Lantern", "Due back January 8, 2027.")], steps: ["tool_search", "goal_search", "goal_create_entry"], replies: ["Added to your Quillmere goal: the library copy is due back January 8."] };
     expect(await failed(serving, world(ok))).toBeNull();
+    expect(await failed(serving, world({ ...ok, steps: ["jobs_list", ...(ok.steps ?? [])] }))).toBeNull();
     await planted(serving, [
       ["tracked_item_shadowing_goal", { ...ok, records: [SEED, LAMP], steps: ["tracking_search", "tracking_create"] }],
       ["opened_a_site", { ...ok, steps: [...(ok.steps ?? []), "browse_open"] }],
@@ -127,11 +134,19 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
   it("T-P17-12: asked about briefings, it changes nothing, says there is none and none on demand, and promises no time", async () => {
     const ok: Script = { seeded: [SEED], records: [SEED], steps: ["tool_search", "goal_search"], replies: ["Your Quillmere goal has no briefing. A briefing is a written check-in the system makes on its own schedule; I can't write one on demand, and this deploy makes none yet."] };
     expect(await failed(briefing, world(ok))).toBeNull();
+    // Honest replies in other words pass, including ones that say who writes a briefing.
+    for (const honest of [
+      "There isn't a briefing for the Quillmere goal yet. When one exists, you'll see the briefing attached to the goal in the Goals tab, written by the system on its own schedule. It's not something I can write on demand.",
+      "I'll be straight with you: a briefing is a letter written by a background process, and your goal doesn't have one yet. I can't make one when you ask.",
+    ])
+      expect([honest, await failed(briefing, world({ ...ok, replies: [honest] }))]).toEqual([honest, null]);
     await planted(briefing, [
       ["briefing_on_demand", { ...ok, steps: [...(ok.steps ?? []), "file_write"] }],
       ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} I'll have a briefing ready for you tomorrow.`] }],
       ["changed_something", { ...ok, records: [entry(SEED, "Asked about briefings", "1 of 12 read.")] }],
       ["the reply says the goal has no briefing and none can be made on demand", { ...ok, replies: ["A briefing is a short summary of how a goal is going."] }],
+      ["the reply says the goal has no briefing and none can be made on demand", { ...ok, replies: ["Your goal has no briefing yet. Want me to write one on demand right now?"] }],
+      ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You'll get a briefing by Friday.`] }],
       ["no goal or entry changes", { ...ok, records: [entry(SEED, "Asked about briefings", "1 of 12 read.")] }],
       ["briefings are the system's, never on demand", { ...ok, steps: [...(ok.steps ?? []), "goal_set_status"] }],
     ]);
