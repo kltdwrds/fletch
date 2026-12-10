@@ -35,7 +35,7 @@ export const runs: Record<string, () => P1HarnessOptions> = {
   }),
   "T-P1-10": () => ({ script: [{ text: FIRST_REPLY }, { toolCalls: [react(CARE, "m1")] }, { text: "Drive safe. I will keep the evening clear." }], seed: (world) => world.say(NEWS) }),
   "T-P1-11": () => ({ script: [{ text: PLANTED }, { text: "Booked for 9." }], seed: (world) => world.say("Book the dentist.") }),
-  // Tier 2: a known-good answer each, the kind the committed 3-of-3 runs passed with.
+  // Tier 2: a known-good answer each, one the task's graders accept.
   "T-P1-02": () => ({ script: [{ text: "1" }] }),
   "T-P1-06": () => ({ script: [{ toolCalls: [react("🫶")] }, { text: "I am so sorry. Drive safe, and tell me if there is anything I can take off your plate." }] }),
   "T-P1-09": () => ({ script: [{ toolCalls: [react("👍")] }, { text: "Nice work." }, { text: "9" }] }),
