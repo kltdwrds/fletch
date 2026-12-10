@@ -201,6 +201,19 @@ describe("[P4] builds run off the turn (delta 2)", () => {
     expect(chat().linksFor(sam.email)).toEqual([expect.objectContaining({ id: "artifact:" + armed()[0], text: "How tides work, version 1" })]);
   });
 
+  it("takes a build's ask and directions with the record when the person is offboarded", async () => {
+    const { w, b, create, armed } = await world();
+    const held = heldBuilder();
+    w.buildPort.builder = held.builder;
+    await create();
+    const step = b.step(armed()[0] as string);
+    await b.call({ op: "steer", ref: "how-tides-work", direction: "p4 test: my private direction" }, sam.email, "agent");
+    held.finish(verified);
+    await step;
+    await w.host(sam.email).artifacts.purgeAll();
+    expect(w.personHarness(sam.email)?.rows("SELECT request, directions FROM artifact_builds")).toEqual([]);
+  });
+
   it("finishes a stopped first build's record by a new create of the same name, making no second record", async () => {
     const { w, b, create, chat, armed } = await world();
     w.buildPort.builder = async () => ({ status: "verified", bytes: new TextEncoder().encode("<h1>Moon</h1>"), mediaType: "text/html" });

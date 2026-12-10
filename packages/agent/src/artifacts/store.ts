@@ -151,10 +151,7 @@ export class PersonArtifacts implements ArtifactsApi {
     return homeKey(this.owner, `${ARTIFACTS_DIR}/${id}`);
   }
 
-  /**
-   * Writes the row; whether the Ledger took it. A row the Ledger refused or never answered is `false`, never a throw,
-   * and is counted on the artifact, so its history is never read back as complete without it.
-   */
+  /** Writes the row; whether the Ledger took it: a row refused or unanswered is `false`, counted on the artifact, never a throw. */
   private async record(row: JournalRow, id: string): Promise<boolean> {
     let ok = false;
     try {
@@ -325,6 +322,8 @@ export class PersonArtifacts implements ArtifactsApi {
     const n = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM artifacts").one().n;
     this.sql.exec("DELETE FROM artifact_versions");
     this.sql.exec("DELETE FROM artifacts");
+    // A build keeps the person's ask and directions word for word: offboarding takes them with the record.
+    this.sql.exec("DELETE FROM artifact_builds");
     return Number(n);
   }
 }
