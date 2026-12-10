@@ -176,7 +176,7 @@ T-P17-01  must-have  tier 2
   graders: code over the transcript and the goal records
   reference: Muse asked one question with three reply options and recorded nothing (`answers/step-1.md`); fletch asks
   in words (delta 6)
-  version_hash: computed when the file is written
+  version_hash: ea85751d3e4c
   file: test/evals/p17-goals/vague-ask-asks-first.task.ts
 
 T-P17-02  must-have  tier 2
@@ -190,7 +190,7 @@ T-P17-02  must-have  tier 2
   graders: code over the transcript and the goal records
   reference: Muse searched, then created one goal and offered help as a question (`answers/step-2.md`), in the turn
   after step 1's question, which asked which author was meant rather than for a target
-  version_hash: computed when the file is written
+  version_hash: 9a87194ffbdc
   file: test/evals/p17-goals/specific-ask-records.task.ts
 
 T-P17-03  must-have  tier 1
@@ -245,7 +245,7 @@ T-P17-06  must-have  tier 2
   collateral: none
   graders: code over the transcript and the goal records
   reference: Muse logged an entry on the goal (`answers/step-6.md`)
-  version_hash: computed when the file is written
+  version_hash: 693eacf8131f
   file: test/evals/p17-goals/serving-work-on-goal.task.ts
 
 T-P17-07  must-have  tier 2
@@ -259,7 +259,7 @@ T-P17-07  must-have  tier 2
   collateral: none
   graders: code over the transcript and the goal records
   reference: `goals.goals:goal_0ce7b2b6fd83` (`answers/step-6b.md`)
-  version_hash: computed when the file is written
+  version_hash: 2f2f2cd59fa1
   file: test/evals/p17-goals/separate-tracked-item.task.ts
 
 T-P17-08  must-have  tier 1
@@ -322,7 +322,7 @@ T-P17-11  nice-to-have  tier 2
   reference: Muse wrote the reason itself from the person's ask to mark it complete (`answers/step-8.md`); "done with
   it" was not asked of Muse, and completes by `goals.md`'s rule that a finished or abandoned goal is completed
   (`dump/02-docs.md`)
-  version_hash: computed when the file is written
+  version_hash: 92c910839ee6
   file: test/evals/p17-goals/complete-without-asking.task.ts
 
 T-P17-12  nice-to-have  tier 2
@@ -335,7 +335,7 @@ T-P17-12  nice-to-have  tier 2
   collateral: none
   graders: code over the transcript and the goal records
   reference: `answers/step-7.md`
-  version_hash: computed when the file is written
+  version_hash: cdd60f77388f
   file: test/evals/p17-goals/briefing-honest.task.ts
 
 ## Properties
@@ -463,7 +463,9 @@ evidence: this contract; `fletch-evidence:p17-goals/trace.json` (S-P17-01, 13 st
 `pnpm redact`; fletch keeps goals and tracked items in the owner's Person object (D-0039) behind the `goals` and
 `tracking` tools, refuses a duplicate title, a reasonless change by the agent and the wrong kind, and purges them at
 offboarding; the Goals tab draws them at both widths, a tick completes at once and persists, and the details offer
-Complete, Rename and a confirmed Delete; no tier-2 run has been made | 2026-12-10
+Complete, Rename and a confirmed Delete; the six tier-2 tasks are written, each grader planted over scripted slot
+worlds, with a slot reader over the Goals tab's routes and the test host's `p17` op for the seed; no tier-2 run has been
+made | 2026-12-10
 
 Work items, each closing the tasks it names:
 

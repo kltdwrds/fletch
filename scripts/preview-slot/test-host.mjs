@@ -471,6 +471,24 @@ export async function testHost(body, env) {
     const led = await ledger.testHostP14(body.person);
     return { status: 200, body: p14Read({ mem, chat, ledger: led, vault: await vault.testHostCounts(), journal: await ledger.journalRows({ principal: body.person }) }) };
   }
+  if (body.op === 'p17') {
+    // P17: the person's goals and tracked items emptied before a trial, or one goal made through their own `Person` as a
+    // chat makes one (`scripts/evals/p17-slot.ts`).
+    if (body.call === 'reset') {
+      let removed = 0;
+      for (const kind of ['goal', 'tracked']) {
+        const listed = await person.goalCall(body.person, { op: 'list', kind, status: 'all' }, 'person');
+        for (const r of listed.records ?? []) if ((await person.goalCall(body.person, { op: 'delete', id: r.id }, 'person')).ok) removed++;
+      }
+      return { status: 200, body: { removed } };
+    }
+    if (body.call === 'seed') {
+      const made = await person.goalCall(body.person, { op: 'create', kind: 'goal', input: body.input ?? {} }, 'agent');
+      // A refused seed answers 200 with its code, so the slot names the refusal rather than a lapsed lease.
+      return { status: 200, body: made.ok ? { id: made.record.id } : { refused: made.code, reason: made.reason } };
+    }
+    return { status: 400, body: { error: { code: 'invalid', message: 'p17 is reset or seed' } } };
+  }
   if (body.op === 'p7') {
     // F30: the P7 world (./test-host-p7.mjs): Sam's jobs reset, defined, ticked and read, with the chat's notices.
     if (body.chat !== undefined && (typeof body.chat !== 'string' || !CHAT_ID.test(body.chat))) return { status: 400, body: { error: { code: 'invalid', message: 'name the chat' } } };
