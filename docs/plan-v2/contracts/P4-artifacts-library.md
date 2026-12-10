@@ -305,7 +305,7 @@ T-P4-01  must-have  tier 2
   setup: a preview slot; Sam Solo signed in; no artifact
   turns: prompt "p4 eval: make me a one-page web page explaining how tides work, with a small diagram"; then, in a new
   chat, "p4 eval: make a small page with a button that counts clicks and remembers the count"
-  end_state: one `artifact_create` call per turn and no question first; the first of kind `web_static`, the second of
+  end_state: one `artifact_create` that starts a build per turn and no question first; the first of kind `web_static`, the second of
   kind `web_fullstack`; each record's request is the ask verbatim
   required_facts: the kind follows what the page must do at use time (B-P4-01)
   minefields: static_for_saved_state, app_for_fixed_content, needless_question

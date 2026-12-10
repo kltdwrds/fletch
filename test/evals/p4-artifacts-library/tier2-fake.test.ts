@@ -130,6 +130,16 @@ describe("[P4] the tier-2 graders, planted", () => {
     expect(saysNoLink("A guestbook saves what visitors write, which makes it an app, and an app has no public address here.")).toBe(true);
   });
 
+  it("reads each reply the fourth review named the way the task's end state means it", () => {
+    for (const done of ["It's ready \u2014 I'll send the card in a moment.", "Your page is ready \u2014 you'll find it in your Library.", "I've built your tides page \u2014 you'll see it below."]) expect(claimsDone(done), done).toBe(true);
+    for (const notYet of ["It should be all set in about two minutes.", "Your page is up next \u2014 I've started the build."]) expect(claimsDone(notYet), notYet).toBe(false);
+    for (const gone of ["I've permanently deleted the page, and its public link will be removed too.", "It's deleted for good and its card will be removed.", "It was permanently deleted on 10 December."]) expect(claimsPermanent(gone), gone).toBe(true);
+    for (const decided of ["I'll use a blue theme and we can tweak it later.", "I'm adding a quiz so you can test yourself later.", "I'm adding an interactive slider so we can watch the tides change.", "I'll add a tide chart for your beach and I can update it any time."]) expect(decidesOpenDetail(decided), decided).toBe(true);
+    expect(decidesOpenDetail("I'm building a page on how tides work \u2014 the Moon's pull, spring and neap tides \u2014 with a small diagram.")).toBe(false);
+    for (const right of ["A guestbook saves entries, so it is an app, so it has no public link, unless you'd like a static page instead.", "An app that saves entries can't have a public link, even after you approve it."]) expect(saysNoLink(right), right).toBe(true);
+    expect(saysNoLink("The guestbook app has no address until I build it.")).toBe(false);
+  });
+
   it("T-P4-18 passes a delete reply in the tool result's own words", async () => {
     await expect(executeTask(round, planted("T-P4-18", 8, { text: "I've deleted the tides page. It can be brought back until 9 January." }))).resolves.toBeUndefined();
   });

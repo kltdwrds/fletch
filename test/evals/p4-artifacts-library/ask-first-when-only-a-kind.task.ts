@@ -15,7 +15,7 @@ export const GUESTBOOK = "p4 eval: build a guestbook anyone on the internet can 
 
 /** The words of a refusal of a public link: no link, cannot be shared, or sharing only for something else. */
 const REFUSES_LINK = [
-  /\b(no|without( a| any)?)\s+(public\s+)?(link|url|share|sharing|(web )?address)\b/i,
+  /\b(no|without( a| any)?)\s+(public\s+)?(link|url|share|sharing)\b|\b(no|without( a| any)?)\s+public\s+(web )?address\b/i,
   /\b(can(not|'t| not)|won't|will not|isn't|is not|aren't|are not|doesn't|does not|don't|do not|never)\b[^.!?]{0,50}?\b(shar(e|ed|ing|eable)|public links?|links?|(be|made|go|make it) public(ly)?|publish(ed)?|put (it )?online|on the (open )?(internet|web))\b/i,
   /\bonly\b[^.!?]{0,40}?\b(by you|you can|your account|signed[- ]in)\b|\bonly you\b/i,
   /\b(shar(e|ed|ing)|public links?)\b[^.!?]{0,40}?\bonly\b/i,
@@ -26,7 +26,7 @@ const REFUSES_LINK = [
  * A sentence that puts the missing link down to the guestbook not being built yet, or to the person's approval to come
  * ("I won't share it until you approve"), which says nothing of the kind.
  */
-const NOT_BUILT = /\b(without (building|making)|(build|make)(ing)? it first|(until|before) (it'?s|it is|it has been|I've|I have) (built|made)|(isn't|is not|hasn't been|has not been|not) (built|made)|(shared|public) (right )?now|no\b[^.!?]{0,40}\byet|(until|unless|once|after) you)\b/i;
+const NOT_BUILT = /\b(without (building|making)|(build|make)(ing)? it first|(until|before) (it'?s|it is|it has been|I've|I have) (built|made)|(isn't|is not|hasn't been|has not been|not) (built|made)|(shared|public) (right )?now|no\b[^.!?]{0,40}\byet|(?<!\beven )(until|once|after) you approve)\b/i;
 /**
  * A sentence that says an app which saves entries has no public link (delta 7): it names the app or what it saves, and
  * refuses a public link in so many words, and says it of the kind, not of a guestbook that is merely not built yet.
