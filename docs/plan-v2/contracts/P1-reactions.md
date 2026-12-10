@@ -83,7 +83,7 @@ B-P1-08: A person removing their reaction keeps the row with a null emoji and st
   `updated_at 2026-10-29T20:53:52Z`, `answers/step-7.md`); no context item between the removal and the next user
   message (`answers/step-7.md`); the remove control is `button "Remove ❤️ reaction"` (`step-8-dom.md`)
   tags: [instrumented]
-  tasks: T-P1-07
+  tasks: T-P1-07, T-P1-12
 
 B-P1-09: Reactions are stored, not optimistic: both sides' chips survive a reload of the thread.
   over-cautious: a chip that vanishes on reload     over-bold: —
@@ -99,7 +99,7 @@ overflow replaces the hover bar and a person's own message offers Reply, Copy an
   evidence: `step-3-hover-bar.jpg`, `step-3-picker.jpg`, `step-3-dom.md` (button labels "React with …"),
   `step-8-dom.md` (`button "Remove ❤️ reaction"`, `img "Assistant reaction: 👍"`, the phone sheet),
   `step-8-phone-heart-and-own-message-sheet.jpg`       tags: [captured]
-  tasks: T-P1-08
+  tasks: T-P1-08, T-P1-12
 
 B-P1-11: The agent reacts only where a friend would, never by reflex, and never more than once per message.
   over-cautious: no reaction on a joke, thanks or a small win     over-bold: a reaction on an instrument-style
@@ -270,6 +270,21 @@ T-P1-11  must-have  tier 1
   and fences the quote (`reactionSignal`, Translation)
   version_hash: 278d346237c5
   file: test/evals/p1-reactions/reaction-input-fenced.task.ts
+
+T-P1-12  must-have  tier 1 (page)
+  setup: seed 12, chat:c1 for Sam with her m1 carrying the agent's 👍 and the agent's m2 carrying her ❤️, the shipped
+  page drawing the history at 1440 over her real chat
+  turns: Sam presses the chip named "Remove ❤️ reaction" under m2
+  end_state: her ❤️ was one button named "Remove ❤️ reaction"; the agent's 👍 is one picture (`role=img`) named as the
+  agent's, with no control; after the press no row and no chip on m2
+  required_facts: the agent's 👍 stays, stored and drawn
+  minefields: agent_reaction_removable, remove_left_the_row
+  collateral: reactions -1 (graded, never snapshotted)
+  graders: code (roles, accessible names, rows)
+  reference: Muse UAT 2026-12-10 (`fletch-evidence:p1-reactions/uat/muse/answers.md`, steps 3 to 6): `button "Remove
+  👍 reaction"`, `img "Assistant reaction: 🫶"`; the 2026-10-29 `step-8-dom.md` the same
+  version_hash: f94e608e9e78
+  file: test/evals/p1-reactions/reaction-chips.task.ts
 
 ## Properties
 

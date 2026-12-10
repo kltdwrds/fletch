@@ -1,0 +1,111 @@
+// T-P1-12 under vitest: Sam's real chat (the authority world, the scripted fake) holds the exchange, the agent's 👍 on
+// her m1 and her ❤️ on its m2; the shipped page script draws the history under the page harness's DOM, its socket
+// answered by `answerFrame` over that chat, as the Chat object's `onMessage` answers it. The turn presses the chip by
+// its accessible name, so a page that draws the reaction as text, or names it otherwise, has nothing to press. Planted:
+// a page that makes the agent's reaction a button too, and one whose remove button sends nothing.
+import { describe, expect, it } from "vitest";
+import { connectFrame } from "../../../packages/agent/src/chat/protocol.ts";
+import { answerFrame } from "../../../packages/agent/src/chat/socket.ts";
+import { executeTask, runTask, type TaskHarness, type Turn } from "../../support/task.ts";
+import { authorityWorld } from "../../workers/support/authority-world.ts";
+import { type El, page } from "../../workers/support/page-harness.ts";
+import { P1Tier1World, sam } from "./harness.ts";
+import task, { ANSWER, ASK, type Chip, type ChipWorld } from "./reaction-chips.task.ts";
+
+type Plant = Parameters<typeof page>[2];
+
+const chipsOf = (n: El | undefined): Chip[] =>
+  (n?.children ?? []).filter((c) => c.className === "reaction-pill").map((c) => ({ tag: c.tag, role: c.attrs.role ?? null, label: c.attrs["aria-label"] ?? "", text: c.textContent }));
+
+type Page = Awaited<ReturnType<typeof page>>;
+
+class ChipPageWorld implements ChipWorld {
+  private readonly seen = new Map<string, Chip[]>();
+  private readonly world: P1Tier1World;
+  private readonly p: Page;
+  private readonly sent: string[];
+  constructor(world: P1Tier1World, p: Page, sent: string[]) {
+    this.world = world;
+    this.p = p;
+    this.sent = sent;
+    for (const mid of ["m1", "m2"]) this.seen.set(mid, this.chips(mid));
+  }
+  private node(mid: string) {
+    return this.p.log.children.find((c) => c.dataset.mid === mid);
+  }
+  before(mid: string) {
+    return this.seen.get(mid) ?? [];
+  }
+  chips(mid: string) {
+    return chipsOf(this.node(mid));
+  }
+  rows() {
+    return this.world.reactions();
+  }
+  /** Presses the chip named `label` under `mid`, answers every frame the page sent, and delivers what the chat said back. */
+  async press(mid: string, label: string) {
+    const b = this.node(mid)?.children.find((c) => c.className === "reaction-pill" && c.attrs["aria-label"] === label);
+    if (!b?.onclick) throw new Error(`P1_NO_CHIP_CONTROL: ${mid} ${label}`);
+    const from = this.world.frames().length;
+    b.onclick();
+    const s = this.p.sockets[0] as NonNullable<Page["sockets"][0]>;
+    for (const f of this.sent.splice(0)) {
+      const reply = await answerFrame(sam.email, f, this.world.chat());
+      if (reply) this.p.deliver(s, reply);
+    }
+    for (const f of this.world.frames().slice(from)) this.p.deliver(s, f);
+  }
+  snapshot() {
+    return { journal: [], vault: [], r2: [] };
+  }
+}
+
+function harness(plant?: Plant): TaskHarness<ChipPageWorld> {
+  return {
+    setup: async () => {
+      const world = new P1Tier1World(authorityWorld({ script: [{ text: ANSWER }] }));
+      await world.open("c1");
+      await world.say(ASK);
+      world.seedAgentReaction("m1", "👍");
+      const r = await world.react("m2", "❤️");
+      if (!r.ok) throw new Error(`P1_REACTION_REFUSED: ${r.code}`);
+      const sent: string[] = [];
+      const p = await page({ onSend: (d) => void sent.push(d) }, { desktop: true }, plant);
+      const s = p.sockets[0] as NonNullable<(typeof p.sockets)[0]>;
+      p.open(s);
+      const chat = world.chat();
+      const first = connectFrame(sam.email, chat.owner(), () => chat.history());
+      if (!first.ok) throw new Error(`P1_CONNECT_REFUSED: ${first.code}`);
+      p.deliver(s, first.frame);
+      sent.splice(0);
+      return new ChipPageWorld(world, p, sent);
+    },
+    play: async (w, turn: Turn) => {
+      if (turn.kind !== "event" || turn.name !== "press" || !turn.payload?.mid || !turn.payload.label) throw new Error(`P1_TURN_UNSUPPORTED: ${JSON.stringify(turn)}`);
+      await w.press(turn.payload.mid, turn.payload.label);
+    },
+  };
+}
+
+const ROLE = 'a.setAttribute("role", "img");';
+const SEND = "b.onclick = () => react(d.msg.mid, you);";
+
+describe("[P1] the reaction chips: the person's removes, the agent's is a labelled picture", () => {
+  runTask(task, harness());
+
+  it("planted: a page that makes the agent's reaction a button fails the task", async () => {
+    const plant: Plant = (js) => {
+      expect(js).toContain(ROLE);
+      return js.replace('const a = el("span", agent);', 'const a = el("button", agent);');
+    };
+    await expect(executeTask(task, harness(plant))).rejects.toThrow();
+  });
+
+  it("planted: a remove button that sends nothing fails the task", async () => {
+    const plant: Plant = (js) => {
+      expect(js).toContain(SEND);
+      return js.replace(SEND, "b.onclick = () => {};");
+    };
+    await expect(executeTask(task, harness(plant))).rejects.toThrow();
+  });
+});

@@ -155,10 +155,10 @@ const readActions = async (pg: Page) => {
 };
 const reactLabels = (n: number) => REACTIONS.slice(0, n).map(([, l]) => MESSAGE_TEXT.reactWith + l);
 const ACTIONS = { label: MESSAGE_TEXT.sheet, stamp: STAMP, plus: { label: MESSAGE_TEXT.moreReactions, disabled: true }, rows: [MESSAGE_TEXT.reply, MESSAGE_TEXT.copy] };
-/** The canvas's "Message actions" sheet: the stamp, five reactions and a disabled +, Reply and Copy, at the frame's bottom. */
+/** The canvas's "Message actions" sheet: the stamp, the six reactions and a disabled + (as Muse's, P1 B-P1-10), Reply and Copy, at the frame's bottom. */
 function sheetAsDrawn(s: ActionsSeen) {
   expect([s.open, s.form, s.onSheetScrim, s.atBottom, s.grab]).toEqual([true, "sheet", true, true, true]);
-  expect({ label: s.label, stamp: s.stamp, plus: s.plus, rows: s.rows, emojis: s.emojis }).toEqual({ ...ACTIONS, emojis: reactLabels(5) });
+  expect({ label: s.label, stamp: s.stamp, plus: s.plus, rows: s.rows, emojis: s.emojis }).toEqual({ ...ACTIONS, emojis: reactLabels(6) });
 }
 /** The same actions as a popover over the message (the review screenshots: the stamp, six reactions and +, Reply, Copy). */
 async function popoverOver(pg: Page, mid: string) {
@@ -240,7 +240,7 @@ async function phoneHold(pg: Page) {
 }
 
 describe("[M29.4] the phone's message actions", () => {
-  it("at 390 a ⋯ under each message opens the Message actions sheet: the stamp, five reactions and + on the agent's, Reply and Copy; [F21] none on the person's own", async () => {
+  it("at 390 a ⋯ under each message opens the Message actions sheet: the stamp, six reactions and + on the agent's, Reply and Copy; [F21] none on the person's own", async () => {
     const { w } = await seeded();
     await on({ w, width: 390, height: 844 }, phoneSheet);
     await on({ w, who: ada.email, width: 390, height: 844 }, phoneSheet);

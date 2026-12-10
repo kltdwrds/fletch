@@ -19,6 +19,9 @@ export const MESSAGE_TEXT = {
   reactions: "Reactions",
   reactWith: "React with ",
   moreReactions: "More reactions",
+  /** The person's own reaction is a control that takes it off; the agent's is a labelled picture (P1 B-P1-10). */
+  removeReaction: "Remove {emoji} reaction",
+  agentReaction: "Your agent's reaction: ",
   sheet: "Message actions",
   copy: "Copy",
   replyingTo: "Replying to ",
@@ -51,6 +54,8 @@ export const MESSAGE_CSS = `/* Message actions (M29.4): with a mouse, the canvas
 @keyframes qf-found { from { box-shadow: 0 0 0 3px var(--accent); } }
 @media (prefers-reduced-motion: reduce) { #log > .m.is-found .qf-bubble { animation: none; } }
 #log > .m .reaction-pill { margin-top: -10px; padding: 2px 8px; border-radius: 9999px; background: var(--fill-primary); box-shadow: var(--elevation-1); font-size: 14px; }
+#log > .m button.reaction-pill { border: 0; font-family: inherit; color: inherit; line-height: inherit; cursor: pointer; }
+#log > .m button.reaction-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #log > .m .qf-react { position: absolute; bottom: 32px; left: 0; z-index: 55; }
 #log > .m.you .qf-react { left: auto; right: 0; }
 .emo { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--fill-primary); font-size: 22px; line-height: 1; cursor: pointer; }
@@ -147,17 +152,31 @@ function drawQuote(d, q) {
   const t = el("div", q.text); t.className = "q";
   box.append(top, t); d.insertBefore(box, d.bubble);
 }
-// The reactions on a message, by who put them there (F10): one canvas pill under the bubble, the agent's emoji then
-// the person's, or none. The person's own alone marks the picker.
+// The reactions on a message, by who put them there (F10): a canvas pill under the bubble per reactor, the agent's
+// then the person's, or none. The person's own alone marks the picker. The agent's pill is a picture named as the
+// agent's; the person's is a button that takes it off by sending the same emoji again (P1 B-P1-10, Muse's
+// "Remove ❤️ reaction"). Both are drawn from frames and history, never on the click.
 function setReaction(d, by, emoji) {
   if (!d.reactions) d.reactions = {};
   if (emoji) d.reactions[by] = emoji; else delete d.reactions[by];
   if (by === "you" && d.msg) d.msg.reaction = emoji || null;
-  if (d.pill) { d.pill.remove(); d.pill = null; }
-  const text = (d.reactions.agent || "") + (d.reactions.you || "");
-  if (!text) return;
-  d.pill = el("span", text); d.pill.className = "reaction-pill";
-  if (d.bubble.nextSibling) d.insertBefore(d.pill, d.bubble.nextSibling); else d.append(d.pill);
+  for (const p of d.pills || []) p.remove();
+  d.pills = [];
+  const { agent, you } = d.reactions;
+  if (agent) {
+    const a = el("span", agent); a.className = "reaction-pill"; a.setAttribute("role", "img"); a.setAttribute("aria-label", MSG.agentReaction + agent);
+    d.pills.push(a);
+  }
+  if (you) {
+    const b = el("button", you); b.type = "button"; b.className = "reaction-pill"; b.setAttribute("aria-label", MSG.removeReaction.replace("{emoji}", you));
+    b.onclick = () => react(d.msg.mid, you);
+    d.pills.push(b);
+  }
+  let at = d.bubble;
+  for (const p of d.pills) {
+    if (at.nextSibling) d.insertBefore(p, at.nextSibling); else d.append(p);
+    at = p;
+  }
 }
 function react(mid, emoji) {
   if (!conn || !conn.send(JSON.stringify({ type: "react", mid, emoji }))) add("note", NOT_DONE).dataset.code = "DOWN";
@@ -192,7 +211,7 @@ function openActions(d, form) {
   // The person's own message takes no reaction (F21, P1 delta 6): its sheet and popover offer Reply and Copy, as its hover row does.
   const emos = $("msg-emos"); emos.replaceChildren(); emos.hidden = m.who !== "agent";
   if (m.who === "agent") {
-    for (const [ch, label] of REACTIONS.slice(0, form === "sheet" ? 5 : 6)) emos.append(emojiButton(m, ch, label, "emo", closeActions));
+    for (const [ch, label] of REACTIONS) emos.append(emojiButton(m, ch, label, "emo", closeActions));
     emos.append(moreReactions("emo more", "sm"));
   }
   n.dataset.form = form;

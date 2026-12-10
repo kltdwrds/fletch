@@ -22,7 +22,11 @@ async function threadPage(plant?: Plant) {
   p.deliver(s, { type: "history", entries: [], running: null });
   return { ...p, s };
 }
-const pillOf = (n: El | undefined) => n?.children.find((c) => c.className === "reaction-pill")?.textContent ?? null;
+/** The reactions drawn under a bubble, the agent's then the person's (a pill each since P1's B-P1-10), or null. */
+const pillOf = (n: El | undefined) => {
+  const ps = n?.children.filter((c) => c.className === "reaction-pill") ?? [];
+  return ps.length ? ps.map((c) => c.textContent).join("") : null;
+};
 
 /** Ada's message m1 with the agent's 👍, then her 🙏, then the agent's taken off: the pill after each. m2 is the agent's answer. */
 async function collected(plant?: Plant) {
@@ -38,7 +42,7 @@ async function collected(plant?: Plant) {
 }
 
 describe("[F10] reactions on the page", () => {
-  it("a bubble collects the agent's and the person's reaction in one pill, the person's own marks the picker, and taking one off leaves the other", async () => {
+  it("a bubble collects the agent's and the person's reaction, the person's own marks the picker, and taking one off leaves the other", async () => {
     const { p, m1, pills } = await collected();
     expect(pills).toEqual(["👍", "👍🙏", "🙏"]);
     const hold = (n: El) => {
@@ -49,7 +53,7 @@ describe("[F10] reactions on the page", () => {
     // Ada's own message offers no reaction in the held-touch popover (F21), though its pill still draws.
     expect(hold(m1)).toEqual([]);
     p.key("Escape");
-    // On the agent's m2 the popover (all six; the phone sheet stops at five) marks Ada's own pick alone.
+    // On the agent's m2 the popover (all six, as the phone sheet) marks Ada's own pick alone.
     p.deliver(p.s, { type: "reaction", mid: "m2", by: "you", emoji: "🙏" });
     const pressed = hold(p.log.children[1] as El).filter(([, on]) => on).map(([l]) => l);
     expect(pressed).toEqual([`${MESSAGE_TEXT.reactWith}folded hands`]);
