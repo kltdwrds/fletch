@@ -88,6 +88,7 @@ beforeEach(async () => {
   repo = mkdtempSync(path.join(tmpdir(), 'fletch-staging-test-'));
   slots = new Map([1, 2, 3].map((n) => [`fletch-pv-${n}`, fakeSlot(slotPlan(n, SUB).host)]));
   acct = fakeAccount({ subdomain: SUB, slotsByWorker: slots });
+  acct.workers.add('fletch-ops'); // the ops watcher, staging's tail consumer
   clock = { t: 1_000_000, now: () => clock.t };
   admin = undefined;
   merged = new Set();
@@ -241,6 +242,7 @@ describe('staging: the deploy on merge', () => {
     assert.deepEqual(acct.deployed.at(-1).name, 'fletch-pv-1');
     assert.equal(acct.deployed.at(-1).config.vars.PREVIEW_SERVING, 'app');
     assert.equal(acct.deployed.at(-1).config.containers, undefined, 'no container without --render');
+    assert.deepEqual(acct.deployed.at(-1).config.tail_consumers, [{ service: 'fletch-ops' }], 'the ops watcher keeps its feed');
     assert.ok(!made.includes('containers list'), 'no pre-flight without --render');
   });
 
@@ -265,6 +267,16 @@ describe('staging: the deploy on merge', () => {
     acct.fail.push('containers list');
     await rejectsWith(deployStaging(main({ mode: 'token' }), { render: true }), 'PREVIEW_RENDER_TOKEN');
     assert.equal(acct.deployed.length, before, 'the slot keeps serving the main it had');
+  });
+
+  it('refuses PREVIEW_STAGING_TAIL when the ops watcher is not on the account: nothing goes live', async () => {
+    await heldByMergedBranch();
+    await convert(main());
+    const serving = slot1().vars.PREVIEW_DEPLOY;
+    acct.workers.delete('fletch-ops');
+    await rejectsWith(deployStaging(main({ mode: 'token' })), 'PREVIEW_STAGING_TAIL');
+    assert.equal(slot1().vars.PREVIEW_DEPLOY, serving, 'the slot keeps serving the main it had');
+    assert.ok(intact());
   });
 
   it('takes a detached HEAD at origin/main (a worktree or cloud session), and refuses one at any other commit or unfetched', async () => {
@@ -328,6 +340,8 @@ describe('staging: the lease commands leave it alone', () => {
     assert.equal((await up(worktree('c'))).plan.n, 3);
     await assert.rejects(up(worktree('d')), /no slot is free/);
     assert.ok(intact());
+    const branch = acct.deployed.filter((d) => d.name !== 'fletch-pv-1');
+    assert.ok(branch.length > 0 && branch.every((d) => d.config.tail_consumers === undefined), 'a branch slot never feeds the watcher');
   });
 
   it("up from the worktree whose lease file names the staging slot lets the file go and takes another, never slot 1", async () => {
@@ -358,6 +372,7 @@ describe('staging: the lease commands leave it alone', () => {
     await assert.rejects(unstage(k, 2, { force: true }), /for the staging slot only/);
     const secrets = { ...acct.secrets.get('fletch-pv-1') };
     await unstage(k, 1, { force: true });
+    assert.deepEqual([acct.deployed.at(-1).config.vars.PREVIEW_SERVING, acct.deployed.at(-1).config.tail_consumers], ['placeholder', undefined]);
     assert.ok(slot1().objects.size === 0 && slot1().AGENT_BUCKET.map.size === 0 && slot1().MEMORY_INDEX.map.size === 0);
     assert.notEqual(acct.secrets.get('fletch-pv-1').MASTER_KEY, secrets.MASTER_KEY);
     const l = await lease(k, 1);

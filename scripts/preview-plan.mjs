@@ -104,6 +104,15 @@ export const RENDERER_BINDING = { name: 'RENDERER', class_name: 'Renderer' };
 export const RENDERER_CONTAINER = { class_name: 'Renderer', image: 'docker.io/pandoc/minimal:3.11.0', instance_type: 'lite', max_instances: 1 };
 
 /**
+ * The staging slot's tail consumers: the ops watcher (docs/runbooks/ops-watcher.md) gets staging's failures as its
+ * Tail Worker. A deploy replaces a Worker's tail consumers with its config's, none when it names none, so the staging
+ * slot's config names the watcher on every deploy and a branch slot's never does. A slot's config exports Durable
+ * Objects, so wrangler uploads the script whole with its consumers in the upload's metadata: if the account has no such
+ * Worker, Cloudflare refuses the upload and nothing goes live (deploySlot names that PREVIEW_STAGING_TAIL).
+ */
+export const STAGING_TAIL_CONSUMERS = [{ service: 'fletch-ops' }];
+
+/**
  * The agent's raw base config as one deploy of it, the part a preview slot and a self-host deploy share: its Worker
  * `name` on workers.dev, each R2 and Vectorize binding pointed at the deploy's own resource (`r2`, `vectorize`: a name
  * by binding), `vars` laid over the base vars, with `paid` the paid-plan bindings (D-0021) and with `render` the
@@ -152,9 +161,11 @@ export function deployConfig(raw, { name, r2, vectorize, vars = {}, paid = false
  * made from, which the agent's `/health` names as `deploy`, so a live check ties to a tree; `paid` adds the paid-plan bindings
  * as `pnpm self-host --paid` does (D-0021), and `render` the Renderer's binding and container (D-0031), never on the
  * placeholder, whose tombstones delete the Renderer's objects like every agent class's; `vars` are the model vars of `SLOT_VAR_KEYS` (`pnpm preview up --var K=V`),
- * laid over the base config's own, so a slot can run its chat on another model than the default.
+ * laid over the base config's own, so a slot can run its chat on another model than the default; `staging` names the
+ * staging slot's tail consumers (STAGING_TAIL_CONSUMERS), never on the placeholder, which only `down --slot n --force`
+ * deploys there.
  */
-export function slotConfig(raw, plan, { accountId, placeholder = false, deploy, commit, paid = false, render = false, vars = {} }) {
+export function slotConfig(raw, plan, { accountId, placeholder = false, staging = false, deploy, commit, paid = false, render = false, vars = {} }) {
   const strangeVars = Object.keys(vars).filter((k) => !SLOT_VAR_KEYS.includes(k));
   if (strangeVars.length > 0) throw new Error(`preview: --var takes only ${SLOT_VAR_KEYS.join(', ')}; not ${strangeVars.join(', ')}`);
   const agentClasses = Object.entries(raw.exports ?? {}).filter(([, e]) => e.type === 'durable-object').map(([c]) => c);
@@ -182,6 +193,7 @@ export function slotConfig(raw, plan, { accountId, placeholder = false, deploy, 
     },
   };
   if (placeholder) delete out.ai;
+  if (staging && !placeholder) out.tail_consumers = STAGING_TAIL_CONSUMERS.map((c) => ({ ...c }));
   return out;
 }
 

@@ -26,9 +26,11 @@ import {
   noSuchWorker,
   r2Names,
   record,
+  refusal,
   slotConfig,
   slotOf,
   slotPlan,
+  stagingSlots,
   subdomainIn,
   withoutSlot,
   withSlot,
@@ -137,6 +139,9 @@ export function deployWith(run, cwd, config) {
   }
 }
 
+/** Cloudflare's refusal of an upload over a tail consumer it cannot find: script_not_found (10007) or 10203. */
+const TAIL_REFUSED = /\[code: (10007|10203)\]|tail worker[^\n]*(does not exist|not found)/i;
+
 /**
  * Deploys slot `n`'s Worker: the placeholder (which wipes the agent's objects) or the agent, naming the head commit it
  * is made from (`DEPLOY_COMMIT`, which the agent's `/health` echoes). Returns the Worker's tag
@@ -148,9 +153,14 @@ export function deploySlot(ctx, inv, n, { placeholder = false, paid = false, ren
   const deploy = randomBytes(8).toString('hex');
   const commit = ctx.headCommit();
   const dir = agentDir(ctx.root);
-  ctx.write(path.join(dir, CONFIG), configText(slotConfig(ctx.readRaw(path.join(dir, 'wrangler.jsonc')), plan, { accountId: inv.accountId, placeholder, deploy, commit, paid, render, vars })));
+  const config = slotConfig(ctx.readRaw(path.join(dir, 'wrangler.jsonc')), plan, { accountId: inv.accountId, placeholder, staging: stagingSlots(inv).includes(n), deploy, commit, paid, render, vars });
+  ctx.write(path.join(dir, CONFIG), configText(config));
   ctx.log(`preview: deploying ${plan.worker} (${placeholder ? 'placeholder' : 'this worktree'})`);
   const r = deployWith(ctx.run, dir, CONFIG);
+  if (r.status !== 0 && config.tail_consumers && TAIL_REFUSED.test(r.out)) {
+    const names = config.tail_consumers.map((c) => c.service).join(', ');
+    throw refusal('PREVIEW_STAGING_TAIL', `Cloudflare refused ${plan.worker}'s upload over its tail consumer ${names} (STAGING_TAIL_CONSUMERS in scripts/preview-plan.mjs): the account has no such Worker, or this credential cannot name it. Nothing was deployed; the slot serves what it did. Deploy the ops watcher (docs/runbooks/ops-watcher.md), or remove it from STAGING_TAIL_CONSUMERS in a PR:\n${tailOf(r.out)}`);
+  }
   account(ctx.run).ok(r, `deploying ${plan.worker}`);
   return { tag: workerTag(r.ndjson), deploy, subdomain: subdomainIn(r.out, plan.worker) };
 }
