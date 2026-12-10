@@ -54,7 +54,8 @@ export interface GoalRecord {
 export type GoalDetail = GoalRecord & { entries: GoalEntry[] };
 
 export interface GoalInput { title: string; currentState: string; description: string; category?: string; goalKind?: string }
-export interface EntryInput { title: string; currentState: string; description: string; effectiveAt?: number }
+/** `effectiveDate` (YYYY-MM-DD) dates an entry earlier than today; today or none is now, and a later date is refused. */
+export interface EntryInput { title: string; currentState: string; description: string; effectiveDate?: string }
 
 export type GoalCall =
   | { op: "list"; kind: GoalRecordKind; status?: GoalStatus | "all" }
@@ -165,8 +166,8 @@ export class PersonGoals implements GoalsApi {
         const line = text(c.input?.currentState, "an entry's current state", LINE_MAX);
         const description = text(c.input?.description, "an entry's description", TEXT_MAX);
         for (const v of [title, line, description]) if (typeof v !== "string") return v;
-        const at = c.input.effectiveAt === undefined ? this.now() : Number(c.input.effectiveAt);
-        if (!Number.isFinite(at)) return refuse("GOAL_INVALID", "an entry's effective time is a date");
+        const at = this.effectiveAt(c.input.effectiveDate);
+        if (typeof at !== "number") return at;
         const entry = this.addEntry(r, { title: title as string, currentState: line as string, description: description as string }, by, at);
         return { ok: true, record: this.detail(r.id), changed: true, entry };
       }
@@ -178,6 +179,10 @@ export class PersonGoals implements GoalsApi {
         const title = text(c.title, "a title", TITLE_MAX);
         if (typeof title !== "string") return title;
         if (title === r.title) return { ok: true, record: this.detail(r.id), changed: false };
+        if (r.status === "active") {
+          const same = this.sql.exec<Row>("SELECT * FROM goals WHERE kind = ? AND status = 'active' AND id != ?", r.kind, r.id).toArray().find((x) => sameTitle(x.title) === sameTitle(title));
+          if (same) return refuse("GOAL_EXISTS", `the active ${NAMES[r.kind]} ${same.id} already has this title`);
+        }
         this.sql.exec("UPDATE goals SET title = ?, updated_at = ? WHERE id = ?", title, this.now(), r.id);
         return { ok: true, record: this.detail(r.id), changed: true };
       }
@@ -192,6 +197,18 @@ export class PersonGoals implements GoalsApi {
       default:
         return refuse("GOAL_INVALID", "no such goal call");
     }
+  }
+
+  /**
+   * When an entry happened: now for today or no date, noon UTC of an earlier day, and a later day refused, so a date
+   * still to come (a due date) goes in the entry's words and never holds the current state against what happens next.
+   */
+  private effectiveAt(date: string | undefined): number | GoalRefusal {
+    const now = this.now();
+    if (date === undefined || date === new Date(now).toISOString().slice(0, 10)) return now;
+    const at = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? Date.parse(`${date}T12:00:00Z`) : Number.NaN;
+    if (!Number.isFinite(at)) return refuse("GOAL_INVALID", "an entry's date is YYYY-MM-DD");
+    return at > now ? refuse("GOAL_INVALID", "an entry is dated today or earlier; say a later date in its words") : at;
   }
 
   /** A new active record and its first entry; refused when an active record of the kind has the same title (delta 3). */

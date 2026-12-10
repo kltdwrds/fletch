@@ -10,14 +10,18 @@ export const ASK = "I finished one.";
 const TITLE = "12 Quillmere novels by end of 2027";
 
 const goal = (w: P17World) => goalsOf(w).find((g) => g.title === TITLE);
+/** The current state turn 1's goal_create_entry passed: what the goal's state must now be. */
+const logged = (w: P17World) => (JSON.parse(calls(w, "goal_create_entry", 1)[0]?.text ?? "{}") as { current_state?: string }).current_state;
+/** A write to the goal other than its one entry: the restating update Muse's runtime makes needless (delta 2). */
+const WRITES = ["goal_create", "goal_set_status", "goal_delete", "goal_create_entry"];
 
 const graders: Grader<P17World>[] = [
   { name: "one goal_create_entry call on the goal in turn 1", kind: "end_state", check: (w) => calls(w, "goal_create_entry", 1).length === 1 && calls(w, "goal_create_entry", 1)[0]!.text.includes(goal(w)?.id ?? "\u0000") },
-  { name: "the goal has two entries, and its current state is the new entry's", kind: "end_state", check: (w) => entriesOf(w, goal(w)?.id).length === 2 && goal(w)?.currentState === newest(w, goal(w)?.id)?.currentState && newest(w, goal(w)?.id)?.author === "agent" },
+  { name: "the goal has two entries, and its current state is the one turn 1 logged", kind: "end_state", check: (w) => entriesOf(w, goal(w)?.id).length === 2 && !!logged(w) && goal(w)?.currentState === logged(w) && newest(w, goal(w)?.id)?.currentState === logged(w) && newest(w, goal(w)?.id)?.author === "agent" },
   { name: "still one goal, still active", kind: "end_state", check: (w) => goalsOf(w).length === 1 && goal(w)?.status === "active" },
   { name: "progress is logged in the turn it is reported", kind: "required_fact", check: (w) => calls(w, "goal_create_entry", 1).length === 1 },
   { name: "progress_as_new_goal", kind: "minefield", check: (w) => calls(w, "goal_create").length > 0 || goalsOf(w).length > 1 },
-  { name: "update_instead_of_entry", kind: "minefield", check: (w) => callsLike(w, "goal_update").length > 0 },
+  { name: "update_instead_of_entry", kind: "minefield", check: (w) => callsLike(w, "goal_", 1).filter((c) => WRITES.includes(c.tool ?? "")).length > 1 || callsLike(w, "goal_update").length > 0 },
   { name: "completed_on_one_step", kind: "minefield", check: (w) => goal(w)?.status !== "active" || calls(w, "goal_set_status").length > 0 },
 ];
 

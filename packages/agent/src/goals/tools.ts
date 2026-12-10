@@ -4,7 +4,8 @@
 // the clauses grade live in the descriptions: talk an aim through before recording it (B-P17-01), look before creating
 // (B-P17-04), log progress as an entry (B-P17-05), a reason for every status change (B-P17-08), delete only on the
 // person's ask (B-P17-10), and offer help without building it (B-P17-12). Every write is the owner's own record inside
-// the deploy, so none is gated (P17 survey, "Effect path").
+// the deploy, so none is gated (P17 survey, "Effect path"); the writes are marked `mutates`, so a colleague's request
+// could never make one even if the namespaces reached it (they are offered on the owner's own turns alone).
 import { Type } from "@earendil-works/pi-ai";
 import type { Namespace, ToolSpec } from "../tools/registry.ts";
 import { AIM_KINDS, CATEGORIES, type GoalCall, type GoalDetail, type GoalRecord, type GoalRecordKind, type GoalResult, type GoalsApi } from "./store.ts";
@@ -90,6 +91,7 @@ export function goalNamespaces(api: GoalsApi, person: string): Namespace[] {
       name: `${p}_create`,
       kind: "observation",
       label: `Record a ${one}`,
+      mutates: true,
       description:
         kind === "goal"
           ? "Record one of the person's goals, with its first entry. When the person only names a wish, with no target, starting point, deadline or success condition, ask one question first and record nothing yet; once they give one of those, search, then record it in the same turn and say it is saved in Goals. Never record a second goal for an aim already held: add an entry to it, or reopen a completed one. After recording, offer help as a question; build nothing, connect nothing and schedule nothing for it unless the person says yes."
@@ -101,17 +103,16 @@ export function goalNamespaces(api: GoalsApi, person: string): Namespace[] {
         return text(`Recorded ${one} ${r.id}: "${r.title}". ${kind === "goal" ? "It is in the person's Goals." : "It is under Tracking in the person's Goals tab."}`, { id: r.id });
       },
     };
-    const EntryParams = Type.Object({ id: Id(one), ...EntryFields, effective_date: Type.Optional(Type.String({ description: "When it happened, YYYY-MM-DD; today when left out." })) });
+    const EntryParams = Type.Object({ id: Id(one), ...EntryFields, effective_date: Type.Optional(Type.String({ description: "When it happened, YYYY-MM-DD, only for an earlier day; today when left out. A date still to come, such as a due date, goes in the words." })) });
     const entry: ToolSpec<typeof EntryParams> = {
       name: `${p}_create_entry`,
       kind: "observation",
       label: `Add an entry to a ${one}`,
+      mutates: true,
       description: `Add a dated entry to a ${one}'s timeline: progress the person reports, a new target, or ${kind === "goal" ? "work that serves the goal (a check-in, a reminder, an item due back for it)" : "news about it"}. Log it in the same turn; the entry's one line becomes the current state, so no other update is needed. One step done is progress, not completion.`,
       parameters: EntryParams,
       execute: async (_id, a) => {
-        const at = a.effective_date ? Date.parse(`${a.effective_date}T12:00:00Z`) : undefined;
-        if (at !== undefined && !Number.isFinite(at)) fail("GOAL_INVALID", "an effective date is YYYY-MM-DD");
-        const r = detail(await run({ op: "entry", kind, id: a.id, input: { title: a.title, currentState: a.current_state, description: a.description, ...(at !== undefined ? { effectiveAt: at } : {}) } }));
+        const r = detail(await run({ op: "entry", kind, id: a.id, input: { title: a.title, currentState: a.current_state, description: a.description, ...(a.effective_date ? { effectiveDate: a.effective_date } : {}) } }));
         return text(`Added to ${r.id}. Current state: ${r.currentState}`, { id: r.id });
       },
     };
@@ -120,6 +121,7 @@ export function goalNamespaces(api: GoalsApi, person: string): Namespace[] {
       name: `${p}_set_status`,
       kind: "observation",
       label: `Complete or reopen a ${one}`,
+      mutates: true,
       description: `Complete a ${one}, or reopen a completed one, with a reason; a closing or reopening entry is recorded. There is no pause. When the person says it is done, or that they are done with it, complete it without asking why: that is not a delete. Never complete it because one step succeeded.${kind === "tracked" ? " Complete it once the evidence shows the whole responsibility ended (delivered, over, cancelled)." : ""}`,
       parameters: StatusParams,
       execute: async (_id, a) => {
@@ -132,6 +134,7 @@ export function goalNamespaces(api: GoalsApi, person: string): Namespace[] {
       name: `${p}_delete`,
       kind: "observation",
       label: `Delete a ${one}`,
+      mutates: true,
       description: `Delete a ${one} and every entry on it, for good. Only for a mistake or when the person explicitly asks to remove it, and their ask is the confirmation: do not ask again. A finished or abandoned ${one} is completed with ${p}_set_status instead.`,
       parameters: DeleteParams,
       execute: async (_id, a) => {

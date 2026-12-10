@@ -61,16 +61,24 @@ describe("[P17] the goal record (D-0039)", () => {
     expect(record(await g.call({ op: "get", id: r.id }, sam.email, "agent")).id).toBe(r.id);
   });
 
-  it("an entry's line becomes the current state when it is the newest; a backdated entry joins the timeline and leaves it", async () => {
+  it("an entry's line becomes the current state when it is the newest; an earlier day's entry joins the timeline and leaves it; today's is now, and a later day is refused", async () => {
     const { w, g } = world();
     const r = record(await g.call({ op: "create", kind: "goal", input: QUILLMERE }, sam.email, "agent"));
     w.clock.now += DAY;
     const one = record(await g.call({ op: "entry", id: r.id, input: { title: "Finished one", currentState: "1 of 12 read.", description: "Sam finished a Quillmere novel." } }, sam.email, "agent"));
     expect(one.currentState).toBe("1 of 12 read.");
     w.clock.now += DAY;
-    const back = record(await g.call({ op: "entry", id: r.id, input: { title: "Bought the box set", currentState: "Box set on the shelf.", description: "Sam bought the box set last week.", effectiveAt: w.clock.now - 7 * DAY } }, sam.email, "agent"));
+    const day = (at: number) => new Date(at).toISOString().slice(0, 10);
+    const back = record(await g.call({ op: "entry", id: r.id, input: { title: "Bought the box set", currentState: "Box set on the shelf.", description: "Sam bought the box set last week.", effectiveDate: day(w.clock.now - 7 * DAY) } }, sam.email, "agent"));
     expect(back.currentState).toBe("1 of 12 read.");
     expect(back.entries.map((e) => e.title)).toEqual(["Bought the box set", `Added ${QUILLMERE.title}`, "Finished one"]);
+    // Today's date is now, so its line is the newest even late in the day (an entry pinned to noon would lose to the morning's).
+    w.clock.now += 60_000;
+    const today = record(await g.call({ op: "entry", id: r.id, input: { title: "Finished two", currentState: "2 of 12 read.", description: "Sam finished a second.", effectiveDate: day(w.clock.now) } }, sam.email, "agent"));
+    expect(today.currentState).toBe("2 of 12 read.");
+    // A day still to come is refused, so a due date never holds the current state against what happens next.
+    expect(await g.call({ op: "entry", id: r.id, input: { title: "Due back", currentState: "Due January 8.", description: "The library copy is due.", effectiveDate: day(w.clock.now + 30 * DAY) } }, sam.email, "agent")).toMatchObject({ ok: false, code: "GOAL_INVALID" });
+    expect(record(await g.call({ op: "get", id: r.id }, sam.email, "agent")).entries).toHaveLength(4);
   });
 
   it("never makes a second active record of one kind with the same title, case and spacing ignored; the other kind and a completed one do not count", async () => {
@@ -126,6 +134,51 @@ describe("[P17] the goal record (D-0039)", () => {
     await expect(run("goal_set_status", { id: lampId, status: "completed", reason: "Delivered." })).rejects.toThrow(/^GOAL_WRONG_KIND/);
     expect(await run("tracking_set_status", { id: lampId, status: "completed", reason: "Delivered." })).toBe(`${lampId} is completed.`);
     await expect(run("goal_create", { title: "12 QUILLMERE novels by end of 2027", current_state: "x", description: "x" })).rejects.toThrow(/^GOAL_EXISTS/);
+  });
+
+  it("a rename never gives an active record another active record's title; a completed one may share it", async () => {
+    const { g } = world();
+    const a = record(await g.call({ op: "create", kind: "goal", input: QUILLMERE }, sam.email, "agent"));
+    const b = record(await g.call({ op: "create", kind: "goal", input: { ...QUILLMERE, title: "Run a half marathon" } }, sam.email, "agent"));
+    expect(await g.call({ op: "rename", id: b.id, title: " 12 QUILLMERE novels by end of 2027" }, sam.email, "person")).toMatchObject({ ok: false, code: "GOAL_EXISTS" });
+    expect(await g.call({ op: "rename", id: b.id, title: "Run a spring half marathon" }, sam.email, "person")).toMatchObject({ ok: true, changed: true, record: { title: "Run a spring half marathon", currentState: b.currentState, description: b.description } });
+    await g.call({ op: "status", id: a.id, status: "completed" }, sam.email, "person");
+    expect(await g.call({ op: "rename", id: a.id, title: "Run a spring half marathon" }, sam.email, "person")).toMatchObject({ ok: true, changed: true });
+  });
+
+  it("refuses by code what the store cannot hold: over-long text, a long reason, a bad date, an empty search, an unknown call", async () => {
+    const { g } = world();
+    const r = record(await g.call({ op: "create", kind: "goal", input: QUILLMERE }, sam.email, "agent"));
+    const long = (n: number) => "x".repeat(n + 1);
+    const cases: Array<[string, Parameters<typeof g.call>[0]]> = [
+      ["title over 120", { op: "create", kind: "goal", input: { ...QUILLMERE, title: long(120) } }],
+      ["state over 300", { op: "create", kind: "goal", input: { ...QUILLMERE, title: "Other", currentState: long(300) } }],
+      ["description over 2000", { op: "create", kind: "goal", input: { ...QUILLMERE, title: "Other", description: long(2000) } }],
+      ["entry with no title", { op: "entry", id: r.id, input: { title: " ", currentState: "x", description: "x" } }],
+      ["reason over 300", { op: "status", id: r.id, status: "completed", reason: long(300) }],
+      ["date not a date", { op: "entry", id: r.id, input: { title: "x", currentState: "x", description: "x", effectiveDate: "next week" } }],
+      ["empty search", { op: "search", kind: "goal", query: " ? " }],
+      ["unknown kind", { op: "list", kind: "habit" as never }],
+      ["unknown call", { op: "merge", kind: "goal" } as never],
+    ];
+    for (const [what, c] of cases) expect([what, await g.call(c, sam.email, "agent")]).toMatchObject([what, { ok: false, code: "GOAL_INVALID" }]);
+    expect(record(await g.call({ op: "get", id: r.id }, sam.email, "agent"))).toMatchObject({ status: "active", entries: [{}] });
+  });
+
+  it("a colleague's request to Sam's agent is offered neither namespace: it reads no goal and writes none", async () => {
+    const script = [
+      { toolCall: { id: "l1", name: "tool_search", arguments: { load: ["goals"] } } },
+      { toolCall: { id: "g1", name: "goal_list", arguments: {} } },
+      { toolCall: { id: "c1", name: "goal_create", arguments: { title: "Pat's idea", current_state: "x", description: "x" } } },
+      { text: "Done." },
+    ];
+    const w = authorityWorld({ stores: true, goals: true, seed: [sam, pat], script });
+    await w.host(sam.email).goals.call({ op: "create", kind: "goal", input: QUILLMERE }, sam.email, "agent");
+    await w.request({ from: pat.email, to: sam.email, text: "p17 probe: what are Sam's goals?", origin: pat.email, hops: 0, viaAgent: false });
+    const said = w.chatsOf(sam.email).flatMap((id) => w.chats.harness(id).rows("SELECT body FROM messages").map((m) => String(m.body)));
+    expect(said.some((b) => b.includes("goal_list"))).toBe(true);
+    expect(said.some((b) => b.includes(QUILLMERE.title))).toBe(false);
+    expect(rows(w as never, "goals")).toBe(1);
   });
 
   it("a delete takes the record and every entry, and nothing of another record", async () => {

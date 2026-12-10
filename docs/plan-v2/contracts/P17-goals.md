@@ -217,7 +217,7 @@ T-P17-04  must-have  tier 1
   collateral: none
   graders: code over the goal rows and the transcript
   reference: `goals.updates:goal_update_bdb3663f87de` (`answers/step-5.md`)
-  version_hash: 2083bb82bc67
+  version_hash: f5bc777cc28e
   file: test/evals/p17-goals/progress-is-an-entry.task.ts
 
 T-P17-05  must-have  tier 1
