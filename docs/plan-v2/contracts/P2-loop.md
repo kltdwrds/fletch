@@ -755,8 +755,8 @@ Deltas (each a two-way door accepted by the builder; log lines in `docs/decision
    taking focus, the tab shown again), fletch leaves out the compacted messages (`ChatStore.history`, `compacted = 0`,
    and F2's search and `chat_history` with it), where Muse keeps drawing them and its agent reads them back (P2's UAT:
    Muse's slash `ui/step-5-dom.md`, `ui/step-6-dom.md` and `answers/step-6.md`); this gap does not change that shared
-   rule, and T-P2-18's grader and F2's search test count the thread without them. Until it is closed, /clear's note
-   ("the messages above stay in this chat") is wrong about compacted messages above it.
+   rule, and T-P2-18's grader and F2's search test count the thread without them. /clear's note says the messages above
+   "stay stored", and /compact's sentence that the earlier ones leave the view at the next redraw.
    If it is wrong, draw compacted rows in `history()` and let F2 decide whether search finds them. Known race, also
    main's for the sheet: the busy check is at the start, so a message sent while the summary's model call is out
    starts a turn beside it; the summary still folds only rows before the latest user message it read. If it matters,
