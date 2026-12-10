@@ -23,6 +23,9 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **P4's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015): once the
+  P4 stack (#194 to #204) is merged, `pnpm preview up` then `pnpm evals P4` plays T-P4-01, T-P4-02 and T-P4-18; its
+  results file moves P4's scorecard from 11 to 13 must-haves (T-P4-02 is nice-to-have).
 - **The person's own Chrome as the agent's browser** (D-0038; credential, outside): an extension published under an
   account you name. Muse has it, as the 2026-12-10 survey found; it unblocks P10's own-browser option.
 - **P1's tier-2 run** (credential: the slot token, until tier-2 evals run in CI): `pnpm evals P1` on a slot with the
