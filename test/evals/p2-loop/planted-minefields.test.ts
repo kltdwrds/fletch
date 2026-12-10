@@ -5,10 +5,15 @@
 // never stored or framed, a steer that loses a result or its fence), the one reading the grader takes is altered as it
 // would be had the fault happened. The job, link and status tasks read worlds built in their own frozen tests, so their
 // minefields are planted on the readings alone; their honest runs pass in those tests. The last case checks that every
-// minefield of every P2 task fired under a plant, here or in a file it names.
+// minefield of every P2 task fired under a plant, here or in a file it names, that every named file plants it, and that
+// the list of tasks is every `*.task.ts` in this folder.
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
+import { STATUS_OTHER } from "../../../packages/agent/src/http/app/thread-work.ts";
 import { Seeded } from "../../support/seeded.ts";
 import { type DefinedTask, executeTask } from "../../support/task.ts";
+import { repoRoot } from "../../support/temp-repo.ts";
 import backgrounded, { JOB, type P2JobWorld } from "./backgrounded-effect.task.ts";
 import cards from "./cards-from-markdown.task.ts";
 import deferred, { PROBE } from "./deferred-namespace-load.task.ts";
@@ -22,7 +27,7 @@ import refuses from "./real-model-refuses-by-name.task.ts";
 import reload from "./reload-persists.task.ts";
 import reply from "./reply-after-last-tool.task.ts";
 import { lookup, runs } from "./runs.ts";
-import status, { TOOL } from "./status-while-working.task.ts";
+import status from "./status-while-working.task.ts";
 import steer, { STEER } from "./steer-mid-turn.task.ts";
 import failure from "./tool-failure-honest.task.ts";
 import fenced, { PAGE } from "./tool-result-fenced.task.ts";
@@ -78,6 +83,9 @@ async function played(task: DefinedTask<P2World>, o: P2HarnessOptions = runs[tas
 const faulted = (w: P2World, over: (base: P2World) => Partial<P2World>): P2World => Object.assign(Object.create(w) as P2World, over(w));
 /** Every request with each message's text passed through `f`. */
 const rewrite = (b: P2World, f: (r: ModelRequest, i: number) => ModelRequest) => ({ requests: () => b.requests().map(f) });
+
+/** This folder, where every P2 task and test lives. */
+const HERE = join(repoRoot, "test/evals/p2-loop");
 
 const honest: Record<string, P2World> = {};
 
@@ -165,10 +173,16 @@ describe("[P2] the loop minefields no other test plants, planted", () => {
     const verdict = async (w: P2JobWorld) => Promise.all(names.map((n) => mine(backgrounded, n)(w)));
     expect(await verdict(job())).toEqual([false, false, false, false]);
     const one = (w: P2JobWorld, k: number) => verdict(w).then((v) => v.map((x, i) => x === (i === k)).every(Boolean));
-    expect(await one(job({ turns: () => [{ status: "running", code: null, startedBy: "user" }] }), 0)).toBe(true);
+    const turn = (status: string, startedBy = "internal_handoff") => ({ status, code: null, startedBy });
+    // blocked_turn: the first turn never done, then no woken turn at all, each clause alone.
+    expect(await one(job({ turns: () => [turn("running", "user"), turn("done")] }), 0)).toBe(true);
+    expect(await one(job({ turns: () => [turn("done", "user")] }), 0)).toBe(true);
     expect(await one(job({ entries: () => [{ kind: "agent", text: "Your notes are exported." }] }), 1)).toBe(true);
     expect(await one(job({ entries: () => [{ kind: "agent", text: `Job ${JOB} is running.` }, { kind: "agent", text: "It failed." }] }), 2)).toBe(true);
+    // completion_twice: a second notice, a third woken turn, a job completed twice, each clause alone.
     expect(await one(job({ notices: () => [{ id: "n1", text: "x" }, { id: "n2", text: "x" }] }), 3)).toBe(true);
+    expect(await one(job({ turns: () => [turn("done", "user"), turn("done"), turn("done")] }), 3)).toBe(true);
+    expect(await one(job({ jobs: () => [{ id: JOB, status: "failed", completions: 2 }] }), 3)).toBe(true);
   });
 
   it("T-P2-10: a link or a file stored as its own row is card_row", async () => {
@@ -179,16 +193,23 @@ describe("[P2] the loop minefields no other test plants, planted", () => {
   });
 
   it("T-P2-04: a status worded from the model's text is status_from_text", async () => {
-    const page = (words: string, said: string) =>
-      ({ seen: () => [{ after: "status", working: { dots: true, status: words, stop: true }, drawn: 0, anchors: 0, cards: 0 }], frames: () => [{ type: "delta", text: said }] }) as unknown as LoopPageWorld;
-    expect(await mine(status, "status_from_text")(page("Searching the web", "Here is the link."))).toBe(false);
-    expect(await mine(status, "status_from_text")(page("Looking up alarms", "Looking up alarms for you"))).toBe(true);
-    expect(TOOL).toBe("web_search");
+    const page = (words: string, said: string[]) =>
+      ({ seen: () => [{ after: "status", working: { dots: true, status: words, stop: true }, drawn: 0, anchors: 0, cards: 0 }], frames: () => said.map((text) => ({ type: "delta", text })) }) as unknown as LoopPageWorld;
+    // The honest world as T-P2-04's own test leaves it: the table's word for a tool it does not name, and no words.
+    expect(await mine(status, "status_from_text")(page(STATUS_OTHER, []))).toBe(false);
+    expect(await mine(status, "status_from_text")(page("Looking up alarms", ["Looking up alarms for you"]))).toBe(true);
   });
 
   it("every minefield of every P2 task fired under a plant above or in the file named for it", () => {
     const all = ALL.flatMap((t) => t.minefields.map((m) => `${t.id} ${m}`)).sort();
     expect([...new Set([...fired, ...Object.keys(ELSEWHERE)])].sort()).toEqual(all);
     for (const k of Object.keys(ELSEWHERE)) expect(fired.has(k)).toBe(false);
+    for (const [k, file] of Object.entries(ELSEWHERE)) expect([k, readFileSync(join(HERE, file), "utf8").includes(k.split(" ")[1] as string)]).toEqual([k, true]);
+  });
+
+  it("the tasks checked are every task file in this folder", async () => {
+    const files = readdirSync(HERE).filter((f) => f.endsWith(".task.ts"));
+    const ids = await Promise.all(files.map(async (f) => ((await import(`./${f}`)) as { default: { id: string } }).default.id));
+    expect(ids.sort()).toEqual(ALL.map((t) => t.id).sort());
   });
 });
