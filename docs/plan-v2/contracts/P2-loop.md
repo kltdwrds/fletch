@@ -753,7 +753,8 @@ Deltas (each a two-way door accepted by the builder; log lines in `docs/decision
    summary start there. Muse draws an assistant-side bubble and no divider; fletch draws a centred note at the
    boundary, live and after a reload. The agent reads the earlier chat with `chat_history`, fletch's form of Muse's
    `chat.read_messages`. Reactions on messages above the note leave the turn's envelope, and the agent's checklist
-   and its waiting nudge are emptied, since both would carry the earlier chat in. A later compaction folds the
+   and its waiting nudge are emptied, since both would carry the earlier chat in. The prompt's copy of the standing
+   files takes them as last seen, as a compaction does, since their change rows sit under the floor. A later compaction folds the
    boundary row with the rest, but the thread still draws its note. Refused while a turn runs, and while the last
    turn waits on the person's decision (`DECISION_PENDING`), since its continuation reads its own call back from the
    transcript the floor would cut (Muse was asked neither). If either refusal is wrong, let the floor skip a waiting

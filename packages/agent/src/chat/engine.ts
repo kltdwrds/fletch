@@ -111,9 +111,7 @@ export class ChatEngine {
 
   /** True from a send's first await until its turn runs, so a second send in that gap is queued, not a second turn. */
   private opening = false;
-  private busy(): boolean {
-    return this.opening || !!this.activeTurn || !!this.store.runningTurn();
-  }
+  private busy(): boolean { return this.opening || !!this.activeTurn || !!this.store.runningTurn(); }
 
   private readonly links = new LinkShelf(() => this.store, (f) => this.broadcast(f), () => this.now());
   private readonly messages = new ChatMessageActions(() => this.store, () => this.owner(), () => this.history().entries, (f) => this.broadcast(f), () => this.now());
@@ -165,9 +163,7 @@ export class ChatEngine {
   notices(): Array<{ id: string; source: string; text: string; at: number }> { return this.store.notices(); }
 
   /** The chat's compaction records for its owner alone (M15.2, read by the dashboard); null for anyone else. */
-  compactionsFor(person: string): CompactionRecord[] | null {
-    return this.owner() === person ? this.store.compactions() : null;
-  }
+  compactionsFor(person: string): CompactionRecord[] | null { return this.owner() === person ? this.store.compactions() : null; }
 
   /** The notices for the chat's owner alone; null for anyone else. */
   noticesFor(person: string): Array<{ id: string; source: string; text: string; at: number }> | null {

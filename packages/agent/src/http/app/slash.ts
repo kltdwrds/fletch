@@ -113,10 +113,11 @@ input.onkeydown = (e) => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); slashAt = (slashAt + (e.key === "ArrowDown" ? 1 : slashOpts.length - 1)) % slashOpts.length; slashDraw(); }
   else if (e.key === "Escape") { e.preventDefault(); slashClose(); }
 };
-// Enter: the option chosen in the list, else a command typed whole; false leaves the text to go as a message.
+// Enter: the option chosen in the list, else a command typed whole (a bare /usage fills in its two settings, never
+// sent); false leaves the text to go as a message.
 function slashSubmit() {
   if (slashOpts.length && slashAt >= 0) { slashChoose(slashOpts[slashAt]); return true; }
-  const typed = slashOptions((input.value || "").trim()).find((o) => !o.more && o.label === (input.value || "").trim().toLowerCase());
+  const typed = slashOptions((input.value || "").trim()).find((o) => o.label === (input.value || "").trim().toLowerCase());
   if (!typed) return false;
   slashChoose(typed); return true;
 }

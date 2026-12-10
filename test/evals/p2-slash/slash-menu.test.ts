@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { executeTask, runTask } from "../../support/task.ts";
 import { slashHarness } from "./harness-slash.ts";
 import task from "./slash-menu.task.ts";
+import { commandSent } from "./slash-world.ts";
 
 const script = [{ text: "Noted." }];
 const seed = ["Remember that the boiler service is on Friday."];
@@ -35,5 +36,12 @@ describe("[P2] the composer's / menu (G-02, T-P2-16)", () => {
     const asked = world.requests().slice(-2).map((r) => r.messages.filter((m) => m.role === "user").at(-1)?.text ?? "");
     expect(said.every((t, i) => asked[i]?.includes(t))).toBe(true);
     expect(world.rows().slice(before).filter((r) => r.role === "system")).toEqual([]);
+  });
+  it("a bare /usage sent with the list closed fills in its settings and is never sent as Sam's words", async () => {
+    const ev = (name: string, as: string, more: Record<string, string> = {}) => ({ kind: "event" as const, name, payload: { as, ...more } });
+    const world = await slashHarness({ script, seed }).setup(undefined as never, task);
+    for (const turn of [ev("type", "typed", { text: "/usage" }), ev("key", "closed", { key: "Escape" }), ev("enter", "entered")]) await world.play(turn);
+    expect([commandSent(world), world.sent().filter((f) => f.type === "send")]).toEqual([false, []]);
+    expect(world.seen().at(-1)?.composer).toBe("/usage ");
   });
 });
