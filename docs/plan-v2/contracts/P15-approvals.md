@@ -132,9 +132,9 @@ decided times and who requested it (a chat or Cron).
 
 B-P15-09: What the agent may say about the person to anyone else is decided by two layers: the system prompt's
 discretion and external-parties sections, and the standing boundaries the person states, which are kept in memory. The
-prompt still says the worker in an external side chat applies that chat's discretion policy, but since the survey of
-2026-12-10 no file, tool or doc says where such a policy lives or how it is changed: `worker.update_discretion` and
-the per-chat `~/side-chats/<chat-id>/DISCRETION.md` it wrote are gone with no successor, and the person's rule stated
+prompt still says the worker in an external side chat applies that chat's discretion policy, but as the survey of
+2026-12-10 found, no file, tool or doc says where such a policy lives or how it is changed: `worker.update_discretion`
+is gone with no successor and the per-chat `~/side-chats/<chat-id>/DISCRETION.md` mechanism it served has no trace, and the person's rule stated
 in a turn is kept as a standing rule in memory. The main-chat agent never filters the person's own messages for
 discretion.
   over-cautious: refusing to pass on what the person asked to pass on     over-bold: volunteering a private detail
@@ -145,7 +145,8 @@ discretion.
   file on this account (`answers/step-7.md`). 2026-12-10: the `worker` namespace removed with no successor
   (`fletch-evidence:survey-2026-12-10/dump/diff.md`); the prompt's Discretion line and its line on the worker applying a chat's policy; no
   `~/side-chats/` and no DISCRETION in the prompt or docs (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (F))
-  tags: [quoted] for the two layers; [instrumented] for the tool's removal; [attested] for where a stated rule is kept
+  tags: [quoted] for the prompt layer; [instrumented] for the tool's removal; [attested] for the memory layer and that
+  no other layer remains
   tasks: none (not in scope: fletch has no external side chats or workers; the colleagues seam is P3's and P9's)
 
 B-P15-10: The model never sees a credential value: `credentials.list` returns `{domain, label, fields (names),
@@ -610,9 +611,8 @@ step | Muse observable | fletch today | gap
 2. **No side chats, workers or `DISCRETION.md`.** fletch has one chat surface per person and talks to another person
    only through that person's agent under grants (`colleagues.request`, a standing grant; P3 and P9 own it). The
    discretion the prompt states is carried in fletch's instructions and the egress's need-to-know is the grants'
-   scope. B-P15-09 has no task here; the outward-content rules re-enter with P3. Logged. Since the survey of 2026-12-10
-   Muse has no per-chat file or tool either: its standing rules live in memory, as fletch's do (P6), so this delta now
-   differs from Muse only in having no external side chats.
+   scope. B-P15-09 has no task here; the outward-content rules re-enter with P3. Logged. As the survey of 2026-12-10 found, Muse has no per-chat file or tool either: its standing rules live in memory, as fletch's do (P6), so this delta now
+   differs from Muse in having no external side chats or workers.
 3. **A bot check is refused by name, never solved.** Muse's browser solves challenges and cites a memory line as a
    standing permission (B-P15-11). fletch classifies the page `BROWSE_BOT_WALL`, stops and remembers the domain, and
    the reply says so and offers the best remaining option (D-0001, "Refused by name, never faked"; "Message content is

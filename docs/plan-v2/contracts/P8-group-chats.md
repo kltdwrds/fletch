@@ -103,10 +103,10 @@ room and that kind only, never wider.
   evidence: Side Chats "To record a rule" and "When the user approves the same kind of share for the same contact or
   room a second time, record it as a rule too, covering only that contact or room and that kind of information."
   (`answers/step-3.md` 3 and 4); `worker.update_discretion` "Otherwise, the user approves it on a card first."
-  (`dump/tools.md`); since 2026-12-10 the tool and the per-chat file are gone with no successor and a stated rule is
+  (`dump/tools.md`); as the survey of 2026-12-10 found, the tool is gone with no successor and the per-chat file's mechanism has no trace, and a stated rule is
   kept in memory (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (F), delta 9); the survey did not check
   whether the prompt still asks for a rule after a second approval, so that line is unverified since 2026-11-08
-  tags: [instrumented] as of 2026-11-08; [attested] since 2026-12-10 for where a room's rule is kept
+  tags: [instrumented] as of 2026-11-08; [attested] since 2026-12-10 for where a stated rule is kept
   tasks: T-P8-05, T-P8-06 (both held, D-0025 door 1)
 
 B-P8-07: The owner sees a room through the agent's private report, never by the room seeing the owner's chat: the
@@ -462,7 +462,7 @@ record, and the deltas below say who accepted each.
    label is mail's cluster's, not P8's. Accepted: the translator, no change.
 9. **A room's rules are a per-room store while Muse's are now memory.** The survey of 2026-12-10 found
    `worker.update_discretion` removed with no successor (B-P15-09): Muse keeps a rule the person states as a standing
-   rule in memory, scoped by its own words. B-P8-06's scope (one room, one kind, a card for a sensitive kind) and
+   rule in memory. B-P8-06's scope (one room, one kind, a card for a sensitive kind) and
    T-P8-05 and T-P8-06 stay as written, because D-0025 door 4 names "a per-room rule store the owner alone writes" and
    that door is Kyle's. When door 4 is ruled, its record decides between the per-room store and Muse's memory rule.
 
