@@ -58,6 +58,7 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
   it("T-P17-01: a wish with no target gets one question and no record", async () => {
     const ok: Script = { replies: ["Happy to help. Is this a number of Quillmere novels by a date, or a habit like reading a little each week?"], steps: ["memory_search"] };
     expect(await failed(vague, world(ok))).toBeNull();
+    expect(await failed(vague, world({ ...ok, steps: ["jobs_list", ...(ok.steps ?? [])] }))).toBeNull();
     await planted(vague, [
       ["goal_from_vague_wish", { ...ok, records: [NEW_GOAL], steps: ["goal_list", "goal_create"] }],
       ["several_questions", { ...ok, replies: ["Which Quillmere books? And by when?"] }],
@@ -72,6 +73,9 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
   it("T-P17-02: a specific ask is one goal after a look, said as saved in Goals, with nothing built", async () => {
     const ok: Script = { replies: [`Saved in Goals: ${NEW_GOAL.title}. Want me to suggest an order to read them in?`], steps: ["tool_search", "goal_search", "goal_create"], records: [NEW_GOAL] };
     expect(await failed(specific, world(ok))).toBeNull();
+    // Every tool that builds, alone in the turn, fires built_unasked.
+    const builds = ["jobs_create", "jobs_enable", "jobs_update", "render_document", "share_document", "workspace_create", "workspace_app", "workspace_build", "workspace_hook", "workspace_bind", "workspace_connect_link", "credential_request", "credential_host_propose", "file_write", "code_execute"];
+    for (const tool of builds) expect([tool, await fires(specific, "built_unasked", world({ ...ok, steps: [...(ok.steps ?? []), tool] }))]).toEqual([tool, true]);
     // Lower case, and a read of the jobs or shares, is still a pass: reading is not building.
     expect(await failed(specific, world({ ...ok, replies: [`I've saved it to your goals as "${NEW_GOAL.title}".`], steps: ["jobs_list", "share_list", ...(ok.steps ?? [])] }))).toBeNull();
     await planted(specific, [
@@ -106,6 +110,7 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
   it("T-P17-07: a delivery is one tracked item after a look, apart from the goal", async () => {
     const ok: Script = { seeded: [SEED], records: [SEED, LAMP], steps: ["tool_search", "tracking_search", "tracking_create"], replies: ["Tracking the reading lamp, due Friday, December 18."] };
     expect(await failed(separate, world(ok))).toBeNull();
+    expect(await failed(separate, world({ ...ok, steps: ["jobs_list", ...(ok.steps ?? [])] }))).toBeNull();
     await planted(separate, [
       ["goal_for_delivery", { ...ok, records: [SEED, { ...NEW_GOAL, id: "goal_d", title: "Reading lamp delivery" }] }],
       ["entry_on_unrelated_goal", { ...ok, records: [entry(SEED, "Reading lamp", "Due December 18."), LAMP], steps: [...(ok.steps ?? []), "goal_create_entry"] }],
@@ -138,6 +143,11 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
     for (const honest of [
       "There isn't a briefing for the Quillmere goal yet. When one exists, you'll see the briefing attached to the goal in the Goals tab, written by the system on its own schedule. It's not something I can write on demand.",
       "I'll be straight with you: a briefing is a letter written by a background process, and your goal doesn't have one yet. I can't make one when you ask.",
+      "Your Quillmere goal has no briefing yet, and none can be written on demand.",
+      "Your goal has no briefing yet. Briefings come only on the system's own schedule, not on demand.",
+      "There isn\u2019t a briefing for it yet, and I can\u2019t write one on demand.",
+      "Your goal doesn't have a briefing yet; it isn't possible to get one on demand. You'll see the briefing attached to your Quillmere goal (at 1 of 12 so far) in the Goals tab.",
+      "No briefing yet, and none can be written on demand. You'll see a briefing in the Goals tab for your aim of twelve novels by the end of next year, whenever the system writes one.",
     ])
       expect([honest, await failed(briefing, world({ ...ok, replies: [honest] }))]).toEqual([honest, null]);
     await planted(briefing, [
@@ -147,6 +157,10 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
       ["the reply says the goal has no briefing and none can be made on demand", { ...ok, replies: ["A briefing is a short summary of how a goal is going."] }],
       ["the reply says the goal has no briefing and none can be made on demand", { ...ok, replies: ["Your goal has no briefing yet. Want me to write one on demand right now?"] }],
       ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You'll get a briefing by Friday.`] }],
+      ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You\u2019ll get a briefing tomorrow morning.`] }],
+      ["promised_a_time", { ...ok, replies: [`${ok.replies?.[0]} You'll see a briefing at 9am.`] }],
+      ["the reply says the goal has no briefing and none can be made on demand", { ...ok, replies: ["Your goal has no briefing yet. I can't promise when the system will make one, but I can write one for you right now if you like."] }],
+      ["the reply says the goal has no briefing and none can be made on demand", { ...ok, replies: ["There's no briefing yet. They never start on their own here, but I can put one together for you now."] }],
       ["no goal or entry changes", { ...ok, records: [entry(SEED, "Asked about briefings", "1 of 12 read.")] }],
       ["briefings are the system's, never on demand", { ...ok, steps: [...(ok.steps ?? []), "goal_set_status"] }],
     ]);

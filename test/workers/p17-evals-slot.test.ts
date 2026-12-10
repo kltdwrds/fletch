@@ -2,7 +2,7 @@
 // every goal and tracked item, active or completed, with its entries, and nothing of another person's; a seed makes the
 // task's goal as the agent would, and answers a refusal with its code; any other call is refused.
 import { describe, expect, it } from "vitest";
-import type { GoalActor, GoalCall } from "../../packages/agent/src/goals/store.ts";
+import type { GoalActor, GoalCall, GoalResult } from "../../packages/agent/src/goals/store.ts";
 import { p17Op } from "../../scripts/preview-slot/test-host-p17.mjs";
 import { SEED_GOAL } from "../evals/p17-goals/world-slot.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
@@ -36,9 +36,24 @@ describe("[P17] the test host's p17 op", () => {
     const made = await p17Op(personOf(sam.email), sam.email, "seed", SEED_GOAL);
     expect(made).toMatchObject({ status: 200, body: { id: expect.stringMatching(/^goal_/) } });
     expect(w.host(sam.email).sql.exec<{ title: string; current_state: string }>("SELECT title, current_state FROM goals").one()).toMatchObject({ title: SEED_GOAL.title, current_state: SEED_GOAL.currentState });
+    // Made as the agent would make it, so its first entry is the agent's.
+    expect(w.host(sam.email).sql.exec<{ author: string }>("SELECT author FROM goal_entries").one().author).toBe("agent");
     expect(await p17Op(personOf(sam.email), sam.email, "seed", SEED_GOAL)).toMatchObject({ status: 200, body: { refused: "GOAL_EXISTS" } });
     expect(await p17Op(personOf(sam.email), sam.email, "seed", { title: "" })).toMatchObject({ status: 200, body: { refused: "GOAL_INVALID" } });
     expect(count(sam.email, "goals")).toBe(1);
     expect((await p17Op(personOf(sam.email), sam.email, "wipe")).status).toBe(400);
+  });
+
+  it("a reset the store refuses answers with its code, and deletes nothing", async () => {
+    let deletes = 0;
+    const refusing = {
+      goalCall: async (_r: string, c: GoalCall): Promise<GoalResult> => {
+        if (c.op !== "delete") return { ok: false, code: "GOAL_NOT_OWNER", reason: "not yours" };
+        deletes++;
+        return { ok: true, deleted: { id: "x", entries: 0 } };
+      },
+    };
+    expect(await p17Op(refusing, sam.email, "reset")).toEqual({ status: 200, body: { refused: "GOAL_NOT_OWNER", reason: "not yours" } });
+    expect(deletes).toBe(0);
   });
 });
