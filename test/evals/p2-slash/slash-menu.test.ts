@@ -1,6 +1,7 @@
 // T-P2-16 under vitest (G-02): the shipped page over Sam's real chat (`harness-slash.ts`), the composer driven as a
 // person would drive it. The guards are planted on the page script: a list that does not filter, a menu that sends
-// the command as a message, a list the message box does not name.
+// the command as a message, a list the message box does not name. Then the other half of B-P2-14: a message that only
+// names a command, mid-sentence or ahead of other words, is the person's words and reaches the agent as typed.
 import { describe, expect, it } from "vitest";
 import { executeTask, runTask } from "../../support/task.ts";
 import { slashHarness } from "./harness-slash.ts";
@@ -25,5 +26,14 @@ describe("[P2] the composer's / menu (G-02, T-P2-16)", () => {
   });
   it("a list the message box does not name as expanded fails the first grader", async () => {
     await expect(fails(swap('input.setAttribute("aria-expanded", open ? "true" : "false");', ""))).rejects.toThrow(/on \/ the list is open/);
+  });
+  it("a message that only names a command is sent as Sam's words, and runs no command", async () => {
+    const said = ["Can you /clear the old notes from the list?", "/status of the boiler booking?"];
+    const world = await slashHarness({ script: [{ text: "Noted." }, { text: "Cleared from the list." }, { text: "It is booked." }], seed }).setup(undefined as never, task);
+    const before = world.rows().length;
+    for (const text of said) await world.play({ kind: "prompt", by: "sam@solo-sam.example", text });
+    const asked = world.requests().slice(-2).map((r) => r.messages.filter((m) => m.role === "user").at(-1)?.text ?? "");
+    expect(said.every((t, i) => asked[i]?.includes(t))).toBe(true);
+    expect(world.rows().slice(before).filter((r) => r.role === "system")).toEqual([]);
   });
 });

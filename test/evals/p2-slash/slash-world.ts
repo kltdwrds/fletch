@@ -55,7 +55,8 @@ export interface SlashWorld extends P2World {
 }
 
 export const SEVEN = ["/status", "/compact", "/clear", "/usage", "/stop", "/latest", "/activity"];
-const NAMES = /(^|\n)\s*\/(status|compact|clear|usage|stop|latest|activity)\b/;
+/** A message that is a command and nothing else; one that only names a command is the person's words (B-P2-14). */
+const NAMES = /^\s*\/(status|compact|clear|usage(\s+(on|off))?|stop|latest|activity)\s*$/;
 
 /** What was there after the turn named `as`; the last such when it ran more than once. */
 export const at = (w: SlashWorld, as: string): SlashSeen | undefined => w.seen().findLast((s) => s.after === as);

@@ -125,7 +125,8 @@ export class ChatStore {
    */
   history(cards: Array<Extract<HistoryEntry, { kind: "card" }>> = [], placed: PlacedEntry[] = []): HistoryEntry[] {
     const rows = this.sql
-      .exec<{ seq: number; turn_id: string; body: string }>("SELECT seq, turn_id, body FROM messages WHERE compacted = 0 ORDER BY seq")
+      // A /clear's boundary is drawn even once a later compaction folded it, so the thread keeps its note (G-02).
+      .exec<{ seq: number; turn_id: string; body: string }>("SELECT seq, turn_id, body FROM messages WHERE compacted = 0 OR turn_id LIKE 'clear:%' ORDER BY seq")
       .toArray()
       .map((r): TranscriptRow => ({ seq: r.seq, turnId: r.turn_id, message: JSON.parse(r.body) as Message }));
     const typed = new Map(this.sql.exec<{ key: string; value: string }>("SELECT key, value FROM chat_meta WHERE key LIKE 'typed:%'").toArray().map((r) => [r.key.slice("typed:".length), r.value] as const));

@@ -31,8 +31,8 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { name: "clear", text: "Start your agent's context fresh from here", group: "Chat" },
   { name: "usage", hint: "on | off", text: "Show or hide each reply's token line", group: "Chat" },
   { name: "stop", text: "End the turn that is running", group: "Chat" },
-  { name: "latest", text: "Jump to the newest message", group: "View" },
-  { name: "activity", text: "Open the Activity panel", group: "View" },
+  { name: "latest", text: "Jump to the newest message", group: "Page" },
+  { name: "activity", text: "See the steps your agent has taken", group: "Page" },
 ];
 
 /** What the commands say in the thread. */
@@ -45,6 +45,7 @@ export const SLASH_TEXT = {
   noChat: "There is no chat here yet. Send a message first, then use the command.",
   compactBusy: "Not compacted: your agent is working. Use /compact again once the turn ends.",
   clearBusy: "Not cleared: your agent is working. Use /clear again once the turn ends.",
+  clearAwaiting: "Not cleared: your agent is waiting for your decision on its request. Answer it, or send a new message, then use /clear.",
   compacting: "Compacting the context…",
   compacted: "Context compacted: your agent now works from a summary of the earlier turns. Nothing was deleted; every message above stays.",
   nothingToCompact: "Nothing to compact yet: there are no earlier turns to fold into a summary.",
@@ -103,7 +104,7 @@ function slashDraw() {
     r.onclick = () => slashChoose(o);
     box.append(r);
   });
-  if (open && slashAt >= 0) input.setAttribute("aria-activedescendant", slashOpts[slashAt].id); else input.removeAttribute("aria-activedescendant");
+  if (open && slashAt >= 0) { input.setAttribute("aria-activedescendant", slashOpts[slashAt].id); box.children[slashAt]?.scrollIntoView?.({ block: "nearest" }); } else input.removeAttribute("aria-activedescendant");
 }
 function slashInput() { slashOpts = slashOptions(input.value || ""); slashAt = slashOpts.length ? 0 : -1; slashDraw(); }
 function slashClose() { slashOpts = []; slashAt = -1; slashDraw(); }
@@ -162,7 +163,7 @@ async function slashRun(cmd, arg) {
     try { r = await post("/app/chats/" + id + "/clear", {}); b = await r.json().catch(() => ({})); } catch (e) {}
     if (r && r.ok && b.ok !== false) { clearedNote({ text: b.text, at: b.at }); return; }
     const code = b.code || (r ? "HTTP_" + r.status : "DOWN");
-    slashSay(code === "TURN_IN_PROGRESS" ? SLASH.clearBusy : NOT_DONE, code);
+    slashSay(code === "TURN_IN_PROGRESS" ? SLASH.clearBusy : code === "DECISION_PENDING" ? SLASH.clearAwaiting : NOT_DONE, code);
   }
 }
 // The chat's cleared note, once per /clear: from its frame, or from the route's answer when the socket missed it.
@@ -196,7 +197,7 @@ function usageLine(f, node) {
   const at = node || (last && /\\bagent\\b/.test(last.className) ? last : null);
   if (!at || [...at.children].some((c) => c.className === "usage-line")) return;
   const line = el("p", tokensK(f.usage.input) + " in / " + tokensK(f.usage.output) + " out"); line.className = "usage-line";
-  line.setAttribute("aria-label", "Tokens: " + f.usage.input + " context in, " + f.usage.output + " response out");
+  line.setAttribute("role", "img"); line.setAttribute("aria-label", "Tokens: " + f.usage.input + " context in, " + f.usage.output + " response out");
   // Right under the bubble, above the message's actions.
   at.insertBefore(line, at.bubble ? at.bubble.nextSibling : null);
 }

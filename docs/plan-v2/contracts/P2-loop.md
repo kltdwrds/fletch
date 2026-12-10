@@ -200,8 +200,9 @@ sentence and nothing is compacted.
   tasks: T-P2-18
 
 B-P2-17: /clear says at once, with no model turn, that the context was cleared and moves the chat's context floor to
-that point: the next turn loads nothing said before it, a summary included, while no stored row is deleted and the
-thread keeps every earlier message before and after a reload; while a turn runs it is refused in a sentence.
+that point: the next turn loads nothing said before it, a summary, a reaction and the agent's checklist included,
+while no stored row is deleted and the thread keeps every earlier message and the note before and after a reload;
+while a turn runs, or waits on the person's decision, it is refused in a sentence.
   over-cautious: deleting or hiding the earlier messages from the person     over-bold: a floor that still loads the
   earlier turns or their summary, or a floor moved under a running turn
   evidence: `agent.context_items:388350` (developer, seq 471, the boundary item) and `agent.agents` `prompt_floor_seq`
@@ -744,19 +745,25 @@ Deltas (each a two-way door accepted by the builder; log lines in `docs/decision
 11. **/usage is the person's, and the line is the turn's.** Muse's setting is account-wide; fletch's is a row in the
    person's own `Person` (one person per deploy owner, so the same reach). The line is drawn on replies that end while
    the page is open, from the turn's own stored usage, and not redrawn from history after a reload (Muse's lines also
-   went after a reload in step 7, unexplained). Its words are fletch's ("1.9k in / 2 out", the exact numbers in its
-   `aria-label`); Muse's hidden text node with a source and "cost unavailable" is not copied.
+   went after a reload in step 7, unexplained). Its shape follows Muse's ("1.9k in / 2 out"); the exact numbers are
+   its accessible name (an image role with an `aria-label`); Muse's hidden text node with a source and "cost
+   unavailable" is not copied.
 12. **/clear's boundary is a stored row the thread draws.** Muse adds a developer item and moves the prompt floor;
    fletch appends a system row and moves the chat's floor to its seq: the live transcript, a later compaction and the
    summary start there. Muse draws an assistant-side bubble and no divider; fletch draws a centred note at the
    boundary, live and after a reload. The agent reads the earlier chat with `chat_history`, fletch's form of Muse's
-   `chat.read_messages`. Refused while a turn runs (Muse was not asked).
+   `chat.read_messages`. Reactions on messages above the note leave the turn's envelope, and the agent's checklist
+   and its waiting nudge are emptied, since both would carry the earlier chat in. A later compaction folds the
+   boundary row with the rest, but the thread still draws its note. Refused while a turn runs, and while the last
+   turn waits on the person's decision (`DECISION_PENDING`), since its continuation reads its own call back from the
+   transcript the floor would cut (Muse was asked neither). If either refusal is wrong, let the floor skip a waiting
+   continuation's rows instead.
 13. **Refusals are sentences.** /stop with nothing running, /compact and /clear while a turn runs, and /stop with the
    socket down each say what happened in the thread with the code on the node and in the live region. /compact,
    /clear, /status and /usage go over the app's routes, not the socket, so they work while the socket reconnects; the
    composer itself is closed while the socket is down (M23.2), so that sentence covers the race of a command typed
    just before the drop.
-14. **The list's words are fletch's own** (D-0014): the descriptions and the group chips ("Chat", "View") are not
+14. **The list's words are fletch's own** (D-0014): the descriptions and the group chips ("Chat", "Page") are not
    Muse's. "/usage" with no setting fills in the command and lists "on" and "off", so Enter on it never picks one
    for the person.
 

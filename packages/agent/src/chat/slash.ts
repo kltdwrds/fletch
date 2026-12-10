@@ -5,7 +5,9 @@
 // - /clear moves the chat's context floor (`FLOOR_KEY` in the chat's meta) to a boundary row it appends: the live
 //   transcript (`assemble-turn.ts` `liveTranscript`) and a compaction start at that row, and a summary written before
 //   it is not loaded. No row is deleted or marked, so the thread draws every earlier message, and `chat_history`
-//   reads them back for the agent. Refused while a turn runs, as a compaction is.
+//   reads them back for the agent. The agent's checklist and its waiting nudge are emptied with it, and reactions on
+//   messages above the boundary leave the envelope (`assemble-turn.ts`). Refused while a turn runs, as a compaction is,
+//   or while a turn waits on the person's decision, whose continuation reads its own call back from the transcript.
 // - /status reads what the chat already records: the chat model and its window, the last request's input tokens,
 //   and the Ledger's model calls of this chat's turns. Nothing is stored and no turn runs.
 // - A turn's usage (the line under a reply while the person's usage display is on): the context of its last request
@@ -15,6 +17,7 @@ import type { Namespace, ToolSpec } from "../tools/registry.ts";
 import type { ChatFrame } from "./frames.ts";
 import type { HistoryEntry } from "./history.ts";
 import type { ChatStore } from "./store.ts";
+import { TODO_AT_COMPACTION_KEY, TODO_KEY, TODO_NUDGE_KEY } from "./todo.ts";
 
 /** The chat-meta key of the context floor a /clear sets. */
 export const FLOOR_KEY = "floor";
@@ -26,13 +29,17 @@ export const CLEAR_BOUNDARY =
 /** What the thread says at the floor, live and after a reload. */
 export const CLEARED_TEXT = "Context cleared. Your agent starts fresh from here; the messages above stay in this chat.";
 
-export type ClearResult = { ok: true; at: number } | { ok: false; code: "CHAT_NOT_OWNER" | "TURN_IN_PROGRESS"; reason: string };
+export type ClearResult = { ok: true; at: number } | { ok: false; code: "CHAT_NOT_OWNER" | "TURN_IN_PROGRESS" | "DECISION_PENDING"; reason: string };
 
 /** The owner's /clear: the boundary row and the floor in one transaction, then the cleared frame to the owner's sockets. */
 export function clearContext(d: { store: ChatStore; owner: string | null; busy: boolean; now: number; broadcast(f: ChatFrame): void }, person: string): ClearResult {
   if (d.owner !== person) return { ok: false, code: "CHAT_NOT_OWNER", reason: "only the chat's owner clears it" };
   if (d.busy) return { ok: false, code: "TURN_IN_PROGRESS", reason: "a turn is running; clear once it ends" };
-  d.store.transaction(() => d.store.setMeta(FLOOR_KEY, String(d.store.appendMessage(`${CLEAR_TURN_PREFIX}${crypto.randomUUID()}`, { role: "system", content: CLEAR_BOUNDARY, timestamp: d.now } as unknown as Message))));
+  if (d.store.turns().at(-1)?.code === "AWAITING_DECISION") return { ok: false, code: "DECISION_PENDING", reason: "the last turn waits on the person's decision, and its continuation reads its own call back" };
+  d.store.transaction(() => {
+    d.store.setMeta(FLOOR_KEY, String(d.store.appendMessage(`${CLEAR_TURN_PREFIX}${crypto.randomUUID()}`, { role: "system", content: CLEAR_BOUNDARY, timestamp: d.now } as unknown as Message)));
+    for (const k of [TODO_KEY, TODO_NUDGE_KEY, TODO_AT_COMPACTION_KEY]) d.store.setMeta(k, "");
+  });
   d.broadcast({ type: "cleared", text: CLEARED_TEXT, at: d.now });
   return { ok: true, at: d.now };
 }

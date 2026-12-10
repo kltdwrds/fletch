@@ -239,6 +239,8 @@ export interface SlashHarnessOptions {
   script: FakeStep[];
   /** Sam's messages said to c1 before the page is drawn, each run to its end. */
   seed?: string[];
+  /** An emoji Sam reacts with to the agent's first reply after the seed, before the page is drawn. */
+  react?: string;
   desktop?: boolean;
   plant?: (js: string) => string;
 }
@@ -250,6 +252,10 @@ export function slashHarness(o: SlashHarnessOptions): TaskHarness<SlashTier1Worl
       await world.open("c1");
       await world.w.host(sam.email).memory.standingFiles();
       for (const text of o.seed ?? []) await world.say(text);
+      if (o.react) {
+        const first = world.chat("c1").history().entries.find((e) => e.kind === "agent") as { mid: string } | undefined;
+        if (!first || !world.chat("c1").react(sam.email, first.mid, o.react).ok) throw new Error("SLASH_SEED_REACTION");
+      }
       await world.boot(o);
       return world;
     },
