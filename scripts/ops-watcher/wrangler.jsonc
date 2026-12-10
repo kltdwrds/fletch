@@ -1,0 +1,18 @@
+// fletch-ops: the watcher beside a staging deploy (docs/runbooks/ops-watcher.md). A deploy fills in its own D1
+// database id, the name of the staging Worker it watches, and a route if it wants one. Its two secrets, UAT_SETUP
+// and UAT_PASSKEY, belong to the signed-in check and are written by `syncTwin` (scripts/ops-watcher/twin.mjs);
+// without them and the UAT binding the watcher runs with no signed-in check.
+{
+  "name": "fletch-ops",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-10",
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "workers_dev": false,
+  "d1_databases": [{ "binding": "DB", "database_name": "fletch-ops", "database_id": "<the deploy's database id>" }],
+  "services": [
+    { "binding": "STAGING", "service": "fletch-pv-1" },
+    { "binding": "UAT", "service": "fletch-uat" }
+  ],
+  "vars": { "REPO": "kltdwrds/fletch" },
+  "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "invocation_logs": true }, "traces": { "enabled": true, "head_sampling_rate": 1 } }
+}

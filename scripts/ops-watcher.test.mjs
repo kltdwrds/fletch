@@ -1,0 +1,275 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, it } from 'node:test';
+import { failuresOf, isHeartbeat, LAG_RED_SECONDS, mainFromRefs, readFrontDoor, readHealth, TAIL_SILENT_SECONDS, TWIN_BEHIND_SECONDS, verdict } from './ops-watcher/logic.mjs';
+import { check, checkIfStale, recordTail, status } from './ops-watcher/watch.mjs';
+
+const A = 'a'.repeat(40);
+const B = 'b'.repeat(40);
+const healthy = (deploy) => readHealth(200, JSON.stringify({ ok: true, deploy, render: true, objects: ['Person'] }));
+const door = { ok: true };
+const base = { now: 10_000, main: A, behindSince: null, health: healthy(A), frontDoor: door, errorsLastHour: 0, tailSince: 9_990, githubReachable: true };
+
+describe('fletch-ops watcher rules', () => {
+  it('reads main from a ref advertisement and nothing from noise', () => {
+    const adv = `001e# service=git-upload-pack\n0000015f${B} HEAD\0multi_ack symref=HEAD:refs/heads/main\n003d${A} refs/heads/main\n0044${B} refs/heads/maintenance\n0000`;
+    assert.equal(mainFromRefs(adv), A);
+    assert.equal(mainFromRefs('<html>rate limited</html>'), null);
+  });
+
+  it('reads a health answer, and survives one that is not JSON', () => {
+    assert.deepEqual(healthy(A), { ok: true, status: 200, deploy: A, render: true, objects: 1 });
+    assert.equal(readHealth(200, '<html>').ok, false);
+    assert.equal(readHealth(500, JSON.stringify({ ok: true, deploy: A })).ok, false);
+    assert.equal(readHealth(200, JSON.stringify({ ok: true, deploy: 'main' })).deploy, null);
+  });
+
+  it('wants the front door to redirect to a sign-in page', () => {
+    const login = { status: 200, contentType: 'text/html; charset=utf-8', body: '<h1>Sign in to fletch</h1>' };
+    assert.equal(readFrontDoor({ status: 302, location: '/login' }, login).ok, true);
+    assert.equal(readFrontDoor({ status: 200, location: null }, login).ok, false);
+    assert.equal(readFrontDoor({ status: 302, location: '/login' }, { status: 500 }).ok, false);
+  });
+
+  it('is green when staging serves main', () => {
+    assert.deepEqual(verdict(base), { ok: true, state: 'green', alerts: [] });
+  });
+
+  it('calls a new merge deploying, then late once the window has passed', () => {
+    const behind = { ...base, health: healthy(B), behindSince: 9_000 };
+    assert.equal(verdict(behind).state, 'deploying');
+    assert.equal(verdict(behind).ok, true);
+    const late = verdict({ ...behind, now: 9_000 + LAG_RED_SECONDS + 1 });
+    assert.deepEqual([late.ok, late.state, late.alerts[0].code], [false, 'red', 'deploy_late']);
+  });
+
+  it('is red when staging is down or its front door is broken', () => {
+    assert.equal(verdict({ ...base, health: readHealth(0, 'timeout') }).alerts[0].code, 'staging_down');
+    assert.equal(verdict({ ...base, frontDoor: { ok: false } }).alerts[0].code, 'front_door');
+  });
+
+  it('warns without going red on failures, a silent tail and an unreachable GitHub', () => {
+    const v = verdict({ ...base, errorsLastHour: 2, tailSince: base.now - TAIL_SILENT_SECONDS - 1, githubReachable: false });
+    assert.equal(v.ok, true);
+    assert.deepEqual(v.alerts.map((a) => a.code), ['errors', 'tail_silent', 'github_unreachable']);
+  });
+
+  it('does not judge the lag while main cannot be read, since the stored head may be the stale side', () => {
+    const v = verdict({ ...base, health: healthy(B), behindSince: 1, githubReachable: false });
+    assert.deepEqual([v.ok, v.alerts.map((a) => a.code)], [true, ['github_unreachable']]);
+  });
+
+  it('turns a tail item into one row per failure and keeps the query string out', () => {
+    const clean = { scriptName: 'fletch-pv-1', outcome: 'ok', exceptions: [], logs: [{ level: 'log', message: ['hi'] }], event: { request: { url: 'https://h/health?x=1' }, response: { status: 200 } } };
+    assert.deepEqual(failuresOf(clean), []);
+    assert.equal(isHeartbeat(clean), true);
+    const bad = { scriptName: 'fletch-pv-1', outcome: 'exception', exceptions: [{ name: 'TypeError', message: 'boom' }], logs: [{ level: 'error', message: [{ event: 'identity.unavailable' }] }], event: { request: { url: 'https://h/api/chat?token=secret' }, response: { status: 500 } } };
+    const rows = failuresOf(bad);
+    assert.deepEqual(rows.map((r) => r.kind), ['outcome', 'exception', 'log', 'http5xx']);
+    assert.ok(rows.every((r) => r.path === '/api/chat'));
+    assert.equal(rows[1].message, 'TypeError: boom');
+    assert.equal(isHeartbeat(bad), false);
+    assert.deepEqual(failuresOf({ outcome: 'ok', event: { scheduledTime: 1 } }), []);
+  });
+});
+
+/** A D1 database's surface over SQLite in memory: enough for the watcher's prepare, bind, first, all, run and batch. */
+function fakeD1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(new URL('./ops-watcher/schema.sql', import.meta.url), 'utf8'));
+  const stmt = (sql, params = []) => ({
+    bind: (...p) => stmt(sql, p),
+    first: async () => db.prepare(sql).get(...params) ?? null,
+    all: async () => ({ results: db.prepare(sql).all(...params) }),
+    run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...params).changes) } }),
+  });
+  return { prepare: (sql) => stmt(sql), batch: async (list) => Promise.all(list.map((s) => s.run())), raw: db };
+}
+
+/** A watcher's env over a staging that serves `world.live` and a GitHub whose main is `world.main`. */
+function world(start) {
+  const w = { ...start, calls: 0 };
+  const STAGING = {
+    fetch: async (url) => {
+      const path = new URL(url).pathname;
+      if (path === '/health') return w.live ? Response.json({ ok: true, deploy: w.live, render: true, objects: [] }) : new Response('down', { status: 503 });
+      if (path === '/') return new Response(null, { status: 302, headers: { location: '/login' } });
+      return new Response('<h1>Sign in</h1>', { headers: { 'content-type': 'text/html' } });
+    },
+  };
+  w.env = { DB: fakeD1(), STAGING, REPO: 'o/r' };
+  w.at = (now) => ({
+    now,
+    mainHead: async () => {
+      w.calls += 1;
+      return w.main;
+    },
+  });
+  w.merges = async (now) => Object.fromEntries((await status(w.env, { now })).merges.map((m) => [m.commit, m.seconds_to_live]));
+  return w;
+}
+
+describe('fletch-ops watcher over its database', () => {
+  const C = 'c'.repeat(40);
+  const T = 1_000_000;
+
+  it('times each merge, also one that a later merge overtook before it went live', async () => {
+    const w = world({ main: A, live: A });
+    assert.equal((await check(w.env, 'cron', w.at(T))).state, 'green');
+    w.main = B;
+    assert.equal((await check(w.env, 'cron', w.at(T + 300))).state, 'deploying');
+    w.main = C;
+    await check(w.env, 'cron', w.at(T + 600));
+    w.live = B;
+    assert.equal((await check(w.env, 'cron', w.at(T + 900))).state, 'deploying');
+    w.live = C;
+    assert.equal((await check(w.env, 'cron', w.at(T + 1200))).state, 'green');
+    assert.deepEqual(await w.merges(T + 1200), { [A]: 0, [B]: 600, [C]: 600 });
+  });
+
+  it('calls staging late when merges keep coming and it never catches up', async () => {
+    const w = world({ main: A, live: A });
+    await check(w.env, 'cron', w.at(T));
+    const beat = { outcome: 'ok', event: { request: { url: 'https://h/health' }, response: { status: 200 } } };
+    let v;
+    for (let i = 1; i <= 6; i++) {
+      w.main = String(i).repeat(40);
+      await recordTail(w.env, [beat], { now: T + i * 300 });
+      v = await check(w.env, 'cron', w.at(T + i * 300));
+    }
+    assert.deepEqual([v.ok, v.alerts.map((a) => a.code)], [false, ['deploy_late']]);
+    const s = await status(w.env, { now: T + 1800 });
+    assert.equal(s.alerts[0].since, new Date((T + 300) * 1000).toISOString());
+    w.live = w.main;
+    assert.equal((await check(w.env, 'cron', w.at(T + 2000))).state, 'green');
+    assert.deepEqual((await status(w.env, { now: T + 2000 })).alerts, []);
+  });
+
+  it('warns when the tail never reports at all, and stops once it does', async () => {
+    const w = world({ main: A, live: A });
+    await check(w.env, 'cron', w.at(T));
+    const quiet = await check(w.env, 'cron', w.at(T + TAIL_SILENT_SECONDS + 1));
+    assert.deepEqual(quiet.alerts.map((a) => a.code), ['tail_silent']);
+    await recordTail(w.env, [{ outcome: 'ok', event: { request: { url: 'https://h/health' }, response: { status: 200 } } }], { now: T + 1300 });
+    assert.deepEqual((await check(w.env, 'cron', w.at(T + 1500))).alerts, []);
+  });
+
+  it('counts what the tail reports and publishes counts only', async () => {
+    const w = world({ main: A, live: A });
+    const bad = { scriptName: 's', outcome: 'exception', exceptions: [{ name: 'E', message: 'secret words' }], event: { request: { url: 'https://h/api/x?t=1' }, response: { status: 500 } } };
+    assert.equal(await recordTail(w.env, Array(120).fill(bad), { now: T }), 200);
+    const v = await check(w.env, 'cron', w.at(T + 10));
+    assert.deepEqual(v.alerts.map((a) => a.code), ['errors']);
+    const s = await status(w.env, { now: T + 10 });
+    assert.deepEqual(s.failures, { last_hour: 200, last_24h: 200, by_kind_24h: { exception: 67, http5xx: 66, outcome: 67 } });
+    assert.doesNotMatch(JSON.stringify(s), /secret words|api\/x|"s"/);
+    assert.equal((await status(w.env, { now: T + 10 + 900 })).state, 'stale');
+  });
+
+  it('runs one check however many readers ask for a fresh one at once', async () => {
+    const w = world({ main: A, live: A });
+    const ran = await Promise.all([1, 2, 3, 4].map(() => checkIfStale(w.env, w.at(T))));
+    assert.deepEqual([ran.filter(Boolean).length, w.calls], [1, 1]);
+    assert.equal(await checkIfStale(w.env, w.at(T + 30)), false);
+    assert.equal(await checkIfStale(w.env, w.at(T + 61)), true);
+  });
+
+  it('is red while staging is down and keeps the clock it had', async () => {
+    const w = world({ main: A, live: null });
+    const v = await check(w.env, 'cron', w.at(T));
+    assert.deepEqual([v.ok, v.alerts.map((a) => a.code)], [false, ['staging_down']]);
+    assert.equal((await status(w.env, { now: T })).staging.healthy, false);
+  });
+
+  it('signs in to the twin on every check, goes red when that fails, and says when the twin trails staging', async () => {
+    const w = world({ main: A, live: A });
+    assert.equal((await status(w.env, { now: T })).signed_in ?? null, null);
+    await check(w.env, 'cron', w.at(T));
+    assert.equal((await status(w.env, { now: T })).signed_in, null);
+
+    const twin = { commit: A, ok: true, deepRuns: 0 };
+    w.env.UAT = {};
+    w.env.UAT_PASSKEY = 'key';
+    const at = (now) => ({
+      ...w.at(now),
+      signedInRun: async (_env, { deep }) => {
+        const went = deep(twin.commit);
+        if (went) twin.deepRuns += 1;
+        return twin.ok ? { ok: true, commit: twin.commit, failed: null, deep: went, steps: [{ name: 'sign_in', ok: true }] } : { ok: false, commit: twin.commit, failed: 'sign_in', steps: [{ name: 'sign_in', ok: false }] };
+      },
+    });
+    assert.equal((await check(w.env, 'cron', at(T + 300))).state, 'green');
+    await check(w.env, 'cron', at(T + 600));
+    assert.equal(twin.deepRuns, 1);
+    assert.deepEqual((await status(w.env, { now: T + 600 })).signed_in, { ok: true, checked_at: new Date((T + 600) * 1000).toISOString(), commit: A, same_code_as_staging: true, failed_step: null, steps_passed: 1 });
+
+    twin.ok = false;
+    const red = await check(w.env, 'cron', at(T + 900));
+    assert.deepEqual([red.state, red.alerts.map((a) => a.code)], ['red', ['signed_in']]);
+    assert.equal((await status(w.env, { now: T + 900 })).signed_in.failed_step, 'sign_in');
+    twin.ok = true;
+
+    // Staging moves on to B; the twin still holds A until someone refreshes it.
+    w.main = B;
+    w.live = B;
+    assert.equal((await check(w.env, 'cron', at(T + 1200))).state, 'green');
+    // A failure on code staging no longer serves may already be fixed there: it warns and does not turn the verdict red.
+    twin.ok = false;
+    const stale = await check(w.env, 'cron', at(T + 1210));
+    assert.deepEqual([stale.ok, stale.state, stale.alerts.map((a) => a.code)], [true, 'green', ['tail_silent', 'signed_in']]);
+    twin.ok = true;
+    const late = await check(w.env, 'cron', at(T + 1200 + TWIN_BEHIND_SECONDS + 1));
+    assert.deepEqual([late.ok, late.alerts.map((a) => a.code)], [true, ['tail_silent', 'twin_behind']]);
+    assert.equal((await status(w.env, { now: T + 1200 + TWIN_BEHIND_SECONDS + 1 })).signed_in.same_code_as_staging, false);
+    twin.commit = B;
+    const fresh = await check(w.env, 'cron', at(T + 1500 + TWIN_BEHIND_SECONDS));
+    assert.deepEqual(fresh.alerts.map((a) => a.code), ['tail_silent']);
+    assert.equal(twin.deepRuns, 2);
+
+    // A twin that cannot say which commit it serves (gone, or not yet proven) speaks for nobody: a failure only
+    // warns, the status page does not call it staging's code, and the clock on the twin runs.
+    twin.commit = null;
+    twin.ok = false;
+    const unknown = await check(w.env, 'cron', at(T + 1800 + TWIN_BEHIND_SECONDS));
+    assert.deepEqual([unknown.ok, unknown.state, unknown.alerts.map((a) => a.code)], [true, 'green', ['tail_silent', 'signed_in']]);
+    assert.equal((await status(w.env, { now: T + 1800 + TWIN_BEHIND_SECONDS })).signed_in.same_code_as_staging, false);
+    const lost = await check(w.env, 'cron', at(T + 1801 + 2 * TWIN_BEHIND_SECONDS));
+    assert.deepEqual([lost.ok, lost.alerts.map((a) => a.code)], [true, ['tail_silent', 'signed_in', 'twin_behind']]);
+    assert.equal(twin.deepRuns, 2);
+
+    // Unbound again, the watcher stops publishing the old run and forgets how long the twin trailed.
+    w.env.UAT = undefined;
+    await check(w.env, 'cron', w.at(T + 2100 + 2 * TWIN_BEHIND_SECONDS));
+    assert.equal((await status(w.env, { now: T + 2100 + 2 * TWIN_BEHIND_SECONDS })).signed_in, null);
+  });
+
+  it('opens a chat once per commit also when a later step of that run failed', async () => {
+    const w = world({ main: A, live: A });
+    w.env.UAT = {};
+    w.env.UAT_PASSKEY = 'key';
+    let deepRuns = 0;
+    const at = (now) => ({
+      ...w.at(now),
+      signedInRun: async (_env, { deep }) => {
+        const went = deep(A);
+        if (went) deepRuns += 1;
+        return { ok: false, commit: A, failed: 'sign_out', deep: went, steps: [{ name: 'opens_a_chat', ok: went }, { name: 'sign_out', ok: false }] };
+      },
+    });
+    assert.equal((await check(w.env, 'cron', at(T))).state, 'red');
+    await check(w.env, 'cron', at(T + 300));
+    assert.equal(deepRuns, 1);
+  });
+
+  it('runs on a database made before the signed-in table while it has no twin', async () => {
+    const w = world({ main: A, live: A });
+    w.env.DB.raw.exec('DROP TABLE uat');
+    // 01:00 UTC: the hourly prune is part of this check.
+    const hour = 1_000_800;
+    assert.equal(new Date(hour * 1000).getUTCMinutes(), 0);
+    assert.equal((await check(w.env, 'cron', w.at(hour))).state, 'green');
+    const read = await status(w.env, { now: hour });
+    assert.deepEqual([read.ok, read.signed_in], [true, null]);
+  });
+});
