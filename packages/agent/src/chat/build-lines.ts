@@ -7,6 +7,7 @@
 import type { Message } from "@earendil-works/pi-ai";
 import type { ArtifactsApi } from "../artifacts/calls.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
+import type { CardStore } from "./cards.ts";
 import type { ChatFrame } from "./frames.ts";
 import type { ChatStore } from "./store.ts";
 
@@ -77,6 +78,8 @@ export interface ChatBuildsDeps {
   /** Shows a card in the chat, once per id. */
   show: (id: string, card: LinkCard) => void;
   artifacts: (person: string) => ArtifactsApi | undefined;
+  /** The chat's approval cards: a purged artifact's share cards are cleared to its id. */
+  cards?: () => CardStore;
 }
 
 /** The chat's side of its builds: the lines it holds, said to its sockets as they change. */
@@ -128,12 +131,13 @@ export class ChatBuilds {
   }
 
   /**
-   * A purged artifact's builds (B-P4-18): each one's card keeps only the artifact's id, its notice says an artifact
+   * A purged artifact's builds and share cards (B-P4-18): each card keeps only the artifact's id, a build's notice says an artifact
    * since deleted, and a line still held goes. Only the owner's: a chat of someone else's holds none of them.
    */
-  forget(person: string, artifact: string, builds: string[]): { ok: boolean } {
+  forget(person: string, artifact: string, builds: string[], slug?: string): { ok: boolean } {
     if (this.d.owner() !== person) return { ok: true };
     const store = this.d.store();
+    for (const c of slug ? (this.d.cards?.().forgetArtifact(slug, artifact) ?? []) : []) store.rewriteQueued(c.id, (e) => ({ ...e, args: c.args, descriptor: c.descriptor, decision: c.decision, detail: c.detail }));
     store.transaction(() => {
       for (const id of builds) {
         store.setLink({ id: `artifact:${id}`, kind: "artifact", title: PURGED_WORDS, text: PURGED_WORDS, href: `/library/artifacts/${artifact}` });

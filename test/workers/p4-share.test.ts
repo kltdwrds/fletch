@@ -184,4 +184,15 @@ describe("[P4] sharing a page (B-P4-15, delta 7)", () => {
     expect(s.status.shared).toBe(false);
     expect(s.status.history.slice(-2)).toMatchObject([{ action: "share", actor: "agent" }, { action: "revoke", actor: "agent" }]);
   });
+
+  it("leaves only the page's id on its share card, in a chat that built nothing of it, once the page is purged (B-P4-18)", async () => {
+    const t = await world([load(["artifacts"], "l1"), SHARE, { text: "Shared." }]);
+    const { chatId } = await t.w.say(sam.email, "share the tides page publicly");
+    expect(await t.approve(chatId)).toMatchObject({ results: [{ ok: true, state: "approved" }] });
+    await t.a.call({ op: "delete", ref: "how-tides-work" }, sam.email, "agent");
+    expect(await t.a.call({ op: "empty" }, sam.email, "person")).toMatchObject({ ok: true, purged: 1 });
+    const left = JSON.stringify(["cards", "outbox"].map((n) => t.w.chats.harness(chatId).rows(`SELECT * FROM ${n}`)));
+    expect(left).not.toMatch(/how-tides-work|How tides work/);
+    expect(left).toContain(`artifact:${t.tides}`);
+  });
 });

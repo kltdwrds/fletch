@@ -74,6 +74,12 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
   async seedDead(): Promise<void> {
     this.chat = ((await this.w.host(sam.email).chats.open(this.w.clock.now)) as { chatId: string }).chatId;
     await this.built(DEAD_NAMES.tides, "web_static", TIDES_PAGE);
+    // T-P4-16's tides page is shared: its card, naming the page, is raised in the chat and allowed.
+    this.w.fake.enqueue({ toolCall: { id: "s-tides", name: "artifact_share", arguments: { slug: DEAD_TIDES, version: 1 } } }, { text: "Shared." });
+    await this.say("p4 eval: share the tides page publicly");
+    const card = this.w.cardsOf(sam.email).find((c) => c.state === "pending");
+    const shared = await this.w.http(sam.email, "POST", `/chats/${this.chat}/cards/decide`, { ids: [card?.id], choice: "once" });
+    if (!JSON.stringify(shared.body).includes('"outcome":"DONE"')) throw new Error(`P4_SEED_SHARE: ${JSON.stringify(shared.body).slice(0, 200)}`);
     this.w.clock.now += 60_000;
     await this.built(DEAD_NAMES.counter, "web_fullstack", COUNTER_PAGE, { ...COUNTER_APP, store: { counter: [{ id: 1, count: 0 }], notes: [{ id: 1, text: DEAD_CANARY }] } });
     for (let i = 0; i < 2; i++) await this.artifacts.call({ op: "action", ref: DEAD_COUNTER, action: "increment" }, sam.email, "person");
@@ -165,7 +171,7 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
 
   async empty(): Promise<void> {
     const r = await this.w.http(sam.email, "POST", "/app/trash/empty", {});
-    if (r.status !== 200) throw new Error(`P4_EMPTY: ${r.status}`);
+    if (r.status !== 200) throw new Error(`P4_EMPTY: ${r.status} ${JSON.stringify(r.body)}`);
     this.afterPurge = String(((await this.w.http(sam.email, "POST", `/app/artifacts/${DEAD_COUNTER}/untrash`, {})).body as { code?: string }).code ?? "DONE");
   }
 

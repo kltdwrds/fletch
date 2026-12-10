@@ -11,7 +11,7 @@ import { SCHEMA as FILE_VERSIONS } from "../files/versions.ts";
 import { PURGED_COLUMNS as ARTIFACT_PURGED, SCHEMA as ARTIFACTS } from "../artifacts/store.ts";
 import { SCHEMA as GOALS } from "../goals/store.ts";
 import { BUILDS_SCHEMA as ARTIFACT_BUILDS } from "../artifacts/builds.ts";
-import { PURGE_KEYS_SCHEMA as ARTIFACT_PURGE_KEYS } from "../artifacts/purge.ts";
+import { CARD_CHATS_SCHEMA as ARTIFACT_CARD_CHATS, PURGE_KEYS_SCHEMA as ARTIFACT_PURGE_KEYS } from "../artifacts/purge.ts";
 import { APP_SCHEMA as ARTIFACT_APPS, APP_VERSION_COLUMNS, SCHEDULES_SCHEMA as ARTIFACT_SCHEDULES } from "../artifacts/apps.ts";
 import { SCHEMA as CARDS } from "../chat/cards.ts";
 import { SCHEMA as CHAT } from "../chat/schema.ts";
@@ -109,6 +109,8 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   addColumns("person.artifact-purged", "p4", "artifacts", ARTIFACT_PURGED),
   // A purge's R2 keys not yet deleted (P4 delta 8): its rows go at once, and each later sweep deletes what is left.
   schema("person.artifact-purge-keys", "p4", ARTIFACT_PURGE_KEYS),
+  // The chats that raised a share card naming an artifact (P4 B-P4-18): its purge clears their cards to its id.
+  schema("person.artifact-card-chats", "p4", ARTIFACT_CARD_CHATS),
 ];
 
 export const COMPANY_MIGRATIONS: readonly Migration[] = [

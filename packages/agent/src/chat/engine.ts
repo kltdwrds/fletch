@@ -115,7 +115,7 @@ export class ChatEngine {
   private busy(): boolean { return this.opening || !!this.activeTurn || !!this.store.runningTurn(); }
 
   private readonly links = new LinkShelf(() => this.store, (f) => this.broadcast(f), () => this.now());
-  readonly builds = new ChatBuilds({ store: () => this.store, broadcast: (f) => this.broadcast(f), owner: () => this.owner(), show: (id, c) => this.links.show(id, c), artifacts: (p) => this.hooks.artifacts?.(p) }); // P4's builds off the turn
+  readonly builds = new ChatBuilds({ store: () => this.store, broadcast: (f) => this.broadcast(f), owner: () => this.owner(), show: (id, c) => this.links.show(id, c), artifacts: (p) => this.hooks.artifacts?.(p), cards: () => this.cards }); // P4's builds off the turn
   private readonly messages = new ChatMessageActions(() => this.store, () => this.owner(), () => this.history().entries, (f) => this.broadcast(f), () => this.now());
 
   /** The person who owns this chat, once claimed. */

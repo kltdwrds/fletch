@@ -341,6 +341,12 @@ export class ChatStore {
     return this.sql.exec<OutboxRow>("SELECT * FROM outbox WHERE turn_id = ? ORDER BY rowid", turnId).toArray();
   }
 
+  /** A queued effect rewritten in place: a purged artifact's card keeps only its id here too (P4, B-P4-18). */
+  rewriteQueued(id: string, f: (e: Record<string, unknown>) => Record<string, unknown>): void {
+    const row = this.sql.exec<{ payload: string }>("SELECT payload FROM outbox WHERE id = ?", id).toArray()[0];
+    if (row) this.sql.exec("UPDATE outbox SET payload = ? WHERE id = ?", JSON.stringify(f(JSON.parse(row.payload))), id);
+  }
+
   markDelivered(id: string, at: number): void {
     this.sql.exec("UPDATE outbox SET delivered_at = ? WHERE id = ?", at, id);
   }

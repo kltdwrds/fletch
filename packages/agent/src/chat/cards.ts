@@ -155,6 +155,22 @@ export class CardStore {
     return this.list().filter((c) => c.state === "pending" && c.simulated).map((c) => ({ tool: c.tool, args: c.args }));
   }
 
+  /**
+   * A purged artifact's share cards (P4, B-P4-18): each naming it by `slug` keeps only its `id`, in its arguments and
+   * subject, and says the page was deleted in place of its name and version. The cards as they now are.
+   */
+  forgetArtifact(slug: string, id: string): CardRow[] {
+    const to = (s: string | null) => s?.replaceAll(`artifact:${slug}`, `artifact:${id}`) ?? null;
+    const cleared: string[] = [];
+    for (const c of this.sql.exec<Row>("SELECT * FROM cards WHERE tool = 'artifact_share'").toArray()) {
+      const args = JSON.parse(c.args) as { slug?: unknown };
+      if (args.slug !== slug && args.slug !== id) continue;
+      this.sql.exec("UPDATE cards SET args = ?, descriptor = ?, decision = ?, outcome = ?, detail = ? WHERE id = ?", JSON.stringify({ ...args, slug: id }), to(c.descriptor), to(c.decision), to(c.outcome), JSON.stringify(["Page: a deleted page"]), c.id);
+      cleared.push(c.id);
+    }
+    return cleared.flatMap((c) => this.get(c) ?? []);
+  }
+
   decide(id: string, d: { state: CardState; choice: Choice; by: string; at: number; grantId: string | null; outcome: string }): void {
     this.sql.exec("UPDATE cards SET state = ?, choice = ?, decided_by = ?, decided_at = ?, grant_id = ?, outcome = ? WHERE id = ? AND state IN ('pending', 'deciding')", d.state, d.choice, d.by, d.at, d.grantId, d.outcome, id);
   }

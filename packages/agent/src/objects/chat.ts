@@ -331,8 +331,8 @@ export class Chat extends Agent<Env> {
   }
 
   /** A purged artifact's builds, from its owner's Person: their cards and notices keep only its id (P4, B-P4-18). */
-  async forgetBuilds(person: string, artifact: string, builds: string[]): Promise<{ ok: boolean }> {
-    return this.engine.builds.forget(person, artifact, builds);
+  async forgetBuilds(person: string, artifact: string, builds: string[], slug?: string): Promise<{ ok: boolean }> {
+    return this.engine.builds.forget(person, artifact, builds, slug);
   }
 
   /** Whether the owner has a client connected here; their `Person` pushes only when none of their chats has one (M14.1). */

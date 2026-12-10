@@ -1,8 +1,8 @@
 // The trash's end (P4 delta 8, B-P4-17, B-P4-18): what a purge removes, what its tombstone keeps, and what a reference
 // to an artifact no longer live says. A purge removes every version's bytes and preview, the app's store, call records,
-// builds and refresh jobs, and clears its builds' cards and notices in each chat down to its id. The tombstone keeps the
-// artifact's id, kind and times, and in place of its slug a hash of the slug with the id, so the old address still says
-// it was deleted while no store holds its name. The record (`store.ts`) calls these over its own storage.
+// builds and refresh jobs, and clears the cards and notices of its builds and shares in each chat down to its id. The
+// tombstone keeps the artifact's id, kind and times, and in place of its slug a hash of the slug with the id, so the old
+// address still says it was deleted while no store holds its name. The record (`store.ts`) calls these over its storage.
 import { TRASH_MS } from "../files/versions.ts";
 import { log } from "../obs/log.ts";
 import type { ArtifactActor, ArtifactRefusal } from "./calls.ts";
@@ -13,6 +13,16 @@ export const IN_TRASH = "removed_at IS NOT NULL AND removed_at > ? AND purged_at
 
 /** The R2 keys of purged versions not yet deleted: the rows went first, and each later sweep deletes what is left. */
 export const PURGE_KEYS_SCHEMA = `CREATE TABLE IF NOT EXISTS artifact_purge_keys (key TEXT PRIMARY KEY, at INTEGER NOT NULL)`;
+
+/** The chats that raised a share card naming an artifact, kept as each card is raised: the purge clears them too. */
+export const CARD_CHATS_SCHEMA = `CREATE TABLE IF NOT EXISTS artifact_card_chats (artifact TEXT NOT NULL, chat_id TEXT NOT NULL, PRIMARY KEY (artifact, chat_id))`;
+
+/** Records that `chatId` holds a card naming the live artifact `id` (B-P4-18): its purge clears that chat's cards. */
+export function cardIn(sql: SqlStorage, id: string | undefined, chatId: string): { ok: true; card: true } | ArtifactRefusal {
+  if (!id || !chatId) return refuse("ARTIFACT_NOT_FOUND", "no such artifact, or no chat to raise its card in");
+  sql.exec("INSERT OR IGNORE INTO artifact_card_chats (artifact, chat_id) VALUES (?, ?)", id, chatId);
+  return { ok: true, card: true };
+}
 
 /** The fields of an `artifacts` row these read. */
 export type Trashed = { id: string; slug: string; removed_at: number | null; purged_at: number | null };
@@ -27,7 +37,8 @@ export interface PurgeDeps {
   versions(id: string): Array<{ bytes_key: string }>;
   schedules(id: string): string[];
   jobs?: { remove(id: string): Promise<unknown> };
-  forget?: (chatId: string, artifact: string, builds: string[]) => Promise<{ ok: boolean }>;
+  /** Clears a chat's cards and notices of `artifact` down to its id: its builds', and its share cards, named by `slug`. */
+  forget?: (chatId: string, artifact: string, builds: string[], slug: string) => Promise<{ ok: boolean }>;
   /** Journals the purge of `id` as `by`. */
   purged(id: string, by: ArtifactActor): Promise<unknown>;
   /** The artifacts a purge holds: taken before its first wait, so a restore or a second purge of one is refused. */
@@ -121,7 +132,7 @@ export async function purge(d: PurgeDeps, rows: Trashed[], by: ArtifactActor): P
       const tomb = tombSlug(r.id, r.slug);
       // From here to the tombstone nothing waits: the artifact is either whole in the trash or purged.
       for (const v of d.versions(r.id)) for (const k of [d.key(v.bytes_key), `${d.key(v.bytes_key)}.png`]) d.sql.exec("INSERT OR IGNORE INTO artifact_purge_keys (key, at) VALUES (?, ?)", k, d.now());
-      for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", ...(builds ? ["artifact_builds"] : [])]) d.sql.exec(`DELETE FROM ${t} WHERE artifact = ?`, r.id);
+      for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", "artifact_card_chats", ...(builds ? ["artifact_builds"] : [])]) d.sql.exec(`DELETE FROM ${t} WHERE artifact = ?`, r.id);
       d.sql.exec("UPDATE artifacts SET slug = ?, name = '', live_version = NULL, pinned = 0, purged_at = ? WHERE id = ?", tomb, d.now(), r.id);
       await d.purged(r.id, by);
     }
@@ -134,12 +145,17 @@ export async function purge(d: PurgeDeps, rows: Trashed[], by: ArtifactActor): P
   return { purged: rows.length - left.length, left };
 }
 
-/** Clears an artifact's builds from each chat they ended in; false when one chat could not be. */
+/**
+ * Clears an artifact from each chat that holds its builds or raised a card naming it (its share's): its builds' cards
+ * and notices, and its share cards, keep only its id. False when one chat could not be.
+ */
 async function forgetChats(d: PurgeDeps, id: string, builds: boolean): Promise<boolean> {
-  if (!builds || !d.forget) return true;
+  if (!d.forget) return true;
   const byChat = new Map<string, string[]>();
-  for (const b of d.sql.exec<{ id: string; chat_id: string }>("SELECT id, chat_id FROM artifact_builds WHERE artifact = ? ORDER BY started_at, id", id).toArray()) byChat.set(b.chat_id, [...(byChat.get(b.chat_id) ?? []), b.id]);
-  for (const [chat, ids] of byChat) if (!(await d.forget(chat, id, ids).catch(() => null))?.ok) return false;
+  if (builds) for (const b of d.sql.exec<{ id: string; chat_id: string }>("SELECT id, chat_id FROM artifact_builds WHERE artifact = ? ORDER BY started_at, id", id).toArray()) byChat.set(b.chat_id, [...(byChat.get(b.chat_id) ?? []), b.id]);
+  for (const c of d.sql.exec<{ chat_id: string }>("SELECT chat_id FROM artifact_card_chats WHERE artifact = ?", id).toArray()) byChat.set(c.chat_id, byChat.get(c.chat_id) ?? []);
+  const { slug } = d.sql.exec<{ slug: string }>("SELECT slug FROM artifacts WHERE id = ?", id).one();
+  for (const [chat, ids] of byChat) if (!(await d.forget(chat, id, ids, slug).catch(() => null))?.ok) return false;
   return true;
 }
 

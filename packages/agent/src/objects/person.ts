@@ -436,7 +436,7 @@ export class Person extends Agent<Env> {
     const job = (id: string) => this.env.JOB.get(this.env.JOB.idFromName(jobName(this.name, id))) as unknown as { disable(by: string): Promise<unknown>; remove(by: string): Promise<unknown> };
     this.artifactsInstance.jobs = { disable: (id) => job(id).disable(this.name), remove: (id) => job(id).remove(this.name) };
     // A purge clears its builds' cards from the chats they ended in (B-P4-18).
-    this.artifactsInstance.forget = async (chatId, artifact, builds) => (await getAgentByName(this.env.CHAT, chatId)).forgetBuilds(this.name, artifact, builds);
+    this.artifactsInstance.forget = async (chatId, artifact, builds, slug) => (await getAgentByName(this.env.CHAT, chatId)).forgetBuilds(this.name, artifact, builds, slug);
     return this.artifactsInstance;
   }
   private buildsInstance?: PersonBuilds;

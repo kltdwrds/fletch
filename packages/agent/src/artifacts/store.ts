@@ -15,7 +15,7 @@ import { homeKey } from "../memory/home.ts";
 import { TRASH_MS } from "../files/versions.ts";
 import { audioDelete, audioPieces, audioRecord } from "./audio-listing.ts";
 import { inspectVersion } from "./inspect.ts";
-import { empty, formerSlug, IN_TRASH, missing, type PurgeDeps, sweep } from "./purge.ts";
+import { cardIn, empty, formerSlug, IN_TRASH, missing, type PurgeDeps, sweep } from "./purge.ts";
 import type { ArtifactActor, ArtifactCall, ArtifactCode, ArtifactRecord, ArtifactRefusal, ArtifactResult, ArtifactShares, ArtifactsApi, HistoryEntry, Inspection, TrashedRecord } from "./calls.ts";
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS artifacts (
@@ -110,7 +110,7 @@ export class PersonArtifacts implements ArtifactsApi {
    * Clears a purged artifact's builds from the chat they ended in (B-P4-18): each card keeps only the artifact's id, and
    * each notice says a deleted artifact; set by the Person. `{ ok: true }` once that chat holds nothing of them.
    */
-  forget?: (chatId: string, artifact: string, builds: string[]) => Promise<{ ok: boolean }>;
+  forget?: (chatId: string, artifact: string, builds: string[], slug: string) => Promise<{ ok: boolean }>;
   /** Each app's calls in order, so two writes never read the same store. */
   private readonly running = new Map<string, Promise<unknown>>();
   /** Artifacts a delete is ending, with how many deletes: no new action or share starts on one until the last ends. */
@@ -205,6 +205,8 @@ export class PersonArtifacts implements ArtifactsApi {
         return this.action(c.ref, String(c.action ?? ""), c.args ?? {}, by);
       case "schedule":
         return this.schedule(c.ref, String(c.job ?? ""));
+      case "card":
+        return cardIn(this.sql, this.find(c.ref)?.id, String(c.chatId ?? ""));
       case "refresh": {
         const job = String(c.job ?? "");
         const row = this.sql.exec<{ artifact: string }>("SELECT artifact FROM artifact_schedules WHERE job = ?", job).toArray()[0];
@@ -589,7 +591,7 @@ export class PersonArtifacts implements ArtifactsApi {
     for (const { key } of this.sql.exec<{ key: string }>("SELECT key FROM artifact_purge_keys").toArray()) await this.bucket.delete(key);
     const n = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM artifacts").one().n;
     // A build keeps the person's ask and directions word for word: offboarding takes them with the record.
-    for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", "artifact_purge_keys", "artifacts", "artifact_builds"]) this.sql.exec(`DELETE FROM ${t}`);
+    for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", "artifact_purge_keys", "artifact_card_chats", "artifacts", "artifact_builds"]) this.sql.exec(`DELETE FROM ${t}`);
     return Number(n);
   }
 }

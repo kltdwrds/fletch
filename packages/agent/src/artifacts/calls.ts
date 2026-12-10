@@ -74,7 +74,9 @@ export type ArtifactCall =
   /** Records that P7 job `job` refreshes the app (B-P4-20): `artifact_create` registers the job, then this. */
   | { op: "schedule"; ref: string; job: string }
   /** A refresh schedule's run: the `refresh` action of the app job `job` was recorded for, as actor `job`, once per `run` key. */
-  | { op: "refresh"; job: string; run: string };
+  | { op: "refresh"; job: string; run: string }
+  /** Records that chat `chatId` is raising a card naming the artifact (its share's): the purge clears that chat's cards. */
+  | { op: "card"; ref: string; chatId: string };
 
 /** What a delete or a return from the trash left: until when it stays in the trash (null once back), shares ended, and its schedules' jobs. */
 export interface TrashState { until: number | null; sharesEnded: number; schedules: string[] }
@@ -93,6 +95,7 @@ export type ArtifactResult =
   | { ok: true; record: ArtifactRecord; share: { id: string; url: string; n: number; moved: boolean }; journaled: boolean }
   | { ok: true; record: ArtifactRecord; action: string; result: unknown }
   | { ok: true; record: ArtifactRecord; inspection: Inspection }
+  | { ok: true; card: true }
   | ArtifactRefusal;
 
 /** The share door the record reaches (`files/links.ts`, P11's): one link per artifact, and whether one is open. */
