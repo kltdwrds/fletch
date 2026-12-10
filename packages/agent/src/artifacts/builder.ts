@@ -127,21 +127,30 @@ export function underCsp(page: Uint8Array): string {
   return `${doctype}<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}">${html.slice(doctype.length)}`;
 }
 
+/**
+ * The page as Browser Run draws it for a preview: under `PAGE_CSP`, inside a frame sandboxed as the viewer's is (scripts
+ * only), so its script opens no window and moves no document but its own frame, whose every request is refused too.
+ */
+export function framedForShot(page: Uint8Array): string {
+  const doc = underCsp(page).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;display:block}</style></head><body><iframe sandbox="allow-scripts" srcdoc="${doc}"></iframe></body></html>`;
+}
+
 /** Every request Browser Run would make for a drawn page, its own `data:` and `blob:` URLs aside: all refused. */
 export const OFF_THE_NETWORK = "/^(?!data:|blob:)/";
 /** How long a card's preview may take before the card goes without one. */
 export const PREVIEW_WAIT_MS = 20_000;
 
 /**
- * The card's preview (delta 10): Browser Run's screenshot of a verified page, drawn under `PAGE_CSP` with every request
- * refused, so the page reaches no network while it is drawn; null when the deploy has no `BROWSER` binding, or the
+ * The card's preview (delta 10): Browser Run's screenshot of a verified page, drawn by `framedForShot` with every
+ * request refused, so the page reaches no network while it is drawn; null when the deploy has no `BROWSER` binding, or the
  * screenshot fails or takes longer than `waitMs`.
  */
 export function snapshotWith(browser: Pick<BrowserBinding, "quickAction"> | undefined, waitMs = PREVIEW_WAIT_MS): (page: Uint8Array) => Promise<Uint8Array | null> {
   return async (page) => {
     if (!browser) return null;
     const shot = (async () => {
-      const res = await browser.quickAction("screenshot", { html: underCsp(page), viewport: { width: 1200, height: 750 }, rejectRequestPattern: [OFF_THE_NETWORK] });
+      const res = await browser.quickAction("screenshot", { html: framedForShot(page), viewport: { width: 1200, height: 750 }, rejectRequestPattern: [OFF_THE_NETWORK] });
       return res.ok ? new Uint8Array(await res.arrayBuffer()) : null;
     })();
     return Promise.race([shot, new Promise<null>((r) => setTimeout(() => r(null), waitMs))]);

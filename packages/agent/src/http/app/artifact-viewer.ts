@@ -118,6 +118,8 @@ function artifactCard(c, where) {
     img.src = "/app/artifacts/" + encodeURIComponent(p.id) + "/preview"; pv.append(img); a.append(pv);
   } else a.classList.remove("has-preview");
   a.append(tx);
+  // The name is the record's now, so a rename shows on every card of it; the build's own name until that answers.
+  if (p && p.row.name === "artifacts") getJson("/app/artifacts/" + encodeURIComponent(p.id)).then((r) => { if (r && r.status && r.status.name) nm.textContent = r.status.name; }).catch(() => {});
   drawOnce(a, where, "link", c.id);
 }
 `;

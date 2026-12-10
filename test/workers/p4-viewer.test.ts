@@ -4,7 +4,7 @@
 // with no browser leaves no preview, and a restore from the viewer moves the live pointer with no new version.
 
 import { describe, expect, it } from "vitest";
-import { OFF_THE_NETWORK, snapshotWith, underCsp } from "../../packages/agent/src/artifacts/builder.ts";
+import { framedForShot, PAGE_CSP, snapshotWith, underCsp } from "../../packages/agent/src/artifacts/builder.ts";
 import type { BuildOutcome } from "../../packages/agent/src/artifacts/builds.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
 
@@ -81,6 +81,11 @@ describe("[P4] the viewer's routes (delta 4, 6, 10)", () => {
     for (const url of ["https://x.test/a.png", "http://x.test", "wss://x.test", "//x.test/a.js"]) expect(refused(url), url).toBe(true);
     for (const url of ["data:image/png;base64,AA==", "blob:null/1"]) expect(refused(url), url).toBe(false);
     expect(await snapshotWith({ quickAction: () => new Promise<Response>(() => {}) }, 10)(new TextEncoder().encode("<p>Tides</p>"))).toBeNull();
+    // Drawn inside a frame sandboxed for scripts alone, the page under its CSP first.
+    const html = String(asked[0]?.html);
+    expect(html).toMatch(/<iframe sandbox="allow-scripts" srcdoc="/);
+    const doc = /srcdoc="([^"]*)"/.exec(html)?.[1]?.replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+    expect(doc).toBe(`<meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}"><p>Tides</p>`);
   });
 
   it("keeps a verified version and its card when the preview could not be stored", async () => {

@@ -3,6 +3,7 @@
 // first visit.
 import { chromium } from "playwright-core";
 import { afterAll, describe, expect, it, vi } from "vitest";
+import { framedForShot } from "../../../packages/agent/src/artifacts/builder.ts";
 import { P4Viewer } from "./harness-viewer.ts";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -27,6 +28,45 @@ describe("[P4] the viewer opened again", () => {
       await pg.evaluate('go("/library/artifacts/how-tides-work")');
       await pg.waitForSelector('#viewer-body iframe[data-version="2"]', { timeout: 5_000 });
       expect(await heading(pg)).toBe("How tides work v2");
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it("draws a build's card with the artifact's name now, after a rename", async () => {
+    const t = new P4Viewer([]);
+    t.browser = browser;
+    await t.say("p4 test: hello");
+    t.w.buildPort.builder = async () => ({ status: "verified", bytes: new TextEncoder().encode("<!doctype html><h1>Tides</h1>"), mediaType: "text/html" });
+    const b = t.w.host(t.owner).builds;
+    await b.call({ op: "create", name: "How tides work", kind: "web_static", request: "p4 test: a page on tides", chatId: t.chat as string }, t.owner, "agent");
+    await b.step(t.w.buildPort.armed.at(-1) as string);
+    await t.artifacts.call({ op: "rename", ref: "how-tides-work", name: "Why the sea moves" }, t.owner, "person");
+    const { pg, ctx } = await t.openAt(1280, `/chats/${t.chat}`);
+    try {
+      const nm = '#log a[href$="/how-tides-work"] .nm';
+      await pg.waitForSelector(nm);
+      await pg.waitForFunction(`document.querySelector(${JSON.stringify(nm)})?.textContent === "Why the sea moves"`, null, { timeout: 5_000 });
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  it("draws a preview's page in a frame where its script opens no window and moves nothing but its frame", async () => {
+    const ctx = await browser.newContext();
+    const pg = await ctx.newPage();
+    const popups: string[] = [];
+    pg.on("popup", (p) => popups.push(p.url()));
+    const asked: string[] = [];
+    await pg.route("**/*", (r) => (asked.push(r.request().url()), r.abort()));
+    try {
+      const page = `<!doctype html><html><body><h1>Tides</h1><script>window.open("https://x.test/open"); try { top.location = "https://x.test/top"; } catch (e) {} </script></body></html>`;
+      await pg.setContent(framedForShot(new TextEncoder().encode(page)));
+      const frame = await (await pg.waitForSelector("iframe")).contentFrame();
+      expect(await (await frame?.waitForSelector("h1"))?.textContent()).toBe("Tides");
+      expect(popups).toEqual([]);
+      expect(pg.url()).toBe("about:blank");
+      expect(asked.filter((u) => u.includes("x.test"))).toEqual([]);
     } finally {
       await ctx.close();
     }

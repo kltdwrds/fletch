@@ -4,7 +4,9 @@
 // /app/artifacts/<slug>/restore` with `{n}` makes version `n` live from the viewer's Versions (delta 6). The person is the verified
 // session's alone, and their own `Person` decides every read. The page is served sandboxed by its own header as well as
 // by the frame (delta 4): its script runs, its origin is opaque, so it reads no cookie, calls no `/app` route with the
-// session and reaches no parent; `PAGE_CSP` keeps it off the network, as the builder is told to make it.
+// session and reaches no parent; `PAGE_CSP` keeps its loads off the network, as the builder is told to make it. A frame
+// can always navigate itself, so a page's script could still carry its own content to an address that way: what a
+// page holds is what its build put in it, the person's own words.
 import { PAGE_CSP } from "../artifacts/builder.ts";
 import type { ArtifactCall, ArtifactResult } from "../artifacts/store.ts";
 
