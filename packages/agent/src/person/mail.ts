@@ -13,6 +13,13 @@ import { LEVEL_WORDS, levelOf, type MailAuth, type MailLevel, MailTrust, OUTCOME
 
 export const TOKEN_TTL_MS = 30 * 86_400_000;
 
+/** The sender as the record shows it outside any fence: a plain address, else only its domain, so no quoted words get out. */
+const recordedSender = (sender: string) => {
+  if (ADDRESS.test(sender)) return sender;
+  const domain = sender.slice(sender.lastIndexOf("@") + 1);
+  return /^[a-z0-9.-]{1,253}$/.test(domain) ? `an address at ${domain}` : "an address that could not be read";
+};
+
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS mail_tokens (token TEXT PRIMARY KEY, chat TEXT NOT NULL, counterpart TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS mail_in (digest TEXT PRIMARY KEY, kind TEXT NOT NULL, chat TEXT NOT NULL, verified INTEGER NOT NULL, at INTEGER NOT NULL);
@@ -173,7 +180,7 @@ export class PersonMail {
     // A second delivery of the same mail may have passed the check above while this one waited: only the first records it.
     const first = !this.sql.exec("SELECT 1 FROM mail_in WHERE digest = ?", m.digest).toArray().length;
     this.sql.exec("INSERT INTO mail_in (digest, kind, chat, verified, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(digest) DO NOTHING", m.digest, m.kind, chatId, verified ? 1 : 0, now);
-    if (first && !r.duplicate) this.trust.record({ mail: noticeId, level, outcome: level === "owner" ? "handed_to_chat" : "shown_to_person", summary: `Mail from ${sender} landed in the ${chatId === this.mailChatId() ? "mail chat" : "chat it replies to"}.`, by: "code" });
+    if (first && !r.duplicate) this.trust.record({ mail: noticeId, level, outcome: level === "owner" ? "handed_to_chat" : "shown_to_person", summary: `Mail from ${recordedSender(sender)} landed in the ${chatId === this.mailChatId() ? "mail chat" : "chat it replies to"}.`, by: "code" });
     return { ok: true, duplicate: r.duplicate || !first, chatId, verified, level };
   }
 

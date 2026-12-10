@@ -91,6 +91,8 @@ export class P18Live implements P18World {
   readonly panes: Pane[] = [];
   /** Runs while the app's chat is being opened, as another request would run during that call. */
   beforeOpen?: () => Promise<void>;
+  /** Runs as the chat is told which app it carries, as another request would run during that call. */
+  beforeBind?: () => Promise<void>;
   /** Binds still to fail, as a call to the chat's object that does not arrive. */
   failBinds = 0;
   /** The host's mail refusal, as `objects/person.ts` hands it to `runMailTrustCall`; null when the host has mail. */
@@ -126,6 +128,7 @@ export class P18Live implements P18World {
           ownsChat: (chatId) => chats().owns(chatId),
           bindChat: async (chatId, app) => {
             if (this.failBinds > 0 && this.failBinds--) throw new Error("P18_BIND_FAILED");
+            await this.beforeBind?.();
             return this.chatCalls(chatId).bind(sam.email, app);
           },
           admit: async (chatId, m) => this.chatCalls(chatId).admit(sam.email, { id: `${m.app}:${m.nativeId}`, text: m.text }),

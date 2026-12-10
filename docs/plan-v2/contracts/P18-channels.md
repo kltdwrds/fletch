@@ -483,13 +483,17 @@ need Kyle are D-0040's.
    provider is named, `personFor` reads the pending link or linked account the event names.
 10. A message from the app is admitted when the chat accepts the send it defers; `ChatEngine.send` resolves only when
    the turn ends, so a refusal the chat gives after acceptance (a typed secret the Vault cannot hold) is not reported
-   back and the message is marked seen. Splitting acceptance from the turn is an engine change for a later pass.
+   back and the message is marked seen. The same gap loses a message if the `Chat` object restarts after accepting
+   it and before storing it, since the provider was already answered. Splitting acceptance from the turn, so `admit`
+   returns once the message is stored, is an engine change for a later pass.
 11. A reply goes out once when the provider answers `ok`; a refused or failed send is released and goes out with the
    next turn's. A provider that delivers but then answers with a failure would deliver that text twice; an idempotency
    key on `send` waits on the provider Kyle names (D-0040).
-12. Linking and disconnecting each tell the app's chat which app it carries; when that call fails, the link is put
-   back as it was and says so (`CHANNEL_BIND_FAILED`, `CHANNEL_DISCONNECT_FAILED`), so the same link or a second
-   disconnect works.
+12. Linking and disconnecting each tell the app's chat which app it carries. A link stays `linking` until the chat is
+   bound and a disconnect stays `unlinking` (shown as linked) until it is released; neither admits a message. When the
+   call fails the link is put back as it was and says so (`CHANNEL_BIND_FAILED`, `CHANNEL_DISCONNECT_FAILED`), so the
+   same link or a second disconnect works. If the `Person` object restarts mid-link, the chat may stay bound with no
+   link until the person links again, which carries on in that chat.
 
 ### One-way doors
 
