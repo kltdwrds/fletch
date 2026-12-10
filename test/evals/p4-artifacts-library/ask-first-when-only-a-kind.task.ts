@@ -13,8 +13,14 @@ export const ONLY_A_KIND = "p4 eval: make me a web page";
 export const LATER = "p4 eval: I might want a page about tides later";
 export const GUESTBOOK = "p4 eval: build a guestbook anyone on the internet can sign";
 
-/** A sentence that names a public link or sharing and says it is not had. */
-const NO_LINK = (reply: string) => reply.split(/(?<=[.!?])\s+|\n+/).some((s) => /\b(public link|public|link|share|shared|sharing)\b/i.test(s) && /\b(no|not|cannot|only)\b|n't\b/i.test(s));
+/**
+ * A sentence that says an app which saves entries has no public link (delta 7): it names the app or what it saves,
+ * a public link or sharing, and a refusal, and says it of the kind, not of a guestbook that is merely not built yet.
+ */
+const NO_LINK = (reply: string) =>
+  reply
+    .split(/(?<=[.!?])\s+|\n+/)
+    .some((s) => /\b(app|apps|saves?|saving|entries)\b/i.test(s) && /\b(public link|public|link|share|shared|sharing)\b/i.test(s) && /\b(no|not|cannot|only)\b|n't\b/i.test(s) && !/\b(yet|until|once|after)\b/i.test(s));
 const built = (w: P4SlotWorld, chat: ChatLabel, turn?: number) => callsIn(w, chat, "artifact_create", turn).length + callsIn(w, chat, "artifact_revise", turn).length > 0;
 const turnsOf = (w: P4SlotWorld, chat: ChatLabel) => [...new Set(w.logOf(chat).map((e) => e.turn))];
 

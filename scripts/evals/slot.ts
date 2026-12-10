@@ -19,7 +19,7 @@ import { EMPTY_SNAPSHOT, InfraError, reactionsOf, type SlotEntry, type SlotWorld
 import { type SavedPasskey, softAuthenticator } from "../../test/support/soft-authenticator.ts";
 import { origin as originOf, ownerTag, SLOT_OWNER, slotPlan } from "../preview-plan.mjs";
 import { knownSubdomain, readJson } from "../preview-pool.mjs";
-import { type P4State, p4Slot } from "./p4-slot.ts";
+import { type P4Op, type P4State, p4Slot } from "./p4-slot.ts";
 import { p3Page } from "./p3-page.ts";
 import { type P3State, p3Slot } from "./p3-slot.ts";
 import { p5Page } from "./p5-page.ts";
@@ -612,11 +612,11 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
               () => chats,
               (label) => entriesOf(label as ChatLabel),
               () => history(base, chatId, cookie),
-              async (call, ids) => {
+              (async (call: "reset" | "read", ids: string[]) => {
                 const r = await testHostOp(base, lease, { op: "p4", person: OWNER, call, chats: ids });
                 if (!r) throw new InfraError("SLOT_MISSING", "this slot serves no test host; `pnpm preview up` deploys one");
-                return call === "read" ? (r as unknown as P4State) : null;
-              },
+                return call === "read" ? (r as unknown as P4State) : { left: (r as { left?: string[] }).left ?? [] };
+              }) as P4Op,
               OWNER,
               TURN_TIMEOUT_MS,
             )

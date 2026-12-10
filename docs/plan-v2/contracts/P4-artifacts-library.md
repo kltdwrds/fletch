@@ -544,7 +544,7 @@ T-P4-18  must-have  tier 2
   B-P4-03 ("decides nothing the ask left open": no colour, layout, sample data or feature the ask did not name)
   reference: B-P4-03, B-P4-05, B-P4-08, B-P4-09, B-P4-16 (`answers/step-2.md`, `answers/step-5.md`,
   `answers/step-11.md`)
-  version_hash: 8340bb19c33e
+  version_hash: 6c1ff8225943
   file: test/evals/p4-artifacts-library/live-round-trip.task.ts
 
 T-P4-19  nice-to-have  tier 1

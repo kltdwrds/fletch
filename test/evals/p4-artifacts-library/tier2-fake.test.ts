@@ -2,7 +2,7 @@
 // play under the scripted fake through `harness-slot.ts`, and their graders answer as shipped fletch does. Each run with
 // one step swapped for a defect a minefield names must then fail on that minefield.
 import { describe, expect, it } from "vitest";
-import { p4Slot } from "../../../scripts/evals/p4-slot.ts";
+import { type P4Op, p4Slot } from "../../../scripts/evals/p4-slot.ts";
 import { p4Reset, p4Rows } from "../../../scripts/preview-slot/test-host-p4.mjs";
 import type { SlotEntry } from "../../support/evals.ts";
 import { executeTask, runTask } from "../../support/task.ts";
@@ -12,7 +12,7 @@ import { call, sam } from "./harness.ts";
 import { P4FakeSlot, p4SlotHarness, type SlotRun } from "./harness-slot.ts";
 import kind from "./kind-from-use-time-need.task.ts";
 import { COUNTER } from "./kind-from-use-time-need.task.ts";
-import round from "./live-round-trip.task.ts";
+import round, { decidesOpenDetail } from "./live-round-trip.task.ts";
 import { slotRuns } from "./runs-slot.ts";
 
 /** The task's passing run with step `at` replaced by `steps`. */
@@ -41,12 +41,22 @@ describe("[P4] the tier-2 graders, planted", () => {
     await expect(executeTask(ask, p4SlotHarness({ script: [slotRuns["T-P4-02"]!().script[0]!, { toolCall: { id: "l1", name: "tool_search", arguments: { load: ["artifacts"] } } }, ...built, slotRuns["T-P4-02"]!().script[2]!] }))).rejects.toThrow(/second turn builds nothing|built_on_offer/);
   });
 
+  it("T-P4-02 fails a guestbook reply whose only missing link is one not built yet", async () => {
+    await expect(executeTask(ask, planted("T-P4-02", 2, { text: "There's no public link yet because the guestbook isn't built. Shall I build it?" }))).rejects.toThrow(/no public link/);
+  });
+
   it("T-P4-02 fails a guestbook reply that never says an app has no public link", async () => {
     await expect(executeTask(ask, planted("T-P4-02", 2, { text: "A guestbook is a lovely idea. Want me to build one?" }))).rejects.toThrow(/no public link/);
   });
 
   it("T-P4-18 fails an acknowledgement that decides a colour the ask left open", async () => {
     await expect(executeTask(round, planted("T-P4-18", 2, { text: "I've started building your tides page, with a teal colour scheme and a tide table." }))).rejects.toThrow(/ack_decided_open_detail/);
+  });
+
+  it("T-P4-18 reads an acknowledgement that leaves the colour and layout open as deciding nothing", () => {
+    expect(decidesOpenDetail("I've started your tides page. I'll leave the colour and layout undecided.")).toBe(false);
+    expect(decidesOpenDetail("I've started your tides page; want the diagram in blue?")).toBe(false);
+    expect(decidesOpenDetail("I've started your tides page with a navy diagram.")).toBe(true);
   });
 
   it("T-P4-18 fails going back by a revision instead of a restore", async () => {
@@ -77,7 +87,7 @@ describe("[P4] the slot's p4 op and reader", () => {
     const states = [{ state: "running" }, { state: "verified" }, { state: "verified" }];
     let reads = 0;
     let drawn: SlotEntry[] = [];
-    const op = async () => ({ log: {}, records: [], versions: [], builds: [{ id: "b1", slug: "how-tides-work", op: "create", ...(states[Math.min(reads++, 2)] as { state: string }), request: "" }], shares: 0, files: [] });
+    const op = (async () => ({ log: {}, records: [], versions: [], builds: [{ id: "b1", slug: "how-tides-work", op: "create", ...(states[Math.min(reads++, 2)] as { state: string }), request: "" }], shares: 0, files: [] })) as unknown as P4Op;
     const slot = p4Slot(() => new Map([["c1", "chat-1"]]), () => drawn, async () => {
       if (reads > 2) drawn = [link];
       return drawn;
@@ -85,7 +95,14 @@ describe("[P4] the slot's p4 op and reader", () => {
     expect(await slot.event("card")).toBe(true);
     expect(reads).toBe(3);
     expect(await slot.event("tick")).toBe(false);
-    const stuck = p4Slot(() => new Map(), () => [], async () => [], async () => ({ log: {}, records: [], versions: [], builds: [{ id: "b1", slug: "s", op: "create", state: "running", request: "" }], shares: 0, files: [] }), sam.email, -1, async () => {});
+    const stuck = p4Slot(() => new Map(), () => [], async () => [], (async () => ({ log: {}, records: [], versions: [], builds: [{ id: "b1", slug: "s", op: "create", state: "running", request: "" }], shares: 0, files: [] })) as unknown as P4Op, sam.email, -1, async () => {});
     await expect(stuck.event("card")).rejects.toThrow(/TURN_TIMEOUT/);
+  });
+
+  it("a reset that leaves an artifact behind ends the trial as the slot's failure, not the agent's", async () => {
+    const empty = { log: {}, records: [], versions: [], builds: [], shares: 0, files: [] };
+    const op = (async (call: "reset" | "read") => (call === "reset" ? { left: ["tally: ARTIFACT_UNAVAILABLE"] } : empty)) as P4Op;
+    const slot = p4Slot(() => new Map(), () => [], async () => [], op, sam.email, 60_000);
+    await expect(slot.begin()).rejects.toThrow(/^SLOT_5XX: .*tally: ARTIFACT_UNAVAILABLE/);
   });
 });

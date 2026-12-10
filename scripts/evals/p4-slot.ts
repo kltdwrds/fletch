@@ -5,7 +5,8 @@
 // the scripted-fake world uses); what each chat draws is its history as the page receives it.
 //
 // Each trial begins with Sam's artifacts stopped, deleted and purged through the record's own calls (`begin`), so the
-// records a grader reads are the trial's own, and her Library's paths kept aside. The one event:
+// records a grader reads are the trial's own, and her Library's paths kept aside. A reset that leaves an artifact
+// behind ends the trial as the slot's failure (`SLOT_5XX`), before any model call, never as the agent's. The one event:
 //   - `card`: waits until no build of Sam's runs and chat c1 draws a card for each verified build, as the person waits
 //     for the card before the next ask; a build that never ends is the trial's failure (`TURN_TIMEOUT`).
 // The counts a grader reads per turn (`turnMarks`) are marked once after each played turn. What the slot cannot see is
@@ -14,7 +15,7 @@ import type { ChatLabel as SlotLabel } from "../../test/evals/p6-memory/world.ts
 import type { BuildRow, LogEntry } from "../../test/evals/p4-artifacts-library/world-build.ts";
 import type { Entry, RecordRow, VersionRow } from "../../test/evals/p4-artifacts-library/world.ts";
 import type { ChatLabel, Drawn, P4SlotWorld, SlotMark } from "../../test/evals/p4-artifacts-library/world-slot.ts";
-import { type SlotEntry, TurnError } from "../../test/support/evals.ts";
+import { InfraError, type SlotEntry, TurnError } from "../../test/support/evals.ts";
 
 /** What the test host's `p4` op answers on a read. */
 export interface P4State {
@@ -26,8 +27,11 @@ export interface P4State {
   files: string[];
 }
 
-/** The `p4` op: `reset` Sam's artifacts, or `read` her rows with the named chats' transcripts. */
-export type P4Op = (call: "reset" | "read", chats: string[]) => Promise<P4State | null>;
+/** The `p4` op: `reset` Sam's artifacts (what it could not delete or purge in `left`), or `read` her rows with the named chats' transcripts. */
+export type P4Op = {
+  (call: "reset", chats: string[]): Promise<{ left: string[] }>;
+  (call: "read", chats: string[]): Promise<P4State | null>;
+};
 
 export type P4Readers = Omit<P4SlotWorld, "snapshot">;
 
@@ -92,7 +96,8 @@ export function p4Slot(chats: () => Map<SlotLabel, string>, entries: (label: Cha
       marks.push({ cards: cards(entries("c1")) + cards(entries("c2")), versions: state.versions.length, live: Object.fromEntries(state.records.map((r) => [r.slug, r.liveVersion])) });
     },
     async begin() {
-      await op("reset", []);
+      const { left } = await op("reset", []);
+      if (left.length) throw new InfraError("SLOT_5XX", `Sam's artifacts could not be cleared before the trial: ${left.join("; ")}`);
       state = await read();
       before = new Set(state.files);
     },
