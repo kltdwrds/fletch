@@ -1,4 +1,4 @@
-// The composer's slash commands (G-02; contract P2, B-P2-14 to B-P2-20). Typing "/" at the start of the message opens
+// The composer's slash commands (G-02; contract P2, B-P2-14 to B-P2-21). Typing "/" at the start of the message opens
 // a list of seven commands above the composer: the message box is its combobox, the list its listbox, the arrow keys
 // move through it, Enter or a click runs the one chosen, Escape closes it. A command is never sent to the agent as a
 // message; each runs on a piece fletch already has:
@@ -85,7 +85,7 @@ function slashOptions(t) {
   const m = /^\\/(\\S*)(?:\\s+(\\S*))?$/.exec(t);
   if (!m) return [];
   const word = m[1].toLowerCase(), arg = m[2] === undefined ? null : m[2].toLowerCase();
-  if (word === "usage" && (arg !== null || /\\s$/.test(t) || t === "/usage")) return ["on", "off"].filter((a) => a.startsWith(arg || "")).map((a) => ({ id: "slash-usage-" + a, cmd: "usage", arg: a, label: "/usage " + a, text: a === "on" ? SLASH.usageOn : SLASH.usageOff, group: "Chat" }));
+  if (word === "usage" && (arg !== null || /\\s$/.test(t))) return ["on", "off"].filter((a) => a.startsWith(arg || "")).map((a) => ({ id: "slash-usage-" + a, cmd: "usage", arg: a, label: "/usage " + a, text: a === "on" ? SLASH.usageOn : SLASH.usageOff, group: "Chat" }));
   if (arg !== null) return [];
   return SLASH_CMDS.filter((c) => c.name.startsWith(word)).map((c) => ({ id: "slash-" + c.name, cmd: c.name, arg: null, label: "/" + c.name, hint: c.hint, text: c.text, group: c.group, more: c.name === "usage" }));
 }

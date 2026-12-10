@@ -1,4 +1,4 @@
-// The composer's slash commands, the chat's side (G-02; contract P2, B-P2-14 to B-P2-20). A command never reaches the
+// The composer's slash commands, the chat's side (G-02; contract P2, B-P2-14 to B-P2-21). A command never reaches the
 // agent as a message: the page runs /stop on the socket's stop frame, /compact on the compact route, /activity and
 // /latest on the page alone, /usage on the person's preference (`person/preferences.ts`); this file holds the rest.
 //

@@ -1,4 +1,4 @@
-// The person's chat preferences (G-02, contract P2 B-P2-17): one row in their `Person`, read and set only for
+// The person's chat preferences (G-02, contract P2 B-P2-20): one row in their `Person`, read and set only for
 // themselves. Today it holds one setting, the usage display the composer's /usage on|off flips: while it is on, the
 // page draws each new reply's tokens under it (context in, response out), never a cost. Off by default.
 export const SCHEMA = "CREATE TABLE IF NOT EXISTS chat_preferences (id INTEGER PRIMARY KEY CHECK (id = 1), usage INTEGER NOT NULL DEFAULT 0)";
