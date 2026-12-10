@@ -10,11 +10,14 @@
 //     in a job of its own with `issues: write` alone: opens or comments on the issue.
 //
 // The issue is public, and a log is not: GitHub masks a secret in the run's log but not in a file the step wrote. So
-// the log is redacted before a line is picked (`redact`): colour codes go first, so none can split a value; then each
-// --redact-env variable's value (as written, URL-encoded and base64), any workers.dev host, setup and bearer tokens,
-// and any long token-shaped string. `file` redacts again before anything leaves. The same failure is the same
-// workflow, step and refusal code (`failureKey`), kept as a marker in the issue's body. Every gh call goes through
-// `io.exec` with the body on stdin, so the tests (scripts/trunk-watch-issue.test.mjs) see everything that would leave.
+// the log is redacted before a line is picked (`redact`): control sequences go first, so none can split a value; then
+// each --redact-env variable's value in any letter case (as written, URL-encoded, base64, or broken across lines),
+// any base64 run that decodes to one of them or a workers.dev host, any workers.dev host however its dots are escaped,
+// setup tokens, authorization values, token fields, and any long token-shaped string. `file` redacts again before
+// anything leaves. Each step logs to its own file and `quote` reads the failed step's alone, so an earlier step's
+// lines never stand in for the failure. The same failure is the same workflow, step and refusal code (`failureKey`),
+// kept as a marker on the body's last line. Every gh call goes through `io.exec` with the body on stdin, so the tests
+// (scripts/trunk-watch-issue.test.mjs) see everything that would leave.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -23,13 +26,29 @@ export const LABEL = 'trunk-watch';
 /** How many error lines an issue quotes, and how many of the log's last lines stand in when none matched. */
 export const ERROR_LINES = 6;
 const TAIL_LINES = 10;
+/**
+ * The most characters an issue quotes from one line. With ERROR_LINES lines and a step name capped alike, a body stays
+ * under 8,000 characters, far below GitHub's 65,536, so one huge log line cannot stop the issue being filed.
+ */
+export const LINE_CHARS = 500;
+const cap = (l) => (l.length > LINE_CHARS ? `${l.slice(0, LINE_CHARS)}… (${l.length - LINE_CHARS} more characters)` : l);
 
-/** A terminal control sequence (colour and the like). */
-const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[ -/]*[@-~]`, 'g');
+/**
+ * Terminal control: ESC and C1 CSI sequences (colour, cursor), OSC strings, two-byte escapes such as ESC ( B, any
+ * other C0 or C1 control character but tab and newline. A carriage return becomes a newline.
+ */
+const [ESC, CSI, BEL] = [0x1b, 0x9b, 0x07].map((c) => String.fromCharCode(c));
+const CONTROL = new RegExp(
+  `${ESC}\\[[0-9;?]*[ -/]*[@-~]|${CSI}[0-9;?]*[ -/]*[@-~]|${ESC}\\][^${BEL}${ESC}]*(?:${BEL}|${ESC}\\\\)?|${ESC}[ -/]*[0-~]?|[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x9f]`,
+  'g',
+);
+const plain = (text) => String(text).replace(/\r\n?/g, '\n').replace(CONTROL, '');
+/** A dot however a log escapes it: `\.`, `%2e`, `%252e` (and deeper), full-width and ideographic dots. */
+const DOTS = /\\\.|%(?:25)*2e|[\uff0e\u3002\uff61]/gi;
 /** A GitHub Actions log prefix: `2026-12-10T04:55:38.6317427Z `. */
 const STAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z\s/;
-/** A line that says something failed: a refusal code, an error annotation, or the words. */
-const ERROR = /\b[A-Z][A-Z0-9]*_[A-Z0-9_]{2,}:|##\[error\]|\berror\b|\bERR!|\bfailed\b|\bnot ok\b/i;
+/** A line that says something failed: a refusal code or the words. */
+const ERROR = /\b[A-Z][A-Z0-9]*_[A-Z0-9_]{2,}:|\berror\b|\bERR!|\bfailed\b|\bnot ok\b/i;
 /** A refusal code at the start of a message (`PREVIEW_RENDER_TOKEN: …`), the failure's stable name. */
 const CODE = /\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+){1,}):/;
 const escapeRe = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -41,32 +60,53 @@ const escapeRe = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * every word that contains it. A commit's 40 hex characters are kept: they are not secret.
  */
 export function redact(text, values = []) {
-  let out = String(text).replace(ANSI, '');
+  let out = plain(text).replace(DOTS, '.');
   const secrets = values.filter((v) => typeof v === 'string' && v.length >= 2);
   const forms = secrets
     .filter((v) => v.length >= 4)
     .flatMap((v) => [v, encodeURIComponent(v), Buffer.from(v).toString('base64').replace(/=+$/, ''), Buffer.from(v).toString('base64url')])
     .sort((a, b) => b.length - a.length);
-  for (const f of new Set(forms)) out = out.split(f).join('***');
-  for (const v of secrets.filter((x) => x.length < 4)) out = out.replace(new RegExp(`(?<![A-Za-z0-9])${escapeRe(v)}(?![A-Za-z0-9])`, 'g'), '***');
+  // A long value may be broken across lines or by spaces; a short one only matches whole.
+  const pattern = (f) => (f.length >= 8 ? [...f].map(escapeRe).join('\\s*') : escapeRe(f));
+  for (const f of new Set(forms)) out = out.replace(new RegExp(pattern(f), 'gi'), '***');
+  for (const v of secrets.filter((x) => x.length < 4)) out = out.replace(new RegExp(`(?<![A-Za-z0-9])${escapeRe(v)}(?![A-Za-z0-9])`, 'gi'), '***');
+  const lower = secrets.map((v) => v.toLowerCase());
   return out
-    .replace(/[a-z0-9_*-]+(?:(?:\.|%2e)[a-z0-9_*-]+)*(?:\.|%2e)workers(?:\.|%2e)dev\b/gi, '<workers.dev host>')
-    .replace(/(setup(?:[_-]?token)?["']?\s*(?:[:=]|%3d)\s*["']?)[^\s&"'`)]+/gi, '$1***')
+    .replace(/[A-Za-z0-9+/_-]{12,}={0,2}/g, (run) => (decodesToSecret(run, lower) ? '***' : run))
+    .replace(/(?<![a-z0-9_*.-])[a-z0-9_*-]+(?:\.[a-z0-9_*-]+)*\.workers\.dev\b/gi, '<workers.dev host>')
+    .replace(/(setup(?:[ _-]?token)?["']?\s*(?:[:=]|%3d)\s*["']?)[^\s&"'`),]+/gi, '$1***')
+    .replace(/(--setup[_-]?token(?:\s*=\s*|\s+))[^\s&"'`),]+/gi, '$1***')
+    .replace(/(authorization["']?\s*[:=]\s*["']?[A-Za-z-]+\s+)[^\s"',]+/gi, '$1***')
     .replace(/\b((?:bearer|basic)\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1***')
-    .replace(/(?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[g-zG-Z_-])[A-Za-z0-9_-]{32,}(?![A-Za-z0-9_-])/g, '***');
+    .replace(/\b(token\s+)([A-Za-z0-9._~+/=-]{8,})/gi, (m, word, value) => (/\d/.test(value) ? `${word}***` : m))
+    .replace(/("[A-Za-z_]*token"\s*:\s*")[^"]*/gi, '$1***')
+    .replace(/(?<![A-Za-z_])([A-Za-z_]*token=)[^\s&"'`),]+/gi, '$1***')
+    .replace(/(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{32,}/g, (run) => (/\d/.test(run) && /[g-zG-Z_-]/.test(run) ? '***' : run));
+}
+
+/** Whether a base64 run, read from any of its first four characters, decodes to text holding a secret or a workers.dev host. */
+function decodesToSecret(run, lower) {
+  const body = run.replace(/=+$/, '');
+  for (let i = 0; i < 4; i++) {
+    for (const enc of ['base64', 'base64url']) {
+      const text = Buffer.from(body.slice(i), enc).toString('latin1').toLowerCase().replace(DOTS, '.');
+      if (text.includes('workers.dev') || lower.some((v) => v.length >= 4 && text.includes(v))) return true;
+    }
+  }
+  return false;
 }
 
 /**
- * The lines that say why the run failed (stamps and colour stripped), at most ERROR_LINES, in log order: a line with a
- * refusal code first, then GitHub's error annotations, then the first other error lines; else the log's last lines.
+ * The lines that say why the step failed (stamps and control stripped, each capped at LINE_CHARS), at most
+ * ERROR_LINES, in log order: lines with a refusal code first, then the first other error lines; else the log's last
+ * lines. (The runner's own `##[error]Process completed…` line is never in a step's tee'd file, so it is not ranked.)
  */
 export function errorLines(log) {
-  const lines = String(log)
-    .replace(ANSI, '')
+  const lines = plain(log)
     .split('\n')
-    .map((l) => l.replace(STAMP, '').trimEnd())
+    .map((l) => cap(l.replace(STAMP, '').trimEnd()))
     .filter((l) => l.trim() && !/^##\[(?:group|endgroup)\]/.test(l));
-  const rank = (l) => (CODE.test(l) ? 0 : l.includes('##[error]') ? 1 : 2);
+  const rank = (l) => (CODE.test(l) ? 0 : 1);
   const hits = lines.map((l, i) => ({ l, i })).filter(({ l }) => ERROR.test(l));
   if (!hits.length) return lines.slice(-TAIL_LINES).slice(0, ERROR_LINES);
   return hits
@@ -111,13 +151,15 @@ function gh(io, args, input) {
  * Returns `{ action: 'created' | 'commented', number? , key }`.
  */
 export function reportFailure({ repo, workflow, step, lines = [], run, sha, io = realIo }) {
-  const clean = lines.map((l) => redact(l));
-  const named = redact(step).replace(/[`\n]/g, "'");
+  // Redacted again, capped, and with no HTML comment opener, so no quoted line can carry another issue's marker.
+  const clean = lines.slice(0, ERROR_LINES).map((l) => cap(redact(l)).replaceAll('<!--', '<!- -'));
+  const named = cap(redact(step)).replace(/[`\n]/g, "'").replaceAll('<!--', '<!- -');
   const key = failureKey(workflow, named, clean);
-  const quoted = clean.length ? fenced(clean) : '(the step wrote no output)';
+  const quoted = clean.length ? fenced(clean) : `(no lines quoted: the job failed before it could quote the step's log, or GitHub withheld the quote; the run's log has it)`;
   const what = `**Failing step:** \`${named}\`\n**Run:** ${run}\n**Commit:** \`${sha}\`\n\n${quoted}`;
   const open = JSON.parse(gh(io, ['issue', 'list', '--repo', repo, '--label', LABEL, '--state', 'open', '--limit', '100', '--json', 'number,body']) || '[]');
-  const tracked = open.find((i) => (i.body ?? '').includes(key.marker));
+  // The marker counts only as the body's last line, where this script writes it.
+  const tracked = open.find((i) => (i.body ?? '').trimEnd().split('\n').at(-1).trim() === key.marker);
   if (tracked) {
     gh(io, ['issue', 'comment', String(tracked.number), '--repo', repo, '--body-file', '-'], `Failed again.\n\n${what}`);
     return { action: 'commented', number: tracked.number, key };
@@ -147,19 +189,19 @@ export function parseArgs(argv) {
 }
 
 /**
- * `file`'s report: `quote`'s JSON from REPORT, or, when the failed job never reached `quote` (checkout or setup
- * failed, or GitHub dropped an output it judged secret), that step with no lines.
+ * `file`'s report: `quote`'s JSON from REPORT; or, when there is none (the failed job never reached `quote`, or GitHub
+ * withheld an output it judged secret), the failed step the job named in its own output (STEP), with no lines.
  */
-export function readReport(text) {
+export function readReport(text, step) {
   try {
     const r = JSON.parse(text);
     if (typeof r?.step === 'string' && Array.isArray(r.lines)) return { step: r.step, lines: r.lines.map(String) };
   } catch {}
-  return { step: 'Set up (checkout, pnpm, node or install), or a report GitHub withheld', lines: [] };
+  return { step: step || 'Set up (checkout, pnpm, node or install)', lines: [] };
 }
 
 const USAGE = `usage: node scripts/trunk-watch-issue.mjs quote --step S --log FILE [--redact-env NAME]...
-       GITHUB_REPOSITORY=owner/name REPORT=<quote's JSON> node scripts/trunk-watch-issue.mjs file --workflow W --run URL --sha SHA`;
+       GITHUB_REPOSITORY=owner/name REPORT=<quote's JSON> [STEP=<failed step>] node scripts/trunk-watch-issue.mjs file --workflow W --run URL --sha SHA`;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = parseArgs(process.argv.slice(2));
@@ -174,7 +216,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     } catch {}
     console.log(JSON.stringify(quoteFailure({ step: args.step, log, secrets: args.redactEnv.map((n) => process.env[n]) })));
   } else {
-    const r = reportFailure({ repo: process.env.GITHUB_REPOSITORY, workflow: args.workflow, run: args.run, sha: args.sha, ...readReport(process.env.REPORT ?? '') });
+    const r = reportFailure({ repo: process.env.GITHUB_REPOSITORY, workflow: args.workflow, run: args.run, sha: args.sha, ...readReport(process.env.REPORT ?? '', process.env.STEP) });
     console.log(`trunk-watch: ${r.action}${r.number ? ` #${r.number}` : ' an issue'} for ${r.key.marker}`);
   }
 }

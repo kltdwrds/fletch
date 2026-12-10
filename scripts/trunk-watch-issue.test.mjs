@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { errorLines, failureKey, fenced, LABEL, parseArgs, quoteFailure, readReport, redact, reportFailure } from './trunk-watch-issue.mjs';
+import { errorLines, failureKey, fenced, LABEL, LINE_CHARS, parseArgs, quoteFailure, readReport, redact, reportFailure } from './trunk-watch-issue.mjs';
 
 // The trunk watch's failure report against a fake gh, through both steps (`quote` in the failed job, `file` in the job
 // that writes issues). The log plants a subdomain, a workers.dev host, setup tokens in each form a log writes them,
@@ -12,6 +13,7 @@ const SETUP = 'PLANTED-SETUP-TOKEN-abc123';
 const SETUP_ENV = 'plantedSetupEnvValue42';
 const SETUP_JSON = 'plantedSetupJsonValue43';
 const SETUP_ENC = 'plantedSetupEncValue44';
+const SETUP_WORD = 'plantedSetupWordOnly'; // no digit, so only the setup patterns can catch it
 const BEARER = 'PLANTEDbearerVALUE0123456789';
 const BEARER_LOWER = 'plantedlowerbearer9876';
 const TOKEN = 'Planted0Cloudflare1Api2Token3Value4Abcde'; // 40 characters, the shape of a Cloudflare API token
@@ -33,7 +35,7 @@ const LOG = [
   `2026-12-10T04:55:28.3000000Z error: CLOUDFLARE_API_TOKEN ${TOKEN} key ${ESC}[36m${COLOURED.slice(0, 8)}${ESC}[0m${COLOURED.slice(8)}`,
   `2026-12-10T04:55:28.4000000Z error: sent ${encodeURIComponent(ENCODED)} and ${Buffer.from(ENCODED).toString('base64')}`,
   `2026-12-10T04:55:37.8533312Z ${ESC}[31mPREVIEW_STAGING_NOT_PROVEN: staging's /health did not name ${SHA}; last: no answer from ${HOST}${ESC}[0m`,
-  '2026-12-10T04:55:37.9198410Z ##[error]Process completed with exit code 1.',
+  '2026-12-10T04:55:37.9198410Z  ELIFECYCLE  Command failed with exit code 1.',
 ].join('\n');
 const SECRETS = [SUB, COLOURED, ENCODED];
 
@@ -52,7 +54,7 @@ function fakeGh({ open = [], fail = [] } = {}) {
   return s;
 }
 
-const PLANTED = [SUB, HOST, SETUP, SETUP_ENV, SETUP_JSON, SETUP_ENC, BEARER, BEARER_LOWER, TOKEN, COLOURED, ENCODED, encodeURIComponent(ENCODED), Buffer.from(ENCODED).toString('base64')];
+const PLANTED = [SUB, HOST, SETUP, SETUP_ENV, SETUP_JSON, SETUP_ENC, SETUP_WORD, BEARER, BEARER_LOWER, TOKEN, COLOURED, ENCODED, encodeURIComponent(ENCODED), Buffer.from(ENCODED).toString('base64')];
 const leaks = (text) => PLANTED.filter((v) => text.includes(v));
 /** Both steps, as the workflow runs them: `quote`'s JSON passes through a job output to `file`. */
 const report = (gh, extra = {}) => reportFailure({ repo: REPO, workflow: 'deploy-staging', run: RUN, sha: SHA, io: gh.io, ...readReport(JSON.stringify(quoteFailure({ step: STEP, log: LOG, secrets: SECRETS }))), ...extra });
@@ -66,7 +68,8 @@ describe('trunk watch: a failed run becomes one issue', () => {
     assert.ok(create, 'an issue was created');
     assert.deepEqual(create.argv.slice(create.argv.indexOf('--label'), create.argv.indexOf('--label') + 2), ['--label', LABEL]);
     assert.equal(create.argv[create.argv.indexOf('--title') + 1], `deploy-staging fails at "${STEP}": PREVIEW_STAGING_NOT_PROVEN`);
-    for (const want of [STEP, RUN, SHA, `PREVIEW_STAGING_NOT_PROVEN: staging's /health did not name ${SHA}`, '##[error]Process completed', r.key.marker]) assert.ok(create.input.includes(want), `the body names ${want}`);
+    for (const want of [STEP, RUN, SHA, `PREVIEW_STAGING_NOT_PROVEN: staging's /health did not name ${SHA}`, r.key.marker]) assert.ok(create.input.includes(want), `the body names ${want}`);
+    assert.equal(create.input.trimEnd().split('\n').at(-1), r.key.marker, 'the marker is the last line');
     assert.ok(!create.input.includes(ESC), 'colour codes are stripped');
     assert.ok(!/^\d{4}-\d\d-\d\dT/m.test(create.input), 'log stamps are stripped');
     assert.deepEqual(leaks(gh.sent()), []);
@@ -94,12 +97,23 @@ describe('trunk watch: a failed run becomes one issue', () => {
     assert.equal(failureKey('deploy-staging', STEP, ['plain words']).code, null);
   });
 
-  it('quotes the refusal and the error annotation even after more than six earlier error lines, in log order', () => {
+  it('quotes the refusal even after more than six earlier error lines, in log order', () => {
     const lines = errorLines(LOG);
     assert.equal(lines.length, 6);
-    assert.match(lines.at(-2), /^PREVIEW_STAGING_NOT_PROVEN: /);
-    assert.equal(lines.at(-1), '##[error]Process completed with exit code 1.');
+    assert.match(lines.at(-1), /^PREVIEW_STAGING_NOT_PROVEN: /);
+    assert.match(lines[0], /^warn: a request failed \(retry 1\)/, 'then the first other error lines');
     assert.deepEqual(errorLines('one\ntwo\nthree'), ['one', 'two', 'three'], 'the last lines when none says error');
+  });
+
+  it('caps a huge line, so the issue is still filed and its body stays far under GitHub\'s limit', () => {
+    const huge = `error: ${'x'.repeat(200_000)}`;
+    const lines = quoteFailure({ step: STEP, log: `${huge}\nPREVIEW_X_Y: ${'y'.repeat(100_000)}` }).lines;
+    assert.ok(lines.every((l) => l.length < LINE_CHARS + 40), 'quote caps each line');
+    const gh = fakeGh();
+    reportFailure({ repo: REPO, workflow: 'w', step: 'z'.repeat(10_000), lines: Array(50).fill(huge), run: RUN, sha: SHA, io: gh.io });
+    const body = gh.calls.find((c) => c.argv[2] === 'create').input;
+    assert.ok(body.length < 8_000, `the body is ${body.length} characters`);
+    assert.match(body, /… \(\d+ more characters\)/);
   });
 
   it('redacts a secret split by colour codes, its encoded forms, every setup and bearer form, and token-shaped strings, keeping a commit', () => {
@@ -110,6 +124,45 @@ describe('trunk watch: a failed run becomes one issue', () => {
     assert.equal(redact(`a ${SUB} b ${SUB}x`, [SUB, `${SUB}x`]), 'a *** b ***');
     assert.equal(redact('https://other-thing.someone.workers.dev/x'), 'https://<workers.dev host>/x');
     assert.equal(redact('host x%2Eab%2Eworkers%2Edev'), 'host <workers.dev host>');
+  });
+
+  it('redacts the subdomain alone in any case, and values split by any escape or across lines', () => {
+    assert.deepEqual(leaks(redact(`account ${SUB} and ${SUB.toUpperCase()}`, [SUB]).toLowerCase()), []);
+    const C1 = '\u009b';
+    for (const split of [`${ESC}(B`, `${C1}31m`, `${ESC}]0;title\u0007`, '\r\n', '\n  ']) {
+      const out = redact(`key ${COLOURED.slice(0, 9)}${split}${COLOURED.slice(9)} end`, [COLOURED]);
+      assert.equal(out.replace(/\s+/g, ' '), 'key *** end', JSON.stringify(split));
+    }
+  });
+
+  it('redacts a workers.dev host however its dots are escaped, and base64 of a host or secret at any offset', () => {
+    for (const dot of ['\\.', '%2e', '%252e', '%25252E', '\uff0e', '\u3002']) {
+      assert.deepEqual(leaks(redact(`at fletch-pv-1${dot}${SUB}${dot}workers${dot}dev/x`)), [], dot);
+    }
+    for (const pre of ['', 'h', 'ht', 'https://']) {
+      const b64 = Buffer.from(`${pre}${HOST}`).toString('base64');
+      assert.equal(redact(`sent ${b64} done`), 'sent *** done', pre);
+      const sub = Buffer.from(`${pre}${SUB}`).toString('base64');
+      assert.match(redact(`sent ${sub} done`, [SUB]), /^sent \*\*\*=* done$/, `subdomain after ${JSON.stringify(pre)}`);
+    }
+    assert.equal(redact('scripts/trunk-watch-issue.mjs and abcdefghijklmnop'), 'scripts/trunk-watch-issue.mjs and abcdefghijklmnop', 'ordinary words stay');
+  });
+
+  it('redacts every way a log writes a setup token or a credential', () => {
+    const forms = [
+      `setup token: ${SETUP}`,
+      `--setup-token ${SETUP}`,
+      `--setup-token=${SETUP}`,
+      `--setup-token ${SETUP_WORD}`,
+      `setup token: ${SETUP_WORD}`,
+      `https://x.example/login#setup=${SETUP}`,
+      `Authorization: Token ${TOKEN}`,
+      `authorization: token ${BEARER_LOWER}`,
+      `{"access_token":"${SETUP_JSON}","refresh_token": "${SETUP_ENV}"}`,
+      `?access_token=${SETUP_ENC}&x=1`,
+    ];
+    for (const f of forms) assert.deepEqual(leaks(redact(f)), [], f);
+    assert.equal(redact('PREVIEW_RENDER_TOKEN: the deploy token lacks Workers Containers Write'), 'PREVIEW_RENDER_TOKEN: the deploy token lacks Workers Containers Write', 'a refusal is kept whole');
   });
 
   it('redacts a short value only where it stands alone', () => {
@@ -129,12 +182,48 @@ describe('trunk watch: a failed run becomes one issue', () => {
     assert.ok(inside.includes('## Injected heading'), 'the heading stays inside the fence');
   });
 
-  it('files with no lines when the failed job never quoted, naming setup', () => {
-    assert.deepEqual(readReport(''), { step: 'Set up (checkout, pnpm, node or install), or a report GitHub withheld', lines: [] });
-    assert.deepEqual(readReport('{"step":"x"}').lines, []);
+  it('files under the step the job named when the quote is missing or withheld, else setup', () => {
+    assert.deepEqual(readReport(''), { step: 'Set up (checkout, pnpm, node or install)', lines: [] });
+    assert.deepEqual(readReport('', STEP), { step: STEP, lines: [] });
+    assert.deepEqual(readReport('{"step":"x"}', STEP), { step: STEP, lines: [] });
+    assert.deepEqual(readReport(JSON.stringify({ step: 'q', lines: ['a'] }), STEP), { step: 'q', lines: ['a'] }, 'a readable quote wins');
     const gh = fakeGh();
-    reportFailure({ repo: REPO, workflow: 'w', run: RUN, sha: SHA, io: gh.io, ...readReport('') });
-    assert.ok(gh.calls.find((c) => c.argv[2] === 'create').input.includes('(the step wrote no output)'));
+    reportFailure({ repo: REPO, workflow: 'w', run: RUN, sha: SHA, io: gh.io, ...readReport('', STEP) });
+    const create = gh.calls.find((c) => c.argv[2] === 'create');
+    assert.equal(create.argv[create.argv.indexOf('--title') + 1], `w fails at "${STEP}"`);
+    assert.match(create.input, /no lines quoted/);
+  });
+
+  it('file redacts again: unredacted lines handed straight to it leave nothing planted', () => {
+    const gh = fakeGh();
+    const raw = LOG.split('\n');
+    reportFailure({ repo: REPO, workflow: 'w', step: `${STEP} ${HOST}`, lines: raw.slice(9, 15), run: RUN, sha: SHA, io: gh.io });
+    // file holds no secret values, so it cannot know the subdomain or the plain secrets; every pattern still holds.
+    const byPattern = [HOST, SETUP, SETUP_ENV, SETUP_JSON, SETUP_ENC, BEARER, BEARER_LOWER, TOKEN];
+    assert.deepEqual(byPattern.filter((v) => gh.sent().includes(v)), []);
+  });
+
+  it('a marker inside a quoted line never redirects the failure to another issue', () => {
+    // Issue 5 tracks another failure, and an earlier quote carried this failure's marker inside its fence.
+    const mine = failureKey('deploy-staging', 'Check (pnpm check)', []).marker;
+    const gh = fakeGh({ open: [{ number: 5, body: `report\n\`\`\`\n${mine}\n\`\`\`\n<!-- trunk-watch: x | y | no code -->` }] });
+    const r = reportFailure({ repo: REPO, workflow: 'deploy-staging', step: 'Check (pnpm check)', lines: [`error: ${mine}`], run: RUN, sha: SHA, io: gh.io });
+    assert.equal(r.action, 'created', 'issue 5 only quotes the marker; its own last line names another failure');
+    const body = gh.calls.find((c) => c.argv[2] === 'create').input;
+    assert.equal(body.split('<!--').length - 1, 1, 'a quoted line carries no comment opener; the marker is the only one');
+  });
+
+  it('deploy-staging logs each step to its own file and quotes the failed step\'s, with time limits that leave the report reachable', () => {
+    const wf = readFileSync(new URL('../.github/workflows/deploy-staging.yml', import.meta.url), 'utf8');
+    const tees = [...wf.matchAll(/\| tee "\$RUNNER_TEMP\/([a-z-]+\.log)"/g)].map((m) => m[1]);
+    assert.deepEqual(tees, ['check.log', 'deploy.log', 'prove.log']);
+    for (const log of tees) assert.ok(wf.includes(`log=${log}`), `the failed step names ${log}`);
+    assert.match(wf, /--log "\$RUNNER_TEMP\/\$\{\{ steps\.failed\.outputs\.log \}\}"/);
+    assert.match(wf, /step: \$\{\{ steps\.failed\.outputs\.step \}\}/);
+    assert.match(wf, /STEP: \$\{\{ needs\.deploy\.outputs\.step \}\}/);
+    const steps = [...wf.matchAll(/^ {8}timeout-minutes: (\d+)/gm)].map((m) => Number(m[1]));
+    const job = Number(/^ {4}timeout-minutes: (\d+)/m.exec(wf)?.[1]);
+    assert.ok(steps.length >= 4 && job > steps.reduce((a, b) => a + b, 0) + 5, 'a hung step fails on its own limit before the job is cancelled');
   });
 
   it('a gh failure is thrown, never reported as done', () => {
