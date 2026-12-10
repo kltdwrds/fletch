@@ -34,19 +34,22 @@ export function readFrontDoor(root, login) {
 }
 
 /**
- * One check's verdict. `mainSeenAt` is when the watcher first saw main at `main`; all times are epoch seconds.
+ * One check's verdict; all times are epoch seconds. `behindSince` is when the watcher first found staging serving
+ * something other than main's head (null while they agree), so a run of merges cannot keep resetting the clock.
+ * `tailSince` is the last tail event, or the watcher's first check when none has come yet.
  * Alerts are codes a reader can act on; `ok` is true when none of them is red.
  */
-export function verdict({ now, main, mainSeenAt, health, frontDoor, errorsLastHour, tailLastAt, githubReachable }) {
+export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable }) {
   const alerts = [];
   if (!health.ok) alerts.push({ code: 'staging_down', level: 'red' });
-  else if (main && health.deploy !== main) {
-    const lag = now - (mainSeenAt ?? now);
+  else if (main && health.deploy !== main && githubReachable) {
+    // Without a fresh read of main the stored head may be the stale side, so the lag is not judged.
+    const lag = now - (behindSince ?? now);
     alerts.push(lag > LAG_RED_SECONDS ? { code: 'deploy_late', level: 'red' } : { code: 'deploying', level: 'info' });
   }
   if (health.ok && !frontDoor.ok) alerts.push({ code: 'front_door', level: 'red' });
   if (errorsLastHour > 0) alerts.push({ code: 'errors', level: 'warn' });
-  if (tailLastAt !== null && now - tailLastAt > TAIL_SILENT_SECONDS) alerts.push({ code: 'tail_silent', level: 'warn' });
+  if (now - tailSince > TAIL_SILENT_SECONDS) alerts.push({ code: 'tail_silent', level: 'warn' });
   if (!githubReachable) alerts.push({ code: 'github_unreachable', level: 'warn' });
   const red = alerts.some((a) => a.level === 'red');
   const state = red ? 'red' : alerts.some((a) => a.code === 'deploying') ? 'deploying' : 'green';
@@ -83,7 +86,7 @@ export function failuresOf(item) {
   return rows;
 }
 
-/** True for the watcher's own health read arriving back through the tail: the heartbeat. */
+/** True for a health read arriving back through the tail; the watcher's own, every five minutes, is the heartbeat. */
 export function isHeartbeat(item) {
   return pathOf(item?.event) === '/health';
 }

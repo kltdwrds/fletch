@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { failuresOf, isHeartbeat, LAG_RED_SECONDS, mainFromRefs, readFrontDoor, readHealth, TAIL_SILENT_SECONDS, verdict } from './ops-watcher/logic.mjs';
+import { check, checkIfStale, recordTail, status } from './ops-watcher/watch.mjs';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
 const healthy = (deploy) => readHealth(200, JSON.stringify({ ok: true, deploy, render: true, objects: ['Person'] }));
 const door = { ok: true };
-const base = { now: 10_000, main: A, mainSeenAt: 9_000, health: healthy(A), frontDoor: door, errorsLastHour: 0, tailLastAt: 9_990, githubReachable: true };
+const base = { now: 10_000, main: A, behindSince: null, health: healthy(A), frontDoor: door, errorsLastHour: 0, tailSince: 9_990, githubReachable: true };
 
 describe('fletch-ops watcher rules', () => {
   it('reads main from a ref advertisement and nothing from noise', () => {
@@ -34,7 +37,7 @@ describe('fletch-ops watcher rules', () => {
   });
 
   it('calls a new merge deploying, then late once the window has passed', () => {
-    const behind = { ...base, health: healthy(B) };
+    const behind = { ...base, health: healthy(B), behindSince: 9_000 };
     assert.equal(verdict(behind).state, 'deploying');
     assert.equal(verdict(behind).ok, true);
     const late = verdict({ ...behind, now: 9_000 + LAG_RED_SECONDS + 1 });
@@ -47,10 +50,14 @@ describe('fletch-ops watcher rules', () => {
   });
 
   it('warns without going red on failures, a silent tail and an unreachable GitHub', () => {
-    const v = verdict({ ...base, errorsLastHour: 2, tailLastAt: base.now - TAIL_SILENT_SECONDS - 1, githubReachable: false });
+    const v = verdict({ ...base, errorsLastHour: 2, tailSince: base.now - TAIL_SILENT_SECONDS - 1, githubReachable: false });
     assert.equal(v.ok, true);
     assert.deepEqual(v.alerts.map((a) => a.code), ['errors', 'tail_silent', 'github_unreachable']);
-    assert.deepEqual(verdict({ ...base, tailLastAt: null }).alerts, []);
+  });
+
+  it('does not judge the lag while main cannot be read, since the stored head may be the stale side', () => {
+    const v = verdict({ ...base, health: healthy(B), behindSince: 1, githubReachable: false });
+    assert.deepEqual([v.ok, v.alerts.map((a) => a.code)], [true, ['github_unreachable']]);
   });
 
   it('turns a tail item into one row per failure and keeps the query string out', () => {
@@ -66,3 +73,113 @@ describe('fletch-ops watcher rules', () => {
     assert.deepEqual(failuresOf({ outcome: 'ok', event: { scheduledTime: 1 } }), []);
   });
 });
+
+/** A D1 database's surface over SQLite in memory: enough for the watcher's prepare, bind, first, all, run and batch. */
+function fakeD1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(new URL('./ops-watcher/schema.sql', import.meta.url), 'utf8'));
+  const stmt = (sql, params = []) => ({
+    bind: (...p) => stmt(sql, p),
+    first: async () => db.prepare(sql).get(...params) ?? null,
+    all: async () => ({ results: db.prepare(sql).all(...params) }),
+    run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...params).changes) } }),
+  });
+  return { prepare: (sql) => stmt(sql), batch: async (list) => Promise.all(list.map((s) => s.run())), raw: db };
+}
+
+/** A watcher's env over a staging that serves `world.live` and a GitHub whose main is `world.main`. */
+function world(start) {
+  const w = { ...start, calls: 0 };
+  const STAGING = {
+    fetch: async (url) => {
+      const path = new URL(url).pathname;
+      if (path === '/health') return w.live ? Response.json({ ok: true, deploy: w.live, render: true, objects: [] }) : new Response('down', { status: 503 });
+      if (path === '/') return new Response(null, { status: 302, headers: { location: '/login' } });
+      return new Response('<h1>Sign in</h1>', { headers: { 'content-type': 'text/html' } });
+    },
+  };
+  w.env = { DB: fakeD1(), STAGING, REPO: 'o/r' };
+  w.at = (now) => ({
+    now,
+    mainHead: async () => {
+      w.calls += 1;
+      return w.main;
+    },
+  });
+  w.merges = async (now) => Object.fromEntries((await status(w.env, { now })).merges.map((m) => [m.commit, m.seconds_to_live]));
+  return w;
+}
+
+describe('fletch-ops watcher over its database', () => {
+  const C = 'c'.repeat(40);
+  const T = 1_000_000;
+
+  it('times each merge, also one that a later merge overtook before it went live', async () => {
+    const w = world({ main: A, live: A });
+    assert.equal((await check(w.env, 'cron', w.at(T))).state, 'green');
+    w.main = B;
+    assert.equal((await check(w.env, 'cron', w.at(T + 300))).state, 'deploying');
+    w.main = C;
+    await check(w.env, 'cron', w.at(T + 600));
+    w.live = B;
+    assert.equal((await check(w.env, 'cron', w.at(T + 900))).state, 'deploying');
+    w.live = C;
+    assert.equal((await check(w.env, 'cron', w.at(T + 1200))).state, 'green');
+    assert.deepEqual(await w.merges(T + 1200), { [A]: 0, [B]: 600, [C]: 600 });
+  });
+
+  it('calls staging late when merges keep coming and it never catches up', async () => {
+    const w = world({ main: A, live: A });
+    await check(w.env, 'cron', w.at(T));
+    const beat = { outcome: 'ok', event: { request: { url: 'https://h/health' }, response: { status: 200 } } };
+    let v;
+    for (let i = 1; i <= 6; i++) {
+      w.main = String(i).repeat(40);
+      await recordTail(w.env, [beat], { now: T + i * 300 });
+      v = await check(w.env, 'cron', w.at(T + i * 300));
+    }
+    assert.deepEqual([v.ok, v.alerts.map((a) => a.code)], [false, ['deploy_late']]);
+    const s = await status(w.env, { now: T + 1800 });
+    assert.equal(s.alerts[0].since, new Date((T + 300) * 1000).toISOString());
+    w.live = w.main;
+    assert.equal((await check(w.env, 'cron', w.at(T + 2000))).state, 'green');
+    assert.deepEqual((await status(w.env, { now: T + 2000 })).alerts, []);
+  });
+
+  it('warns when the tail never reports at all, and stops once it does', async () => {
+    const w = world({ main: A, live: A });
+    await check(w.env, 'cron', w.at(T));
+    const quiet = await check(w.env, 'cron', w.at(T + TAIL_SILENT_SECONDS + 1));
+    assert.deepEqual(quiet.alerts.map((a) => a.code), ['tail_silent']);
+    await recordTail(w.env, [{ outcome: 'ok', event: { request: { url: 'https://h/health' }, response: { status: 200 } } }], { now: T + 1300 });
+    assert.deepEqual((await check(w.env, 'cron', w.at(T + 1500))).alerts, []);
+  });
+
+  it('counts what the tail reports and publishes counts only', async () => {
+    const w = world({ main: A, live: A });
+    const bad = { scriptName: 's', outcome: 'exception', exceptions: [{ name: 'E', message: 'secret words' }], event: { request: { url: 'https://h/api/x?t=1' }, response: { status: 500 } } };
+    assert.equal(await recordTail(w.env, Array(120).fill(bad), { now: T }), 200);
+    const v = await check(w.env, 'cron', w.at(T + 10));
+    assert.deepEqual(v.alerts.map((a) => a.code), ['errors']);
+    const s = await status(w.env, { now: T + 10 });
+    assert.deepEqual(s.failures, { last_hour: 200, last_24h: 200, by_kind_24h: { exception: 67, http5xx: 66, outcome: 67 } });
+    assert.doesNotMatch(JSON.stringify(s), /secret words|api\/x|"s"/);
+    assert.equal((await status(w.env, { now: T + 10 + 900 })).state, 'stale');
+  });
+
+  it('runs one check however many readers ask for a fresh one at once', async () => {
+    const w = world({ main: A, live: A });
+    const ran = await Promise.all([1, 2, 3, 4].map(() => checkIfStale(w.env, w.at(T))));
+    assert.deepEqual([ran.filter(Boolean).length, w.calls], [1, 1]);
+    assert.equal(await checkIfStale(w.env, w.at(T + 30)), false);
+    assert.equal(await checkIfStale(w.env, w.at(T + 61)), true);
+  });
+
+  it('is red while staging is down and keeps the clock it had', async () => {
+    const w = world({ main: A, live: null });
+    const v = await check(w.env, 'cron', w.at(T));
+    assert.deepEqual([v.ok, v.alerts.map((a) => a.code)], [false, ['staging_down']]);
+    assert.equal((await status(w.env, { now: T })).staging.healthy, false);
+  });
+});
+
