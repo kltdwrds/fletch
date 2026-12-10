@@ -128,8 +128,11 @@ function shareState(c, d, act, t, p) {
   }, () => {});
 }
 // The agent's words with their links drawn (F24): an http(s) link an anchor, a stored file's a card where the link
-// stood, anything else left as written. A message with no link is left as it was drawn.
-const LINK = /\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)/g;
+// stood, anything else left as written; a bare http(s) URL in the words is an anchor to itself, never unfurled (P2's
+// delta 5). A message with no link is left as it was drawn.
+// A bare URL keeps balanced, unnested parentheses (a Wikipedia disambiguation) and drops a sentence's, a quote's or
+// markdown's closing marks; CJK punctuation and full-width forms end it, as a space does.
+const LINK = /\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)|(https?:\\/\\/(?:[^\\s<>()\\[\\]"\`\u201c\u201d\u00ab\u00bb\u2014\u3000-\u303f\uff00-\uffef]|\\([^\\s<>()\\[\\]"\`\u201c\u201d\u00ab\u00bb\u2014\u3000-\u303f\uff00-\uffef]*\\))+)/gi;
 ${CAPTURE_ITEM_SCRIPT}function linked(d) {
   const text = d.raw, b = d.bubble;
   // A capture link (F36) is drawn as its item after the words, whatever else the bubble holds.
@@ -139,6 +142,15 @@ ${CAPTURE_ITEM_SCRIPT}function linked(d) {
   for (const m of text.matchAll(LINK)) {
     if (m.index > at) b.append(text.slice(at, m.index));
     at = m.index + m[0].length;
+    if (m[3]) {
+      // A sentence's closing punctuation stays words, not part of the address.
+      const url = m[3].replace(/[.,;:!?*_~'\u2019\u2026]+$/, "");
+      // A scheme with no address after it (\`https://.\` in a sentence about addresses) stays words.
+      if (!/^https?:\\/\\/./i.test(url)) { b.append(m[0]); continue; }
+      at = m.index + url.length;
+      const a = el("a", url); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; b.append(a);
+      continue;
+    }
     const file = storedFile(m[2]);
     if (file) b.append(fileCard(file));
     else if (/^https?:\\/\\//i.test(m[2])) { const a = el("a", m[1]); a.href = m[2]; a.target = "_blank"; a.rel = "noopener noreferrer"; b.append(a); }

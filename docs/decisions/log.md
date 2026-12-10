@@ -126,3 +126,22 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   start at the boundary row; the thread draws every message, and the agent reads them with `chat_history` (deferred
   namespace `chat`, owner turns only). Rejected: marking the earlier rows compacted (the thread would lose them on
   reload, as a compaction's do).
+- 2026-12-10 P2 holds compacted messages out of the thread whenever the page draws it from history (a reload, a
+  reconnect, focus) and out of `chat_history` (delta 9), though Muse keeps drawing them and its agent reads them back
+  (P2's UAT, slash steps 5 and 9): `ChatStore.history` serves the thread, F2's search and the agent alike, and
+  T-P2-18's frozen grader counts the thread without them. Until it changes, /clear's note "the messages above stay in
+  this chat" is wrong about compacted messages above it; /compact's own sentence now says the earlier messages leave
+  the view at the next redraw, where it said every message above stays. Reopen if a person misses a compacted message;
+  it is a gate change.
+- 2026-12-10 P2's thread is a region named "Chat messages" with no live role, where Muse's is a live log: fletch
+  redraws the thread from history on a reload, a reconnect and focus, and a live log would read every redraw out as
+  new messages. Rejected: `role="log"`, until new replies are announced apart from redraws. The UAT tests find the
+  thread by either role.
+- 2026-12-10 P2 holds the reply drawn whole when its step ends (F45, delta 2) though Muse now draws it as it is
+  written (P2's UAT, step 1): streaming would need commentary retracted from the page once a call follows. Reopen if
+  a person finds long replies slow to appear.
+- 2026-12-10 P2 holds the status line worded by tool from the page's table (delta 6) though Muse's words are now
+  specific to the task ("Searching Wikipedia", P2's UAT, steps 1 and 2): task words would need a model call per step
+  and could carry the model's text into a line B-P2-04 keeps the runtime's.
+- 2026-12-10 A bare URL in a reply is now an anchor to itself (P2 delta 5, P2's UAT step 1b), where it was plain text;
+  Muse unfurls it into a card, which fletch does not adopt.
