@@ -258,8 +258,10 @@ describe("[P18] guards", () => {
     const call = (c: Parameters<typeof runMailTrustCall>[4]) => runMailTrustCall(w.mail, null, sam.email, sam.email, c);
     w.failMail = 1;
     expect(await call({ op: "add", address: sam.email })).toMatchObject({ ok: false, code: "FAKE_MAIL_DOWN" });
-    expect(w.rows("SELECT address FROM mail_owners")).toEqual([]);
+    // No code went out, so none counts against the day's ten.
+    expect([w.rows("SELECT address FROM mail_owners"), w.rows("SELECT sent FROM mail_code_sent")]).toEqual([[], [{ sent: 0 }]]);
     expect(await call({ op: "add", address: sam.email })).toMatchObject({ ok: true });
+    expect(w.rows("SELECT sent FROM mail_code_sent")).toEqual([{ sent: 1 }]);
   });
 
   it("a disconnect under way admits nothing and still shows linked, so one cut short can be run again", async () => {
@@ -521,6 +523,33 @@ describe("[P18] guards", () => {
     const w = await world();
     expect(await w.settings("disconnect")).toMatchObject({ ok: false, code: "CHANNEL_NOT_LINKED" });
     expect(w.rows("SELECT app FROM channel_links")).toEqual([]);
+    // A link already ended is not linked either: a second Disconnect is refused, not answered done.
+    await linked(w);
+    expect(await w.settings("disconnect")).toMatchObject({ ok: true });
+    expect(await w.settings("disconnect")).toMatchObject({ ok: false, code: "CHANNEL_NOT_LINKED" });
+    expect(w.rows("SELECT state FROM channel_links")).toEqual([{ state: "off" }]);
+  });
+
+  it("a chat that refuses to carry or release the app counts as a failed call, as one that throws does", async () => {
+    const w = await world();
+    await w.settings("start");
+    const link = { kind: "link", app: "whatsapp", secret: w.secrets[0] ?? "", account: SAM_ACCOUNT };
+    // The bind is refused and the release is taken: the same link works again.
+    w.refuseBinds = 1;
+    await w.hook(link);
+    expect([w.hooks.map((h) => h.body.code), w.rows("SELECT state FROM channel_links")]).toEqual([["CHANNEL_BIND_FAILED"], [{ state: "pending" }]]);
+    // Both refused: the link is ending, not linked.
+    w.refuseBinds = 2;
+    await w.hook(link);
+    expect(w.rows("SELECT state FROM channel_links")).toEqual([{ state: "unlinking" }]);
+    expect(await w.settings("disconnect")).toMatchObject({ ok: true });
+    // A release refused at Disconnect leaves the link ending, so Disconnect runs again.
+    await w.settings("start");
+    await w.hook({ ...link, secret: w.secrets.at(-1) ?? "" });
+    expect(w.rows("SELECT state FROM channel_links")).toEqual([{ state: "linked" }]);
+    w.refuseBinds = 1;
+    expect(await w.settings("disconnect")).toMatchObject({ ok: false, code: "CHANNEL_DISCONNECT_FAILED" });
+    expect(w.rows("SELECT state FROM channel_links")).toEqual([{ state: "unlinking" }]);
   });
 
   it("only a chat bound to an app gets the app's tap, and an agent message with no words is not sent", async () => {

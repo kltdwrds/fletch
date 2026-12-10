@@ -155,10 +155,12 @@ export class PersonMail {
     // platform mailbox on its way to someone else is never an instruction.
     const headerFrom = (/<([^<>\s]+)>\s*$/.exec(msg.from ?? "")?.[1] ?? msg.from ?? "").trim().toLowerCase();
     const level = levelOf({ ownerVerified: m.kind === "agent" && headerFrom === sender && this.trust.isOwner(sender), auth: m.auth, threadReply: verified });
-    const owner = level === "owner" && !!this.deps.admit;
+    // Owner mail is admitted as the person's own message only where the host can admit it; one value decides both
+    // the text codes are found in and the branch that shows it, so their offsets always land where they were found.
+    const admit = level === "owner" ? this.deps.admit : undefined;
     // A one-time code never reaches the chat: it is kept in the Vault and the mail shows its reference (M13). Codes are
     // found, held and replaced in the one text the chat is given, so each offset lands where it was found.
-    const given = owner ? `Subject: ${msg.subject}\n\n${msg.unreadable ? `(This message has no readable text: ${msg.unreadable}.)` : msg.text}` : shown;
+    const given = admit ? `Subject: ${msg.subject}\n\n${msg.unreadable ? `(This message has no readable text: ${msg.unreadable}.)` : msg.text}` : shown;
     const found = findOneTimeCodes(given);
     const refs = await Promise.all(found.map(async (f) => (this.deps.holdCode ? await this.deps.holdCode(f.code, sender).then((r) => (r.ok ? r.ref : null), () => null) : null)));
     const held = refs.filter((r): r is string => r !== null);
@@ -167,10 +169,10 @@ export class PersonMail {
       : ` It carried ${found.length} one-time code${found.length > 1 ? "s" : ""}${held.length ? `, kept for ten minutes as ${held.map((r) => `[credential:${r}]`).join(", ")}; the person approves each use for one site in settings, and only browse_fill with field verification_code types it` : ""}${held.length < found.length ? `; ${found.length - held.length} could not be kept and ${found.length - held.length > 1 ? "were" : "was"} withheld` : ""}.`;
     const filesLine = attachmentWords(files.kept, files.dropped, `mail-attachments:${domain}`);
     let r: { ok: true; duplicate: boolean } | { ok: false; code: string; reason: string };
-    if (owner && this.deps.admit) {
+    if (admit) {
       // The person's own request: their words, unfenced, as a message of theirs that starts a turn (B-P18-11).
       const text = `[mail from your verified address ${sender}] ${LEVEL_WORDS.owner}${codes}${filesLine}\n${replaceCodes(given, found, refs)}`;
-      const admitted = await this.deps.admit(chatId, { id: noticeId, text });
+      const admitted = await admit(chatId, { id: noticeId, text });
       r = admitted.ok ? { ok: true, duplicate: false } : { ok: false, code: admitted.code ?? "MAIL_ADMIT_FAILED", reason: "the chat did not take the mail" };
     } else {
       const text = `Mail arrived at ${where}.${status} ${LEVEL_WORDS[level]}${codes}${filesLine}\n${fence(`mail:${domain}`, replaceCodes(shown, found, refs))}`;

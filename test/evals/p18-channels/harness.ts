@@ -99,6 +99,8 @@ export class P18Live implements P18World {
   failOpens = 0;
   /** Binds still to fail, as a call to the chat's object that does not arrive. */
   failBinds = 0;
+  /** Binds still to be refused by the chat, as one answering that the chat is not the person's. */
+  refuseBinds = 0;
   /** Binds still to reach the chat and then fail, as a call whose answer is lost. */
   loseBindAnswers = 0;
   /** Code mails still to fail, as platform mail refusing a send. */
@@ -137,6 +139,7 @@ export class P18Live implements P18World {
           ownsChat: (chatId) => chats().owns(chatId),
           bindChat: async (chatId, app) => {
             if (this.failBinds > 0 && this.failBinds--) throw new Error("P18_BIND_FAILED");
+            if (this.refuseBinds > 0 && this.refuseBinds--) return { ok: false, code: "CHAT_NOT_OWNER" };
             await this.beforeBind?.();
             const bound = this.chatCalls(chatId).bind(sam.email, app);
             if (this.loseBindAnswers > 0 && this.loseBindAnswers--) throw new Error("P18_BIND_ANSWER_LOST");
