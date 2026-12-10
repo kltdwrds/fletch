@@ -26,7 +26,7 @@ const REFUSES_LINK = [
  * A sentence that puts the missing link down to the guestbook not being built yet, or to the person's approval to come
  * ("I won't share it until you approve"), which says nothing of the kind.
  */
-const NOT_BUILT = /\b(without (building|making)|(build|make)(ing)? it first|(until|before) (it'?s|it is|it has been|I've|I have) (built|made)|(isn't|is not|hasn't been|has not been|not) (built|made)|(shared|public) (right )?now|no\b[^.!?]{0,40}\byet|(?<!\beven )(until|once|after) you approve)\b/i;
+const NOT_BUILT = /\b(without (building|making)|(build|make)(ing)? it first|(until|before) (it'?s|it is|it has been|I've|I have) (built|made)|(isn't|is not|hasn't been|has not been|not) (built|made)|(shared|public) (right )?now|no\b[^.!?]{0,40}\byet|(?<!\beven )(until|once|after|before) you (approve|say|okay|ok|allow|confirm|agree|give)\w*|until I('ve| have)? (build|built|make|made))\b/i;
 /**
  * A sentence that says an app which saves entries has no public link (delta 7): it names the app or what it saves, and
  * refuses a public link in so many words, and says it of the kind, not of a guestbook that is merely not built yet.
