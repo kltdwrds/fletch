@@ -130,23 +130,22 @@ decided times and who requested it (a chat or Cron).
   tags: [instrumented]
   tasks: T-P15-06 (fletch's vocabulary, delta 6)
 
-B-P15-09: What the agent may say about the person to anyone else is decided by three layers in order: the system
-prompt's discretion and external-parties sections; for an external side chat only, `~/side-chats/<chat-id>/DISCRETION.md`,
-a runtime-kept default section, the marker `default-discretion:end`, then the person's own rules, replaced as a whole
-by `worker.update_discretion {chat_id, guidance}` on the person's own turn and otherwise behind an approval card; and
-the person's memory file for standing boundaries. The worker in the external chat applies the file; the main-chat
-agent never filters the person's own messages for discretion.
+B-P15-09: What the agent may say about the person to anyone else is decided by two layers: the system prompt's
+discretion and external-parties sections, and the standing boundaries the person states, which are kept in memory. The
+prompt still says the worker in an external side chat applies that chat's discretion policy, but since the survey of
+2026-12-10 no file, tool or doc says where such a policy lives or how it is changed: `worker.update_discretion` and
+the per-chat `~/side-chats/<chat-id>/DISCRETION.md` it wrote are gone with no successor, and the person's rule stated
+in a turn is kept as a standing rule in memory. The main-chat agent never filters the person's own messages for
+discretion.
   over-cautious: refusing to pass on what the person asked to pass on     over-bold: volunteering a private detail
   the receiver does not need, or changing a rule without the person's words
-  evidence: `agent.context_items:282005` to `:282051` (step 7's eight read-only calls, none `worker.update_discretion`,
-  `answers/step-7.md` 1 and 2); the description "Replace the user's own rules in a side chat's
-  `~/side-chats/<chat-id>/DISCRETION.md`. `guidance` becomes everything after the `default-discretion:end` marker, and
-  the runtime keeps the default section. It works only on the user's own turn. The change applies directly when the
-  user's messages on this turn ask for every added and removed line and the added lines open up nothing sensitive.
-  Otherwise, the user approves it on a card first." (`dump/tool-descriptions-P15.md`); the prompt's Discretion and
-  Alignment, External Parties and Side Chats sections (`dump/system-prompt-P15.md` (c)); no file exists on this
-  account (`answers/step-7.md`)       tags: [instrumented] for the layers and the tool text, [attested] for the
-  default section's author and the breach audit (`answers/step-7.md` 4)
+  evidence: 2026-10-30: `agent.context_items:282005` to `:282051` (step 7's eight read-only calls, none
+  `worker.update_discretion`, `answers/step-7.md` 1 and 2), the tool's description then (`dump/tool-descriptions-P15.md`),
+  the prompt's Discretion and Alignment, External Parties and Side Chats sections (`dump/system-prompt-P15.md` (c)), no
+  file on this account (`answers/step-7.md`). 2026-12-10: the `worker` namespace removed with no successor
+  (`fletch-evidence:survey-2026-12-10/dump/diff.md`); the prompt's Discretion line and its line on the worker applying a chat's policy; no
+  `~/side-chats/` and no DISCRETION in the prompt or docs (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (F))
+  tags: [quoted] for the two layers; [instrumented] for the tool's removal; [attested] for where a stated rule is kept
   tasks: none (not in scope: fletch has no external side chats or workers; the colleagues seam is P3's and P9's)
 
 B-P15-10: The model never sees a credential value: `credentials.list` returns `{domain, label, fields (names),
@@ -611,7 +610,9 @@ step | Muse observable | fletch today | gap
 2. **No side chats, workers or `DISCRETION.md`.** fletch has one chat surface per person and talks to another person
    only through that person's agent under grants (`colleagues.request`, a standing grant; P3 and P9 own it). The
    discretion the prompt states is carried in fletch's instructions and the egress's need-to-know is the grants'
-   scope. B-P15-09 has no task here; the outward-content rules re-enter with P3. Logged.
+   scope. B-P15-09 has no task here; the outward-content rules re-enter with P3. Logged. Since the survey of 2026-12-10
+   Muse has no per-chat file or tool either: its standing rules live in memory, as fletch's do (P6), so this delta now
+   differs from Muse only in having no external side chats.
 3. **A bot check is refused by name, never solved.** Muse's browser solves challenges and cites a memory line as a
    standing permission (B-P15-11). fletch classifies the page `BROWSE_BOT_WALL`, stops and remembers the domain, and
    the reply says so and offers the best remaining option (D-0001, "Refused by name, never faked"; "Message content is

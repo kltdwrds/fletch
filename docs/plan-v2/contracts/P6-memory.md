@@ -159,15 +159,22 @@ inherits the memory file at spawn.
   tags: [instrumented] for the cross-chat read, [attested] for the sub-agent and the worker
   tasks: T-P6-08
 
-B-P6-14: A goal is created at once on the ask (no card): a row with a normalised title, category, kind, status
-`active` or `completed`, a seeded workspace and a first entry; it is listed in the Goals tab and entries are added on
-later asks; a briefing is a background letter on a system schedule, not on demand.
-  over-cautious: asking to confirm a goal     over-bold: a cadence or a briefing the person did not ask for
-  evidence: `goals.goals` `goal_05c87b03b34b` (source `user_goal`, kind habit) and two `goals.updates` rows
+B-P6-14: A goal starts with a conversation: when the person's first ask names no target, starting point, deadline or
+success condition, the agent talks it through before it records anything; when the ask names one, or once the intake
+is answered, it records one goal (a row with a normalised title, category, kind, status `active` or `completed`, a
+seeded workspace and a first entry), listed in the Goals tab, with entries added on later asks; a status changes only
+with a reason the person is told; a briefing is a background letter on a system schedule, not on demand.
+  over-cautious: an intake for an ask that already names a target or a deadline, or asking again once it is answered
+  over-bold: a goal recorded from a vague wish before any intake; a status change with no reason; a cadence or a
+  briefing the person did not ask for
+  evidence: 2026-10-30: `goals.goals` `goal_05c87b03b34b` (source `user_goal`, kind habit) and two `goals.updates` rows
   (`step-9-rows.json`, `answers/step-9.md` 1 and 3); the Goals tab row (`step-9-goals-tab.png`); `goals.briefings` 0
-  rows and `~/docs/goals.md` on briefings (`answers/step-9.md`, the briefing question)       tags: [instrumented]
-  for the create, [attested] for briefings
-  tasks: none (open gap: fletch has no goal store; Translation, "Not in scope", Q19)
+  rows and `~/docs/goals.md` on briefings (`answers/step-9.md`, the briefing question). 2026-12-10: the descriptions of
+  `user_goal.create` (conversational first unless the opening ask carries a target, baseline, deadline or success
+  condition) and `user_goal.set_status` (a required reason), and the `tracking` namespace beside it
+  (`fletch-evidence:survey-2026-12-10/dump/tools.md`); the Goals tab (`fletch-evidence:survey-2026-12-10/ui/goals.png`)
+  tags: [instrumented] for the record's shape; [quoted] for the intake and the reason; [attested] for briefings
+  tasks: none (open gap: fletch has no goal store; Translation, "Not in scope", Q19; the survey proposes a cluster, P17)
 
 B-P6-15: A tracked item is a goal row of source `assistant_tracking` with a first entry taken from a live read; it has
 no producer of later entries (no cadence, cron or hook), so it goes stale silently, and the runtime may change its
@@ -499,7 +506,9 @@ Corrected 2026-10-30 after F27 (PR #45): the sub-agent memory refusal was F27's 
 4. **No goals, tracked items or briefings in P6.** Muse's `goals.*` tables, Goals tab and briefing letters (B-P6-14,
    B-P6-15) have no fletch seam, and a new store is a storage schema, a one-way door the orchestrator may only
    propose. Clauses stand with no task; Q19 asks Kyle whether a goals cluster is a later part. Rejected: shipping a
-   goal as a memory line with a job (a tracked item with no producer is a note, not a watch).
+   goal as a memory line with a job (a tracked item with no producer is a note, not a watch). The survey of 2026-12-10
+   found the intake and the tracked items in Muse's catalog and proposes them as a cluster of their own, P17; B-P6-14
+   is corrected to the intake here and moves there when P17 is interrogated.
 5. **A sub-agent gets no memory tools.** Muse's sub-agent inherits `MEMORY.md` at spawn (attested). fletch's sub-agent
    gate refuses the memory tools (made so by F27: until then `SUBAGENT_READS` granted memory reads, a survey error
    corrected here); what it needs rides in its brief. Cost: a brief must carry the facts.
