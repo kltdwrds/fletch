@@ -88,7 +88,10 @@ export const BUILTIN_STEPS: Record<string, StepHandler> = {
     const r = await ctx.refresh();
     if (r.ok) return { kind: "done", output: `${ctx.def.title}: refreshed.` };
     // Registered with the app's create, a run can come before the app's first version: it refreshes nothing and says so.
-    return r.code === "ARTIFACT_NOT_BUILT" ? { kind: "done", output: `${ctx.def.title}: not refreshed: ${r.reason}.` } : { kind: "failed", code: r.code, reason: r.reason, retry: false };
+    if (r.code === "ARTIFACT_NOT_BUILT") return { kind: "done", output: `${ctx.def.title}: not refreshed: ${r.reason}.` };
+    // A failure's reason can hold what the app's code said or its name, and the job's runs and the chat outlive a purge:
+    // its code goes on, and the rest stays in the app's own record.
+    return { kind: "failed", code: r.code, reason: "the app's refresh did not finish, and nothing was saved", retry: false };
   },
 
   async notify(_spec, ctx) {

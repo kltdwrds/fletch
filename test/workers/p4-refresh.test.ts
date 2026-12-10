@@ -77,6 +77,15 @@ describe("[P4 B-P4-20] an app's refresh schedule", () => {
     expect(rows("SELECT action FROM artifact_calls")).toHaveLength(1);
     await w.fireJob(sam.email, id as string);
     expect(JSON.parse(String(rows("SELECT store FROM artifact_stores")[0]?.store))).toEqual({ tides: [{ id: 1, day: 2 }] });
+
+    // A refresh that fails keeps what its code said in the app's own record: the job's runs and the chat get none of it.
+    const threw = { ...TIDES, code: TIDES.code.replace("s.tides[0].day += 1;", 'throw new Error("no tide data for p4-canary-cove");') };
+    w.clock.now += 60_000;
+    await a.saveVersion(a.get("beach-tides")?.id as string, { request: "p4 test: tides", build: "b9", verifiedAt: w.clock.now, bytes: page("Tides"), mediaType: "text/html", app: threw }, "agent");
+    await w.fireJob(sam.email, id as string);
+    expect(rows("SELECT outcome FROM artifact_calls ORDER BY at DESC, rowid DESC LIMIT 1")).toEqual([{ outcome: "CODE_SCRIPT_THREW" }]);
+    expect(JSON.stringify(job.store.runs())).toContain("ARTIFACT_ACTION_FAILED");
+    expect(JSON.stringify([job.store.runs(), w.transcriptOf(sam.email), w.noticesOf(sam.email)])).not.toContain("p4-canary-cove");
   });
 
   it("refuses a schedule whose time is not one before anything is built, keeps the name out of a job's id, and adds no second schedule on a re-create", async () => {
