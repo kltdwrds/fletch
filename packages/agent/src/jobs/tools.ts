@@ -206,9 +206,9 @@ export async function defineRefreshJob(api: JobsApi, o: { principal: string; cha
     if (seen.ok && seen.job && seen.job.status !== "finished" && seen.job.status !== "archived") live += 1;
   }
   if (live >= MAX_JOBS) return { ok: false, code: "JOBS_LIMIT", reason: `at most ${MAX_JOBS} jobs that are not finished or removed; call jobs_remove on one the person no longer wants (it asks them first)` };
-  // The name is in the title alone, for the person's card; the id and the instructions name the artifact by its id, so
-  // nothing kept by the job's id (its runs in the Ledger) holds the name once the artifact is purged (B-P4-18).
-  const title = `Refresh ${a.name}`.slice(0, 80);
+  // No name anywhere in the job: its title, id and instructions name the artifact by its id, so nothing the Job object or
+  // the Ledger keeps holds the name once the artifact is purged (B-P4-18); the agent names the app in its reply.
+  const title = "Refresh an app";
   const instructions = `Refresh the app ${a.artifact} through its refresh action.`;
   const def: JobDefinition = {
     id: jobIdFor("Refresh an app", o.chatId, s.schedule, instructions),

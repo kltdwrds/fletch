@@ -54,8 +54,9 @@ The ruling lands in parts, each with the P4 work item that first needs it (the c
   in the shape D-0037 gives them.
 - **With delete (work item 7):** an artifact, its versions, its store, its call records and its refresh schedules
   move to D-0028's trash together: the record's `removed_at` marks it, and the rest stays keyed to it, untouched, for
-  `TRASH_DAYS`. Its first PR deletes and restores; the purge when the trash is emptied or its 30 days end lands with
-  the second (T-P4-17).
+  `TRASH_DAYS`. Emptying the trash, or its 30 days ending, purges the versions' bytes and every row keyed to the
+  artifact and removes its refresh jobs; the `artifacts` row stays as a tombstone with no name or content (migration
+  `person.artifact-purged`), so its address says it was deleted.
 - **With P13's removal moved under D-0028:** an audio piece's removal follows the same trash. Until then it is P13's
   own (no expiry).
 

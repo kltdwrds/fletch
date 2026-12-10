@@ -171,6 +171,9 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
       if (s.kind !== "web_static") return notPage(s);
       if (s.liveVersion === null) return { code: "ARTIFACT_VERSION_NOT_FOUND", reason: `${s.slug} has no finished version to share yet` };
       if (Number(a.version) !== s.liveVersion) return { code: "ARTIFACT_VERSION_NOT_LIVE", reason: `${s.slug}'s live version is v${s.liveVersion}, not v${String(a.version)}; only the live version is shared` };
+      // The card names the page in this chat: kept on the record first, so the page's purge clears it here (B-P4-18).
+      const held = chatId ? await api.call({ op: "card", ref: s.id, chatId }, person, "agent").catch(() => null) : { ok: true };
+      if (!held?.ok) return { code: "ARTIFACT_UNAVAILABLE", reason: "the page's record could not note this chat's card, so no card was raised; try again" };
       checked.set(String(a.slug ?? ""), s);
       return null;
     },
@@ -306,7 +309,7 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
           missed.push(j.ok ? `${kept && !kept.ok ? kept.code : "ARTIFACT_UNAVAILABLE"}` : `${j.code}: ${j.reason}`);
         }
         const refresh = jobs.length
-          ? ` Its refresh schedule${jobs.length > 1 ? "s" : ""}: ${jobs.map((j) => `${j.when} (job ${j.id})`).join("; ")}, registered OFF. Call jobs_enable with each id so the person gets its card, and say in your reply when it refreshes.`
+          ? ` Its refresh schedule${jobs.length > 1 ? "s" : ""}: ${jobs.map((j) => `${j.when} (job ${j.id})`).join("; ")}, registered OFF. Call jobs_enable with each id so the person gets its card, which says only "Refresh an app": name the app in your reply, and say when it refreshes.`
           : "";
         const notKept = missed.length ? ` NOT SCHEDULED: ${missed.length} refresh schedule(s) were not registered (${missed.join("; ")}); tell the person the app will not refresh on that schedule.` : "";
         return text(`BUILD STARTED: "${r.record.name}" (${r.record.slug}, ${r.record.kind}) is building in the background.${refresh}${notKept} ${STARTED}`, { slug: r.record.slug, build: r.build?.id, jobs: jobs.map((j) => j.id) });

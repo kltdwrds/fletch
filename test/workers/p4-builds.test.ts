@@ -260,7 +260,25 @@ describe("[P4] builds run off the turn (delta 2)", () => {
     await b.call({ op: "revise", ref: "how-tides-work", request: "make it green", chatId }, sam.email, "person");
     expect(await b.call({ op: "restore", ref: "how-tides-work", n: 1 }, sam.email, "person")).toMatchObject({ ok: false, code: "ARTIFACT_BUILDING" });
     await b.call({ op: "stop", ref: "how-tides-work" }, sam.email, "person");
-    expect(await b.call({ op: "restore", ref: "how-tides-work", n: 1 }, sam.email, "person")).toMatchObject({ ok: true, record: { liveVersion: 1 } });
+    // A change asked while the restore reads the version's bytes is refused, so no build undoes the restore it lands on.
+    const a = w.host(sam.email).artifacts as unknown as { bytes: (...x: unknown[]) => Promise<unknown> };
+    const bytes = a.bytes.bind(a);
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    let reads = 0;
+    // The first of two restores at once reads at once; the second waits. When the first ends, the second still holds.
+    a.bytes = async (...x) => {
+      if (++reads === 2) await held;
+      return bytes(...x);
+    };
+    const first = b.call({ op: "restore", ref: "how-tides-work", n: 1 }, sam.email, "person");
+    const second = b.call({ op: "restore", ref: "how-tides-work", n: 1 }, sam.email, "agent");
+    expect(await first).toMatchObject({ ok: true, record: { liveVersion: 1 } });
+    expect(await b.call({ op: "revise", ref: "how-tides-work", request: "make it red", chatId }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    release();
+    expect(await second).toMatchObject({ ok: true });
   });
 
   it("fails a build whose save threw, rather than leaving it running, and ends it once when its alarm comes twice", async () => {

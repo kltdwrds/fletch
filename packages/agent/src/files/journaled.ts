@@ -104,7 +104,7 @@ export type HistoryCall =
   | { op: "empty" };
 
 /** Runs one history call for `requester`, every refusal the store's own code. A version opens as text only when it is text. */
-export async function historyCall(d: { files: PersonFiles; links: PersonLinks; journal?: JournalSink }, requester: string, call: HistoryCall, by: Actor) {
+export async function historyCall(d: { files: PersonFiles; links: PersonLinks; journal?: JournalSink; emptyArtifacts?: (requester: string) => Promise<{ ok: boolean; code?: string; reason?: string }>; trashedArtifacts?: (requester: string) => Promise<unknown[]> }, requester: string, call: HistoryCall, by: Actor) {
   const h = d.files.history;
   switch (call?.op) {
     case "versions": {
@@ -121,12 +121,22 @@ export async function historyCall(d: { files: PersonFiles; links: PersonLinks; j
     }
     case "restore":
       return journaledRestore(d, { path: String(call.path ?? ""), n: Number(call.n) }, requester, by);
-    case "trash":
-      return h.trash(requester);
+    case "trash": {
+      // One trash (D-0028): it shows the artifacts an empty would purge beside the files (P4 delta 8).
+      const r = await h.trash(requester);
+      return r.ok && d.trashedArtifacts ? { ...r, artifacts: await d.trashedArtifacts(requester) } : r;
+    }
     case "untrash":
       return journaledUntrash(d, { path: String(call.path ?? ""), ...(call.id ? { id: String(call.id) } : {}) }, requester, by);
-    case "empty":
-      return h.empty(requester);
+    case "empty": {
+      // One trash (D-0028): emptying it also purges the artifacts in it (P4 delta 8).
+      const r = await h.empty(requester);
+      if (!r.ok) return r;
+      // An artifact the empty could not purge stays in the trash, and the person is told, not shown an emptied trash.
+      const a = await d.emptyArtifacts?.(requester);
+      if (a && !a.ok) return { ok: false as const, code: "ARTIFACT_UNAVAILABLE" as const, reason: `the files in the trash were emptied, but not every artifact: ${a.reason ?? a.code}` };
+      return r;
+    }
     default:
       return { ok: false as const, code: "FILES_PATH_INVALID" as const, reason: "no such history call" };
   }

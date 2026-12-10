@@ -7,6 +7,7 @@
 import type { Message } from "@earendil-works/pi-ai";
 import type { ArtifactsApi } from "../artifacts/calls.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
+import type { CardStore } from "./cards.ts";
 import type { ChatFrame } from "./frames.ts";
 import type { ChatStore } from "./store.ts";
 
@@ -63,6 +64,9 @@ export function buildsStarted(rows: ReadonlyArray<{ message: Message }>): string
   return rows.flatMap(({ message: m }) => (m.role === "toolResult" && STARTS.has(m.toolName) && typeof (m.details as { build?: unknown } | undefined)?.build === "string" ? [(m.details as { build: string }).build] : []));
 }
 
+/** What a purged artifact's card and notice say of it: nothing of its name. */
+export const PURGED_WORDS = "An artifact since deleted";
+
 /** What a held line says, on the page and on its Activity row. */
 export const BUILD_LINE = "Building “{name}”: {phase}";
 export const buildWords = (l: Pick<BuildLine, "name" | "phase">) => BUILD_LINE.replace("{name}", l.name).replace("{phase}", l.phase);
@@ -74,6 +78,8 @@ export interface ChatBuildsDeps {
   /** Shows a card in the chat, once per id. */
   show: (id: string, card: LinkCard) => void;
   artifacts: (person: string) => ArtifactsApi | undefined;
+  /** The chat's approval cards: a purged artifact's share cards are cleared to its id. */
+  cards?: () => CardStore;
 }
 
 /** The chat's side of its builds: the lines it holds, said to its sockets as they change. */
@@ -122,6 +128,24 @@ export class ChatBuilds {
   ended(n: { id: string; card?: LinkCard }, added: boolean): void {
     if (added && n.card) this.d.show(`notice:${n.id}`, n.card);
     this.change({ id: n.id.slice(KEY.length), phase: null }, false);
+  }
+
+  /**
+   * A purged artifact's builds and share cards (B-P4-18): each card keeps only the artifact's id, a build's notice says an artifact
+   * since deleted, and a line still held goes. Only the owner's: a chat of someone else's holds none of them.
+   */
+  forget(person: string, artifact: string, builds: string[], slug?: string): { ok: boolean } {
+    if (this.d.owner() !== person) return { ok: true };
+    const store = this.d.store();
+    if (slug) this.d.cards?.().forgetArtifact(slug, artifact);
+    store.transaction(() => {
+      for (const id of builds) {
+        store.setLink({ id: `artifact:${id}`, kind: "artifact", title: PURGED_WORDS, text: PURGED_WORDS, href: `/library/artifacts/${artifact}` });
+        store.setNotice(KEY + id, `${KEY}${artifact}`, `${PURGED_WORDS} was built here.`);
+      }
+    });
+    for (const id of builds) this.change({ id, phase: null }, false);
+    return { ok: true };
   }
 
   /**

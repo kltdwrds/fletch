@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { artifactsNamespace } from "../../packages/agent/src/artifacts/tools.ts";
+import type { CardStore } from "../../packages/agent/src/chat/cards.ts";
 import { serve } from "../../packages/agent/src/http/serve.ts";
 import type { FakeStep } from "../support/fake-model.ts";
 import { authorityWorld, person, TENANT } from "./support/authority-world.ts";
@@ -183,5 +184,93 @@ describe("[P4] sharing a page (B-P4-15, delta 7)", () => {
     const s = (await t.a.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")) as { status: { shared: boolean; history: Array<{ action: string; actor: string }> } };
     expect(s.status.shared).toBe(false);
     expect(s.status.history.slice(-2)).toMatchObject([{ action: "share", actor: "agent" }, { action: "revoke", actor: "agent" }]);
+  });
+
+  it("leaves only the page's id on its share card, in a chat that built nothing of it, once the page is purged (B-P4-18)", async () => {
+    const t = await world([load(["artifacts"], "l1"), SHARE, { text: "Shared." }]);
+    const { chatId } = await t.w.say(sam.email, "share the tides page publicly");
+    expect(await t.approve(chatId)).toMatchObject({ results: [{ ok: true, state: "approved" }] });
+    await t.a.call({ op: "delete", ref: "how-tides-work" }, sam.email, "agent");
+    expect(await t.a.call({ op: "empty" }, sam.email, "person")).toMatchObject({ ok: true, purged: 1 });
+    const left = JSON.stringify(["cards", "outbox"].map((n) => t.w.chats.harness(chatId).rows(`SELECT * FROM ${n}`)));
+    expect(left).not.toMatch(/how-tides-work|How tides work/);
+    expect(left).toContain(`artifact:${t.tides}`);
+  });
+
+  it("clears a share card that lands in its chat after the page's purge, checked before it and committed after (B-P4-18)", async () => {
+    const t = await world([load(["artifacts"], "l1"), SHARE, { text: "Shared once you allow it." }]);
+    const { chatId } = await t.w.say(sam.email, "share the tides page publicly");
+    const h = t.w.chats.harness(chatId);
+    // The card and its effect, held back as if the turn had not committed them yet when the purge came.
+    const [card] = h.rows("SELECT * FROM cards WHERE tool = 'artifact_share'") as Array<Record<string, string>>;
+    const [queued] = h.rows("SELECT * FROM outbox WHERE id = ?", card?.id as string) as Array<Record<string, string | number | null>>;
+    h.db.prepare("DELETE FROM cards WHERE id = ?").run(card?.id as string);
+    h.db.prepare("DELETE FROM outbox WHERE id = ?").run(card?.id as string);
+    await t.a.call({ op: "delete", ref: "how-tides-work" }, sam.email, "agent");
+    expect(await t.a.call({ op: "empty" }, sam.email, "person")).toMatchObject({ ok: true, purged: 1 });
+    h.db.prepare("INSERT INTO outbox (id, turn_id, payload, delivered_at) VALUES (?, ?, ?, ?)").run(queued?.id as string, queued?.turn_id as string, queued?.payload as string, queued?.delivered_at ?? null);
+    const cards = (h.instance as unknown as { cards: CardStore }).cards;
+    const parse = (k: string) => JSON.parse(String(card?.[k] ?? "null"));
+    cards.add(String(card?.turn_id), { kind: "card", id: String(card?.id), tool: "artifact_share", args: parse("args"), descriptor: parse("descriptor"), decision: parse("decision"), simulated: false, flag: null, fingerprint: String(card?.fingerprint), detail: parse("detail") ?? undefined }, t.w.clock.now);
+    // A late card that names the page by its id is cleared too.
+    cards.add(String(card?.turn_id), { kind: "card", id: "s9", tool: "artifact_share", args: { slug: t.tides, version: 2 }, descriptor: JSON.parse(String(card?.descriptor).replaceAll("artifact:how-tides-work", `artifact:${t.tides}`)), decision: parse("decision"), simulated: false, flag: null, fingerprint: "artifact_share:s9", detail: parse("detail") ?? undefined }, t.w.clock.now);
+    const left = JSON.stringify(["cards", "outbox"].map((n) => h.rows(`SELECT * FROM ${n}`)));
+    expect(left).not.toMatch(/how-tides-work|How tides work/);
+    expect(left).toContain(`artifact:${t.tides}`);
+  });
+
+  it("keeps the purge's mark when the page is purged while the share's check waits on its record (B-P4-18)", async () => {
+    const t = await world([load(["artifacts"], "l1"), SHARE, { text: "Shared once you allow it." }]);
+    const builds = t.w.host(sam.email).builds;
+    const call = builds.call.bind(builds);
+    let reached: () => void = () => {};
+    let release: () => void = () => {};
+    const atCard = new Promise<void>((r) => {
+      reached = r;
+    });
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    // The record notes the chat and answers; the answer comes back only after the page is purged.
+    builds.call = async (c, ...rest) => {
+      const r = await call(c, ...rest);
+      if (c.op === "card") {
+        reached();
+        await held;
+      }
+      return r;
+    };
+    const said = t.w.say(sam.email, "share the tides page publicly");
+    await atCard;
+    builds.call = call;
+    await t.a.call({ op: "delete", ref: "how-tides-work" }, sam.email, "agent");
+    expect(await t.a.call({ op: "empty" }, sam.email, "person")).toMatchObject({ ok: true, purged: 1 });
+    release();
+    const { chatId } = await said;
+    const left = JSON.stringify(["cards", "outbox"].map((n) => t.w.chats.harness(chatId).rows(`SELECT * FROM ${n}`)));
+    expect(left).not.toMatch(/how-tides-work|How tides work/);
+  });
+
+  it("names a page brought back from the trash on its next share card, after a purge that cleared its chat and then failed (B-P4-18)", async () => {
+    const t = await world([load(["artifacts"], "l1"), SHARE, { text: "Shared." }, call("artifact_share", { slug: "how-tides-work", version: 2 }, "s2"), { text: "Shared again once you allow it." }]);
+    const { chatId } = await t.w.say(sam.email, "share the tides page publicly");
+    await t.approve(chatId);
+    const h = t.w.chats.harness(chatId);
+    // A second chat noted on the record that the purge cannot reach: this chat is cleared, then the purge fails.
+    expect(await t.a.call({ op: "card", ref: t.tides, chatId: "zzzz-chat-b" }, sam.email, "agent")).toMatchObject({ ok: true });
+    const forget = t.a.forget as NonNullable<typeof t.a.forget>;
+    t.a.forget = async (chat, artifact, builds, slug) => {
+      if (chat === "zzzz-chat-b") throw new Error("p4 test: chat down");
+      return forget(chat, artifact, builds, slug);
+    };
+    await t.a.call({ op: "delete", ref: "how-tides-work" }, sam.email, "agent");
+    await t.a.call({ op: "empty" }, sam.email, "person");
+    expect(JSON.stringify(h.rows("SELECT * FROM cards"))).not.toMatch(/How tides work/);
+    t.a.forget = forget;
+    expect(await t.a.call({ op: "untrash", ref: "how-tides-work" }, sam.email, "person")).toMatchObject({ ok: true });
+    await t.w.say(sam.email, "share the tides page again", chatId);
+    const [again] = h.rows("SELECT args, detail FROM cards WHERE id = 's2'");
+    expect(String(again?.args)).toContain("how-tides-work");
+    expect(String(again?.detail)).toMatch(/How tides work.*Anyone with the link/);
   });
 });

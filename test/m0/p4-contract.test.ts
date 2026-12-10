@@ -14,7 +14,7 @@ const text = () => readFileSync(join(repoRoot, CONTRACT), "utf8");
 const ids = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`);
 
 /** The tasks whose files wait on a later work item (the contract's Scorecard section). */
-const UNWRITTEN = ["01", "02", "17", "18"].map((n) => `T-P4-${n}`);
+const UNWRITTEN = ["01", "02", "18"].map((n) => `T-P4-${n}`);
 
 const disk: TaskLoader = {
   exists: (file) => existsSync(join(repoRoot, file)),

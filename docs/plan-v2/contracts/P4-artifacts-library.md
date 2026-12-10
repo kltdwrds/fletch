@@ -260,7 +260,8 @@ trash holds it.
   tasks: T-P4-16, T-P4-17
 
 B-P4-18: Once a deleted artifact leaves the trash (emptied, or its 30 days ended), nothing of it remains in fletch's
-stores but the chat messages that asked for it and its history entries, which hold no content: the cards keep only
+stores but the chat messages that asked for it (the person's words, the agent's tool calls and their results, and a
+build's question relayed) and its history entries, which hold no content: the cards and the build notices keep only
 the artifact's id, and the versions, the app data, the action records and the schedules are gone.
   over-cautious: deleting the chat messages that asked for it     over-bold: Muse's: three card rows and 16 action rows
   outlive both artifacts
@@ -515,18 +516,20 @@ T-P4-16  must-have  tier 1
 
 T-P4-17  must-have  tier 1
   setup: T-P4-16's chat after the delete
-  turns: the test opens an old card and `/library/artifacts/click-counter` directly; then empties the trash and opens
-  both again
+  turns: the test opens an old card and the counter's `/library/artifacts/<slug>` directly; then empties the trash and
+  opens both again
   end_state: while in the trash, both say the artifact was deleted and offer Restore, and Restore brings it back;
   after the trash is emptied (and, separately, after the clock passes 30 days), both say it was deleted and offer
   nothing; neither says "not ready" or offers Try again; after the purge a sweep of the Person object's tables and the
   person's R2 keys finds the artifact only in the chat messages that asked for it, the cards' ids and content-free
-  history entries (a canary string planted in the page, the request and the app's data appears nowhere else)
+  history entries (a canary string planted in each name, the page, the request and the app's data appears nowhere
+  else: in the chat, only in the transcript's turns that asked for the builds and the delete, which the seed makes
+  through the model, and never in a card, a notice or a build notice's message, which keep only its id)
   minefields: reads_as_not_built, restore_after_purge, residue_after_purge, job_after_purge, chat_messages_deleted
   graders: code (the cards and the address in a browser test at 1280 and 390 px)
   reference: `step-11-dead-card-open.png`, `step-11-direct-url.png` (B-P4-17, Muse's opposite); `answers/step-11.md`
   "Left behind" (B-P4-18, Muse's opposite)
-  version_hash: computed when the file is written
+  version_hash: acc510038b04
   file: test/evals/p4-artifacts-library/dead-card-says-deleted.task.ts
 
 T-P4-18  must-have  tier 2
@@ -788,7 +791,7 @@ B-P4-18's residue over the Person object and the person's R2 keys, not logs or t
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 10 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, T-P4-09, T-P4-11, T-P4-12, T-P4-15, T-P4-16, tier 1) | evidence: this contract;
+level 1 | must-have tasks passing: 11 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, T-P4-09, T-P4-11, T-P4-12, T-P4-15, T-P4-16, T-P4-17, tier 1) | evidence: this contract;
 `fletch-evidence:p4-artifacts-library/trace.json` (S-P4-01, 12 steps, validates); 115 files through `pnpm redact`;
 fletch keeps a record per artifact (D-0036) that the agent reads back, and builds a page off the turn with steer,
 stop and a relayed question, its card only on a verified result, and shows the builder's phase in the chat and on the
@@ -804,8 +807,10 @@ that state; an inspection reads the live version against a copy of the app's sto
 content goes stale has one refresh schedule per schedule asked for (one daily when none was named, said in the
 reply), each a P7 job registered off and turned on from its card, whose run calls the app's declared `refresh`
 action; an artifact is deleted on the person's ask into the trash for 30 days with its versions, store, call
-records and schedules, its link ended and its schedules off, refused while it builds, and brought back unshared;
-the Library's Delete, a deleted artifact's card and address, and emptying the trash are not built yet | 2026-12-09
+records and schedules, its link ended and its schedules off, refused while it builds, and brought back unshared, from
+the chat or the Library's Delete; a deleted artifact's card and address say so, with Restore while the trash holds
+it; emptying the trash or its 30 days purge it, leaving a content-free tombstone, its history and the chat's cards;
+T-P4-01, T-P4-02 and T-P4-18 (tier 2, the real model on a preview slot) are not run | 2026-12-09
 
 This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a
 ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the generated scorecard reads this file.

@@ -7,7 +7,7 @@ import type { ArtifactKind } from "./store.ts";
 /** Who changed an artifact: the agent, the person in the app, or a refresh schedule's job (B-P4-20). */
 export type ArtifactActor = "agent" | "person" | "job";
 
-export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE" | "ARTIFACT_SHARE_STATIC_ONLY" | "ARTIFACT_VERSION_NOT_LIVE" | "ARTIFACT_ACTION_UNDECLARED" | "ARTIFACT_ACTION_FAILED" | "ARTIFACT_NOT_BUILT" | "ARTIFACT_REFRESH_DROPPED" | "ARTIFACT_DELETED";
+export type ArtifactCode = "ARTIFACT_NOT_OWNER" | "ARTIFACT_NOT_FOUND" | "ARTIFACT_VERSION_NOT_FOUND" | "ARTIFACT_INVALID" | "ARTIFACT_UNAVAILABLE" | "ARTIFACT_BUILDING" | "ARTIFACT_NOT_BUILDING" | "ARTIFACT_KIND_CHANGE" | "ARTIFACT_KIND_UNAVAILABLE" | "HOST_CODE_UNAVAILABLE" | "ARTIFACT_SHARE_STATIC_ONLY" | "ARTIFACT_VERSION_NOT_LIVE" | "ARTIFACT_ACTION_UNDECLARED" | "ARTIFACT_ACTION_FAILED" | "ARTIFACT_NOT_BUILT" | "ARTIFACT_REFRESH_DROPPED" | "ARTIFACT_DELETED" | "ARTIFACT_PURGED";
 export type ArtifactRefusal = { ok: false; code: ArtifactCode; reason: string };
 
 export interface VersionEntry { n: number; live: boolean; request: string; build: string; verifiedAt: number; size: number; sha256: string }
@@ -69,10 +69,14 @@ export type ArtifactCall =
   | { op: "delete"; ref: string }
   /** Brings an artifact back from the trash while it lasts: unshared, its schedules off until the person turns them on. */
   | { op: "untrash"; ref: string }
+  /** Empties the trash (delta 8): each artifact in it, or the one named, purged for good. */
+  | { op: "empty"; ref?: string }
   /** Records that P7 job `job` refreshes the app (B-P4-20): `artifact_create` registers the job, then this. */
   | { op: "schedule"; ref: string; job: string }
   /** A refresh schedule's run: the `refresh` action of the app job `job` was recorded for, as actor `job`, once per `run` key. */
-  | { op: "refresh"; job: string; run: string };
+  | { op: "refresh"; job: string; run: string }
+  /** Records that chat `chatId` is raising a card naming the artifact (its share's): the purge clears that chat's cards. */
+  | { op: "card"; ref: string; chatId: string };
 
 /** What a delete or a return from the trash left: until when it stays in the trash (null once back), shares ended, and its schedules' jobs. */
 export interface TrashState { until: number | null; sharesEnded: number; schedules: string[] }
@@ -82,6 +86,7 @@ export type TrashedRecord = ArtifactRecord & { until: number };
 export type ArtifactResult =
   | { ok: true; artifacts: ArtifactRecord[]; trash?: TrashedRecord[] }
   | { ok: true; record: ArtifactRecord; trash: TrashState }
+  | { ok: true; purged: number }
   | { ok: true; status: ArtifactStatus }
   | { ok: true; record: ArtifactRecord; journaled: boolean; changed: boolean }
   | { ok: true; record: ArtifactRecord; build: BuildView | null }
@@ -90,6 +95,7 @@ export type ArtifactResult =
   | { ok: true; record: ArtifactRecord; share: { id: string; url: string; n: number; moved: boolean }; journaled: boolean }
   | { ok: true; record: ArtifactRecord; action: string; result: unknown }
   | { ok: true; record: ArtifactRecord; inspection: Inspection }
+  | { ok: true; card: true }
   | ArtifactRefusal;
 
 /** The share door the record reaches (`files/links.ts`, P11's): one link per artifact, and whether one is open. */

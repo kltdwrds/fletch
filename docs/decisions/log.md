@@ -161,6 +161,18 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   ends its public links and turns its refresh jobs off; a restore brings the jobs back off, to be turned on from their
   cards, since a schedule runs only on the person's decision. Rejected: a separate artifact trash table (a copy of
   rows that already say which artifact they are), and re-enabling the jobs on restore without a card.
+- 2026-12-09 A purged artifact (T-P4-17) keeps a tombstone `artifacts` row (id, owner, slug, kind, times, `purged_at`,
+  name blanked) so its old card and address say "deleted" rather than "not in your Library"; nothing of its content
+  stays. Emptying the Library's trash empties artifacts too, as D-0028 has one trash. The 30-day purge is journaled as
+  the agent's, as a file's cap drop is. A purge clears the artifact's chats before its refresh jobs, and waits for a
+  build's end notice still on its way: a chat or a job it cannot reach leaves the artifact restorable in the trash, with
+  its schedules, and the next empty or sweep tries again. When the chats are cleared and a job then will not go, the
+  restorable artifact's cards there already say it was deleted, and bringing it back does not relabel them; the purge
+  that follows clears them anyway. The tombstone's slug is an unkeyed hash of the id and the old
+  slug, so whoever holds the rows can confirm a guessed name, though no store holds it. A chat whose share cards the
+  purge cleared keeps the same kind of hash of the old slug alone (`chat_meta`), so a share card that lands after the
+  purge is cleared too; a card of the page brought back and noted live again drops it. Rejected: deleting the row (the
+  address could not tell deleted from unknown), and a keyed hash (a per-person key to keep for a one-line row).
 - 2026-12-10 A refresh runs under its job's purpose, so it has a P7 job's reach: a GET or HEAD to any public host with
   no credential (`publicHostFor`), and never a `cred://` reference or a surrogate. An action the person or the agent
   calls keeps the narrower reach of every caller, the Vault's public list. The refresh job's card says it may read
