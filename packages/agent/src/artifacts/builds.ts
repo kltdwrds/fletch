@@ -110,8 +110,8 @@ export class PersonBuilds implements ArtifactsApi {
    * instead of being accepted and then overwritten or lost.
    */
   private readonly ending = new Set<string>();
-  /** Artifacts a restore is making a version live on: a build started now would undo it unasked, so none starts. */
-  private readonly restoring = new Set<string>();
+  /** Restores under way per artifact, making a version live: a build started now would undo one unasked, so none starts. */
+  private readonly restoring = new Map<string, number>();
 
   constructor(deps: BuildsDeps) {
     this.d = deps;
@@ -146,8 +146,12 @@ export class PersonBuilds implements ArtifactsApi {
         const r = this.d.artifacts.get(c.ref);
         if (r && this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running and would replace the restored version when it ends; stop it first, or restore once it ends`);
         if (!r) return this.d.artifacts.call(c, requester, by);
-        this.restoring.add(r.id);
-        return this.d.artifacts.call(c, requester, by).finally(() => this.restoring.delete(r.id));
+        this.restoring.set(r.id, (this.restoring.get(r.id) ?? 0) + 1);
+        return this.d.artifacts.call(c, requester, by).finally(() => {
+          const left = (this.restoring.get(r.id) ?? 1) - 1;
+          if (left) this.restoring.set(r.id, left);
+          else this.restoring.delete(r.id);
+        });
       }
       case "delete": {
         // Never while its build runs (B-P4-16): the build would end on a record that is gone.

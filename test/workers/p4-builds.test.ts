@@ -267,11 +267,18 @@ describe("[P4] builds run off the turn (delta 2)", () => {
     const held = new Promise<void>((r) => {
       release = r;
     });
-    a.bytes = async (...x) => (await held, bytes(...x));
-    const restoring = b.call({ op: "restore", ref: "how-tides-work", n: 1 }, sam.email, "person");
+    let reads = 0;
+    // The first of two restores at once reads at once; the second waits. When the first ends, the second still holds.
+    a.bytes = async (...x) => {
+      if (++reads === 2) await held;
+      return bytes(...x);
+    };
+    const first = b.call({ op: "restore", ref: "how-tides-work", n: 1 }, sam.email, "person");
+    const second = b.call({ op: "restore", ref: "how-tides-work", n: 1 }, sam.email, "agent");
+    expect(await first).toMatchObject({ ok: true, record: { liveVersion: 1 } });
     expect(await b.call({ op: "revise", ref: "how-tides-work", request: "make it red", chatId }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
     release();
-    expect(await restoring).toMatchObject({ ok: true, record: { liveVersion: 1 } });
+    expect(await second).toMatchObject({ ok: true });
   });
 
   it("fails a build whose save threw, rather than leaving it running, and ends it once when its alarm comes twice", async () => {
