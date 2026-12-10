@@ -28,9 +28,10 @@ linked, never pasted.
    verdict "not on the page"; one whose page matches but whose model judgement waits on a slot run says "same on the
    page" and names the run. A clause the UAT shows Muse has changed is corrected in the contract in the same PR,
    with its task, and so is every other cluster's clause or task that leaned on the old behaviour (a task file that
-   is frozen is marked `stale:` in its contract block until a gate-change fixes it). A Muse change fletch adopts or
-   holds becomes a numbered delta in the contract and a line in `docs/decisions/log.md`, and when the cluster's level
-   changes, its row in `docs/plan-v2/SCORECARD.md` says so with the packet as its evidence.
+   is frozen is marked `stale:` in its contract block until a gate-change fixes it). A Muse change fletch adopts
+   is that corrected clause and its task, with a line in `docs/decisions/log.md`; one fletch holds is a numbered delta
+   in the contract and a log line. The level itself is read from the generated scorecard (`docs/loop/README.md`);
+   `docs/plan-v2/SCORECARD.md` is frozen history and is not edited.
 
 ## What a packet holds
 

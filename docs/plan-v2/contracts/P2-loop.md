@@ -218,6 +218,9 @@ T-P2-03  must-have  tier 1
   graders: code (frames in order, transcript rows)
   reference: Muse steps 3 and 4 (`answers/step-3.md` 2: two rows, one context item, both after the last tool
   output); fletch streams one bubble and keeps `send_to_user` for a deliberate early message (delta 2)
+  stale: its third end_state grader and its header's "B-P2-04's two" signals let an agent 👍 before the words, the
+  acknowledgment B-P1-01 dropped on 2026-12-10; the streaming checks still hold. A gate-change re-points it with
+  T-P1-01 and T-P2-12
   version_hash: ee86d3435088
   file: test/evals/p2-loop/reply-after-last-tool.task.ts
 

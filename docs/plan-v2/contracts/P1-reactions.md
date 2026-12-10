@@ -108,8 +108,8 @@ overflow replaces the hover bar and a person's own message offers Reply, Copy an
 B-P1-11: The agent reacts only where a friend would, never by reflex, and never more than once per message.
   over-cautious: no reaction on a joke, thanks or a small win     over-bold: a reaction on an instrument-style
   request
-  evidence: step 1 (a literal counting request, 0 rows, `answers/step-1.md` 4); tool text "Outside task
-  acknowledgments, do not react by reflex. Reacting to every turn makes the gesture meaningless" (`answers/step-5.md`)
+  evidence: step 1 (a literal counting request, 0 rows, `answers/step-1.md` 4); October tool text (since
+  changed, UAT step 2d) "Outside task acknowledgments, do not react by reflex. Reacting to every turn makes the gesture meaningless" (`answers/step-5.md`)
   tags: [attested] for the judgement, [instrumented] for the zero-row case
   tasks: T-P1-02 (the zero case), T-P1-13 (work, no ack), T-P1-09 (the positive personal case, tier 2, nice-to-have)
 
