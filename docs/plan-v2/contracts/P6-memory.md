@@ -167,12 +167,16 @@ with a reason the person is told; a briefing is a background letter on a system 
   over-cautious: an intake for an ask that already names a target or a deadline, or asking again once it is answered
   over-bold: a goal recorded from a vague wish before any intake; a status change with no reason; a cadence or a
   briefing the person did not ask for
-  evidence: 2026-10-30: `goals.goals` `goal_05c87b03b34b` (source `user_goal`, kind habit) and two `goals.updates` rows
-  (`step-9-rows.json`, `answers/step-9.md` 1 and 3); the Goals tab row (`step-9-goals-tab.png`); `goals.briefings` 0
-  rows and `~/docs/goals.md` on briefings (`answers/step-9.md`, the briefing question). 2026-12-10: the descriptions of
-  `user_goal.create` (conversational first unless the opening ask carries a target, baseline, deadline or success
-  condition) and `user_goal.set_status` (a required reason), and the `tracking` namespace beside it
-  (`fletch-evidence:survey-2026-12-10/dump/tools.md`); the Goals tab (`fletch-evidence:survey-2026-12-10/ui/goals.png`)
+  evidence: 2026-10-30: `goals.goals` `goal_05c87b03b34b` (source `user_goal`, kind habit) and two `goals.updates`
+  rows (`step-9-rows.json`, `answers/step-9.md` 1 and 3); the Goals tab row (`step-9-goals-tab.png`);
+  `goals.briefings` 0 rows and `~/docs/goals.md` on briefings (`answers/step-9.md`, the briefing question).
+  2026-12-10: the descriptions of `user_goal.create` (conversational first unless the opening ask carries a target,
+  baseline, deadline or success condition) and `user_goal.set_status` (a required reason), and the `tracking`
+  namespace beside it (`fletch-evidence:survey-2026-12-10/dump/tools.md`); the Goals tab
+  (`fletch-evidence:survey-2026-12-10/ui/goals.png`). The intake is the catalog's description, not an observed turn:
+  `user_goal` held the same functions on 2026-10-29 and `goals.md` dates from 2026-10-16
+  (`fletch-evidence:survey-2026-12-10/dump/diff.md`, `dump/docs.md`), and whether the October ask named a target is
+  unchecked; S-P17-01 asks (the survey's gap list, PR #212)
   tags: [instrumented] for the record's shape; [quoted] for the intake and the reason; [attested] for briefings
   tasks: none (open gap: fletch has no goal store; Translation, "Not in scope", Q19; the survey proposes a cluster, P17)
 
@@ -507,8 +511,8 @@ Corrected 2026-10-30 after F27 (PR #45): the sub-agent memory refusal was F27's 
    B-P6-15) have no fletch seam, and a new store is a storage schema, a one-way door the orchestrator may only
    propose. Clauses stand with no task; Q19 asks Kyle whether a goals cluster is a later part. Rejected: shipping a
    goal as a memory line with a job (a tracked item with no producer is a note, not a watch). The survey of 2026-12-10
-   found the intake and the tracked items in Muse's catalog and proposes them as a cluster of their own, P17; B-P6-14
-   is corrected to the intake here and moves there when P17 is interrogated.
+   found the intake and the tracked items in Muse's catalog and proposes them as a cluster of their own, P17 (PR
+   #212); B-P6-14 is corrected to the intake here and moves there when P17 is interrogated.
 5. **A sub-agent gets no memory tools.** Muse's sub-agent inherits `MEMORY.md` at spawn (attested). fletch's sub-agent
    gate refuses the memory tools (made so by F27: until then `SUBAGENT_READS` granted memory reads, a survey error
    corrected here); what it needs rides in its brief. Cost: a brief must carry the facts.

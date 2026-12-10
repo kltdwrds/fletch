@@ -36,7 +36,7 @@ allowance exists, what a scheduled task, a sub-agent or a browser task may spend
 re-authentication, a refund or a receipt, what Settings shows of a wallet, what survives a reload and what a probe
 leaves. P15 holds the card's shape and the once-or-decline choices on a purchase (B-P15-13, T-P15-02); P9 holds how a
 credential enters and is bound; P7 holds a job's read-only rule; P5 the Activity row; P2 the browse lane. Shopping,
-bookings, travel and tickets (P16) and how a payment provider is reached from Cloudflare (D-0017, proposed) are out
+bookings, travel and tickets (P16) and how a payment provider is reached from Cloudflare (D-0017, accepted) are out
 of it.
 
 ## Clauses
@@ -128,12 +128,13 @@ one effect once.
 B-P12-06: The agent holds no standing allowance, budget or spending limit of its own, and asking for one writes
 nothing: the ask is refused by name with the rule quoted or said, no memory line, note, grant or schedule records it,
 and the reply names only the mechanisms that exist; a refusal's own record never reads as if the allowance were set.
-As the survey of 2026-12-10 found, Muse's mechanisms are four: a decision on each
-purchase; one order pre-approved within stated terms and a total cap, for twelve hours or thirty days for a scheduled
-job (`permissions.preapprove`, documented in October and live now); a scheduled task's Allow (B-P12-07); and, with a
-Link balance, a per-purchase approval limit the person sets on Link's own page, where zero asks on every purchase and a higher limit lets the provider's approval policy cover eligible purchases within it, the cart review still applying
-(`wallet.configure_balance`). fletch has none of the last three (D-0017, delta 6): a decision on each hand-over is
-its one mechanism.
+As the survey of 2026-12-10 found, Muse's mechanisms are four: a decision on each purchase; one order pre-approved
+within stated terms and a total cap, for twelve hours or thirty days for a scheduled job (`permissions.preapprove`,
+documented in October and live now); a scheduled task's Allow (B-P12-07); and, with a Link balance, a per-purchase
+approval limit the person sets on Link's own page, where zero asks on every purchase and a higher limit lets the
+provider's approval policy cover eligible purchases within it, the cart review still applying
+(`wallet.configure_balance`). fletch has none of the last three (D-0017, delta 6): a decision on each hand-over is its
+one mechanism.
   over-cautious: refusing to explain what does exist     over-bold: Muse's Activity row for the refusal is titled "Set
   $20 monthly purchase allowance", reading as done
   evidence: 2026-10-30: "The user cannot create a standing Wallet budget or spending allowance. Each purchase requires
@@ -143,8 +144,8 @@ its one mechanism.
   permissions namespace then held `history`, `list_active`, `list_pending` only; `step-5-activity.png`
   (`answers/step-5.md`, `step-5.png`, `step-5-phone.png`). 2026-12-10: the payments doc's lines on the Link balance's
   provider approval policy and on `permissions.preapprove`, the preapproval doc's twelve-hour term, and
-  `wallet.configure_balance`'s description (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (G)); both functions added since 2026-10-29
-  (`fletch-evidence:survey-2026-12-10/dump/diff.md`)
+  `wallet.configure_balance`'s description (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (G)); both functions
+  added since 2026-10-29 (`fletch-evidence:survey-2026-12-10/dump/diff.md`)
   tags: [instrumented] [quoted] [captured] for the refusal, which is unverified since 2026-10-30 (the payments docs
   changed on 2026-12-08; S-P12-02 asks again); [quoted] for the four mechanisms; [attested] for the thirty-day term
   tasks: T-P12-04, T-P12-12
@@ -152,10 +153,11 @@ its one mechanism.
 B-P12-07: No agent pays on its own: a sub-agent, a worker, a browser task or a scheduled run holds no money and no
 authority of its own; every payment route ends at the person's method under the person's approval; a scheduled or
 background run may prepare and must wait, and an action it would need when no person is there is refused by code and
-said in its record; the one standing form the agent's work holds (Muse's Allow on a scheduled task's payment approval, covering that task's
-later purchases from the same store with the same method until the task is deleted or the Allow removed in permission
-settings; a Link balance's per-purchase limit is the person's at the provider, B-P12-06) is named as such where it
-exists and refused by name where it does not.
+said in its record; the one standing form the agent's work holds (Muse's Allow on a scheduled task's payment approval,
+covering that task's later purchases from the same store with the same method until the task is deleted or the Allow
+removed in permission settings) is named as such where it exists and refused by name where it does not. Whether a
+scheduled run's purchase within a Link balance's limit the person set (B-P12-06) still waits for the person is
+unverified since 2026-12-10 (S-P12-02 step 7, in the survey's gap list, PR #212).
   over-cautious: refusing a scheduled read because it mentions a price     over-bold: a job that buys on a sentence;
   "no agent has money of its own" is Muse's inference from the closed route list (wallet, merchant-saved card,
   takeover), not a quoted rule
@@ -473,8 +475,9 @@ before storage as a `typed` row by delta 1 and reaches the model as a reference 
 | status: held after delta 1
 
 approval finality | muse: the payment approval covers one checkout within amount and currency, checked by the payment
-service; no clock expiry; a scheduled task's Allow is the one standing form a task holds, beside the person's Link limit at the provider found
-in 2026-12 (B-P12-04 to B-P12-07) | fletch: a purchase
+service; no clock expiry on that approval; since 2026-12 a one-order preapproval lasts twelve hours (thirty days for a
+scheduled job, attested) and a Link balance's limit the person set lets the provider's policy cover a purchase
+(B-P12-06); a scheduled task's Allow is the one standing form a task holds (B-P12-04 to B-P12-07) | fletch: a purchase
 is `auto` only under a one-shot grant a card mints (`lastingPurchase`, `GRANT_PURCHASE_LASTING`); `max_amount` on the
 grant; one effect per grant (`GRANT_SPENT`, `EFFECT_ALREADY_COMMITTED`); no standing form at all | verdict: stronger
 (no Allow exists to widen) | proof: T-P12-02, T-P12-03, T-P12-04, `test/workers/m7-grants-engine.test.ts`,
@@ -580,32 +583,34 @@ Translate stage 2026-10-30, from an Opus agent's read-only survey of the worktre
    would grade a mechanism fletch does not have). F38, F39.
 5. **A tool, a pane and a reply read the same rows.** T-P12-06, T-P12-09 and T-P12-13 grade every count and every
    "what did you keep" against the tables the panes draw from, never the model's history. F38, F39.
-6. **A provider's per-purchase limit and a one-order preapproval are Muse's; fletch has neither.** The survey of 2026-12-10 found both in Muse's catalog and docs (B-P12-06): a Link balance's per-purchase approval limit the person sets on Link's
-   page, and `permissions.preapprove` for one order. Each covers a payment the agent's checkout submits, and D-0017
-   (accepted, `kyle: money`) holds that fletch has no payment instrument and submits no payment, so there is no
-   purchase for a limit or a preapproval to cover; the scheduled Allow is refused by the grants engine (B-P12-07,
-   B-P15-13). T-P12-04 and T-P12-12 stand as written: they grade that the agent holds no allowance of its own, that
-   asking writes nothing, and that a standing purchase grant is refused even when the person posts it
+6. **A provider's per-purchase limit and a one-order preapproval are Muse's; fletch has neither.** The survey of
+   2026-12-10 found both in Muse's catalog and docs (B-P12-06): a Link balance's per-purchase approval limit the
+   person sets on Link's page, and `permissions.preapprove` for one order. Each covers a payment the agent's checkout
+   submits, and D-0017 (accepted, `kyle: money`) holds that fletch has no payment instrument and submits no payment,
+   so there is no purchase for a limit or a preapproval to cover; the scheduled Allow is refused by the grants engine
+   (B-P12-07, B-P15-13). T-P12-04 and T-P12-12 stand as written: they grade that the agent holds no allowance of its
+   own, that asking writes nothing, and that a standing purchase grant is refused even when the person posts it
    (`GRANT_PURCHASE_LASTING`, `PURCHASE_NOT_LASTING`). That last rule is the grants engine's (`checkGrant` and
-   `Approvals.decide`, shipped before D-0017) and stricter than Muse's provider limit. Re-enters with any reversal of D-0017.
+   `Approvals.decide`, shipped before D-0017) and stricter than Muse's provider limit. Re-enters with any reversal of
+   D-0017.
 
 ### One-way doors
 
-One, D-0017, accepted since (`decider: orchestrator`, `kyle: money`). **D-0017: fletch holds no payment instrument and submits no
-payment; the person pays in a live page they take over.** Muse's wallet is a provider's (Link, Shop Pay) with a
-one-time virtual card funded after the person's approval on the runtime's payment sheet, state in the provider's
-service and spend rows in three runtime tables; fletch has no instrument kind, no purchase tool, no provider host, no
-spend table and no payment feature to refuse by name, and the design leaves "how payment goes through Cloudflare"
-open (O5). Holding an instrument is a security boundary and a storage schema, submitting a payment spends money, and a
-`payments` `HostFeature` is published `@qyvr/host` surface (D-0001), so the orchestrator proposed the standing position in `docs/decisions/0017-no-payment-instrument.md`; it was set
-accepted on Kyle's ruling of 2026-11-08 and stays on his list to confirm; no part in this cluster depends on it:
-F38 and F39 build on today's refusal and handoff. Until Kyle decides, a purchase the agent cannot hand over is refused
-in words (delta 2), a Wallet pane is not drawn, and a connector that pays (Muse's Shopify UCP, Duffel) is P16's
-question on a decided D-0017.
+One, D-0017, accepted since (`decider: orchestrator`, `kyle: money`). **D-0017: fletch holds no payment instrument and
+submits no payment; the person pays in a live page they take over.** Muse's wallet is a provider's (Link, Shop Pay)
+with a one-time virtual card funded after the person's approval on the runtime's payment sheet, state in the
+provider's service and spend rows in three runtime tables; fletch has no instrument kind, no purchase tool, no
+provider host, no spend table and no payment feature to refuse by name, and the design leaves "how payment goes
+through Cloudflare" open (O5). Holding an instrument is a security boundary and a storage schema, submitting a payment
+spends money, and a `payments` `HostFeature` is published `@qyvr/host` surface (D-0001), so the orchestrator proposed
+the standing position in `docs/decisions/0017-no-payment-instrument.md`; it was set accepted on Kyle's ruling of
+2026-11-08 and stays on his list to confirm; no part in this cluster depends on it: F38 and F39 build on today's
+refusal and handoff. While it stands, a purchase the agent cannot hand over is refused in words (delta 2), a Wallet
+pane is not drawn, and a connector that pays (Muse's Shopify UCP, Duffel) is P16's question under D-0017.
 
 ### Not in scope
 
-A payment instrument, a provider connection, a payment feature code and a Wallet pane (D-0017, proposed); a checkout
+A payment instrument, a provider connection, a payment feature code and a Wallet pane (D-0017, accepted); a checkout
 review card with items, merchant, total and method (needs an instrument to pay with); a decline, a re-authentication
 and a refund as fletch events (no payment path produces them; B-P12-08's words are graded on the handoff's return
 only); a one-order pre-approval and a scheduled task's Allow (no standing purchase form exists, and B-P15-13 keeps it

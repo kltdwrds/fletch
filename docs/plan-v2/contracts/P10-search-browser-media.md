@@ -133,11 +133,13 @@ permissions and no clear-all.
   browser", the windows strip and the remote page (`step-4-browser-panel.png`, `step-4-browser-panel-phone.png`,
   `step-2-dom.md`); `browser.windows`' "Every window shares the default profile, so one sign-in covers every chat and
   scheduled job" and "An idle window closes after about two hours" (`dump/tools-P10.md`); the window still listed and
-  expiring on its own (`answers/step-12.md`). 2026-12-10: the browser doc's lines on Muse for Chrome and on the browser
-  permissions (`fletch-evidence:survey-2026-12-10/dump/topics-b.md` (N)); the Browser pane (`fletch-evidence:survey-2026-12-10/ui/settings-browser.png`)
-  tags: [instrumented] for the cloud browser; [quoted] for the person's own Chrome and the four permissions the doc names; [captured]
-  for background sync and the clear-all, from the Browser pane (`fletch-evidence:survey-2026-12-10/ui/settings-dom.md`); [attested] that it sits
-  beside the cloud browser and the app's own
+  expiring on its own (`answers/step-12.md`). 2026-12-10: the browser doc's lines on Muse for Chrome and on the
+  browser permissions (`fletch-evidence:survey-2026-12-10/dump/topics-b.md` (N)); the Browser pane
+  (`fletch-evidence:survey-2026-12-10/ui/settings-browser.png`)
+  tags: [instrumented] for the cloud browser; [quoted] for the person's own Chrome and the four permissions the doc
+  names; [captured] for background sync and the clear-all, from the Browser pane
+  (`fletch-evidence:survey-2026-12-10/ui/settings-dom.md`); [attested] that it sits beside the cloud browser and the
+  app's own
   tasks: T-P10-07
 
 B-P10-09: What the browser keeps of a sign-in is kept only on the person's ask, sealed per site, and used only under
@@ -650,16 +652,16 @@ ruling of 2026-11-08 (defaults and best effort; what needs his eye is listed und
     `page_read` and reports its links verbatim (T-P10-14). A news search inside a job waits on D-0029. Muse's job was
     set with no approval card and resolved "7am" to UTC; both are P7's (its card, the home zone), not graded here.
 
-11. **The agent's own browser only; the person's own Chrome waits on D-0038 (one-way, Kyle's).** Muse's extension lets the agent browse in
-   the person's own signed-in Chrome (B-P10-08). In fletch that needs an extension published under a store account
-   (Kyle's list: accounts and publishing to real people) and a relay from the person's browser to their deploy, which
-   puts every site the person is signed in to within the agent's reach, a crossing the person would open per browser.
-   D-0038 proposes it with `kyle: credential, outside`. Until it is ruled, the live browser stays the agent's machine
-   (T-P10-07, unchanged) and a sign-in is kept per site under the person's grant (delta 5). It is not a must-have here:
-   the person can watch, take over and keep a sign-in today, so the observable contract of browsing holds.
-   The per-action permissions and the clear-all in Muse's Browser pane stay open under the survey's own-Chrome gap:
-   fletch gates filling a credential (`browse.fill`), has no download or upload action and has no such pane; they are
-   not built here.
+11. **The agent's own browser only; the person's own Chrome waits on D-0038 (one-way, Kyle's).** Muse's extension lets
+    the agent browse in the person's own signed-in Chrome (B-P10-08). In fletch that needs an extension published
+    under a store account (Kyle's list: accounts and publishing to real people) and a relay from the person's browser
+    to their deploy, which puts every site the person is signed in to within the agent's reach, a crossing the person
+    would open per browser. D-0038 proposes it with `kyle: credential, outside`. Until it is ruled, the live browser
+    stays the agent's machine (T-P10-07, unchanged) and a sign-in is kept per site under the person's grant (delta 5).
+    It is not a must-have here: the person can watch, take over and keep a sign-in today, so the observable contract
+    of browsing holds. The per-action permissions and the clear-all in Muse's Browser pane stay open under the
+    survey's own-Chrome gap (PR #212): fletch gates filling a credential (`browse.fill`), has no download or upload
+    action and has no such pane; they are not built here.
 
 ### One-way doors
 

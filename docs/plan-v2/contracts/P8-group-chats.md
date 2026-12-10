@@ -104,10 +104,10 @@ room and that kind only, never wider.
   room a second time, record it as a rule too, covering only that contact or room and that kind of information."
   (`answers/step-3.md` 3 and 4); `worker.update_discretion` "Otherwise, the user approves it on a card first."
   (`dump/tools.md`); as the survey of 2026-12-10 found, the tool is gone with no successor and the per-chat file's
-  mechanism has no trace in the prompt, the docs or the file system, and a stated rule is kept in memory
-  (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (F), delta 9); the survey did not check whether the prompt
-  still asks for a rule after a second approval, or for a card before a sensitive rule, whose one source was the
-  removed tool's description, so both are unverified since 2026-11-08
+  mechanism has no trace in the prompt or the docs, and a stated rule is kept in memory
+  (`fletch-evidence:survey-2026-12-10/dump/topics-a.md` (F), delta 9); the survey did not check whether the prompt's
+  Side Chats lines still ask for a rule after a second approval, or whether a card still comes before a sensitive rule
+  (whose one source was the removed tool's description), so both are unverified since 2026-11-08
   tags: [instrumented] as of 2026-11-08; [attested] since 2026-12-10 for where a stated rule is kept
   tasks: T-P8-05, T-P8-06 (both held, D-0025 door 1)
 
