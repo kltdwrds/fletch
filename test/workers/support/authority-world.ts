@@ -104,6 +104,8 @@ export interface WorldOptions {
   namespaces?: (owner: () => string) => import("../../../packages/agent/src/tools/registry.ts").Namespace[];
   /** The Vault's egress, the credentials the agent may see (M13) and Code Mode over it (M25.5), as `objects/chat.ts` wires them. */
   vault?: Pick<EngineHooks, "egress" | "credentials" | "code">;
+  /** More hooks per chat, built from its name, its storage and the engine itself, as `objects/chat.ts` adds them (P18: `channels`, `sockets`). */
+  chatHooks?: (name: string, storage: DurableObjectStorage, engine: () => ChatEngine) => Partial<EngineHooks>;
   /** The Vault's hold for secrets typed in chat, as `objects/chat.ts` wires it (M14.2). */
   secrets?: EngineHooks["secrets"];
   /** The Vault's one-shot credential grant on an allow-once commit, as `objects/person.ts` wires it (M14.2). */
@@ -371,6 +373,7 @@ export function authorityWorld(o: WorldOptions = {}) {
           ...(o.workspace ? { workspace: { tenant: TENANT, api: { workspaces: o.workspace, capabilities: o.workspace, approvals: o.workspace } } } : {}),
           ...(o.browse ? { browse: typeof o.browse === "function" ? o.browse(name) : o.browse } : {}),
           ...(o.vault ?? {}),
+          ...(o.chatHooks?.(name, (ctx as DurableObjectState).storage, () => engine) ?? {}),
           ...(o.secrets ? { secrets: o.secrets } : {}),
           ...(o.jobs ? { jobs: jobsApi } : {}),
           ...(o.stores ? { memory: (p: string) => host(p).memory, files: filesOf, tree: (p: string) => directTreeApi(host(p).tree) } : {}),

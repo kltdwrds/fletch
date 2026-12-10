@@ -68,6 +68,8 @@ export interface EngineHooks {
   artifacts?: (person: string) => import("../artifacts/store.ts").ArtifactsApi;
   /** The owner's goals and tracked items on their `Person` object (P17, D-0039); without it there is no `goals` or `tracking` namespace. */
   goals?: (person: string) => import("../goals/store.ts").GoalsApi;
+  /** The owner's messaging app links and mail record on their `Person` (P18); without it there is no `channels` namespace. */
+  channels?: (person: string) => import("../channels/tools.ts").ChannelsApi;
   /** Further namespaces: fixtures in tests; a function receives the chat's view (its pending simulated calls). */
   namespaces?: Namespace[] | ((view: ChatView) => Namespace[]);
   /** The principal's grants on their `Person` (M7.1); without it nothing gated runs. */

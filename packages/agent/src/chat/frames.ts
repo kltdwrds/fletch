@@ -11,7 +11,7 @@ export type SendResult =
   | { status: "queued"; id: string; ordinal: number; turnId: string }
   /** The same send id again: answered with the first row, never stored twice. */
   | { status: "duplicate"; id: string; ordinal: number; state: string }
-  | { status: "refused"; code: "CHAT_NOT_OWNER" | "EMPTY_MESSAGE" | "MEMORY_UNAVAILABLE" | "SECRET_NOT_HELD" | "QUOTE_NOT_FOUND" };
+  | { status: "refused"; code: "CHAT_NOT_OWNER" | "EMPTY_MESSAGE" | "MEMORY_UNAVAILABLE" | "SECRET_NOT_HELD" | "QUOTE_NOT_FOUND" | "CHANNEL_CHAT_APP_ONLY" };
 
 export type StopResult = { ok: true; turn: string } | { ok: false; code: "CHAT_NOT_OWNER" | "NO_TURN_RUNNING" | "TASK_NOT_FOUND" | "TASK_NOT_RUNNING" };
 

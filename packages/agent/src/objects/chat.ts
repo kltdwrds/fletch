@@ -14,6 +14,7 @@ import type { StopResult } from "../chat/frames.ts";
 import { displayNames } from "../company/members.ts";
 import { connectFrame, ownerOnly, type ProtocolFrame } from "../chat/protocol.ts";
 import { answerFrame } from "../chat/socket.ts";
+import { appOnly, boundApp, type ChannelApp, chatChannelCalls, channelClients } from "../channels/apps.ts";
 import { codeFor, type CodeHost } from "../code/egress.ts";
 import { bindingPort, type BrowserBinding, browserOf } from "../browse/binding.ts";
 import { meteredPort } from "../browse/meter.ts";
@@ -83,7 +84,8 @@ export class Chat extends Agent<Env> {
       wakeup: { arm: (at) => this.armResume(at), disarm: () => this.disarmResume() },
       // A turn that continues after a decision runs past the decide call; the alarm resumes it if this dies.
       defer: (p) => this.ctx.waitUntil(p),
-      sockets: () => this.ownerConnections(),
+      // A linked app is one more client of the chat's frames (P18): each ended turn's reply goes out through it.
+      sockets: () => [...this.ownerConnections(), ...channelClients(this.ctx.storage.sql, this.engine, (text) => this.ctx.waitUntil(this.forwardReply(text)))],
       memory: (person) => personMemory(this.env, person),
       files: (person) => personFiles(this.env, person),
       tree: (person) => personTree(this.env, person),
@@ -124,6 +126,15 @@ export class Chat extends Agent<Env> {
         deliverReply: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n),
       },
       jobs: this.jobsApi(),
+      channels: (person) => {
+        const p = () => getAgentByName(this.env.PERSON, person);
+        return {
+          view: async () => (await p()).channelsCall(person, { op: "view" }) as never,
+          disconnect: async (app) => (await p()).channelsCall(person, { op: "disconnect", app }) as never,
+          mailRecords: async (limit) => { const r = (await (await p()).mailTrustCall(person, { op: "records", limit })) as { records?: never[] }; return r.records ?? []; },
+          mailRecord: async (r) => (await p()).mailTrustCall(person, { op: "append", ...r }) as never,
+        };
+      },
       nameOf: displayNames(host.memberSeed),
       ...(host.tenant.shape === "company" ? { companyInstructions: async () => this.companyText(await this.company().instructions()) } : {}),
       namespaces: (view) => [onboardingNamespace(this.onboardingApi(), () => view.owner() ?? ""), ...this.moreNamespaces()],
@@ -312,7 +323,7 @@ export class Chat extends Agent<Env> {
       return;
     }
     // A send runs the turn; a `sync` (the page checking its socket, M18.1) is answered with the history.
-    const reply = await answerFrame(person, message as string | ArrayBuffer, this.engine, () => {
+    const reply = await answerFrame(person, message as string | ArrayBuffer, appOnly(this.engine, boundApp(this.ctx.storage.sql)), () => {
       // The person is writing: their proactive items wait for a quiet stretch after this (M14.1).
       this.ctx.waitUntil(getAgentByName(this.env.PERSON, person).then((p) => p.deliveryActivity()).catch(() => {}));
     }, async (p, ids, messageId) => (await (await getAgentByName(this.env.PERSON, p)).attachmentCall(p, { op: "bind", ids, chatId: this.name, messageId })) as { ok: true; lines: string[] });
@@ -322,6 +333,24 @@ export class Chat extends Agent<Env> {
   /** A job's message for the owner (M5.1), idempotent on its id. */
   async notify(n: { id: string; source: string; text: string; person: string }): Promise<ReturnType<ChatEngine["notify"]>> {
     return this.engine.notify(n);
+  }
+
+  /** Which messaging app this chat carries, from the owner's `Person` alone (P18, B-P18-01). */
+  async bindChannel(person: string, app: ChannelApp | null) {
+    return chatChannelCalls(this.engine, this.ctx.storage.sql, (p) => this.ctx.waitUntil(p)).bind(person, app);
+  }
+
+  /**
+   * The person's own words from outside the page, from their `Person` alone: a linked app's message or mail from their
+   * verified address (P18). Kept once per id; the turn runs past this call, as a page send's does.
+   */
+  async admit(person: string, m: { id: string; text: string }): Promise<{ ok: boolean; code?: string }> {
+    return chatChannelCalls(this.engine, this.ctx.storage.sql, (p) => this.ctx.waitUntil(p)).admit(person, m);
+  }
+
+  private async forwardReply(text: string) {
+    const owner = this.engine.owner();
+    if (owner) await (await getAgentByName(this.env.PERSON, owner)).channelReply(this.name, text).catch(() => undefined);
   }
 
   /** Whether the owner has a client connected here; their `Person` pushes only when none of their chats has one (M14.1). */

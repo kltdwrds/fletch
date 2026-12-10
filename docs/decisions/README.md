@@ -91,4 +91,5 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0036](0036-artifact-record-storage.md) | A built artifact is a record and its versions in the owner's Person object, its files in R2, an app's data in a store of its own, and a generated audio piece the same record through P13's row | accepted | one-way | 2026-12-09 | 2027-03-09 |
 | [D-0038](0038-the-persons-own-browser.md) | The agent browses in the person's own Chrome only through an extension Kyle publishes; until then its live browser is its own machine | proposed | one-way | 2026-12-10 | 2027-03-10 |
 | [D-0039](0039-goal-record-storage.md) | A goal or tracked item is one row and its dated entries in the owner's Person object, with no folder of its own | accepted | one-way | 2026-12-10 | 2027-03-10 |
+| [D-0040](0040-the-persons-own-channels.md) | A messaging app reaches the agent only through a provider Kyle names, as the person's own linked account, and mail from the person's verified address is their request only when the platform authenticates its sender | proposed | one-way | 2026-12-10 | 2027-03-10 |
 <!-- index:end -->

@@ -29,6 +29,7 @@ import { otherReaders } from "./shared-context.ts";
 import type { ChatStore } from "./store.ts";
 import { chatHistoryNamespace } from "./slash.ts";
 import { todoNamespace } from "./todo.ts";
+import { channelsNamespace } from "../channels/tools.ts";
 import type { EffectBuffer } from "./tools.ts";
 
 /** Chat-meta key of the live browser session this chat reuses (M9). */
@@ -95,7 +96,17 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   // Goals and tracked items (P17): the owner's record too.
   const goals = ownTurn ? hooks.goals?.(person) : undefined;
   if (goals) namespaces.push(...goalNamespaces(goals, person));
+  // Channels and the mail record (P18): the owner's own, so a colleague's turn gets none.
+  const channels = ownTurn ? hooks.channels?.(person) : undefined;
+  if (channels) namespaces.push(channelsNamespace(channels, { person, card: d.card, completedCalls: () => completedCalls(store) }));
   const extra = hooks.namespaces;
   namespaces.push(...(typeof extra === "function" ? extra({ owner: d.owner, pending: d.pending }) : (extra ?? [])));
   return namespaces;
+}
+
+/** The tool calls the running turn made that returned without error, by id (`mail_handled` cites only these). */
+function completedCalls(store: ChatStore): string[] {
+  const turn = store.runningTurn()?.id;
+  if (!turn) return [];
+  return store.rowsOfTurns([turn]).flatMap((r) => (r.message.role === "toolResult" && !r.message.isError ? [r.message.toolCallId] : []));
 }

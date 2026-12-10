@@ -1,0 +1,119 @@
+// Messaging channels (P18, G-14): a messaging app the person links to their agent is a transport for one side chat,
+// never a second transcript (B-P18-01). A provider carries the app's messages in and the chat's replies out; which
+// provider, and under whose account, is Kyle's (D-0040), so `channelProviderOf` refuses on every deploy until one is
+// named, and the person's side of every rule (`person/channels.ts`, this file's chat helpers) runs against a fake in
+// tests.
+import type { SendInput } from "../chat/inputs.ts";
+import type { SendResult } from "../chat/frames.ts";
+import type { SocketChat } from "../chat/socket.ts";
+
+/** The apps a provider may carry, with the marker code puts at the start of each message from it (B-P18-02). */
+export const CHANNEL_APPS = { whatsapp: { name: "WhatsApp", marker: "[whatsapp]" } } as const;
+export type ChannelApp = keyof typeof CHANNEL_APPS;
+export const isChannelApp = (v: unknown): v is ChannelApp => typeof v === "string" && Object.hasOwn(CHANNEL_APPS, v);
+
+/**
+ * The refusal in the host's own shape (D-0001). `channels` is not a `HostFeature` of `@qyvr/host` yet: a new feature in
+ * that published contract is Kyle's (KYLE.md item 3, D-0040), so the code is written here until he adds it.
+ */
+export type ChannelRefusal = { ok: false; code: "HOST_CHANNELS_UNAVAILABLE"; reason: string };
+
+/** One message the provider received, already checked against its own signature. */
+export interface ChannelInbound {
+  app: ChannelApp;
+  /** The provider's id for the sending account; only the linked one is admitted (B-P18-03). */
+  account: string;
+  /** Set when the message was written in a group; a group is never admitted. */
+  group?: string;
+  /** The provider's id for the message, so a redelivery is admitted once. */
+  nativeId: string;
+  text: string;
+}
+
+export interface ChannelProvider {
+  apps: ChannelApp[];
+  /** The link the person opens in the app to finish linking; it carries the one-time secret (B-P18-05). */
+  linkUrl(app: ChannelApp, secret: string): string;
+  /** The provider's webhook, verified by its own scheme: a link being finished or a message, or a refusal. */
+  parse(request: Request): Promise<{ ok: true; kind: "link"; app: ChannelApp; secret: string; account: string } | ({ ok: true; kind: "message" } & ChannelInbound) | { ok: false; code: string; reason: string }>;
+  send(app: ChannelApp, account: string, text: string): Promise<{ ok: true } | { ok: false; code: string; reason: string }>;
+}
+
+export const NO_PROVIDER: ChannelRefusal = { ok: false, code: "HOST_CHANNELS_UNAVAILABLE", reason: "no messaging provider is configured for this deploy, so no messaging app can be linked here" };
+
+/** The deploy's provider: none until Kyle names one (D-0040). */
+export function channelProviderOf(_env: unknown): ChannelProvider | ChannelRefusal {
+  return NO_PROVIDER;
+}
+
+/** The app a chat carries, in the `Chat` object's SQLite: one row, or none for a chat no app carries. */
+export const CHAT_SCHEMA = "CREATE TABLE IF NOT EXISTS chat_channel (id INTEGER PRIMARY KEY CHECK (id = 1), app TEXT NOT NULL)";
+type Sql = Pick<SqlStorage, "exec">;
+export const boundApp = (sql: Sql): ChannelApp | null => {
+  const app = sql.exec<{ app: string }>("SELECT app FROM chat_channel WHERE id = 1").toArray()[0]?.app;
+  return isChannelApp(app) ? app : null;
+};
+export const bindApp = (sql: Sql, app: ChannelApp | null) => void (app ? sql.exec("INSERT INTO chat_channel (id, app) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET app = excluded.app", app) : sql.exec("DELETE FROM chat_channel"));
+
+/** The message as the chat stores it: the app's marker, written by code, then the person's text. */
+export const marked = (app: ChannelApp, text: string) => `${CHANNEL_APPS[app].marker} ${text}`;
+
+/**
+ * The chat a linked app carries, as the page reaches it: a send typed in the page is refused, because only the app
+ * writes into this conversation and the reply would not reach it (B-P18-04); reading, stopping and reacting stay.
+ */
+export function appOnly(chat: SocketChat, app: ChannelApp | null): SocketChat {
+  if (!app) return chat;
+  return {
+    owner: () => chat.owner(),
+    history: () => chat.history(),
+    send: async () => ({ status: "refused", code: "CHANNEL_CHAT_APP_ONLY" }),
+    stop: (person) => chat.stop(person),
+    react: (person, mid, emoji) => chat.react(person, mid, emoji),
+  };
+}
+
+/**
+ * The linked app as one more client of the chat's frames: when a turn ends, what the agent said since the person's
+ * last message goes out through the app, so the runtime, never the model, picks where a reply goes (B-P18-04).
+ */
+export function channelTap(chat: Pick<SocketChat, "history">, forward: (text: string) => void): { send(data: string): void } {
+  return {
+    send(data: string) {
+      if (!data.includes('"turn_done"')) return;
+      let frame: { type?: string };
+      try {
+        frame = JSON.parse(data) as { type?: string };
+      } catch {
+        return;
+      }
+      if (frame.type !== "turn_done") return;
+      const entries = chat.history().entries;
+      const since = entries.findLastIndex((e) => e.kind === "you");
+      const said = entries.slice(since + 1).flatMap((e) => (e.kind === "agent" && e.text.trim() ? [e.text.trim()] : []));
+      if (said.length) forward(said.join("\n\n"));
+    },
+  };
+}
+
+/** The chat's clients beyond the page's sockets: the linked app's tap, when the chat carries one (`objects/chat.ts`). */
+export const channelClients = (sql: Sql, chat: Pick<SocketChat, "history">, forward: (text: string) => void) => (boundApp(sql) ? [channelTap(chat, forward)] : []);
+
+/**
+ * What a chat answers its owner's `Person` alone (`objects/chat.ts`): which app it carries, and the person's own words
+ * from outside the page (an app's message, mail from a verified address), kept once per id, the turn left to run.
+ */
+export function chatChannelCalls(chat: { owner(): string | null; send(i: SendInput): Promise<SendResult> }, sql: Sql, defer: (p: Promise<unknown>) => void) {
+  return {
+    bind(person: string, app: ChannelApp | null): { ok: true } | { ok: false; code: "CHAT_NOT_OWNER" } {
+      if (chat.owner() !== person) return { ok: false, code: "CHAT_NOT_OWNER" };
+      bindApp(sql, app);
+      return { ok: true };
+    },
+    admit(person: string, m: { id: string; text: string }): { ok: boolean; code?: string } {
+      if (chat.owner() !== person) return { ok: false, code: "CHAT_NOT_OWNER" };
+      defer(chat.send({ person, text: m.text, clientId: m.id }));
+      return { ok: true };
+    },
+  };
+}

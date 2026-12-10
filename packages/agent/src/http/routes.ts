@@ -20,6 +20,7 @@ import { APP_PAGE, MANIFEST, SERVICE_WORKER } from "./page.ts";
 import { pageOf, wantsPage } from "./pages.ts";
 import { type VaultDirectory, vaultRoutes } from "./vault-routes.ts";
 import { type DeliveryDirectory, deliveryRoutes } from "./delivery-routes.ts";
+import { type ChannelDirectory, type ChannelHookDirectory, channelRoutes } from "./channel-routes.ts";
 import { type AppDirectory, appRoutes } from "./app-routes.ts";
 import { type DashboardDirectory, dashboardRoutes } from "./dashboard-routes.ts";
 
@@ -61,6 +62,10 @@ export interface Directory {
   vault?: VaultDirectory;
   /** M14.1: push subscriptions, delivery feedback and preferences, as the signed-in person. */
   delivery?: DeliveryDirectory;
+  /** P18: the person's messaging app links and their own mail addresses, as the signed-in person. */
+  channels?: ChannelDirectory;
+  /** P18: the provider's webhook, answered with no session (`serve.ts`). */
+  channelHook?: ChannelHookDirectory;
   /** M14.2: the chat list, approvals, library, jobs and loops of the app's pages. */
   app?: AppDirectory;
   /** M15.3: the cost dashboard, the person's own and a company admin's. */
@@ -150,6 +155,8 @@ export async function route(request: Request, env: Env, props: AgentProps | null
   if (vault) return vault;
   const delivery = await deliveryRoutes(request, url, person, dir.delivery);
   if (delivery) return delivery;
+  const channels = await channelRoutes(request, url, person, dir.channels);
+  if (channels) return channels;
   const app = await appRoutes(request, url, person, dir.app);
   if (app) return app;
   if (url.pathname === "/ledger/calls" && request.method === "GET") {

@@ -40,7 +40,10 @@ import { forgetProducers } from "../person/forget-producers.ts";
 import { type ChatsCall, type OpenResult, PersonChats, runChatsCall } from "../person/chats.ts";
 import { asNotify, type DeliveryCall, type DeliveryInput, PersonDelivery, runCall } from "../delivery/service.ts";
 import { personDeliveryDeps, skillDraftOffer } from "../delivery/person-deps.ts";
-import { type InboundMail, type OutboundMail, PersonMail } from "../person/mail.ts";
+import { type InboundMail, type MailTrustCall, type OutboundMail, PersonMail, runMailTrustCall } from "../person/mail.ts";
+import { type ChannelsCall, PersonChannels, runChannelsCall } from "../person/channels.ts";
+import { type ChannelInbound, channelProviderOf } from "../channels/apps.ts";
+import { personChannelDeps, sendReply } from "../channels/person-deps.ts";
 import { memberName, type Profile, PersonProfile } from "../person/profile.ts";
 import { setUsagePref, usagePref } from "../person/preferences.ts";
 import { log } from "../obs/log.ts";
@@ -221,6 +224,7 @@ export class Person extends Agent<Env> {
       ownsChat: (chatId) => this.chats.owns(chatId),
       notify: async (chatId, n) => asNotify(await this.delivery.deliver({ ...n, kind: "requested", category: "mail", chat: chatId })),
       mailOut: { send: async (input) => { const mail = hostOf(this.env).mail; return available(mail) ? mail.out.send(input) : mail; } },
+      admit: async (chatId, m) => (await getAgentByName(this.env.CHAT, chatId)).admit(this.name, m),
       holdCode: (code, source) => this.env.VAULT.get(this.env.VAULT.idFromName(this.env.TENANT_ID)).captureOneTimeCode({ person: this.name, code, source }),
       attachments: (m) => this.attachments.fromMail(m),
     });
@@ -401,6 +405,18 @@ export class Person extends Agent<Env> {
     const mail = hostOf(this.env).mail;
     return available(mail) ? this.mail.send(by, m) : mail;
   }
+
+  private channelsInstance?: PersonChannels;
+  /** The person's messaging app links (P18): each carries one side chat; what the agent says there goes out through the app. */
+  private get channels(): PersonChannels { this.channelsInstance ??= new PersonChannels(this.ctx.storage, personChannelDeps(this.env, this.name, () => this.chats)); return this.channelsInstance; }
+  async channelsCall(requester: string, call: ChannelsCall) { return runChannelsCall(this.channels, channelProviderOf(this.env), this.name, requester, call); }
+  /** From the provider's verified webhook: a link finished in the app, or a message from it. */
+  async channelLinked(app: ChannelInbound["app"], secret: string, account: string) { return this.channels.finish(app, secret, account); }
+  async channelInbound(m: ChannelInbound) { return this.channels.receive(m); }
+  /** A chat's reply to forward: only the chat a linked app carries has anywhere to send it (B-P18-04). */
+  async channelReply(chatId: string, text: string) { return sendReply(channelProviderOf(this.env), this.channels.replyTarget(chatId), text); }
+  /** The mail record and the person's own addresses (P18, B-P18-09, B-P18-12), for the person alone. */
+  async mailTrustCall(requester: string, call: MailTrustCall) { const m = hostOf(this.env).mail; return runMailTrustCall(this.mail, available(m) ? null : m, this.name, requester, call); }
 
   private attachmentsInstance?: PersonAttachments;
   /** The person's attachments (M24.3, `attachments/store.ts`): uploads, mail's files and colleagues' requests' files, decided here. */

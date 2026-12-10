@@ -23,6 +23,14 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **P18's tier-2 run** (credential: the slot token): `pnpm evals P18` on a slot runs T-P18-08 and T-P18-16, three
+  trials each; P18's level 2 waits on it, and its tier 1 is in.
+- **A messaging provider for P18** (D-0040; credential, contract, outside): a provider and an account in your name
+  that carries WhatsApp, and a `channels` `HostFeature` in `@qyvr/host`. Until then every deploy refuses linking with
+  `HOST_CHANNELS_UNAVAILABLE` and Settings › Messaging channels says no app can be linked here.
+- **Platform mail's sender verdict for P18** (D-0040; contract): the host's inbound mail carrying its SPF, DKIM and
+  DMARC result. Without it no mail is ever the person's own request, so a verified address never instructs the agent.
+
 - **The person's own Chrome as the agent's browser** (D-0038; credential, outside): an extension published under an
   account you name. Muse has it, as the 2026-12-10 survey found; it unblocks P10's own-browser option.
 - **P1's tier-2 run** (credential: the slot token, until tier-2 evals run in CI): `pnpm evals P1` on a slot with the
