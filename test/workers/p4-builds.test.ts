@@ -177,6 +177,30 @@ describe("[P4] builds run off the turn (delta 2)", () => {
     expect(chat().linksFor(sam.email)).toEqual([]);
   });
 
+  it("ends a build cut off after its version was saved as verified, with its card, saving nothing again", async () => {
+    const { w, b, create, chat, armed } = await world();
+    w.buildPort.builder = async () => ({ status: "verified", bytes: new TextEncoder().encode("<h1>Tides</h1>"), mediaType: "text/html" });
+    await create();
+    // The version is saved and live; the object is evicted before the build's row says so.
+    const a = w.host(sam.email).artifacts;
+    const save = a.saveVersion.bind(a);
+    let saved!: () => void;
+    const wasSaved = new Promise<void>((r) => (saved = r));
+    a.saveVersion = async (...args) => {
+      await save(...args);
+      saved();
+      return new Promise(() => {});
+    };
+    void b.step(armed()[0] as string);
+    await wasSaved;
+    w.personHarness(sam.email)?.evict();
+    const fresh = w.host(sam.email).builds;
+    await fresh.step(armed()[0] as string);
+    expect(await fresh.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ status: { liveVersion: 1, build: { state: "verified" } } });
+    expect(w.personHarness(sam.email)?.rows("SELECT COUNT(*) AS n FROM artifact_versions")[0]?.n).toBe(1);
+    expect(chat().linksFor(sam.email)).toEqual([expect.objectContaining({ id: "artifact:" + armed()[0], text: "How tides work, version 1" })]);
+  });
+
   it("refuses an app by the host's code, with no record made", async () => {
     const { w, create } = await world();
     expect(await create("Click counter", "web_fullstack")).toMatchObject({ ok: false, code: "HOST_CODE_UNAVAILABLE" });

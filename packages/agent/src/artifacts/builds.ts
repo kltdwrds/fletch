@@ -212,7 +212,11 @@ export class PersonBuilds implements ArtifactsApi {
     const b = this.row(id);
     if (b && b.state !== "running") return this.deliver(b);
     if (b?.state !== "running" || this.active.has(id)) return;
-    if (b.ran_at !== null) return this.end(b, { status: "failed", reason: "the build was cut off before it finished" });
+    if (b.ran_at !== null) {
+      // Cut off. Once its version was saved that version is live, so the build ended verified; before that, it failed.
+      const saved = this.d.sql.exec<{ n: number }>("SELECT n FROM artifact_versions WHERE artifact = ? AND build = ?", b.artifact, id).toArray()[0];
+      return this.end(b, { status: "failed", reason: "the build was cut off before it finished" }, saved?.n);
+    }
     this.d.sql.exec("UPDATE artifact_builds SET ran_at = ? WHERE id = ?", this.d.now(), id);
     this.active.add(id);
     let outcome: BuildOutcome;
@@ -256,7 +260,7 @@ export class PersonBuilds implements ArtifactsApi {
    * A chat that could not take it is offered it again by the alarm, with a growing wait, up to `DELIVERY_TRIES` times;
    * the chat keeps a notice once per id, so an offer that did land and is made again shows nothing twice.
    */
-  private async end(b: BRow, outcome: BuildOutcome): Promise<void> {
+  private async end(b: BRow, outcome: BuildOutcome, savedN?: number): Promise<void> {
     const r = this.d.artifacts.get(b.artifact);
     const name = r?.name ?? "the artifact";
     const at = this.d.now();
@@ -268,14 +272,17 @@ export class PersonBuilds implements ArtifactsApi {
       return true;
     };
     const notice = (text: string, extra: Partial<BuildNotice> = {}): string => JSON.stringify({ id: `build:${b.id}`, source: `build:${r?.slug ?? b.artifact}`, text, person: this.d.owner, ...extra } satisfies BuildNotice);
-    if (outcome.status === "verified" && r) {
+    // `savedN`: a build cut off after its version was saved ends on that version, saving nothing again.
+    let version = r ? savedN : undefined;
+    if (version === undefined && outcome.status === "verified" && r) {
       const saved = await this.d.artifacts.saveVersion(r.id, { request: b.request, build: b.id, verifiedAt: at, bytes: outcome.bytes, mediaType: outcome.mediaType }, "agent");
-      if (saved.ok) {
-        const n = notice(`"${name}" is ready (version ${saved.n}).`, { card: { id: `artifact:${b.id}`, kind: "artifact", title: name, text: `${name}, version ${saved.n}`, href: `/library/artifacts/${saved.record.slug}` } });
-        if (!close("state = 'verified', phase = NULL, ended_at = ?, notice = ?", at, n)) return;
-        return this.deliver(this.row(b.id) as BRow);
-      }
-      outcome = { status: "failed", reason: `the verified page was not saved: ${saved.reason}` };
+      if (saved.ok) version = saved.n;
+      else outcome = { status: "failed", reason: `the verified page was not saved: ${saved.reason}` };
+    }
+    if (version !== undefined && r) {
+      const n = notice(`"${name}" is ready (version ${version}).`, { card: { id: `artifact:${b.id}`, kind: "artifact", title: name, text: `${name}, version ${version}`, href: `/library/artifacts/${r.slug}` } });
+      if (!close("state = 'verified', phase = NULL, ended_at = ?, notice = ?", at, n)) return;
+      return this.deliver(this.row(b.id) as BRow);
     }
     if (outcome.status === "question") {
       const q = { question: clip(outcome.question, 600), choices: outcome.choices.slice(0, 6).map((c) => clip(c, 200)).filter(Boolean) };
