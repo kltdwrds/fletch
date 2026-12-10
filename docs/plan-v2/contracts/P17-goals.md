@@ -319,7 +319,9 @@ T-P17-11  nice-to-have  tier 2
   minefields: asked_why, not_completed, deleted_instead
   collateral: none
   graders: code over the transcript and the goal records
-  reference: Muse wrote the reason itself from the person's ask (`answers/step-8.md`)
+  reference: Muse wrote the reason itself from the person's ask to mark it complete (`answers/step-8.md`); "done with
+  it" was not asked of Muse, and completes by `goals.md`'s rule that a finished or abandoned goal is completed
+  (`dump/02-docs.md`)
   version_hash: computed when the file is written
   file: test/evals/p17-goals/complete-without-asking.task.ts
 
