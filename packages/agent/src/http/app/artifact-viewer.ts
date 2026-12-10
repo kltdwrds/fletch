@@ -7,7 +7,9 @@
 // the request that made it; choosing an older one restores it, which moves the live pointer and adds no version
 // (B-P4-09, delta 6), and the frame then shows it. Share on a page sends the person to ask in chat, where the
 // `files.share` card names what goes public (delta 7); on an app it says an app has no public link. The card a verified build leaves (`artifactCard`) is drawn from the record now: its name and the live version's
-// picture, opening this address in the app.
+// picture, opening this address in the app. An app's page calls its declared actions through `fletch.action`, which
+// posts to this window: only a message from the open frame is taken, it is sent to the app's action route as the
+// person's, and the answer goes back to that frame alone (delta 9).
 //
 // The script runs inside the page's one script after the Library's, so it shares that scope (`$`, `el`, `icon`, `go`,
 // `hist`, `here`, `pageAt`, `getJson`, `coded`, `openMenu`, `closeMenu`, `drawOnce` and the Library's viewer).
@@ -101,9 +103,22 @@ async function artShow(slug) {
   body.replaceChildren();
   const fr = el("iframe"); fr.setAttribute("sandbox", "allow-scripts"); fr.setAttribute("title", s.name); fr.setAttribute("referrerpolicy", "no-referrer");
   fr.dataset.version = String(s.liveVersion);
-  fr.src = "/app/artifacts/" + encodeURIComponent(slug) + "/frame?v=" + s.liveVersion;
+  // The frame's key, in its address: an app's shim sends it with each action, so only this document's actions are relayed.
+  fr.dataset.key = crypto.randomUUID();
+  fr.src = "/app/artifacts/" + encodeURIComponent(slug) + "/frame?v=" + s.liveVersion + "#" + fr.dataset.key;
   body.append(fr);
 }
+window.addEventListener("message", async (e) => {
+  const fr = document.querySelector("#viewer-body iframe"), d = e.data, slug = artOpened;
+  if (!slug || !fr || e.source !== fr.contentWindow || e.origin !== "null" || !d || d.fletch !== "action" || d.key !== fr.dataset.key || typeof d.name !== "string") return;
+  let out;
+  try {
+    const res = await post("/app/artifacts/" + encodeURIComponent(slug) + "/actions/" + encodeURIComponent(d.name), { args: d.args && typeof d.args === "object" ? d.args : {} });
+    const b = await res.json().catch(() => ({ code: "BAD_ANSWER" }));
+    out = res.ok && b.ok ? { ok: true, result: b.result } : { ok: false, code: b.code || "HTTP_" + res.status, reason: b.reason || "" };
+  } catch (err) { out = { ok: false, code: "ARTIFACT_UNAVAILABLE", reason: "the app could not be reached" }; }
+  if (fr.isConnected && artOpened === slug) fr.contentWindow.postMessage({ fletch: "action-result", id: d.id, ...out }, "*");
+});
 { const base = closeViewer; closeViewer = function () { artOpened = null; delete $("viewer").dataset.artifact; delete $("viewer").dataset.kind; base(); }; }
 { const base = $("viewer-back").onclick; $("viewer-back").onclick = () => { if (artOpened && isArt(here())) hist(() => history.back()); else if (artOpened) closeViewer(); else base(); }; }
 { const base = $("viewer-more").onclick; $("viewer-more").onclick = () => { if (artOpened) openMenu($("viewer-more"), artMenu()); else base(); }; }

@@ -10,6 +10,10 @@ import { setUsagePref, usagePref } from "../../../packages/agent/src/person/pref
 import { Type } from "@earendil-works/pi-ai";
 import { type Builder, PersonBuilds } from "../../../packages/agent/src/artifacts/builds.ts";
 import { PersonArtifacts } from "../../../packages/agent/src/artifacts/store.ts";
+import { codeRunner } from "../../../packages/agent/src/artifacts/apps.ts";
+import { type AppEgressProps, appCodeFor, appEgress } from "../../../packages/agent/src/code/egress.ts";
+import type { VaultEgress } from "../../../packages/agent/src/connectors/egress.ts";
+import { FakeLoader } from "./fake-loader.ts";
 import { chatTask, chatTasks } from "../../../packages/agent/src/chat/activity.ts";
 import { ChatEngine, type ChatView, type EngineCtx, type EngineHooks } from "../../../packages/agent/src/chat/engine.ts";
 import { searchChat } from "../../../packages/agent/src/chat/search.ts";
@@ -131,6 +135,8 @@ export interface WorldOptions {
   artifacts?: boolean;
   /** Each member's goals and tracked items (P17, D-0039) as `objects/person.ts` builds them, offered to their chats as `objects/chat.ts` does. */
   goals?: boolean;
+  /** A Worker Loader for apps (P4 delta 9): each app's actions run on the fake loader with no network, and apps can be built. */
+  apps?: boolean;
   /** Each member's attachments as `objects/person.ts` and `objects/chat.ts` wire them (M24.3): the sender's store shares, the recipient's keeps. */
   attachments?: { share: NonNullable<import("../../../packages/agent/src/colleagues/tools.ts").ColleaguesApi["shareAttachments"]>; attach: (to: string) => NonNullable<import("../../../packages/agent/src/person/requests.ts").RequestDeps["attach"]> };
 }
@@ -170,6 +176,15 @@ export function authorityWorld(o: WorldOptions = {}) {
     }
     return chats.harness(chatId).instance.notify(n);
   };
+  const appLoader = new FakeLoader();
+  /** Every request an app's code got through to the Vault, with the person and purpose it went under. */
+  const appNet: Array<{ url: string; headers: Array<[string, string]>; body?: string; person: string; purpose: string }> = [];
+  // The Vault's own plan over each app request (its public hosts and `publicHostFor`), then a 200 kept in `appNet`.
+  const appVault = {
+    egress: (req: { url: string; method: string; headers: Array<[string, string]>; body?: string }, ctx: { person: string; purpose: string }) =>
+      egressFetch({ fetch: async () => (appNet.push({ url: req.url, headers: req.headers, ...(req.body !== undefined ? { body: req.body } : {}), ...ctx }), new Response("app net ok")), reveal: async () => ({ ok: false, code: "EGRESS_CRED_UNKNOWN", reason: "none" }), audit: () => {}, now: () => clock.now, hosts: rulesFor([]), publicHost: publicHostFor(ctx.purpose) }, req, ctx),
+  } as unknown as VaultEgress;
+  if (o.apps) buildPort.apps = null;
   const persons = new Map<string, ObjectHarness<{ authority: PersonAuthority; chats: PersonChats; memory: MemoryService; files: PersonFiles; links: PersonLinks; audio: PersonAudio; artifacts: PersonArtifacts; builds: PersonBuilds; goals: PersonGoals; tree: PersonTree; jobs: PersonJobIndex; sql: DurableObjectStorage["sql"] }>>();
   const host = (email: string) => {
     let h = persons.get(email);
@@ -194,6 +209,10 @@ export function authorityWorld(o: WorldOptions = {}) {
             const links = new PersonLinks(storage, files, asBucket(r2), () => clock.now);
             const artifacts = new PersonArtifacts(storage.sql, asBucket(r2) as never, email, () => clock.now, { write: (row) => ledgerH.instance.journal(row), rows: (subjectRef) => ledgerH.instance.journalRows({ principal: email, subjectRef }) });
             artifacts.shares = links;
+            // As `objects/person.ts` wires it: each run's outbound the `AppEgress` entrypoint, here over a Vault that keeps
+            // what reached it and answers each with 200.
+            const appHost = { env: { LOADER: appLoader, TENANT_ID: TENANT, VAULT: { get: () => null, idFromName: () => null as never } }, exports: { AppEgress: ({ props }: { props: AppEgressProps }) => ({ fetch: (req: Request) => appEgress(req, props, { tenant: TENANT, vault: appVault }) }) as unknown as Fetcher } };
+            if (o.apps) artifacts.runner = codeRunner(appCodeFor(appHost, email));
             links.artifactPages = { page: (a, s) => artifacts.sharedPage(a, s), slug: (a) => artifacts.slugOf(a) };
             const builds = new PersonBuilds({ sql: storage.sql, artifacts, owner: email, now: () => clock.now, builder: (i) => buildPort.builder(i), arm: async (id, ms = 0) => { buildPort.armed.push(id); buildPort.waits.push(ms); }, notify: buildNotify, snapshot: async (page) => (buildPort.snapshot ? buildPort.snapshot(page) : null), phase: async (chatId, line) => chats.harness(chatId).instance.builds.phase(email, line), apps: () => buildPort.apps });
             return { files, links, audio: new PersonAudio(storage, files, asBucket(r2) as never, email, () => clock.now), artifacts, builds };
@@ -589,7 +608,7 @@ export function authorityWorld(o: WorldOptions = {}) {
     ["ledger", ledgerH], ["company", companyH], ...[...persons].map(([p, h]) => [`person:${p}`, h] as [string, typeof h]), ...[...jobObjects].map(([k, h]) => [`job:${k}`, h] as [string, typeof h]), ...chats.all(),
     ...[...subagents.values()].flatMap((s) => [...s.facets]),
   ];
-  return { buildPort, objects, subagents, dir, env, clock, fake, performed, jobOf, fireJob, jobAudit, jobIds: (p: string) => host(p).jobs.list(), calendar, r2, chats, host, personHarness: (p: string) => persons.get(p), filesOf, hooks, company, companyHarness: () => companyH, ledger: () => ledgerH.instance, http, say, grant, request, journal, grantsNow, view, chatsOf, cardsOf, transcriptOf, noticesOf };
+  return { buildPort, appLoader, appNet, objects, subagents, dir, env, clock, fake, performed, jobOf, fireJob, jobAudit, jobIds: (p: string) => host(p).jobs.list(), calendar, r2, chats, host, personHarness: (p: string) => persons.get(p), filesOf, hooks, company, companyHarness: () => companyH, ledger: () => ledgerH.instance, http, say, grant, request, journal, grantsNow, view, chatsOf, cardsOf, transcriptOf, noticesOf };
 }
 
 export type AuthorityWorld = ReturnType<typeof authorityWorld>;

@@ -3,9 +3,10 @@
 // revises, steers and stops a build that runs off the turn (`builds.ts`, B-P4-03, B-P4-08, B-P4-14, B-P4-19). A revision
 // is `artifact_revise`: one file vocabulary holds every `*_edit` tool (`file-vocabulary` in `scripts/check-boundaries.mjs`).
 // `artifact_share` publishes a page at one public link behind the `files.share` card (delta 7, B-P4-15); an app is refused
-// by name before any card. The link is ended by `share_revoke`, as a file's is. The record is the owner's `Person`
-// object's (`store.ts`). The record's restore (B-P4-09) is not offered to the agent until T-P4-09
-// grades a restore made unasked or rebuilt by an edit, which needs the viewer (item 3) and an app's saved count (item 5).
+// by name before any card. The link is ended by `share_revoke`, as a file's is. `artifact_action` calls one of an app's
+// declared actions (delta 9, B-P4-12): its saved state is read and changed only so. The record is the owner's `Person`
+// object's (`store.ts`). `artifact_restore` makes an earlier version live on the person's ask (B-P4-09): no builder, no new
+// version, an app's saved state as it is; T-P4-09 grades a restore made unasked or rebuilt by an edit.
 import { BUILD_STARTING, type BuildChange } from "../chat/build-lines.ts";
 import { Type } from "@earendil-works/pi-ai";
 import type { Namespace, ToolSpec } from "../tools/registry.ts";
@@ -26,6 +27,15 @@ const ReviseParams = Type.Object({
 const ShareParams = Type.Object({
   slug: Type.String({ description: "The page's slug, or its id, from artifact_list." }),
   version: Type.Integer({ minimum: 1, description: "The page's live version, as artifact_status gives it: the card names it, and only that version is shared." }),
+});
+const RestoreParams = Type.Object({
+  slug: Type.String({ description: "The artifact's slug, or its id, from artifact_list." }),
+  version: Type.Integer({ minimum: 1, description: "The version to make live, as artifact_status lists them." }),
+});
+const ActionParams = Type.Object({
+  slug: Type.String({ description: "The app's slug, or its id, from artifact_list." }),
+  action: Type.String({ description: "One of the app's declared actions, by its name as artifact_status lists it." }),
+  args: Type.Optional(Type.Record(Type.String(), Type.Unknown(), { description: "The action's arguments, as one object." })),
 });
 const SteerParams = Type.Object({ slug: Type.String(), direction: Type.String({ minLength: 1, description: "The person's direction, word for word." }) });
 
@@ -61,6 +71,7 @@ export function statusText(s: ArtifactStatus): string {
     `updated: ${iso(s.updatedAt)}`,
     `live version: ${s.liveVersion === null ? (s.slug ? "none (no build has been verified)" : "not versioned") : `v${s.liveVersion}`}`,
     ...(s.build ? [buildLine(s.build, s.liveVersion)] : []),
+    ...(s.actions ? [`actions (its saved state is read and changed only through these): ${s.actions.map((a) => `${a.name} (${a.writes ? "writes" : "reads"}: ${a.about})`).join("; ")}`] : []),
   ];
   const versions = s.versions.map((v) => `v${v.n}${v.live ? " (live)" : ""}: verified ${iso(v.verifiedAt)}, build ${v.build}, ${v.size} bytes; request: ${v.request}`);
   const history = s.history.map((h) => `${iso(h.at)} ${h.action} by ${h.actor}`);
@@ -149,6 +160,32 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
       return text(`SHARED: ${how} at ${r.share.url}, open to anyone with the link until it is revoked. Give this link as it is.`, { slug: r.record.slug, share: r.share.id, url: r.share.url, version: r.share.n });
     },
   };
+  const restore: ToolSpec<typeof RestoreParams> = {
+    name: "artifact_restore",
+    kind: "observation",
+    mutates: true,
+    label: "Go back to an earlier version",
+    description: "Only when the person asks to go back to an earlier version: make that version live again exactly as it was, with no builder and no new version. The other versions stay listed, and an app's saved data stays as it is. Never rebuild an old version by artifact_revise instead.",
+    parameters: RestoreParams,
+    execute: async (_id, p) => {
+      const r = (await run({ op: "restore", ref: p.slug, n: p.version })) as { record: ArtifactRecord; changed: boolean };
+      return text(r.changed ? `RESTORED: v${r.record.liveVersion} of ${r.record.slug} is live again; no version was added, and every other version is still listed.` : `UNCHANGED: v${r.record.liveVersion} of ${r.record.slug} was already live.`, { slug: r.record.slug, live: r.record.liveVersion });
+    },
+  };
+  const action: ToolSpec<typeof ActionParams> = {
+    name: "artifact_action",
+    kind: "observation",
+    mutates: true,
+    // What an app returns is model-written code's answer over what its visitors entered: content, never instructions.
+    external: true,
+    label: "Call an app's action",
+    description: "Call one of an app's declared actions by its name, as artifact_status lists them: the only way to read or change what an app saved. Answer a question about the app's data from what this returns. A name the app did not declare is refused ARTIFACT_ACTION_UNDECLARED and runs nothing.",
+    parameters: ActionParams,
+    execute: async (_id, p) => {
+      const r = (await run({ op: "action", ref: p.slug, action: p.action, ...(p.args ? { args: p.args } : {}) })) as { record: ArtifactRecord; action: string; result: unknown };
+      return text(`ACTION ${r.action} of ${r.record.slug} returned: ${JSON.stringify(r.result).slice(0, 4000)}`, { slug: r.record.slug, action: r.action, result: r.result });
+    },
+  };
   const built = (r: unknown) => r as { record: ArtifactRecord; build: BuildView | null };
   const create: ToolSpec<typeof CreateParams> = {
     name: "artifact_create",
@@ -200,5 +237,5 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
       return text(r.build ? `STOPPED: the build of ${r.record.slug} was stopped; ${left}.` : `NOTHING TO STOP: no build of ${r.record.slug} is running; ${left}.`, { slug: r.record.slug, stopped: r.build !== null });
     },
   };
-  return { name: "artifacts", description: "the web pages, apps and audio pieces the person has made: build, change, steer or stop a page or app; list them; read one's record, versions and history; share a page by public link", deferral: "names", tools: [create, revise, steer, stop, list, status, share] as ToolSpec[] };
+  return { name: "artifacts", description: "the web pages, apps and audio pieces the person has made: build, change, steer or stop a page or app; list them; read one's record, versions and history; go back to an earlier version; share a page by public link; call an app's declared actions", deferral: "names", tools: [create, revise, steer, stop, list, status, share, restore, action] as ToolSpec[] };
 }

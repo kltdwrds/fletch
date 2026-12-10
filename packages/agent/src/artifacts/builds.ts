@@ -6,6 +6,7 @@
 // by the builder) or stopped (its result is then discarded: the last finished version stays live). A change of kind is
 // refused, since it is a new artifact (B-P4-08). Everything here is the owner's alone; `PersonArtifacts` holds the
 // record and its versions, and every other call passes through to it.
+import type { AppSide } from "./apps.ts";
 import { fence } from "../context/fence.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
 import { type ArtifactActor, type ArtifactCall, type ArtifactRecord, type ArtifactRefusal, type ArtifactResult, type ArtifactsApi, type BuildView, type PersonArtifacts, REQUEST_MAX, slugOf, WEB_KINDS, type WebKind } from "./store.ts";
@@ -31,6 +32,8 @@ export interface BuildInput {
   earlier: string[];
   /** The live version's bytes, or null for a first build. */
   previous: Uint8Array | null;
+  /** An app's live declared actions and their code, or null (delta 9). */
+  previousApp?: Pick<AppSide, "actions" | "code"> | null;
   /** The directions the person gave while this build runs, so far. */
   directions: () => string[];
   /** Whether the person stopped this build: a builder takes no further pass once it is. */
@@ -40,7 +43,7 @@ export interface BuildInput {
 }
 
 /** How a builder ends: a page its own check verified, a failure with its reason, or one question with its choices. */
-export type BuildOutcome = { status: "verified"; bytes: Uint8Array; mediaType: string } | { status: "failed"; reason: string } | { status: "question"; question: string; choices: string[] };
+export type BuildOutcome = { status: "verified"; bytes: Uint8Array; mediaType: string; app?: AppSide } | { status: "failed"; reason: string } | { status: "question"; question: string; choices: string[] };
 export type Builder = (input: BuildInput) => Promise<BuildOutcome>;
 
 /** A message into the chat that asked: a notice, with a card only for a verified version, and a wake for a question. */
@@ -190,6 +193,8 @@ export class PersonBuilds implements ArtifactsApi {
     if (c.kind !== undefined && c.kind !== r.kind) return refuse("ARTIFACT_KIND_CHANGE", `${r.slug} is ${r.kind}; a change of kind is a new artifact, and its saved data would not carry over. Ask whether to make a new one; nothing was built`);
     const request = words(c.request, REQUEST_MAX, "request");
     if (typeof request !== "string") return request;
+    const off = this.kindRefusal(r.kind);
+    if (off) return off;
     if (this.running(r.id)) return refuse("ARTIFACT_BUILDING", `a build of ${r.slug} is running; steer it or stop it instead`);
     return this.start(r, "revise", request, String(c.chatId));
   }
@@ -280,6 +285,7 @@ export class PersonBuilds implements ArtifactsApi {
         request: b.request,
         earlier,
         previous: live?.ok ? live.bytes : null,
+        previousApp: this.d.artifacts.liveApp(r.id),
         directions: () => JSON.parse(this.row(id)?.directions ?? "[]") as string[],
         stopped: () => this.row(id)?.state !== "running",
         phase: (p) => {
@@ -331,10 +337,12 @@ export class PersonBuilds implements ArtifactsApi {
       return true;
     };
     const notice = (text: string, extra: Partial<BuildNotice> = {}): string => JSON.stringify({ id: `build:${b.id}`, source: `build:${r?.slug ?? b.artifact}`, text, person: this.d.owner, ...extra } satisfies BuildNotice);
+    // An app's version is its page and its declared actions together (delta 9): a build that gave no actions saves nothing.
+    if (outcome.status === "verified" && r?.kind === "web_fullstack" && !outcome.app) outcome = { status: "failed", reason: "the app's build declared no actions" };
     // `savedN`: a build cut off after its version was saved ends on that version, saving nothing again.
     let version = r ? savedN : undefined;
     if (version === undefined && outcome.status === "verified" && r) {
-      const saved = await this.d.artifacts.saveVersion(r.id, { request: b.request, build: b.id, verifiedAt: at, bytes: outcome.bytes, mediaType: outcome.mediaType }, "agent");
+      const saved = await this.d.artifacts.saveVersion(r.id, { request: b.request, build: b.id, verifiedAt: at, bytes: outcome.bytes, mediaType: outcome.mediaType, ...(outcome.app ? { app: outcome.app } : {}) }, "agent");
       if (saved.ok) {
         version = saved.n;
         // The card's preview is taken before the card is said. The version is saved and live by now, so a preview that

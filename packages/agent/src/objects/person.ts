@@ -19,6 +19,8 @@ import { type AudioCall, PersonAudio, settingsVoiceSet } from "../speech/audio.t
 import { type ArtifactActor, type ArtifactCall, PersonArtifacts } from "../artifacts/store.ts";
 import { type GoalActor, type GoalCall, PersonGoals } from "../goals/store.ts";
 import { cutOffBuilds, PersonBuilds } from "../artifacts/builds.ts";
+import { codeRunner } from "../artifacts/apps.ts";
+import { appCodeFor } from "../code/egress.ts";
 import { browserOf } from "../browse/binding.ts";
 import { modelBuilder, snapshotWith } from "../artifacts/builder.ts";
 import { type DocumentCall, documentCall, PersonLinks } from "../files/links.ts";
@@ -424,6 +426,8 @@ export class Person extends Agent<Env> {
     if (this.artifactsInstance) return this.artifactsInstance;
     this.artifactsInstance = new PersonArtifacts(this.ctx.storage.sql, this.env.AGENT_BUCKET as never, this.name, () => Date.now(), { write: (row) => ledger().journal(row), rows: (subjectRef) => ledger().journalRows({ principal: this.name, subjectRef }) });
     this.artifactsInstance.shares = this.links;
+    // An app's actions run as Code Mode's Dynamic Workers, an app's own egress with no credential their only network (delta 9).
+    if (this.env.LOADER) this.artifactsInstance.runner = codeRunner(appCodeFor({ env: this.env, exports: this.ctx.exports as never }, this.name));
     return this.artifactsInstance;
   }
   private buildsInstance?: PersonBuilds;
@@ -439,8 +443,8 @@ export class Person extends Agent<Env> {
       arm: async (id, ms = 0) => void (await this.schedule(new Date(Date.now() + ms), "buildStep", id)),
       notify: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n),
       phase: async (chatId, line) => (await getAgentByName(this.env.CHAT, chatId)).buildPhase(this.name, line),
-      // An app runs its actions as a Dynamic Worker (delta 9); apps themselves land with P4's work item 5.
-      apps: () => (this.env.LOADER ? { code: "ARTIFACT_KIND_UNAVAILABLE", reason: "this deploy does not build apps with saved state yet; a static page can be built" } : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy has no Worker Loader, which an app with saved state needs; a static page can be built" }),
+      // An app runs its actions as a Dynamic Worker (delta 9), so a deploy with no Worker Loader builds pages alone.
+      apps: () => (this.env.LOADER ? null : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy has no Worker Loader, which an app with saved state needs; a static page can be built" }),
     });
     return this.buildsInstance;
   }
