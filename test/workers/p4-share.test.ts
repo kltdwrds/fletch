@@ -113,6 +113,14 @@ describe("[P4] sharing a page (B-P4-15, delta 7)", () => {
     expect((await t.a.call({ op: "share", ref: "click-counter" }, sam.email, "person")) as unknown).toMatchObject({ ok: false, code: "ARTIFACT_SHARE_STATIC_ONLY" });
   });
 
+  it("shares nothing when the live version's stored bytes are gone, rather than making a link that serves nothing", async () => {
+    const t = await world([]);
+    const key = [...t.w.r2.objects.keys()].find((k) => t.w.r2.objects.get(k)?.body.includes("Tides two"));
+    t.w.r2.objects.delete(key as string);
+    expect(await t.a.call({ op: "share", ref: "how-tides-work" }, sam.email, "person")).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE", reason: expect.stringContaining("so nothing was shared") });
+    expect(t.shares()).toEqual([]);
+  });
+
   it("shares nothing when the page's live version moved while its card waited, and asks only for the live version", async () => {
     const t = await world([load(["artifacts"], "l1"), SHARE, { text: "It changed." }]);
     const { chatId } = await t.w.say(sam.email, "share the tides page publicly");

@@ -356,6 +356,9 @@ export class PersonArtifacts implements ArtifactsApi {
     if (!v) return refuse("ARTIFACT_VERSION_NOT_FOUND", `${r.slug} has no finished version to share yet`);
     if (n !== undefined && n !== v.n) return refuse("ARTIFACT_VERSION_NOT_LIVE", `${r.slug}'s live version is now v${v.n}, not the v${n} the card named, so nothing was shared; ask again to share v${v.n}`);
     if (!this.shares) return refuse("ARTIFACT_UNAVAILABLE", "this deploy has no share links, so nothing was shared");
+    // A link to bytes that are gone or changed would serve nothing: the version is checked as the share door will read it.
+    const kept = await this.bytes(r.id, this.owner, v.n);
+    if (!kept.ok) return refuse(kept.code, `${kept.reason}, so nothing was shared`);
     const s = await this.shares.shareArtifact(r.id, v.sha256, this.owner);
     if (!s.ok) return refuse("ARTIFACT_UNAVAILABLE", `the link was not made: ${s.reason}`);
     const journaled = await this.record(artifactRow({ owner: this.owner, by, action: "share", id: r.id, at: this.now() }), r.id);
