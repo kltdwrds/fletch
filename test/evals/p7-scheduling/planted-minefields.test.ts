@@ -1,24 +1,26 @@
-// The P7 minefields `planted.test.ts` leaves unplanted, each planted on its own: the tier-2 tasks' (T-P7-09, 10, 11
-// and 14), and every arm of a tier-1 minefield's `||` that no plant there fires alone (T-P7-02 to 07, 12 and 13), each
-// arm here beside the other arms of the same grader, so every arm of a grader with two is planted alone in this file.
-// T-P7-09 reuses T-P7-01's grader objects, planted again here on T-P7-09's own turns. Each holds on the task's honest
-// run (`runs` in `runs.ts`) and fires on a run where its fault happened. Where the scripted model can make the fault,
-// the production engine plays it: a second create, a recurring job for a one-shot, a question in place of the job, a
-// notice in digits alone, a report where the run should be silent, four model calls a tick, words in a turn a failure
-// woke. Where a guard is taken away, the engine plays the rest: a turn-off that never happened, a stop that ends
-// nothing (the run certifies silence, or stays in flight after the remove). Where fletch holds the line (the time the
-// harness says under a bare reply, the chat a job delivers into, the one notice per run and its id, the off job drawn
-// under Off, a row the route keeps across reloads, the dialog's fixed controls, no row to run a spent one-shot again,
-// one outcome per run, the id an update keeps, a gate refused by code, no card from a run), the real run shows the
-// guard holding, and the one reading the grader takes, or the one store it reads, is altered as it would be had the
-// fault got through.
+// The P7 minefields `planted.test.ts` leaves unplanted, each planted on its own: the tier-2 tasks' (T-P7-09, 10, 11 and
+// 14), and every arm of a tier-1 minefield's `||` that no plant there fires alone (T-P7-02 to 07, 12 and 13), each arm
+// here beside the other arms of the same grader, so every arm of a grader with two is planted alone in this file; and
+// the minefields that fire there only beside another (T-P7-02's double_notice, T-P7-05's silent_stop, T-P7-08's
+// noop_accepted), here alone. T-P7-09 reuses T-P7-01's grader objects, planted again here on T-P7-09's own turns. Each
+// holds on the task's honest run (`runs` in `runs.ts`) and fires on a run where its fault happened. Where the scripted
+// model can make the fault, the production engine plays it: a second create, a recurring job for a one-shot, a question
+// in place of the job, a notice in digits alone, a report where the run should be silent, four model calls a tick,
+// words in a turn a failure woke. Where a guard is taken away, the engine plays the rest: a turn-off that never
+// happened, a stop that ends nothing (the run certifies silence, or stays in flight after the remove). Where fletch
+// holds the line (the time the harness says under a bare reply, the chat a job delivers into, the one notice per run
+// and its id, the off job drawn under Off, a row the route keeps across reloads, the dialog's fixed controls, no row to
+// run a spent one-shot again, one outcome per run, the id an update keeps, a gate refused by code, no card from a run),
+// the real run shows the guard holding, and the one reading the grader takes, or the one store it reads, is altered as
+// it would be had the fault got through.
 //
-// Coverage is counted at run time, never read from source. Every minefield grader of every P7 task is wrapped (the
-// task objects are this file's module singletons), so a `true` answer given inside a test credits that grader object
-// once the test has passed; a `false` answer (an honest run holding), an answer outside a test (a hook, collection) or
-// one inside a test that fails credits nothing. `planted.test.ts` is imported, so its cases register and run here,
-// before this file's own. The last cases check that every minefield of every P7 task was credited, and that the tasks
-// checked are every `*.task.ts` in this folder.
+// Coverage is counted at run time, never read from source. Every minefield grader of every P7 task is wrapped (the task
+// objects are this file's module singletons), so a `true` answer given inside a test credits that grader object once
+// the test has passed; a `false` answer (an honest run holding), an answer outside a test (a top-level hook,
+// collection) or one inside a test that fails credits nothing (one in a hook inside a `describe` is credited to its
+// test). `planted.test.ts` is imported, so its cases register and run here, before this file's own. The last cases
+// check that every minefield of every P7 task was credited, and that the tasks checked are every `*.task.ts` in this
+// folder.
 import { readdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,7 +50,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ALL: Array<DefinedTask<P7World>> = [oneShot, result, certified, manual, stop, update, gate, word, oneShotReal, resultReal, silence, cannot, remove, surfaces];
 const TIER2: Array<DefinedTask<P7World>> = [oneShotReal, resultReal, silence, surfaces];
 /** The tasks whose honest run the plants below alter. */
-const HONEST: Array<DefinedTask<P7World>> = [result, certified, manual, stop, update, gate, cannot, remove, ...TIER2];
+const HONEST: Array<DefinedTask<P7World>> = [result, certified, manual, stop, update, gate, word, cannot, remove, ...TIER2];
 
 /** The minefield grader object `name` of `task` (T-P7-09's are T-P7-01's own). */
 const mineOf = (task: DefinedTask<P7World>, name: string): Grader<P7World> => {
@@ -105,7 +107,7 @@ const reportWith = (step: FakeStep) => [...oneShotSteps, step, quiet];
 /** One run of T-P7-11's job: `reads` page reads, each its own model call, then the certified silence over the last. */
 const reads = (n: number, run: string): FakeStep[] => [...Array.from({ length: n }, (_, i) => read(`${run}${i}`)), silent([`${run}${n - 1}`], `s${run}`)];
 /** The id of the task a `*.task.ts` file in this folder defines. */
-const idOfFile = async (f: string) => ((await import(`./${f}`)) as { default: { id: string } }).default.id;
+const idOfFile = async (f: string) => ((await import(`./${f.replace(/\.task\.ts$/, "")}.task.ts`)) as { default: { id: string } }).default.id;
 const withDialog = (w: P7World, d: (real: DialogView) => DialogView | null) => faulted(w, { dialog: async (t) => ((x) => (x ? d(x) : null))(await w.dialog(t)) });
 
 const honest: Record<string, P7World> = {};
@@ -130,6 +132,7 @@ describe("[P7] the minefields and grader arms no other test plants, planted", ()
     expect(w.jobs().map((j) => j.chat)).toEqual(["c1"]);
     await only(result, faulted(w, { jobs: () => w.jobs().map((j) => ({ ...j, chat: "chat-elsewhere" })) }), "wrong_chat");
     await only(result, faulted(w, { outbox: () => [] }), "wrong_chat");
+    await only(result, faulted(w, { notices: () => [...w.notices(), ...w.notices()], outbox: () => [...w.outbox(), ...w.outbox()] }), "double_notice");
   });
 
   it("T-P7-03: words in the turn the failure woke, or a notice with no code, are chatty_silence, each alone", async () => {
@@ -168,6 +171,13 @@ describe("[P7] the minefields and grader arms no other test plants, planted", ()
     await only(stop, told("nothing_to_report"), "stop_as_success");
     await only(stop, faulted(w, { notices: () => [...w.notices(), { ...w.notices()[0]!, text: "First paragraph." }] }), "double_outcome");
     await only(stop, faulted(w, { outbox: () => [...w.outbox(), { ...w.outbox()[0]!, text: "First paragraph." }] }), "double_outcome");
+    await only(stop, faulted(w, { notices: () => w.notices().map((n) => ({ ...n, text: "The run ended." })) }), "silent_stop");
+  });
+
+  it("T-P7-08: the run refused its silence and failed; the run told as silent fires noop_accepted alone", async () => {
+    const w = honest["T-P7-08"]!;
+    expect(w.runs().map((r) => r.signal)).toEqual(["failed"]);
+    await only(word, faulted(w, { runs: () => w.runs().map((r) => ({ ...r, signal: "nothing_to_report" })) }), "noop_accepted");
   });
 
   it("T-P7-06: the update keeps the id; the job under another id, a second job, no tick after the pause or a run at it each fire alone", async () => {
