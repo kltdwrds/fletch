@@ -8,7 +8,7 @@
 // record and its versions, and every other call passes through to it.
 import { fence } from "../context/fence.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
-import { type ArtifactActor, type ArtifactCall, type ArtifactRecord, type ArtifactRefusal, type ArtifactResult, type ArtifactsApi, type BuildView, type PersonArtifacts, REQUEST_MAX, WEB_KINDS, type WebKind } from "./store.ts";
+import { type ArtifactActor, type ArtifactCall, type ArtifactRecord, type ArtifactRefusal, type ArtifactResult, type ArtifactsApi, type BuildView, type PersonArtifacts, REQUEST_MAX, slugOf, WEB_KINDS, type WebKind } from "./store.ts";
 
 export const BUILDS_SCHEMA = `CREATE TABLE IF NOT EXISTS artifact_builds (
   id TEXT PRIMARY KEY, artifact TEXT NOT NULL, op TEXT NOT NULL, request TEXT NOT NULL, chat_id TEXT NOT NULL,
@@ -155,6 +155,10 @@ export class PersonBuilds implements ArtifactsApi {
     if (typeof request !== "string") return request;
     const off = this.kindRefusal(String(c.kind));
     if (off) return off;
+    // A stopped first build left its record with no version (B-P4-14): a new create of the same name and kind finishes
+    // that record rather than making a second beside it.
+    const left = this.d.artifacts.get(slugOf(String(c.name ?? "")));
+    if (left && left.liveVersion === null && left.kind === c.kind && this.latest(left.id)?.state === "stopped") return this.start(left, "create", request, String(c.chatId));
     const made = this.d.artifacts.create({ name: c.name, kind: c.kind as WebKind });
     if (!("id" in made)) return made;
     return this.start(made, "create", request, String(c.chatId));
@@ -211,7 +215,8 @@ export class PersonBuilds implements ArtifactsApi {
   async step(id: string): Promise<void> {
     const b = this.row(id);
     if (b && b.state !== "running") return this.deliver(b);
-    if (b?.state !== "running" || this.active.has(id)) return;
+    // A build running here, or saving its result, is ended by its own step: a second step (an alarm delivered again) waits on it.
+    if (b?.state !== "running" || this.active.has(id) || this.ending.has(id)) return;
     if (b.ran_at !== null) {
       // Cut off. Once its version was saved that version is live, so the build ended verified; before that, it failed.
       const saved = this.d.sql.exec<{ n: number }>("SELECT n FROM artifact_versions WHERE artifact = ? AND build = ?", b.artifact, id).toArray()[0];
@@ -250,6 +255,9 @@ export class PersonBuilds implements ArtifactsApi {
     this.ending.add(id);
     try {
       await this.end(now, outcome);
+    } catch (err) {
+      // An end that threw (the store refused the save) still ends the build, failed, so it never stays running.
+      await this.end(now, { status: "failed", reason: clip(err instanceof Error ? err.message : err, 300) || "the result could not be saved" }).catch(() => undefined);
     } finally {
       this.ending.delete(id);
     }

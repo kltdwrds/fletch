@@ -201,6 +201,52 @@ describe("[P4] builds run off the turn (delta 2)", () => {
     expect(chat().linksFor(sam.email)).toEqual([expect.objectContaining({ id: "artifact:" + armed()[0], text: "How tides work, version 1" })]);
   });
 
+  it("finishes a stopped first build's record by a new create of the same name, making no second record", async () => {
+    const { w, b, create, chat, armed } = await world();
+    w.buildPort.builder = async () => ({ status: "verified", bytes: new TextEncoder().encode("<h1>Moon</h1>"), mediaType: "text/html" });
+    await create("Moon phases");
+    await b.call({ op: "stop", ref: "moon-phases" }, sam.email, "agent");
+    expect(await create("Moon phases")).toMatchObject({ ok: true, record: { slug: "moon-phases" } });
+    await b.step(armed()[1] as string);
+    expect(w.host(sam.email).artifacts.list().map((r) => [r.slug, r.liveVersion])).toEqual([["moon-phases", 1]]);
+    expect(chat().linksFor(sam.email)).toHaveLength(1);
+    // Once it has a version, a create of the same name is a new artifact, as before.
+    expect(await create("Moon phases")).toMatchObject({ ok: true, record: { slug: "moon-phases-2" } });
+  });
+
+  it("fails a build whose save threw, rather than leaving it running, and ends it once when its alarm comes twice", async () => {
+    const { w, b, create, chat, armed, chatId } = await world();
+    w.buildPort.builder = async () => ({ status: "verified", bytes: new TextEncoder().encode("<h1>Tides</h1>"), mediaType: "text/html" });
+    await create();
+    const a = w.host(sam.email).artifacts;
+    const save = a.saveVersion.bind(a);
+    a.saveVersion = async () => {
+      throw new Error("the bucket is down");
+    };
+    await b.step(armed()[0] as string);
+    expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ status: { build: { state: "failed", reason: "the bucket is down" } } });
+    expect(chat().history().entries.filter((e) => e.kind === "note").map((e) => e.text)).toEqual(['The build of "How tides work" failed: the bucket is down. No version was saved.']);
+    // A second step (its alarm delivered again) while the first is saving the result leaves the build to the first.
+    let entered!: () => void;
+    let release!: () => void;
+    const saving = new Promise<void>((r) => (entered = r));
+    const held = new Promise<void>((r) => (release = r));
+    a.saveVersion = async (...args) => {
+      entered();
+      await held;
+      return save(...args);
+    };
+    await b.call({ op: "revise", ref: "how-tides-work", request: "p4 test: again", chatId }, sam.email, "agent");
+    const id = armed()[1] as string;
+    const first = b.step(id);
+    await saving;
+    await b.step(id);
+    expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ status: { build: { state: "running" } } });
+    release();
+    await first;
+    expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ status: { liveVersion: 1, build: { state: "verified" } } });
+  });
+
   it("refuses an app by the host's code, with no record made", async () => {
     const { w, create } = await world();
     expect(await create("Click counter", "web_fullstack")).toMatchObject({ ok: false, code: "HOST_CODE_UNAVAILABLE" });
