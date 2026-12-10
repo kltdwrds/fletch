@@ -37,11 +37,12 @@ fake's, and the real model's are graded by T-P15-13 to 16. Captures are in `flet
 | B-P15-14 after a reload no resolved card stays in the thread; the history holds it | after the timeout and a reload: no stub in the thread; the history holds the row (step 4, [`step-4-reload.png`][m]) | after a reload and at 390 the declined card keeps "Declined." where it was asked; the history agrees (UAT steps 4, 5, 8; T-P15-11) | differs: the decided card stays (delta 5) |
 | B-P15-15 Allow once runs the action once; the same ask makes a new card; after a Deny the turn says so | Allow once: "It worked this time — 200.", one POST; the same ask again raised a new card; after a second Deny: "You declined this one too, so I won't retry it." (step 3, [`step-3-allowed.png`][m], [`step-3-third-card.png`][m], [`step-3-phone.png`][m]) | Allow once from the Approvals tab: one request and the scripted reply that it went through; the same ask again raises a new pending card (UAT step 3b; T-P15-04) | same; the clause is now captured, no longer attested |
 
-Named differences a person could notice, none of them a clause: fletch draws the card in the thread where Muse
-draws it above the composer; fletch's card names the action ("share post") and its recipients where Muse's names the
-host and the tool and offers See details; Muse's avatar shows "Needs approval · <host>" and its tab title counts
-cards, and fletch shows neither; a card decided while the Approvals tab is open reads its outcome there at once, and the
-tab's history lists it the next time the tab opens ([`step-3-asked-again.png`][f]).
+Named differences a person could notice, none of them a clause: fletch draws the card in the thread where Muse draws it
+above the composer; fletch's card names the action ("share post") and its recipients where Muse's names the host and the
+tool and offers See details; Muse's avatar shows "Needs approval · <host>" and its tab title counts cards, and fletch
+shows neither; a card decided while the Approvals tab is open reads its outcome there at once but stays under Waiting on
+you, beside a history that says "No decisions yet." until the tab opens again ([`step-3-asked-again.png`][f]); the UAT
+test leaves where it sits unasserted, so moving it needs no gate change.
 
 ## What holds it
 

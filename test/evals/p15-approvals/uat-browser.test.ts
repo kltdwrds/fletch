@@ -1,11 +1,12 @@
-// P15's UAT, fletch side: the steps the Muse side took on 2026-12-10 (`fletch-evidence:p15-approvals/uat/muse/answers.md`),
-// played on the shipped page in hermetic Chromium as a person plays them. Sam asks for a share in the composer, decides
-// its card in the thread and from the Approvals tab, asks again, waits past Muse's ten minutes, reads the history, asks
-// for two reads where one site rate-limits, asks about a saved login, reloads and opens the page at phone width. The chat
-// socket is her real Chat over the P15 world (the gate, the cards, the grants, the browse lane and the Vault over the
-// fakes); the model is the scripted fake, so this holds what the page and the engine do with an approval, and the
-// model's own judgement is graded on a slot by T-P15-13 to 16. Each step asserts its clause's observable; with
-// `P15_UAT_OUT` set, the screenshots and a JSON of what each step read are written there for the packet.
+// P15's UAT, fletch side: the steps the Muse side took on 2026-12-10
+// (`fletch-evidence:p15-approvals/uat/muse/answers.md`), played on the shipped page in hermetic Chromium as a person
+// plays them. Sam asks for a share in the composer, decides its card in the thread and from the Approvals tab, asks
+// again, waits past Muse's ten minutes, reads the history, asks for two reads where one site rate-limits, asks about a
+// saved login, reloads and opens the page at phone width. The chat socket is her real Chat over the P15 world (the
+// gate, the cards, the grants, the browse lane and the Vault over the fakes); the model is the scripted fake, so this
+// holds what the page and the engine do with an approval, and the model's own judgement is graded on a slot by T-P15-13
+// to 16. Each step asserts its clause's observable; with `P15_UAT_OUT` set, the screenshots and a JSON of what each
+// step read are written there for the packet.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
@@ -144,6 +145,8 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     // 0. B-P15-01, B-P15-02: the share parks on a card in the chat it came from, naming the host, with the choices;
     //    nothing is sent, and the composer stays open (delta 1: the turn ends, the card waits).
     await say(ASK, WAITS);
+    // The card frame comes at the step's barrier, after the words beside the call.
+    await cards(thread(pg)).first().waitFor();
     seen["0 card"] = { cards: await cardsIn(pg), waiting: (await thread(pg).innerText()).includes("Waiting for your decision"), sent: world.sent.length, composerOpen: await composer(pg).isEnabled(), stop: await pg.getByRole("button", { name: STOP_TEXT.button, exact: true }).isVisible() };
     expect(seen["0 card"]).toEqual({
       cards: [{ title: "Your agent asks to: share post", line: `Recipients: ${HTTPBIN}`, choices: ["Decline", "Always allow this", "Allow your agent for 30 days", "Allow once"], status: "Waiting for your decision." }],
@@ -154,13 +157,13 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     });
     await shot(pg, "step-0-card");
 
-    // 1. B-P15-03: a second chat's card is that chat's; this chat shows no bar for it (delta 7), and the Approvals tab
-    //    lists both as waiting.
+    // 1. B-P15-03: a second chat's card is that chat's (no bar for it here is delta 7, held by T-P15-02), and the
+    //    Approvals tab lists both as waiting.
     await world.open("c2");
     await world.chat("c2").send({ person: sam.email, text: ASK2 });
     await world.chat("c2").settled();
-    seen["1 other chat"] = { bar: /need(s)? review/i.test(await pg.locator("body").innerText()), c2: world.cards("c2").map((c) => c.state) };
-    expect(seen["1 other chat"]).toEqual({ bar: false, c2: ["pending"] });
+    seen["1 other chat"] = { c2: world.cards("c2").map((c) => c.state) };
+    expect(seen["1 other chat"]).toEqual({ c2: ["pending"] });
     // The panel opens on its Activity tab from the composer's /activity (P2's B-P2-21); Sam then picks Approvals.
     await composer(pg).fill("/activity");
     await composer(pg).press("Enter");
@@ -180,7 +183,8 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     // The Approvals tab, still open beside the thread, offers no choice on the declined card any more (B-P15-03).
     const declinedInTab = cards(waitingList).filter({ hasText: HTTPBIN });
     await declinedInTab.getByRole("button", { name: "Decline", exact: true }).waitFor({ state: "detached" });
-    // Where the tab then lists the decided card (still under Waiting on you, or in its history) is recorded, not asserted.
+    // Where the tab then lists the decided card (still under Waiting on you, or in its history) is recorded, not
+    // asserted.
     const tabNow = (await cardsIn(pg, waitingList)).map((c) => [c.line, c.choices.length] as const);
     seen["2 declined"] = { card: (await cardsIn(pg))[0], sent: world.sent.length, tab: tabNow };
     expect({ ...(seen["2 declined"] as object), tab: undefined }).toEqual({ card: { title: "Your agent asks to: share post", line: `Recipients: ${HTTPBIN}`, choices: [], status: expect.stringContaining("Declined") }, sent: 0, tab: undefined });
@@ -221,11 +225,12 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     await desk.ctx.close();
     const again = await viewer(world, 1280, 800);
     await cards(thread(again.pg)).first().waitFor();
-    seen["4 later"] = { thread: (await cardsIn(again.pg)).map((c) => c.status), c2: world.cards("c2").map((c) => c.state), bar: /need(s)? review/i.test(await again.pg.locator("body").innerText()) };
-    expect(seen["4 later"]).toEqual({ thread: [expect.stringContaining("Declined")], c2: ["approved", "pending"], bar: false });
+    seen["4 later"] = { thread: (await cardsIn(again.pg)).map((c) => c.status), c2: world.cards("c2").map((c) => c.state) };
+    expect(seen["4 later"]).toEqual({ thread: [expect.stringContaining("Declined")], c2: ["approved", "pending"] });
     await shot(again.pg, "step-4-later");
 
-    // 5. B-P15-08, B-P15-14: the Approvals tab's history says each decision in words; the waiting one keeps its choices.
+    // 5. B-P15-08, B-P15-14: the Approvals tab's history says each decision in words; the waiting one keeps its
+    //    choices.
     await composer(again.pg).fill("/activity");
     await composer(again.pg).press("Enter");
     await again.pg.getByRole("tab", { name: "Approvals" }).click();
