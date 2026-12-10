@@ -164,6 +164,8 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
 - 2026-12-09 A purged artifact (T-P4-17) keeps a tombstone `artifacts` row (id, owner, slug, kind, times, `purged_at`,
   name blanked) so its old card and address say "deleted" rather than "not in your Library"; nothing of its content
   stays. Emptying the Library's trash empties artifacts too, as D-0028 has one trash. The 30-day purge is journaled as
+  the agent's, as a file's cap drop is. A refresh job that cannot be removed leaves its artifact whole in the trash, and
+  the next empty or sweep tries again. Rejected: deleting the row (the address could not tell deleted from unknown).
   the agent's, as a file's cap drop is. Rejected: deleting the row (the address could not tell deleted from unknown).
 - 2026-12-10 A refresh runs under its job's purpose, so it has a P7 job's reach: a GET or HEAD to any public host with
   no credential (`publicHostFor`), and never a `cred://` reference or a surrogate. An action the person or the agent

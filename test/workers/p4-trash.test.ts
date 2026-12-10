@@ -60,11 +60,12 @@ describe("[P4 B-P4-16] delete to the trash", () => {
     expect(a.list().map((r) => r.slug)).toEqual([]);
     expect(await a.call({ op: "list" }, sam.email, "agent")).toMatchObject({ trash: expect.arrayContaining([expect.objectContaining({ slug: "tally", until: at + TRASH_MS }), expect.objectContaining({ slug: "tides", until: at + TRASH_MS })]) });
     expect(w.personHarness(sam.email)?.rows("SELECT COUNT(*) AS n FROM shares")[0]?.n).toBe(0);
-    expect((await w.http(sam.email, "POST", "/app/artifacts/tally/actions/refresh", { args: {} })).body).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
+    // A frame left open on the app is told it was deleted, as its address is.
+    expect(await w.http(sam.email, "POST", "/app/artifacts/tally/actions/refresh", { args: {} })).toMatchObject({ status: 410, body: { ok: false, code: "ARTIFACT_DELETED" } });
     expect(await b.call({ op: "revise", ref: "tides", request: "p4 test: more", chatId }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
     expect(w.jobOf(sam.email, job).instance.status()).toMatchObject({ status: "disabled" });
     expect(w.jobOf(sam.email, job).alarmAt).toBeNull();
-    // A refresh that ran anyway finds no live app and changes nothing.
+    // A refresh that ran anyway is told the app was deleted and changes nothing.
     expect(await b.call({ op: "refresh", job, run: "r:0" }, sam.email, "job")).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
     const rows = (q: string) => w.personHarness(sam.email)?.rows(q) ?? [];
     expect(rows("SELECT COUNT(*) AS n FROM artifact_versions")[0]?.n).toBe(3);
@@ -274,6 +275,26 @@ describe("[P4 B-P4-16] delete to the trash", () => {
     links.endArtifactShares = end;
     expect(await a.call({ op: "untrash", ref: "tides" }, sam.email, "person")).toMatchObject({ ok: true });
     expect(links.artifactShared(tides)).toBe(false);
+  });
+
+  it("keeps an artifact whole in the trash while its refresh job cannot be removed, and the next empty purges it", async () => {
+    const { w, a, b } = await world();
+    await a.call({ op: "schedule", ref: "tally", job: "tally-job" }, sam.email, "agent");
+    a.jobs = { disable: async () => ({ ok: true }), remove: async () => { throw new Error("job object down"); } };
+    await b.call({ op: "delete", ref: "tally" }, sam.email, "agent");
+    await b.call({ op: "delete", ref: "tides" }, sam.email, "agent");
+    const refused = await a.call({ op: "empty" }, sam.email, "person");
+    expect(refused).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
+    expect(!refused.ok && refused.reason).toMatch(/^1 purged; tally could not be/);
+    const rows = (q: string) => w.personHarness(sam.email)?.rows(q) ?? [];
+    expect(rows("SELECT a.slug FROM artifact_versions v JOIN artifacts a ON a.id = v.artifact").map((r) => r.slug)).toEqual(["tally"]);
+    expect(rows("SELECT job FROM artifact_schedules").map((r) => r.job)).toEqual(["tally-job"]);
+    expect(await a.call({ op: "status", ref: "tally" }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_DELETED" });
+    // A job already gone counts as removed.
+    a.jobs = { disable: async () => ({ ok: true }), remove: async () => ({ ok: false, code: "JOB_UNKNOWN" }) };
+    expect(await a.call({ op: "empty" }, sam.email, "person")).toEqual({ ok: true, purged: 1 });
+    expect(await a.call({ op: "status", ref: "tally" }, sam.email, "agent")).toMatchObject({ ok: false, code: "ARTIFACT_PURGED" });
+    expect(rows("SELECT COUNT(*) AS n FROM artifact_schedules")[0]?.n).toBe(0);
   });
 
   it("refuses a delete while the build runs, and leaves nothing in the trash after 30 days to bring back", async () => {

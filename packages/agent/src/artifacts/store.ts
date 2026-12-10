@@ -165,7 +165,9 @@ export class PersonArtifacts implements ArtifactsApi {
     switch (c?.op) {
       case "empty": {
         const rows = this.sql.exec<Row>("SELECT * FROM artifacts WHERE removed_at IS NOT NULL AND purged_at IS NULL").toArray().filter((r) => c.ref === undefined || r.id === c.ref || r.slug === c.ref);
-        return { ok: true, purged: await this.purge(rows, by) };
+        const { purged, left } = await this.purge(rows, by);
+        if (left.length) return refuse("ARTIFACT_UNAVAILABLE", `${purged} purged; ${left.join(", ")} could not be, because a refresh job could not be removed, so they stay in the trash and the next empty tries again`);
+        return { ok: true, purged };
       }
       case "list": {
         const trash = this.trashed();
@@ -308,21 +310,36 @@ export class PersonArtifacts implements ArtifactsApi {
   /**
    * Purges artifacts from the trash for good (delta 8, B-P4-18): every version's bytes and preview, the app's store,
    * call records and builds, and its refresh jobs removed. What stays is a tombstone with no content, so the address
-   * says it was deleted, and the journal's content-free history. Journaled `purge` as `by`. How many went.
+   * says it was deleted, and the journal's content-free history. Journaled `purge` as `by`. Its refresh jobs go first:
+   * one that cannot be removed leaves the artifact whole in the trash, so the next empty or sweep tries again. How many
+   * went, and the slugs that stayed.
    */
-  private async purge(rows: Row[], by: ArtifactActor): Promise<number> {
+  private async purge(rows: Row[], by: ArtifactActor): Promise<{ purged: number; left: string[] }> {
     const builds = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'artifact_builds'").one().n > 0;
+    const left: string[] = [];
     for (const r of rows) {
+      if (!(await this.removeJobs(r.id))) {
+        left.push(String(r.slug));
+        continue;
+      }
       for (const v of this.versions(r.id)) {
         await this.bucket.delete(this.key(v.bytes_key));
         await this.bucket.delete(`${this.key(v.bytes_key)}.png`);
       }
-      for (const job of this.schedulesOf(r.id)) await this.jobs?.remove(job).catch(() => undefined);
       for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", ...(builds ? ["artifact_builds"] : [])]) this.sql.exec(`DELETE FROM ${t} WHERE artifact = ?`, r.id);
       this.sql.exec("UPDATE artifacts SET name = '', live_version = NULL, pinned = 0, purged_at = ? WHERE id = ?", this.now(), r.id);
       await this.record(artifactRow({ owner: this.owner, by, action: "purge", id: r.id, at: this.now() }), r.id);
     }
-    return rows.length;
+    return { purged: rows.length - left.length, left };
+  }
+
+  /** Removes an artifact's refresh jobs; false when one could not be (a job already gone counts as removed). */
+  private async removeJobs(id: string): Promise<boolean> {
+    for (const job of this.schedulesOf(id)) {
+      const d = (await this.jobs?.remove(job).catch(() => null)) as { ok?: boolean; code?: string } | null | undefined;
+      if (d === null || (d && d.ok === false && d.code !== "JOB_UNKNOWN")) return false;
+    }
+    return true;
   }
 
   /** One artifact's record, its versions newest first, and its history from the owner's journal, oldest first. */
