@@ -55,6 +55,7 @@ record; tier 2 on a leased slot with `--render` waits on its own decision.
 
 Until Kyle grants the permission, every push to main fails the deploy-staging run at `PREVIEW_RENDER_TOKEN` and the
 slot keeps serving the main it has. After the grant, one re-run deploys main with the container; `/health` on the slot
-says `render: true` once the host binds it. `pnpm preview staging secrets` still mints a token with the Editor group
-alone (`policyExact`): re-running it after the dashboard edit drops the Containers permission again, so that script
-gains the group only when Kyle accepts this record.
+says `render: true` once the host binds it. Kyle added the permission in the dashboard on 2026-12-10, and staging has
+deployed with the container since. `pnpm preview staging secrets` minted a token with the Editor group alone until
+then, so a roll would have dropped the permission and failed the next deploy; it now mints both groups (`policyExact`
+takes exactly the two), which is the token as Kyle set it. This record's status still waits on his review.

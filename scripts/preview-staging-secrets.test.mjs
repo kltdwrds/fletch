@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
-import { ADMIN_REF, ITEM, ITEM_REF, REPO, SECRET_NAMES, stagingSecrets, TOKEN_NAME, VAULT } from './preview-staging-secrets.mjs';
+import { ADMIN_REF, CONTAINERS_GROUP, ITEM, ITEM_REF, policyExact, REPO, SECRET_NAMES, stagingSecrets, TOKEN_NAME, VAULT } from './preview-staging-secrets.mjs';
 
 // `pnpm preview staging secrets` against fakes of `op`, `gh`, Cloudflare's token API and the staging slot's public
 // lease. Every value is planted and obvious; each test greps what the fakes recorded (argv, logs, every header but the
@@ -16,14 +16,20 @@ const INV = { accountId: ACCT, slots: [1, 2].map((n) => ({ n, name: `fletch-pv-$
 const GROUPS = [
   { id: 'g-editor', name: 'workers editor, individual', scopes: ['com.cloudflare.api.account', SCOPE] },
   { id: 'g-admin', name: 'workers admin', scopes: ['com.cloudflare.api.account'] },
+  { id: 'g-containers', name: CONTAINERS_GROUP, scopes: ['com.cloudflare.api.account'] },
+  { id: 'g-containers-read', name: CONTAINERS_GROUP.replace('Write', 'Read'), scopes: ['com.cloudflare.api.account'] },
+  { id: 'g-cloudchamber', name: 'cloudchamber write', scopes: ['com.cloudflare.api.account'] },
 ];
+/** The two policies the staging token holds: Editor on the staging Worker, and the account's containers (D-0031). */
+const ON_WORKER = { effect: 'allow', resources: { [`com.cloudflare.api.account.${ACCT}`]: { [`${SCOPE}.${TAG('fletch-pv-1')}`]: '*' } }, permission_groups: [{ id: 'g-editor' }] };
+const ON_CONTAINERS = { effect: 'allow', resources: { [`com.cloudflare.api.account.${ACCT}`]: '*' }, permission_groups: [{ id: 'g-containers' }] };
 
 /** The fakes, and every call each one saw. `fail` names an exec (by its first two words) that exits 1. */
-function fakes({ fail = [], staging = true, existing = false, widen = false, itemExists = false } = {}) {
+function fakes({ fail = [], staging = true, existing = false, widen = false, itemExists = false, groups = GROUPS, stores = (policies) => policies } = {}) {
   const s = { exec: [], fetch: [], logs: [], tokens: new Map(), n: 0, gh: {}, item: null };
   const leaves = (r) => Object.entries(r).flatMap(([k, v]) => (typeof v === 'string' ? [k] : leaves(v)));
   const reach = (t, w) => t.policies.some((p) => leaves(p.resources).includes(`${SCOPE}.${TAG(w)}`) || leaves(p.resources).includes(`${SCOPE}.*`));
-  const mint = (body) => ({ id: `t${++s.n}`, name: body.name, value: NEW(s.n), policies: body.policies.map((p) => (widen ? { ...p, resources: { [`com.cloudflare.api.account.${ACCT}`]: { [`${SCOPE}.*`]: '*' } } } : p)) });
+  const mint = (body) => ({ id: `t${++s.n}`, name: body.name, value: NEW(s.n), policies: stores(body.policies.map((p) => (widen ? { ...p, resources: { [`com.cloudflare.api.account.${ACCT}`]: { [`${SCOPE}.*`]: '*' } } } : p))) });
   if (existing) {
     const t = mint({ name: TOKEN_NAME, policies: [{ effect: 'allow', resources: {}, permission_groups: [{ id: 'g-admin' }] }] });
     s.tokens.set(t.id, t);
@@ -53,7 +59,7 @@ function fakes({ fail = [], staging = true, existing = false, widen = false, ite
       if (path.startsWith(base)) {
         if (bearer !== ADMIN) return cf(403, null);
         const rest = path.slice(base.length + 1);
-        if (rest === 'permission_groups') return cf(200, GROUPS);
+        if (rest === 'permission_groups') return cf(200, groups);
         if (rest === '' && method === 'GET') return cf(200, [...s.tokens.values()].map(({ value, ...t }) => t));
         if (rest === '' && method === 'POST') {
           const t = mint(JSON.parse(body));
@@ -102,12 +108,12 @@ function noLeak(s) {
 const refused = (code) => (e) => e.code === code;
 
 describe('staging: pnpm preview staging secrets', () => {
-  it('mints the token on the staging Worker alone, stores it, sets the three secrets on stdin and dispatches the workflow', async () => {
+  it('mints the token on the staging Worker and the account\'s containers alone, stores it, sets the three secrets on stdin and dispatches the workflow', async () => {
     const s = fakes();
     const out = await s.run();
     assert.deepEqual(out.token, { id: 't1', name: TOKEN_NAME, created: true });
     const t = s.tokens.get('t1');
-    assert.deepEqual(t.policies, [{ effect: 'allow', resources: { [`com.cloudflare.api.account.${ACCT}`]: { [`${SCOPE}.${TAG('fletch-pv-1')}`]: '*' } }, permission_groups: [{ id: 'g-editor' }] }]);
+    assert.deepEqual(t.policies, [ON_WORKER, ON_CONTAINERS]);
     assert.equal(s.item.title, ITEM);
     assert.equal(s.item.fields.find((f) => f.id === 'credential').value, NEW(1));
     assert.ok(s.exec.some((e) => e.argv.join(' ') === `op item create --vault ${VAULT} --format json`));
@@ -116,7 +122,7 @@ describe('staging: pnpm preview staging secrets', () => {
     assert.deepEqual(out.secrets, SECRET_NAMES);
     assert.equal(out.stored, ITEM_REF);
     assert.equal(out.run.databaseId, 42);
-    assert.match(s.logs.join('\n'), /created fletch-staging-deploy \(t1\).*fletch-pv-1 alone/);
+    assert.match(s.logs.join('\n'), /created fletch-staging-deploy \(t1\).*fletch-pv-1 alone, and Workers Containers Write on the account/);
     assert.match(s.logs.join('\n'), /run 42/);
     assert.ok(s.exec.some((e) => e.argv.includes(ADMIN_REF)));
     noLeak(s);
@@ -127,7 +133,7 @@ describe('staging: pnpm preview staging secrets', () => {
     const out = await s.run();
     assert.deepEqual(out.token, { id: 't1', name: TOKEN_NAME, created: false });
     assert.equal(s.tokens.get('t1').value, NEW('rolled-t1'));
-    assert.deepEqual(s.tokens.get('t1').policies[0].permission_groups, [{ id: 'g-editor' }]);
+    assert.deepEqual(s.tokens.get('t1').policies, [ON_WORKER, ON_CONTAINERS]);
     assert.ok(s.exec.some((e) => e.argv.slice(0, 4).join(' ') === 'op item edit item-1'));
     assert.deepEqual(s.item.fields.map((f) => [f.id, f.value]), [['notesPlain', 'keep me'], ['credential', NEW('rolled-t1')]]);
     assert.equal(s.gh.CLOUDFLARE_API_TOKEN, NEW('rolled-t1'));
@@ -158,6 +164,46 @@ describe('staging: pnpm preview staging secrets', () => {
     assert.deepEqual(s.gh, {});
     assert.ok(!s.exec.some((e) => e.argv[1] === 'workflow'));
     noLeak(s);
+  });
+
+  it('[D-0031] a roll keeps the containers permission the staging deploy needs: the body it sends names both groups', async () => {
+    const s = fakes({ existing: true });
+    await s.run();
+    const put = s.fetch.find((f) => f.method === 'PUT' && f.url.endsWith('/tokens/t1'));
+    assert.deepEqual(JSON.parse(put.body).policies, [ON_WORKER, ON_CONTAINERS]);
+  });
+
+  it('refuses by code, before minting anything, when the account lists no one Workers Containers Write group', async () => {
+    for (const groups of [GROUPS.filter((g) => g.id !== 'g-containers'), [...GROUPS, { id: 'g-containers-2', name: CONTAINERS_GROUP, scopes: ['com.cloudflare.api.account'] }]]) {
+      const s = fakes({ groups });
+      await assert.rejects(s.run(), refused('PREVIEW_SECRETS_CONTAINERS_GROUP'));
+      assert.equal(s.tokens.size, 0);
+      assert.deepEqual(s.gh, {});
+      noLeak(s);
+    }
+  });
+
+  it('refuses a token stored without its containers policy, or with a third one, and deletes the token it made', async () => {
+    const third = { effect: 'allow', resources: { [`com.cloudflare.api.account.${ACCT}`]: '*' }, permission_groups: [{ id: 'g-admin' }] };
+    for (const stores of [(policies) => policies.slice(0, 1), (policies) => [...policies, third]]) {
+      const s = fakes({ stores });
+      await assert.rejects(s.run(), refused('PREVIEW_SECRETS_POLICY_WIDE'));
+      assert.equal(s.tokens.size, 0);
+      assert.deepEqual(s.gh, {});
+      noLeak(s);
+    }
+  });
+
+  it('policyExact takes the two policies in either order and nothing else', () => {
+    const want = [ON_WORKER, ON_CONTAINERS].map((p) => ({ resources: p.resources, groupId: p.permission_groups[0].id }));
+    assert.equal(policyExact({ policies: [ON_WORKER, ON_CONTAINERS] }, want), true);
+    assert.equal(policyExact({ policies: [ON_CONTAINERS, ON_WORKER] }, want), true);
+    assert.equal(policyExact({ policies: [ON_WORKER] }, want), false, 'the containers policy is missing');
+    assert.equal(policyExact({ policies: [ON_WORKER, ON_WORKER] }, want), false, 'one policy twice is not both');
+    assert.equal(policyExact({ policies: [ON_WORKER, { ...ON_CONTAINERS, effect: 'deny' }] }, want), false, 'a deny is not the allow');
+    assert.equal(policyExact({ policies: [ON_WORKER, { ...ON_CONTAINERS, permission_groups: [{ id: 'g-containers' }, { id: 'g-admin' }] }] }, want), false, 'a second group rides on a policy');
+    assert.equal(policyExact({ policies: [{ ...ON_WORKER, resources: ON_CONTAINERS.resources }, ON_CONTAINERS] }, want), false, 'Editor on the whole account');
+    assert.equal(policyExact(undefined, want), false);
   });
 
   it('stops by code when 1Password or gh refuses a write, and never dispatches after a failed secret', async () => {
