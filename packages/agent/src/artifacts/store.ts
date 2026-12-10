@@ -336,10 +336,24 @@ export class PersonArtifacts implements ArtifactsApi {
     const sha256 = await sha(v.bytes);
     const put = await this.bucket.put(this.key(id), v.bytes, { httpMetadata: { contentType: v.mediaType }, customMetadata: { sha256 } });
     if (!put) return refuse("ARTIFACT_UNAVAILABLE", "the store refused the version's bytes, so no version was saved");
+    // The store this version leaves, read after the last await so no action's write lands in between: the saved one,
+    // with each table this version declares and the store lacks added.
+    let store: string | null = null;
+    if (v.app) {
+      const had = this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0];
+      const kept = had ? (JSON.parse(had.store) as Record<string, unknown>) : {};
+      for (const [table, rows] of Object.entries(v.app.store)) if (!Object.hasOwn(kept, table)) kept[table] = rows;
+      store = JSON.stringify(kept);
+      if (store.length > STORE_MAX) {
+        await this.bucket.delete(this.key(id)).catch(() => undefined);
+        return refuse("ARTIFACT_INVALID", `the app's saved store with this version's new tables would be over ${STORE_MAX} characters, so no version was saved`);
+      }
+    }
     const n = (this.versions(r.id)[0]?.n ?? 0) + 1;
     this.sql.exec("INSERT INTO artifact_versions (artifact, n, request, build, verified_at, bytes_key, size, sha256, app) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", r.id, n, request, v.build, v.verifiedAt, id, v.bytes.byteLength, sha256, v.app ? JSON.stringify({ actions: v.app.actions, code: v.app.code }) : null);
-    // An app's store is made once, from its first declared store; a later version keeps what was saved (B-P4-09, B-P4-12).
-    if (v.app) this.sql.exec("INSERT OR IGNORE INTO artifact_stores (artifact, store, updated_at) VALUES (?, ?, ?)", r.id, JSON.stringify(v.app.store), this.now());
+    // An app's store is made from its first declared store; a later version keeps what was saved (B-P4-09, B-P4-12)
+    // and adds each table it declares that the store lacks, with its first rows.
+    if (v.app) this.sql.exec("INSERT INTO artifact_stores (artifact, store, updated_at) VALUES (?, ?, ?) ON CONFLICT(artifact) DO UPDATE SET store = excluded.store, updated_at = excluded.updated_at", r.id, store as string, this.now());
     this.sql.exec("UPDATE artifacts SET live_version = ?, updated_at = ? WHERE id = ?", n, this.now(), r.id);
     const journaled = await this.record(artifactRow({ owner: this.owner, by, action: n === 1 ? "create" : "edit", id: r.id, at: this.now() }), r.id);
     return { ok: true, record: this.view(this.find(r.id) as Row), n, journaled };

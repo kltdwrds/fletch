@@ -78,7 +78,33 @@ export async function codeEgress(request: Request, props: Partial<EgressProps> |
 export interface AppEgressProps extends EgressProps {
   purpose: string | null;
 }
-const CREDENTIAL_WORDS = /cred:\/\/|qyvs_/i;
+const CREDENTIAL_WORDS = /cred:\/\/|qyvs_|cred(?::|%3a)/i;
+
+/**
+ * Whether a request's text names a credential: as written, inside a JSON body, or after any depth of percent-encoding.
+ * A part that does not decode is read with its valid escapes decoded and its lone `%` kept, so one stray `%` never hides
+ * a reference beside it, as the Vault's own `URL` parse would still find it.
+ */
+export function namesCredential(parts: string[]): boolean {
+  for (const part of parts) {
+    let t = part;
+    try {
+      t += `\n${JSON.stringify(JSON.parse(part))}`;
+    } catch {}
+    for (let depth = 0; depth < 5; depth++) {
+      if (CREDENTIAL_WORDS.test(t)) return true;
+      let next: string;
+      try {
+        next = decodeURIComponent(t);
+      } catch {
+        next = t.replace(/%([0-9a-f]{2})/gi, (_, h: string) => String.fromCharCode(Number.parseInt(h, 16)));
+      }
+      if (next === t) break;
+      t = next;
+    }
+  }
+  return false;
+}
 
 export async function appEgress(request: Request, props: Partial<AppEgressProps> | undefined, deps: CodeEgressDeps): Promise<Response> {
   if (!props || props.tenant !== deps.tenant) return refusal("EGRESS_TENANT_MISMATCH", "this egress serves its own tenant's code alone");
@@ -86,12 +112,7 @@ export async function appEgress(request: Request, props: Partial<AppEgressProps>
   if (!props.purpose) return refusal("APP_EGRESS_NONE", "this run of the app's code has no network");
   const out = await outgoing(request);
   if (out instanceof Response) return out;
-  const said = [out.url, ...out.headers.flat(), out.body ?? ""].join("\n");
-  let decoded = said;
-  try {
-    decoded = decodeURIComponent(said);
-  } catch {}
-  if (CREDENTIAL_WORDS.test(said) || CREDENTIAL_WORDS.test(decoded)) {
+  if (namesCredential([out.url, ...out.headers.flat(), out.body ?? ""])) {
     deps.log?.({ event: "app.egress.refused", code: APP_EGRESS_CREDENTIAL });
     return refusal(APP_EGRESS_CREDENTIAL, "an app's code holds none of the person's credentials, so a request naming one is refused and nothing was sent");
   }
@@ -149,7 +170,8 @@ export function appCodeFor(host: Pick<CodeHost, "env"> & { exports: { AppEgress(
   const loader = host.env.LOADER;
   if (!loader) return () => ({ run: async () => unavailable("code", "an app needs the Worker Loader binding, which this deploy does not have") });
   const none = async () => ({ ok: false as const, code: APP_EGRESS_CREDENTIAL, reason: "an app's code is given none of the person's credentials" });
-  return (purpose) => codeApi({ loader, tenant, person, outbound: host.exports.AppEgress({ props: { tenant, person, purpose } }), surrogate: none });
+  // The outbound is part of the Worker's id: the same code under another purpose, or Code Mode's, is another Worker.
+  return (purpose) => codeApi({ loader, tenant, person, outbound: host.exports.AppEgress({ props: { tenant, person, purpose } }), surrogate: none, network: `app:${purpose ?? "none"}` });
 }
 
 /**

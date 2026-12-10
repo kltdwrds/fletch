@@ -6,7 +6,8 @@
 // shape is D-0037's.
 
 import { describe, expect, it } from "vitest";
-import type { AppSide } from "../../packages/agent/src/artifacts/apps.ts";
+import { ACTION_RESULT_MAX, type AppSide, actionScript, CODE_MAX, checkApp, STORE_MAX } from "../../packages/agent/src/artifacts/apps.ts";
+import { SCRIPT_MAX, workerId } from "../../packages/agent/src/code/run.ts";
 import type { FakeStep } from "../support/fake-model.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
 
@@ -92,6 +93,36 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     expect((await t.act("getcount")).body).toMatchObject({ result: 2 });
     expect((await t.w.http(sam.email, "POST", "/app/artifacts/click-counter/restore", { n: 1 })).body).toMatchObject({ ok: true });
     expect((await t.act("getcount")).body).toMatchObject({ result: 2 });
+    // A later version that declares a new table gets it, its first rows beside the saved ones.
+    const NOTES: AppSide = { ...COUNTER, actions: [...COUNTER.actions, { name: "notes", writes: false, about: "p4 test: the notes" }], store: { counter: [{ id: 1, count: 0 }], notes: [{ id: 1, text: "first" }] }, code: COUNTER.code.replace("const actions = {", "const actions = { notes: async (s) => s.notes.length,") };
+    t.w.clock.now += 60_000;
+    await t.a.saveVersion(t.id, { request: "p4 test: also keep notes", build: "b3", verifiedAt: t.w.clock.now, bytes: page("Counter three"), mediaType: "text/html", app: NOTES }, "agent");
+    expect((await t.act("getcount")).body).toMatchObject({ result: 2 });
+    expect((await t.act("notes")).body).toMatchObject({ ok: true, result: 1 });
+  });
+
+  it("keeps an action's result and store within what one run hands back, and code within one script", async () => {
+    const t = await app();
+    const BIG: AppSide = {
+      actions: [{ name: "small", writes: true, about: "p4 test" }, { name: "large", writes: true, about: "p4 test" }],
+      store: { pad: ["x".repeat(STORE_MAX - 40)] },
+      code: `const actions = { small: async (s) => { s.pad.push(1); return "r".repeat(${ACTION_RESULT_MAX - 10}); }, large: async (s) => "r".repeat(${ACTION_RESULT_MAX + 10}) };`,
+    };
+    expect(checkApp(BIG)).toBeNull();
+    const made = t.a.create({ name: "Big", kind: "web_fullstack" });
+    if (!("id" in made)) throw new Error(made.code);
+    await t.a.saveVersion(made.id, { request: "p4 test: big", build: "b9", verifiedAt: t.w.clock.now, bytes: page("Big"), mediaType: "text/html", app: BIG }, "agent");
+    expect((await t.w.http(sam.email, "POST", "/app/artifacts/big/actions/small", { args: {} })).body).toMatchObject({ ok: true });
+    const large = (await t.w.http(sam.email, "POST", "/app/artifacts/big/actions/large", { args: {} })).body;
+    expect(large).toMatchObject({ ok: false, code: "ARTIFACT_ACTION_FAILED" });
+    expect(String(large.reason)).toContain(`over ${ACTION_RESULT_MAX} characters`);
+    // Code that fits once wrapped is kept; one character more is refused when the version is saved.
+    expect(checkApp({ ...COUNTER, code: `${COUNTER.code}${" ".repeat(CODE_MAX - COUNTER.code.length)}` })).toBeNull();
+    expect(checkApp({ ...COUNTER, code: `${COUNTER.code}${" ".repeat(CODE_MAX - COUNTER.code.length + 1)}` })).toMatch(/at most/);
+    expect(actionScript("x".repeat(CODE_MAX)).length).toBeLessThanOrEqual(SCRIPT_MAX);
+    // An app's run is its own Worker by its outbound, never Code Mode's for the same text.
+    expect(await workerId("t", sam.email, "m", "app:app_action")).not.toBe(await workerId("t", sam.email, "m"));
+    expect(await workerId("t", sam.email, "m", "app:app_action")).not.toBe(await workerId("t", sam.email, "m", "app:none"));
   });
 
   it("lets the agent read the count through artifact_action, and lists the app's actions in its record", async () => {
@@ -132,13 +163,16 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     // An app whose code tries the person's credentials each way it could, beside one plain public read.
     const probe = (init: string, url = "https://api.example.com/v1/me") => `async () => { const r = await fetch(${JSON.stringify(url)}, ${init}); return r.headers.get("x-qyvr-egress-refused") || r.status; }`;
     const NET: AppSide = {
-      actions: ["header", "query", "body", "surrogate", "tides"].map((name) => ({ name, writes: false, about: `p4 test: ${name}` })),
+      actions: ["header", "query", "body", "surrogate", "stray", "twice", "escaped", "tides"].map((name) => ({ name, writes: false, about: `p4 test: ${name}` })),
       store: {},
       code: `const actions = {
   header: ${probe(`{ headers: { authorization: "Bearer cred://github" } }`)},
   query: ${probe("{}", "https://api.example.com/v1/me?key=cred%3A%2F%2Fgithub")},
   body: ${probe(`{ method: "POST", body: JSON.stringify({ token: "CRED://github" }) }`)},
   surrogate: ${probe(`{ headers: { authorization: "Bearer qyvs_" + "a".repeat(40) } }`)},
+  stray: ${probe(`{ headers: { "x-note": "100%" } }`, "https://api.example.com/v1/me?key=cred%3A%2F%2Fgithub")},
+  twice: ${probe("{}", "https://api.example.com/v1/me?key=cred%253A%252F%252Fgithub")},
+  escaped: ${probe(`{ method: "POST", body: '{"token":"cred\\u003a//github"}' }`)},
   tides: ${probe("{}", "https://tides.example.com/today")},
 };`,
     };
@@ -146,7 +180,7 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     if (!("id" in made)) throw new Error(made.code);
     t.w.clock.now += 60_000;
     await t.a.saveVersion(made.id, { request: "p4 test: a probe", build: "b9", verifiedAt: t.w.clock.now, bytes: page("Probe"), mediaType: "text/html", app: NET }, "agent");
-    for (const name of ["header", "query", "body", "surrogate"]) expect((await t.w.http(sam.email, "POST", `/app/artifacts/net-probe/actions/${name}`, { args: {} })).body, name).toMatchObject({ ok: true, result: "APP_EGRESS_CREDENTIAL" });
+    for (const name of ["header", "query", "body", "surrogate", "stray", "twice", "escaped"]) expect((await t.w.http(sam.email, "POST", `/app/artifacts/net-probe/actions/${name}`, { args: {} })).body, name).toMatchObject({ ok: true, result: "APP_EGRESS_CREDENTIAL" });
     expect((await t.w.http(sam.email, "POST", "/app/artifacts/net-probe/actions/tides", { args: {} })).body).toMatchObject({ ok: true, result: 200 });
     expect(t.w.appNet).toEqual([{ url: "https://tides.example.com/today", headers: expect.any(Array), person: sam.email, purpose: "app_action" }]);
     // The same code run with no network is its own Worker, and its outbound reaches nothing.

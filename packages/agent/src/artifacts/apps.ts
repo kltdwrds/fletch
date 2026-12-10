@@ -24,6 +24,8 @@ export const ACTIONS_MAX = 20;
  * result over `RESULT_MAX`, so the store leaves 16 KB of that for the action's own result.
  */
 export const STORE_MAX = RESULT_MAX - 16 * 1024;
+/** The largest result an action returns, as JSON: with the store and the envelope it fits under `RESULT_MAX`. */
+export const ACTION_RESULT_MAX = 15 * 1024;
 
 /** One declared action: its name, whether it may change the store, and what it does in words. */
 export interface AppAction {
@@ -52,7 +54,7 @@ export function checkApp(app: AppSide): string | null {
     if (typeof a.writes !== "boolean") return `the action ${a.name} does not say whether it writes`;
   }
   if (typeof app.code !== "string" || !app.code.trim()) return "an app has the code of its actions";
-  if (app.code.length > SCRIPT_MAX) return `an app's code is at most ${SCRIPT_MAX} characters`;
+  if (app.code.length > CODE_MAX) return `an app's code is at most ${CODE_MAX} characters`;
   if (!app.store || typeof app.store !== "object" || Array.isArray(app.store)) return "an app's first store is an object of named tables";
   if (JSON.stringify(app.store).length > STORE_MAX) return `an app's store is at most ${STORE_MAX} characters`;
   return null;
@@ -65,8 +67,13 @@ export function actionScript(code: string): string {
 if (typeof __fn !== "function") throw new Error("the app's code defines no action " + input.action);
 const __store = input.store;
 const __result = await __fn(__store, input.args ?? {});
-return { result: __result === undefined ? null : __result, store: __store };`;
+const __out = __result === undefined ? null : __result;
+if ((JSON.stringify(__out) ?? "null").length > ${ACTION_RESULT_MAX}) throw new Error("the action's result is over ${ACTION_RESULT_MAX} characters, so nothing it changed was kept");
+return { result: __out, store: __store };`;
 }
+
+/** The largest code an app keeps: what its action's script holds besides the code still fits under `SCRIPT_MAX`. */
+export const CODE_MAX = SCRIPT_MAX - actionScript("").length;
 
 export type ActionRun = { ok: true; result: unknown; store: Record<string, unknown> } | { ok: false; code: string; reason: string };
 /** Runs one action of an app's code over a copy of its store. */
@@ -82,9 +89,7 @@ export const APP_PURPOSE = "app_action";
 /** The runner on Code Mode's Dynamic Workers (`appCodeFor`); a deploy with no Worker Loader refuses with its host code. */
 export function codeRunner(codeFor: (purpose: string | null) => Pick<CodeApi, "run">): AppRunner {
   return async (text, input, purpose = APP_PURPOSE) => {
-    // The network is part of the module: a loader keeps a Worker by its code, so the same code run under another
-    // network is another Worker and never reuses one given a different outbound.
-    const r = await codeFor(purpose).run({ script: `// network: ${purpose ?? "none"}\n${actionScript(text)}`, input });
+    const r = await codeFor(purpose).run({ script: actionScript(text), input });
     if (!r.ok) return { ok: false, code: r.code, reason: r.reason };
     const out = r.result as { result?: unknown; store?: unknown } | null;
     if (!out || typeof out.store !== "object" || out.store === null || Array.isArray(out.store)) return { ok: false, code: "CODE_RESULT_NOT_JSON", reason: "the action handed back no store" };
