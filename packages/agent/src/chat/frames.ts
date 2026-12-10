@@ -35,7 +35,10 @@ export type ChatFrame =
    * `usage` is the turn's tokens (G-02, `slash.ts` `turnUsage`): the page draws them under the reply while the person's usage display is on.
    */
   | { type: "turn_done"; turn: string; chars: number; usage?: { input: number; output: number } }
-  /** The owner's /clear (G-02): the context floor moved here; the thread says so and keeps every earlier message. */
+  /**
+   * The owner's /clear (G-02): the context floor moved here; the thread says so and keeps every earlier message a
+   * compaction did not fold.
+   */
   | { type: "cleared"; text: string; at: number }
   /** `code` and `reason` for programs; `text` is what the person reads (M17.1). */
   | { type: "turn_failed"; turn: string; code: string; reason: string; text: string }

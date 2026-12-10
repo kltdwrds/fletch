@@ -4,11 +4,11 @@
 //
 // - /clear moves the chat's context floor (`FLOOR_KEY` in the chat's meta) to a boundary row it appends: the live
 //   transcript (`assemble-turn.ts` `liveTranscript`) and a compaction start at that row, and a summary written before
-//   it is not loaded. No row is deleted or marked, so the thread draws every earlier message, and `chat_history`
-//   reads them back for the agent. The standing files' copy in the prefix is refreshed, as at a compaction; the
-//   agent's checklist and its waiting nudge are emptied with it, and reactions on
-//   messages above the boundary leave the envelope (`assemble-turn.ts`). Refused while a turn runs, as a compaction is,
-//   or while a turn waits on the person's decision, whose continuation reads its own call back from the transcript.
+//   it is not loaded. No row is deleted or marked, so the thread draws every earlier message no compaction folded, and
+//   `chat_history` reads those back for the agent. The standing files' copy in the prefix is refreshed, as at a
+//   compaction; the agent's checklist and its waiting nudge are emptied with it, and reactions on messages above the
+//   boundary leave the envelope (`assemble-turn.ts`). Refused while a turn runs, as a compaction is, or while a turn
+//   waits on the person's decision, whose continuation reads its own call back from the transcript.
 // - /status reads what the chat already records: the chat model and its window, the last request's input tokens,
 //   and the Ledger's model calls of this chat's turns. Nothing is stored and no turn runs.
 // - A turn's usage (the line under a reply while the person's usage display is on): the context of its last request
@@ -26,7 +26,7 @@ export const FLOOR_KEY = "floor";
 export const CLEAR_TURN_PREFIX = "clear:";
 /** What the agent reads at the floor: the boundary, and where the earlier messages still are. */
 export const CLEAR_BOUNDARY =
-  "The person cleared this chat's context here. Nothing said before this point is loaded for you. The earlier messages are still stored; read them with chat_history only if the person asks about them. Messages an earlier compaction folded are not in it.";
+  "The person cleared this chat's context here. Nothing said before this point is loaded for you. The earlier messages are still stored; read them with chat_history only if the person asks about them. chat_history does not return messages an earlier compaction folded.";
 /** What the thread says at the floor, live and after a reload. */
 export const CLEARED_TEXT = "Context cleared. Your agent starts fresh from here; the messages above stay stored in this chat.";
 

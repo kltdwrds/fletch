@@ -123,9 +123,9 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   each command as a message pair as Muse does (a bubble the person did not need and a row the agent must skip), and
   running /compact as a model turn (a reply written only to say it compacted).
 - 2026-12-10 G-02's /clear moves a floor and deletes nothing: the live transcript, a later compaction and the summary
-  start at the boundary row; the thread draws every message, and the agent reads them with `chat_history` (deferred
-  namespace `chat`, owner turns only). Rejected: marking the earlier rows compacted (the thread would lose them on
-  reload, as a compaction's do).
+  start at the boundary row; the thread draws every message no compaction folded, and the agent reads them with
+  `chat_history` (deferred namespace `chat`, owner turns only). Rejected: marking the earlier rows compacted (the thread
+  would lose them on reload, as a compaction's do).
 - 2026-12-10 P2 holds compacted messages out of the thread whenever the page draws it from history (a reload, a
   reconnect, focus) and out of `chat_history` (delta 9), though Muse keeps drawing them and its agent reads them back
   (P2's UAT, slash steps 5 and 9): `ChatStore.history` serves the thread, F2's search and the agent alike, and T-P2-18's
