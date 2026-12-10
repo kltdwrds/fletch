@@ -135,9 +135,8 @@ export class ChatEngine {
   }
 
   /**
-   * A job's message (M5.1), the owner's received mail (M6.1) or a build's end (P4) for this chat's owner: kept once per id,
-   * so a redelivery after an unknown outcome shows nothing twice; it joins the transcript so the next
-   * turn sees it, and goes to the owner's sockets. Only the owner's own jobs and mail deliver here.
+   * A job's message (M5.1), the owner's mail (M6.1) or a build's end (P4) for this chat's owner, kept once per id so a
+   * redelivery shows nothing twice; it joins the transcript and goes to the owner's sockets. Only the owner's deliver here.
    */
   notify(n: { id: string; source: string; text: string; person: string; card?: LinkCard; wake?: string }): { ok: true; duplicate: boolean } | { ok: false; code: "CHAT_NOT_OWNER"; reason: string } {
     if (this.owner() !== n.person) return { ok: false, code: "CHAT_NOT_OWNER", reason: "a job or mail delivers only into its owner's chat" };
@@ -366,8 +365,7 @@ export class ChatEngine {
   }
 
   /**
-   * The chat's tasks for its owner alone, null for anyone else: the newest and one by its anchor (F12), its steps (F13),
-   * its model calls and tokens (F31), and its stop (F31): its builds, then its running turn or the delegation still out.
+   * The chat's tasks for its owner alone (F12, F13, F31), null for anyone else; a task's stop ends its builds, then its turn.
    */
   tasksFor(person: string): TaskRecord[] | null { return this.owner() === person ? tasksOf(this.store, this.mailbox, this.chatId()) : null; }
   taskFor(person: string, id: string): TaskRecord | null { return this.owner() === person ? (taskOf(this.store, this.mailbox, this.chatId(), id) ?? null) : null; }
@@ -377,8 +375,7 @@ export class ChatEngine {
     const task = this.taskFor(person, id), s = taskStop(task, this.owner() === person, this.store.runningTurn()?.id);
     if (!("halt" in s || "turn" in s)) return s;
     const refused = task && (await this.builds.stopTask(person, task.turnIds, "turn" in s)); // its builds stop first
-    if (refused) return { ok: false, code: refused };
-    return "turn" in s ? this.stop(person) : (this.store.transaction(() => haltTurn(this.store, s.halt, task?.groups ?? [], this.now())), this.hooks.subagents?.stopped?.(s.halt), { ok: true, turn: s.halt });
+    return refused ? { ok: false, code: refused } : "turn" in s ? this.stop(person) : (this.store.transaction(() => haltTurn(this.store, s.halt, task?.groups ?? [], this.now())), this.hooks.subagents?.stopped?.(s.halt), { ok: true, turn: s.halt });
   }
 
   /** When the chat last had something to show (M29.3), for its owner alone; anyone else is refused. */

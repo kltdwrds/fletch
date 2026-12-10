@@ -141,6 +141,11 @@ export class ChatBuilds {
     let ended = 0;
     for (const b of [...ids].flatMap((id) => buildLine(store, id) ?? [])) {
       const r = await this.d.artifacts(person)?.call({ op: "stop", ref: b.slug, build: b.id }, person, "person").catch(() => undefined);
+      // A build already ending cannot be stopped, but its result is on its way: it has ended, and the turn still stops.
+      if (r && !r.ok && r.code === "ARTIFACT_NOT_BUILDING") {
+        ended++;
+        continue;
+      }
       if (!r?.ok) {
         for (const t of turnIds) this.stopping.delete(t);
         return "TASK_STOP_FAILED";

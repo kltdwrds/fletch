@@ -582,6 +582,33 @@ describe("[P4] a build's line in the asking chat (B-P4-04)", () => {
     expect(w.transcriptOf(sam.email).some((b) => b.includes("stopped this task"))).toBe(false);
   });
 
+  it("counts a build that is ending as ended when its task is stopped, rather than failing the stop", async () => {
+    const { w, chat, task } = await asked();
+    w.buildPort.builder = async () => verified;
+    const a = w.host(sam.email).artifacts;
+    const save = a.saveVersion.bind(a);
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    let saving: () => void = () => {};
+    const entered = new Promise<void>((r) => {
+      saving = r;
+    });
+    a.saveVersion = async (...args: Parameters<typeof save>) => {
+      saving();
+      await held;
+      return save(...args);
+    };
+    const ran = w.host(sam.email).builds.step(w.buildPort.armed[0] as string);
+    await entered;
+    expect(await chat.stopTask(sam.email, task()?.id as string)).toEqual({ ok: false, code: "TASK_NOT_RUNNING" });
+    release();
+    await ran;
+    expect(chat.linksFor(sam.email)).toHaveLength(1);
+    expect(task()).toMatchObject({ status: "done" });
+  });
+
   it("stops the build on the Person when its task is stopped from Activity, and tells the agent so", async () => {
     const { w, chat, task } = await asked();
     w.buildPort.builder = heldBuilder().builder;
