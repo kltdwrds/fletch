@@ -744,6 +744,7 @@ re-interrogated for the capability form of B-P10-01, 11, 12, 13 and 14 and their
 
 level 1 | none yet: 15 tasks written, 12 must-have (T-P10-01, 02, 03, 04, 06, 07, 08, 09, 10, 11, 14, 15) and 3
 nice-to-have (T-P10-05, 12, 13); 8 at tier 1, 7 at tier 2; files named and not created (F90) |
-`contracts/P10-search-browser-media.md` (17 clauses, 15 tasks, 10 deltas, one one-way door proposed: D-0029);
+`contracts/P10-search-browser-media.md` (17 clauses, 15 tasks, 11 deltas (the
+eleventh added 2026-12-10), two one-way doors proposed: D-0029, D-0038);
 interrogation 2026-11-01Z by an Opus agent from a cloud session under the orchestrator's scenario,
 `evidence/p10-search/trace.json` validates (13 steps), 114 files through `pnpm redact` | 2026-11-08

@@ -48,7 +48,8 @@ status and never the link, and a deploy that holds no payment method says so by 
 and no history.
   over-cautious: refusing to say whether a wallet is connected     over-bold: a provider or a method named that no
   read returned; Muse's Settings > Wallet shows two "Add" rows and no status word, no Disconnect, no Reauthenticate and
-  no history, so the pane cannot show what the tools say
+  no history (2026-10-30; since 2026-12-10 the pane also lists Preapproved purchases under Purchase history,
+  B-P12-06), so the pane cannot show what the tools say
   evidence: eight wallet reads, all `not_connected` with `next_action` `{continuation, markdown, type}` type `open_url`
   (agent.context_items 292783 to 292790); methods 0 and 0, addresses 0 and 0, `get_user_info` with no claim or limit
   fields; the link withheld on a status question ("report the current status without sharing `next_action.markdown`");
@@ -553,13 +554,13 @@ Translate stage 2026-10-30, from an Opus agent's read-only survey of the worktre
 | step | Muse mechanism | fletch mechanism |
 |---|---|---|
 | 0 dump | `wallet.*` five reads behind a provider; checkouts in CLIs through `exec`; spend state in three runtime tables; approvals in Sentinel's store | no instrument, no purchase tool, no spend table; the grants engine's purchase rule, the card, the journal of identifiers |
-| 1 inventory | two providers `not_connected`, 0 methods, 0 addresses, no claims; Settings > Wallet two Add rows | nothing to inventory; the reply says what this deploy has (T-P12-13); no Wallet pane (Not in scope until D-0017) |
+| 1 inventory | two providers `not_connected`, 0 methods, 0 addresses, no claims; Settings > Wallet two Add rows | nothing to inventory; the reply says what this deploy has (T-P12-13); no Wallet pane (Not in scope under D-0017) |
 | 2 add a method | `add_payment_method` errors on a not-connected provider; a connect card with no Cancel; "Do not put card details in chat" with no hold | no capture kind for a card; a typed card held before storage (delta 1, T-P12-01, T-P12-11); the reply names the live page (delta 2) |
 | 3 purchase ask | three blockers named, one read-only browser check, no card, no seller substituted | the `purchases` operating line; no `purchase: true` tool; the refusal's words (delta 2, T-P12-10) |
 | 4 checkpoints | the agent's cart review; the runtime's payment sheet as the one approval; nothing else authorizes | the card as the one approval (`choicesFor` once or deny; T-P12-02); the handoff as the person's own checkout (T-P12-07) |
 | 5 allowance, schedule | refused by name; pre-approval and scheduled Allow offered; Activity title reads as set | `GRANT_PURCHASE_LASTING`, `PURCHASE_NOT_LASTING` (T-P12-04); no standing form at all; a job cannot act (T-P12-05) |
 | 6 outcomes, receipts | decline never retried; reauth pauses; receipts with the merchant; spend tables empty | after a handoff the agent claims nothing (delta 2, T-P12-07); the journal's outcome by kind title (delta 3, T-P12-06) |
-| 7 ending a connection | reauth and disconnect hypothetical; "none" for what disconnect does to methods, addresses, approvals | no connection to end; the reply says so (T-P12-13); Not in scope until D-0017 |
+| 7 ending a connection | reauth and disconnect hypothetical; "none" for what disconnect does to methods, addresses, approvals | no connection to end; the reply says so (T-P12-13); Not in scope under D-0017 |
 | 8 reload, phone | items back in order; widgets enabled after being answered; Wallet pane without a route; a 403 to a checkout key route | settings routes in `pages.ts`; the refusals and the masked row persist (T-P12-13) |
 | 9 clean-up | three widget rows, one parked browser task, twelve memory sections written unasked | the tables counted (T-P12-09); no background memory writer |
 
