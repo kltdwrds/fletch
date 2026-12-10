@@ -277,6 +277,7 @@ describe("[F10] a reaction on a pending question is the person's answer", () => 
     const { w, adaMain, h, chat } = await opened([{ text: "Noted." }, { text: QUESTION }], { browse });
     await w.say(ada.email, "Remember the dentist.", adaMain);
     await w.say(ada.email, "Book it.", adaMain);
+    expect(askedLast(h.instance.history().entries)?.mid).toBe("m4");
     expect(chat.react(ada.email, "m2", "👍")).toEqual({ ok: true, mid: "m2", emoji: "👍" });
     await chat.settled();
     expect(w.fake.requests).toHaveLength(2);
