@@ -97,8 +97,9 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   // drops this chat's purge mark for it, so a page brought back from the trash is named on its cards again (B-P4-18).
   const own = ownTurn ? hooks.artifacts?.(person) : undefined;
   const artifacts = own && { call: async (c: ArtifactCall, requester: string, by: ArtifactActor) => {
+    const seq = c.op === "card" ? store.meta(`purge-seq:${c.ref}`) : undefined;
     const r = await own.call(c, requester, by);
-    if (c.op === "card" && r.ok) store.unmarkPurged(c.ref);
+    if (c.op === "card" && r.ok && store.meta(`purge-seq:${c.ref}`) === seq) store.unmarkPurged(c.ref);
     return r;
   } };
   const jobs = hooks.jobs;

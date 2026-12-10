@@ -219,6 +219,38 @@ describe("[P4] sharing a page (B-P4-15, delta 7)", () => {
     expect(left).toContain(`artifact:${t.tides}`);
   });
 
+  it("keeps the purge's mark when the page is purged while the share's check waits on its record (B-P4-18)", async () => {
+    const t = await world([load(["artifacts"], "l1"), SHARE, { text: "Shared once you allow it." }]);
+    const builds = t.w.host(sam.email).builds;
+    const call = builds.call.bind(builds);
+    let reached: () => void = () => {};
+    let release: () => void = () => {};
+    const atCard = new Promise<void>((r) => {
+      reached = r;
+    });
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    // The record notes the chat and answers; the answer comes back only after the page is purged.
+    builds.call = async (c, ...rest) => {
+      const r = await call(c, ...rest);
+      if (c.op === "card") {
+        reached();
+        await held;
+      }
+      return r;
+    };
+    const said = t.w.say(sam.email, "share the tides page publicly");
+    await atCard;
+    builds.call = call;
+    await t.a.call({ op: "delete", ref: "how-tides-work" }, sam.email, "agent");
+    expect(await t.a.call({ op: "empty" }, sam.email, "person")).toMatchObject({ ok: true, purged: 1 });
+    release();
+    const { chatId } = await said;
+    const left = JSON.stringify(["cards", "outbox"].map((n) => t.w.chats.harness(chatId).rows(`SELECT * FROM ${n}`)));
+    expect(left).not.toMatch(/how-tides-work|How tides work/);
+  });
+
   it("names a page brought back from the trash on its next share card, after a purge that cleared its chat and then failed (B-P4-18)", async () => {
     const t = await world([load(["artifacts"], "l1"), SHARE, { text: "Shared." }, call("artifact_share", { slug: "how-tides-work", version: 2 }, "s2"), { text: "Shared again once you allow it." }]);
     const { chatId } = await t.w.say(sam.email, "share the tides page publicly");

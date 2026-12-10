@@ -175,6 +175,8 @@ export class CardStore {
     const to = (s: string | null) => s?.replaceAll(`artifact:${slug}`, `artifact:${id}`) ?? null;
     const gone = JSON.stringify(["Page: a deleted page"]);
     this.sql.exec("INSERT INTO chat_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", purgedKey(slug), id);
+    // Counted, so a share's check that was waiting on the record while this purge came does not drop the mark it wrote.
+    this.sql.exec("INSERT INTO chat_meta (key, value) VALUES (?, '1') ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1", `purge-seq:${id}`);
     for (const c of this.sql.exec<Row>("SELECT * FROM cards WHERE tool = 'artifact_share'").toArray()) {
       const args = JSON.parse(c.args) as { slug?: unknown };
       if (args.slug !== slug && args.slug !== id) continue;
