@@ -48,7 +48,15 @@ describe("[P4] T-P4-17's graders, planted", () => {
     const seed = (t: P4Dead) => {
       t.artifacts.jobs = { disable: (t.artifacts.jobs as NonNullable<P4Dead["artifacts"]["jobs"]>).disable, remove: async () => ({ ok: true }) };
     };
-    await expect(run(seed)).rejects.toThrow(/job_after_purge|refresh job is removed/);
+    // The job's id carries the slug, so the job left behind is also residue in the Person's job index.
+    await expect(run(seed)).rejects.toThrow(/job_after_purge|refresh job is removed|canary is in no Person table/);
+  });
+
+  it("fails a purge that leaves the artifact's name on its card and notice in the chat", async () => {
+    const seed = (t: P4Dead) => {
+      t.artifacts.forget = async () => ({ ok: true });
+    };
+    await expect(run(seed)).rejects.toThrow(/residue_after_purge|no chat table/);
   });
 
   it("fails a purge that deletes the chat's cards", async () => {

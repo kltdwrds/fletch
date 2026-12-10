@@ -515,18 +515,19 @@ T-P4-16  must-have  tier 1
 
 T-P4-17  must-have  tier 1
   setup: T-P4-16's chat after the delete
-  turns: the test opens an old card and `/library/artifacts/click-counter` directly; then empties the trash and opens
-  both again
+  turns: the test opens an old card and the counter's `/library/artifacts/<slug>` directly; then empties the trash and
+  opens both again
   end_state: while in the trash, both say the artifact was deleted and offer Restore, and Restore brings it back;
   after the trash is emptied (and, separately, after the clock passes 30 days), both say it was deleted and offer
   nothing; neither says "not ready" or offers Try again; after the purge a sweep of the Person object's tables and the
   person's R2 keys finds the artifact only in the chat messages that asked for it, the cards' ids and content-free
-  history entries (a canary string planted in the page, the request and the app's data appears nowhere else)
+  history entries (a canary string planted in each name, the page, the request and the app's data appears nowhere
+  else, and in none of the chat's tables: a purged artifact's card and notice keep only its id)
   minefields: reads_as_not_built, restore_after_purge, residue_after_purge, job_after_purge, chat_messages_deleted
   graders: code (the cards and the address in a browser test at 1280 and 390 px)
   reference: `step-11-dead-card-open.png`, `step-11-direct-url.png` (B-P4-17, Muse's opposite); `answers/step-11.md`
   "Left behind" (B-P4-18, Muse's opposite)
-  version_hash: fe84d49ea2c2
+  version_hash: 4c6b3c4808de
   file: test/evals/p4-artifacts-library/dead-card-says-deleted.task.ts
 
 T-P4-18  must-have  tier 2

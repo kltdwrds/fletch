@@ -19,8 +19,9 @@ export interface DeadRead {
 
 /** What remained once both were purged: where the canary was found, the refresh job's state, and the chat's messages and cards. */
 export interface Sweep {
-  /** Person tables, and R2 keys, whose content holds the canary. */
+  /** Person tables, the chat's tables, and R2 keys, whose content holds the canary. */
   tables: string[];
+  chat: string[];
   r2: string[];
   /** How many of the deleted artifacts' version bytes are still in R2. */
   left: number;
@@ -43,3 +44,7 @@ export interface P4DeadWorld extends P4World {
 
 /** Planted in each page, each request and the app's saved data: it must be gone from fletch's stores after the purge. */
 export const DEAD_CANARY = "p4-canary-7f3e19";
+/** The canary is in each artifact's name too, so in its slug, its card and its notice. */
+export const DEAD_NAMES = { tides: `How tides work ${DEAD_CANARY}`, counter: `Click counter ${DEAD_CANARY}` };
+export const DEAD_TIDES = `how-tides-work-${DEAD_CANARY}`;
+export const DEAD_COUNTER = `click-counter-${DEAD_CANARY}`;

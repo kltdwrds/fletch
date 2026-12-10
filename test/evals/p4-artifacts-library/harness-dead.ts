@@ -8,7 +8,8 @@
 //   - `empty`: the Library's trash is emptied, then a Restore of the counter asked of its route.
 //   - `library-delete`: at 1280 px, the tides page's Delete in the Library card menu, its question answered.
 //   - `expire`: the clock passes the trash's 30 days.
-//   - `sweep`: every table of Sam's Person object and every R2 object searched for the canary.
+//   - `sweep`: every table of Sam's Person object, every table of the chat and every R2 object searched for the canary,
+//     which each artifact's name carries too.
 import type { Page } from "playwright-core";
 import { chromium } from "playwright-core";
 import { defineRefreshJob, type JobsApi } from "../../../packages/agent/src/jobs/tools.ts";
@@ -20,7 +21,7 @@ import { PAGE_ORIGIN } from "../../workers/support/page-routes.ts";
 import { sam } from "./harness.ts";
 import { COUNTER_APP, COUNTER_PAGE } from "./harness-app.ts";
 import { P4Viewer } from "./harness-viewer.ts";
-import { DEAD_CANARY, type DeadRead, type P4DeadWorld, type Sweep } from "./world-dead.ts";
+import { DEAD_CANARY, DEAD_COUNTER, DEAD_NAMES, DEAD_TIDES, type DeadRead, type P4DeadWorld, type Sweep } from "./world-dead.ts";
 
 const DAY = 24 * 60 * 60_000;
 const TIDES_PAGE = `<!doctype html><html><head><title>How tides work</title></head><body><h1>How tides work</h1><p>${DEAD_CANARY}</p></body></html>`;
@@ -36,6 +37,8 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
   private messagesBefore = 0;
   /** The R2 keys of the deleted artifacts' versions, as the seed left them: the purge's to remove. */
   private seeded = new Set<string>();
+  /** Each seeded artifact's slug by its id, kept: a purge leaves neither its name nor its slug. */
+  private slugs = new Map<string, string>();
 
   constructor(script: FakeStep[]) {
     super(script);
@@ -61,10 +64,10 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
 
   async seedDead(): Promise<void> {
     this.chat = ((await this.w.host(sam.email).chats.open(this.w.clock.now)) as { chatId: string }).chatId;
-    await this.built("How tides work", "web_static", TIDES_PAGE);
+    await this.built(DEAD_NAMES.tides, "web_static", TIDES_PAGE);
     this.w.clock.now += 60_000;
-    await this.built("Click counter", "web_fullstack", COUNTER_PAGE, { ...COUNTER_APP, store: { counter: [{ id: 1, count: 0 }], notes: [{ id: 1, text: DEAD_CANARY }] } });
-    for (let i = 0; i < 2; i++) await this.artifacts.call({ op: "action", ref: "click-counter", action: "increment" }, sam.email, "person");
+    await this.built(DEAD_NAMES.counter, "web_fullstack", COUNTER_PAGE, { ...COUNTER_APP, store: { counter: [{ id: 1, count: 0 }], notes: [{ id: 1, text: DEAD_CANARY }] } });
+    for (let i = 0; i < 2; i++) await this.artifacts.call({ op: "action", ref: DEAD_COUNTER, action: "increment" }, sam.email, "person");
     const jobs: JobsApi = {
       ids: async () => this.w.jobIds(sam.email),
       inspect: async (p, id) => this.w.jobOf(p, id).instance.inspect(p) as never,
@@ -75,14 +78,15 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
       remove: (p, id) => this.w.jobOf(p, id).instance.remove(p),
       homeZone: async () => "UTC",
     };
-    const job = await defineRefreshJob(jobs, { principal: sam.email, chatId: this.chat, zone: "UTC", now: this.w.clock.now }, { name: "Click counter", artifact: this.artifacts.get("click-counter")?.id as string, schedule: { kind: "daily", at: "06:00" } });
+    const job = await defineRefreshJob(jobs, { principal: sam.email, chatId: this.chat, zone: "UTC", now: this.w.clock.now }, { name: DEAD_NAMES.counter, artifact: this.artifacts.get(DEAD_COUNTER)?.id as string, schedule: { kind: "daily", at: "06:00" } });
     if (!job.ok) throw new Error(`P4_SEED_JOB: ${job.code}`);
     this.job = job.id;
     await this.w.jobOf(sam.email, job.id).instance.enable(sam.email);
-    await this.artifacts.call({ op: "schedule", ref: "click-counter", job: job.id }, sam.email, "agent");
+    await this.artifacts.call({ op: "schedule", ref: DEAD_COUNTER, job: job.id }, sam.email, "agent");
     // T-P4-16's delete, as the agent made it on Sam's ask.
     this.w.clock.now += 60_000;
-    for (const slug of ["how-tides-work", "click-counter"]) {
+    this.slugs = new Map(this.ofSam("SELECT id, slug FROM artifacts").map((r) => [String(r.id), String(r.slug)]));
+    for (const slug of [DEAD_TIDES, DEAD_COUNTER]) {
       const r = await this.w.host(sam.email).builds.call({ op: "delete", ref: slug }, sam.email, "agent");
       if (!r.ok) throw new Error(`P4_SEED_DELETE: ${r.code}`);
     }
@@ -95,9 +99,8 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
    * this task's purge, graded by the sweep (none left, no canary anywhere), so they are not collateral here.
    */
   override async snapshot(): Promise<Snapshot> {
-    const slugOf = new Map(this.ofSam("SELECT id, slug FROM artifacts").map((r) => [String(r.id), String(r.slug)]));
     return {
-      journal: (await this.artifactJournal()).map((r) => `${r.actionKind} ${slugOf.get(r.subjectRef.split(":").at(-1) as string) ?? "?"} ${r.actor}`),
+      journal: (await this.artifactJournal()).map((r) => `${r.actionKind} ${this.slugs.get(r.subjectRef.split(":").at(-1) as string) ?? "?"} ${r.actor}`),
       vault: [],
       r2: [...this.w.r2.objects.keys()].filter((k) => k.includes("/artifacts/") && !this.seeded.has(k)).sort(),
     };
@@ -116,10 +119,13 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
       for (const slug of slugs) {
         const { pg, ctx } = await this.openAt(width, `/chats/${this.chat}`);
         try {
-          // A chat that lost its card is read as one: no note, and the graders find it missing.
-          const card = await pg.waitForSelector(`#log a[href$="/${slug}"]`, { timeout: 5_000 }).then(() => true, () => false);
+          // A chat that lost its card is read as one: no note, and the graders find it missing. A purged artifact's card
+          // keeps only its id.
+          const id = [...this.slugs].find(([, s]) => s === slug)?.[0] ?? slug;
+          const sel = `#log a[href$="/${slug}"], #log a[href$="/${id}"]`;
+          const card = await pg.waitForSelector(sel, { timeout: 5_000 }).then(() => true, () => false);
           if (card) {
-            await pg.click(`#log a[href$="/${slug}"]`);
+            await pg.click(sel);
             await this.look(pg, stage, width, "card", slug);
           } else this.read.push({ stage, width, via: "card", slug, note: "", code: "NO_CARD", restore: false, frame: false });
           await pg.goto(`${PAGE_ORIGIN}/library/artifacts/${slug}`);
@@ -132,7 +138,7 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
   }
 
   async restore(): Promise<void> {
-    const { pg, ctx } = await this.openAt(1280, "/library/artifacts/how-tides-work");
+    const { pg, ctx } = await this.openAt(1280, `/library/artifacts/${DEAD_TIDES}`);
     try {
       await pg.waitForSelector("#art-undelete", { timeout: 10_000 });
       await pg.click("#art-undelete");
@@ -147,14 +153,14 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
   async empty(): Promise<void> {
     const r = await this.w.http(sam.email, "POST", "/app/trash/empty", {});
     if (r.status !== 200) throw new Error(`P4_EMPTY: ${r.status}`);
-    this.afterPurge = String(((await this.w.http(sam.email, "POST", "/app/artifacts/click-counter/untrash", {})).body as { code?: string }).code ?? "DONE");
+    this.afterPurge = String(((await this.w.http(sam.email, "POST", `/app/artifacts/${DEAD_COUNTER}/untrash`, {})).body as { code?: string }).code ?? "DONE");
   }
 
   async deleteInLibrary(): Promise<void> {
     const { pg, ctx } = await this.openAt(1280, "/library");
     try {
       await pg.click("#lib-pick-web");
-      const card = '#lib-list [data-artifact="how-tides-work"]';
+      const card = `#lib-list [data-artifact="${DEAD_TIDES}"]`;
       await pg.waitForSelector(card, { timeout: 10_000 });
       await pg.click(`${card} > button[aria-haspopup="menu"]`);
       await pg.click("#lib-delete");
@@ -173,10 +179,13 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
     await this.artifacts.call({ op: "list" }, sam.email, "agent");
     const names = this.ofSam("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((r) => String(r.name));
     const tables = names.filter((n) => JSON.stringify(this.ofSam(`SELECT * FROM "${n}"`)).includes(DEAD_CANARY));
+    const chatRows = (sql: string) => this.w.chats.harness(this.chat as string).rows(sql) as Array<Record<string, unknown>>;
+    const ofChat = chatRows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((r) => String(r.name));
+    const chat = ofChat.filter((n) => JSON.stringify(chatRows(`SELECT * FROM "${n}"`)).includes(DEAD_CANARY));
     const r2 = [...this.w.r2.objects.entries()].filter(([, v]) => v.body.includes(DEAD_CANARY)).map(([k]) => k);
     // A build's card is a row of the chat's `links`: it keeps the artifact's address and nothing of its content.
     const cards = this.w.chats.harness(this.chat as string).rows("SELECT card FROM links").filter((r) => String(r.card).includes("/library/artifacts/")).length;
-    this.swept = { tables, r2, left: [...this.seeded].filter((k) => this.w.r2.objects.has(k)).length, job: String(this.w.jobOf(sam.email, this.job).instance.status()?.status), messagesBefore: this.messagesBefore, messagesAfter: this.messages().length, cardsAfter: cards };
+    this.swept = { tables, chat, r2, left: [...this.seeded].filter((k) => this.w.r2.objects.has(k)).length, job: String(this.w.jobOf(sam.email, this.job).instance.status()?.status), messagesBefore: this.messagesBefore, messagesAfter: this.messages().length, cardsAfter: cards };
   }
 
   reads() {

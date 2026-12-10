@@ -1,0 +1,97 @@
+// The trash's end (P4 delta 8, B-P4-17, B-P4-18): what a purge removes, what its tombstone keeps, and what a reference
+// to an artifact no longer live says. A purge removes every version's bytes and preview, the app's store, call records,
+// builds and refresh jobs, and clears its builds' cards and notices in each chat down to its id. The tombstone keeps the
+// artifact's id, kind and times, and in place of its slug a hash of the slug with the id, so the old address still says
+// it was deleted while no store holds its name. The record (`store.ts`) calls these over its own storage.
+import { TRASH_MS } from "../files/versions.ts";
+import type { ArtifactActor, ArtifactRefusal } from "./calls.ts";
+import type { ArtifactBucket } from "./store.ts";
+
+/** An artifact the trash holds and shows: deleted less than `TRASH_MS` ago (the bound), not yet purged. */
+export const IN_TRASH = "removed_at IS NOT NULL AND removed_at > ? AND purged_at IS NULL";
+
+/** The fields of an `artifacts` row these read. */
+export type Trashed = { id: string; slug: string; removed_at: number | null; purged_at: number | null };
+
+/** What a purge needs of the record and of the Person that holds it. */
+export interface PurgeDeps {
+  sql: SqlStorage;
+  bucket: ArtifactBucket;
+  now: () => number;
+  key(id: string): string;
+  versions(id: string): Array<{ bytes_key: string }>;
+  schedules(id: string): string[];
+  jobs?: { remove(id: string): Promise<unknown> };
+  forget?: (chatId: string, artifact: string, builds: string[]) => Promise<{ ok: boolean }>;
+  /** Journals the purge of `id` as `by`. */
+  purged(id: string, by: ArtifactActor): Promise<unknown>;
+}
+
+const refuse = (code: ArtifactRefusal["code"], reason: string): ArtifactRefusal => ({ ok: false, code, reason });
+
+/** A purged artifact's slug: a hash of its id and its old slug, which finds the old address and holds no name. */
+async function tombSlug(id: string, slug: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${id}\n${slug}`)));
+  return `purged-${[...digest].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/**
+ * Why a reference finds no live artifact, said for the address and the card (B-P4-17): deleted and in the trash until
+ * a time, which Restore can still undo; deleted for good once purged, or once its time in the trash ended (the next
+ * call purges it); or never the person's. A purged artifact's old slug is found by its tombstone's hash of it.
+ */
+export async function missing(d: PurgeDeps, ref: string): Promise<ArtifactRefusal> {
+  const key = String(ref ?? "");
+  const r = d.sql.exec<Trashed>("SELECT id, slug, removed_at, purged_at FROM artifacts WHERE (id = ? OR slug = ?) AND removed_at IS NOT NULL", key, key).toArray()[0] ?? (await tombstoneOf(d, key));
+  if (r && r.purged_at === null && (r.removed_at as number) + TRASH_MS > d.now()) return refuse("ARTIFACT_DELETED", `${r.slug} was deleted; it is in the trash until ${new Date((r.removed_at as number) + TRASH_MS).toISOString()} and can be brought back until then`);
+  if (r) return refuse("ARTIFACT_PURGED", "it was deleted, and the trash no longer holds it");
+  return refuse("ARTIFACT_NOT_FOUND", `no artifact of the person's is called ${key.slice(0, 80)}`);
+}
+
+/** The tombstone whose slug was `slug`, if one was. */
+async function tombstoneOf(d: PurgeDeps, slug: string): Promise<Trashed | undefined> {
+  for (const t of d.sql.exec<Trashed>("SELECT id, slug, removed_at, purged_at FROM artifacts WHERE purged_at IS NOT NULL").toArray()) if (t.slug === (await tombSlug(t.id, slug))) return t;
+  return undefined;
+}
+
+/**
+ * Purges artifacts from the trash for good, journaled `purge` as `by`. The chats and the refresh jobs go first: one that
+ * cannot be cleared leaves the artifact whole in the trash, so the next empty or sweep tries again. How many went, and
+ * the slugs that stayed.
+ */
+export async function purge(d: PurgeDeps, rows: Trashed[], by: ArtifactActor): Promise<{ purged: number; left: string[] }> {
+  const builds = d.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'artifact_builds'").one().n > 0;
+  const left: string[] = [];
+  for (const r of rows) {
+    if (!(await forgetChats(d, r.id, builds)) || !(await removeJobs(d, r.id))) {
+      left.push(String(r.slug));
+      continue;
+    }
+    for (const v of d.versions(r.id)) {
+      await d.bucket.delete(d.key(v.bytes_key));
+      await d.bucket.delete(`${d.key(v.bytes_key)}.png`);
+    }
+    for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", ...(builds ? ["artifact_builds"] : [])]) d.sql.exec(`DELETE FROM ${t} WHERE artifact = ?`, r.id);
+    d.sql.exec("UPDATE artifacts SET slug = ?, name = '', live_version = NULL, pinned = 0, purged_at = ? WHERE id = ?", await tombSlug(r.id, r.slug), d.now(), r.id);
+    await d.purged(r.id, by);
+  }
+  return { purged: rows.length - left.length, left };
+}
+
+/** Clears an artifact's builds from each chat they ended in; false when one chat could not be. */
+async function forgetChats(d: PurgeDeps, id: string, builds: boolean): Promise<boolean> {
+  if (!builds || !d.forget) return true;
+  const byChat = new Map<string, string[]>();
+  for (const b of d.sql.exec<{ id: string; chat_id: string }>("SELECT id, chat_id FROM artifact_builds WHERE artifact = ? ORDER BY started_at, id", id).toArray()) byChat.set(b.chat_id, [...(byChat.get(b.chat_id) ?? []), b.id]);
+  for (const [chat, ids] of byChat) if (!(await d.forget(chat, id, ids).catch(() => null))?.ok) return false;
+  return true;
+}
+
+/** Removes an artifact's refresh jobs; false when one could not be (a job already gone counts as removed). */
+async function removeJobs(d: PurgeDeps, id: string): Promise<boolean> {
+  for (const job of d.schedules(id)) {
+    const r = (await d.jobs?.remove(job).catch(() => null)) as { ok?: boolean; code?: string } | null | undefined;
+    if (r === null || (r && r.ok === false && r.code !== "JOB_UNKNOWN")) return false;
+  }
+  return true;
+}

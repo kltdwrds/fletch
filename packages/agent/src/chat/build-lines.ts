@@ -63,6 +63,9 @@ export function buildsStarted(rows: ReadonlyArray<{ message: Message }>): string
   return rows.flatMap(({ message: m }) => (m.role === "toolResult" && STARTS.has(m.toolName) && typeof (m.details as { build?: unknown } | undefined)?.build === "string" ? [(m.details as { build: string }).build] : []));
 }
 
+/** What a purged artifact's card and notice say of it: nothing of its name. */
+export const PURGED_WORDS = "An artifact since deleted";
+
 /** What a held line says, on the page and on its Activity row. */
 export const BUILD_LINE = "Building “{name}”: {phase}";
 export const buildWords = (l: Pick<BuildLine, "name" | "phase">) => BUILD_LINE.replace("{name}", l.name).replace("{phase}", l.phase);
@@ -122,6 +125,23 @@ export class ChatBuilds {
   ended(n: { id: string; card?: LinkCard }, added: boolean): void {
     if (added && n.card) this.d.show(`notice:${n.id}`, n.card);
     this.change({ id: n.id.slice(KEY.length), phase: null }, false);
+  }
+
+  /**
+   * A purged artifact's builds (B-P4-18): each one's card keeps only the artifact's id, its notice says an artifact
+   * since deleted, and a line still held goes. Only the owner's: a chat of someone else's holds none of them.
+   */
+  forget(person: string, artifact: string, builds: string[]): { ok: boolean } {
+    if (this.d.owner() !== person) return { ok: true };
+    const store = this.d.store();
+    store.transaction(() => {
+      for (const id of builds) {
+        store.setLink({ id: `artifact:${id}`, kind: "artifact", title: PURGED_WORDS, text: PURGED_WORDS, href: `/library/artifacts/${artifact}` });
+        store.setNotice(KEY + id, `${KEY}${artifact}`, `${PURGED_WORDS} was built here.`);
+      }
+    });
+    for (const id of builds) this.change({ id, phase: null }, false);
+    return { ok: true };
   }
 
   /**
