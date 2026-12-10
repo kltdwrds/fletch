@@ -169,7 +169,9 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   its schedules, and the next empty or sweep tries again. When the chats are cleared and a job then will not go, the
   restorable artifact's cards there already say it was deleted, and bringing it back does not relabel them; the purge
   that follows clears them anyway. The tombstone's slug is an unkeyed hash of the id and the old
-  slug, so whoever holds the rows can confirm a guessed name, though no store holds it. Rejected: deleting the row (the
+  slug, so whoever holds the rows can confirm a guessed name, though no store holds it. A chat whose share cards the
+  purge cleared keeps the same kind of hash of the old slug alone (`chat_meta`), so a share card that lands after the
+  purge is cleared too; a card of the page brought back and noted live again drops it. Rejected: deleting the row (the
   address could not tell deleted from unknown), and a keyed hash (a per-person key to keep for a one-line row).
 - 2026-12-10 A refresh runs under its job's purpose, so it has a P7 job's reach: a GET or HEAD to any public host with
   no credential (`publicHostFor`), and never a `cred://` reference or a surrogate. An action the person or the agent

@@ -113,7 +113,8 @@ export class CardStore {
       e.id, turnId, e.tool, JSON.stringify(e.args), JSON.stringify(e.descriptor), JSON.stringify(e.decision), e.simulated ? 1 : 0, e.flag, e.fingerprint, at, e.detail?.length ? JSON.stringify(e.detail) : null,
     );
     const slug = e.tool === "artifact_share" ? String((e.args as { slug?: unknown }).slug ?? "") : "";
-    const purged = slug ? this.sql.exec<{ value: string }>("SELECT value FROM chat_meta WHERE key = ?", purgedKey(slug)).toArray()[0]?.value : undefined;
+    // By its slug's mark, or by its id (the mark's value) when the share named the page by id.
+    const purged = slug ? this.sql.exec<{ value: string }>("SELECT value FROM chat_meta WHERE key = ? OR (key LIKE 'purged-artifact:%' AND value = ?)", purgedKey(slug), slug).toArray()[0]?.value : undefined;
     if (purged) this.forgetArtifact(slug, purged);
     return true;
   }

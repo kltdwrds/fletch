@@ -3,6 +3,7 @@
 // agent's own records (`todo`, `db_query`) are the owner's: a colleague's request never reaches them.
 import { chatBrowse } from "../browse/hook.ts";
 import { URLS_KEY } from "../browse/urls.ts";
+import type { ArtifactActor, ArtifactCall } from "../artifacts/calls.ts";
 import { artifactsNamespace } from "../artifacts/tools.ts";
 import { goalNamespaces } from "../goals/tools.ts";
 import { codeNamespace } from "../code/tool.ts";
@@ -92,8 +93,14 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   const audio = context.counterpart.kind === "own-agent" ? hooks.audio?.(person) : undefined;
   const speechDeps = audio ? { person, chatId: d.chatId, audio, effects, said: () => store.latestTypedText(), now: d.now, ...(d.journal ? { journal: d.journal } : {}) } : undefined;
   namespaces.push(speechNamespace(speechOf(speechEnv, d.speechWire), speechEnv, speechDeps));
-  // Artifacts (P4): the owner's record, so a colleague's turn gets none.
-  const artifacts = ownTurn ? hooks.artifacts?.(person) : undefined;
+  // Artifacts (P4): the owner's record, so a colleague's turn gets none. A share's card noted on a live page's record
+  // drops this chat's purge mark for it, so a page brought back from the trash is named on its cards again (B-P4-18).
+  const own = ownTurn ? hooks.artifacts?.(person) : undefined;
+  const artifacts = own && { call: async (c: ArtifactCall, requester: string, by: ArtifactActor) => {
+    const r = await own.call(c, requester, by);
+    if (c.op === "card" && r.ok) store.unmarkPurged(c.ref);
+    return r;
+  } };
   const jobs = hooks.jobs;
   const refresh = jobs ? { define: (a: Parameters<typeof defineRefreshJob>[2]) => defineRefreshJob(jobs, { principal: person, chatId: d.chatId, zone: store.meta("timeZone"), now: d.now() }, a), remove: (id: string) => jobs.remove(person, id) } : undefined;
   if (artifacts) namespaces.push(artifactsNamespace(artifacts, person, d.chatId, d.build, refresh));

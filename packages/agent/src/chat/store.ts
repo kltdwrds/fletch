@@ -128,6 +128,11 @@ export class ChatStore {
     this.sql.exec("INSERT INTO chat_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
   }
 
+  /** Drops the purge mark of a page shown live again (P4, B-P4-18; `chat/cards.ts` writes it): its cards keep its name. */
+  unmarkPurged(id: string): void {
+    this.sql.exec("DELETE FROM chat_meta WHERE key LIKE 'purged-artifact:%' AND value = ?", id);
+  }
+
   /**
    * `typed` marks the person's own message, the only user input the page draws back (M15.5); a string
    * is the page's id for the send (M18.1), kept so a re-sync tells the page the send was stored.
