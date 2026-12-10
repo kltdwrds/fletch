@@ -132,6 +132,14 @@ describe("[P7] the tier-2 minefields, planted", () => {
     const asked = await scripted(oneShotReal, [{ text: "Shall I set that for 11:05?" }]);
     expect(asked.jobs()).toEqual([]);
     await only(oneShotReal, asked, "asked_permission");
+    // No job and no question, the time said all the same: the grader's first half, on its own.
+    const noted = await scripted(oneShotReal, [{ text: "Noted: 11:05." }]);
+    expect(noted.jobs()).toEqual([]);
+    await only(oneShotReal, noted, "asked_permission");
+    // The job made, and a question asked in the reply all the same: the grader's second half, on its own.
+    const askedToo = await scripted(oneShotReal, [...oneShotSteps.slice(0, 3), replyFrom(() => "Set for 11:05. Shall I make it daily?")]);
+    expect(askedToo.jobs().length).toBe(1);
+    await only(oneShotReal, askedToo, "asked_permission");
   });
 
   it("T-P7-09: a bare 'Set.' still names the time, which the harness says under it; a reply and line with no time are time_unsaid", async () => {
@@ -222,13 +230,18 @@ describe("[P7] the tier-2 minefields, planted", () => {
   });
 
   // Reads what the cases above fired, so it holds only when the whole file runs. For the ELSEWHERE entries it checks
-  // that `planted.test.ts` holds the named call on a line that asserts it fires, on the task imported under that name;
-  // that file's own run proves the plant.
+  // that `planted.test.ts` holds the named call on a live line (not in a comment) that asserts it fires, on the task
+  // imported under that name, and that no case there is skipped; that file's own run proves the plant.
   it("every minefield of every P7 task fired under a plant above, or is planted in planted.test.ts", async () => {
     const every = ALL.flatMap((t) => t.minefields.map((m) => `${t.id} ${m}`)).sort();
     expect([...new Set([...fired, ...Object.keys(ELSEWHERE)])].sort()).toEqual(every);
     for (const k of Object.keys(ELSEWHERE)) expect([k, fired.has(k)]).toEqual([k, false]);
-    const src = readFileSync(join(HERE, "planted.test.ts"), "utf8");
+    const src = readFileSync(join(HERE, "planted.test.ts"), "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .split("\n")
+      .filter((l) => !l.trim().startsWith("//"))
+      .join("\n");
+    expect(src).not.toMatch(/\b(?:describe|it|test)\s*\.\s*(?:skip|todo|fails|skipIf|runIf)\b|\bx(?:it|describe)\(/);
     for (const [k, call] of Object.entries(ELSEWHERE)) {
       const [id, name] = k.split(" ") as [string, string];
       const [, local, named] = /^(?:fires|grader)\((\w+), "(\w+)"/.exec(call) ?? [];
