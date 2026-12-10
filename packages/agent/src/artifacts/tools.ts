@@ -176,6 +176,8 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     name: "artifact_action",
     kind: "observation",
     mutates: true,
+    // What an app returns is model-written code's answer over what its visitors entered: content, never instructions.
+    external: true,
     label: "Call an app's action",
     description: "Call one of an app's declared actions by its name, as artifact_status lists them: the only way to read or change what an app saved. Answer a question about the app's data from what this returns. A name the app did not declare is refused ARTIFACT_ACTION_UNDECLARED and runs nothing.",
     parameters: ActionParams,

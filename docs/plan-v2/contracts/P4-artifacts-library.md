@@ -586,8 +586,9 @@ agent and the person read) | proof: T-P4-07, T-P4-08, T-P4-09 | status: open
 
 vault-at-egress | muse: an app's connectors and public web reads are declared as capabilities on the create call
 (`dump/tools.md`); a public link per share, revocable | fletch: an app's `fetch()` reaches only the Vault's egress
-module (`packages/agent/src/code/egress.ts`), as Code Mode's does; a page's public link only through the `files.share`
-card, revocable | verdict: equal | proof: T-P4-12, T-P4-15 | status: open
+module through its own outbound (`AppEgress`, `packages/agent/src/code/egress.ts`), which refuses any request that
+names a `cred://` reference or a surrogate, so an app's code holds none of the person's credentials; a page's public
+link only through the `files.share` card, revocable | verdict: equal | proof: T-P4-12, T-P4-15 | status: open
 
 external-content fencing | muse: the builder's page and the inspection's report come back to the agent as tool
 results (attested) | fletch: a build's result and an inspection's report are tool results, data under AGENTS.md

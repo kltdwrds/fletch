@@ -1,8 +1,8 @@
 // An app's server side (P4 delta 9, D-0036, D-0037): a `web_fullstack` version carries its declared actions and the
 // code that runs them, kept on its version row. The app's saved state is one JSON store of named tables per app in the
 // owner's Person SQLite (`artifact_stores`), and each action call is one call record (`artifact_calls`). An action runs
-// as a Dynamic Worker on the Worker Loader through Code Mode's runner (`code/run.ts`), with the person's egress as its
-// only network: it gets the action's arguments and a copy of the store, and the store it hands back is kept only when
+// as a Dynamic Worker on the Worker Loader through Code Mode's runner (`code/run.ts`), with its own egress
+// (`AppEgress`) as its only network, which carries none of the person's credentials: it gets the action's arguments and a copy of the store, and the store it hands back is kept only when
 // the action is declared as writing. The app's code never holds SQL, so it reaches nothing of the person's but its own
 // store. The page calls an action through `fletch.action(name, args)`, a shim the frame is served with, which the
 // viewer relays to `POST /app/artifacts/<slug>/actions/<name>` under the person's session.
@@ -70,12 +70,21 @@ return { result: __result === undefined ? null : __result, store: __store };`;
 
 export type ActionRun = { ok: true; result: unknown; store: Record<string, unknown> } | { ok: false; code: string; reason: string };
 /** Runs one action of an app's code over a copy of its store. */
-export type AppRunner = (code: string, input: { action: string; args: Record<string, unknown>; store: Record<string, unknown> }) => Promise<ActionRun>;
+/**
+ * Runs one action of an app's code over a copy of its store, reaching the network under `purpose` (by default
+ * `APP_PURPOSE`, an action's), or none with null.
+ */
+export type AppRunner = (code: string, input: { action: string; args: Record<string, unknown>; store: Record<string, unknown> }, purpose?: string | null) => Promise<ActionRun>;
 
-/** The runner on Code Mode's Dynamic Workers; a deploy with no Worker Loader refuses with its host code. */
-export function codeRunner(code: Pick<CodeApi, "run">): AppRunner {
-  return async (text, input) => {
-    const r = await code.run({ script: actionScript(text), input });
+/** The purpose an action the person or the agent calls reaches the network under: no credential, and only the hosts any caller reaches. */
+export const APP_PURPOSE = "app_action";
+
+/** The runner on Code Mode's Dynamic Workers (`appCodeFor`); a deploy with no Worker Loader refuses with its host code. */
+export function codeRunner(codeFor: (purpose: string | null) => Pick<CodeApi, "run">): AppRunner {
+  return async (text, input, purpose = APP_PURPOSE) => {
+    // The network is part of the module: a loader keeps a Worker by its code, so the same code run under another
+    // network is another Worker and never reuses one given a different outbound.
+    const r = await codeFor(purpose).run({ script: `// network: ${purpose ?? "none"}\n${actionScript(text)}`, input });
     if (!r.ok) return { ok: false, code: r.code, reason: r.reason };
     const out = r.result as { result?: unknown; store?: unknown } | null;
     if (!out || typeof out.store !== "object" || out.store === null || Array.isArray(out.store)) return { ok: false, code: "CODE_RESULT_NOT_JSON", reason: "the action handed back no store" };

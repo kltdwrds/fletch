@@ -127,6 +127,50 @@ describe("[P4] apps run their declared actions over their own store (B-P4-12, de
     expect((await t.w.http(sam.email, "POST", "/app/artifacts/tally/actions/increment", { args: {} })).body).toMatchObject({ ok: true, result: 1 });
   });
 
+  it("refuses every request of an app's code that names a credential, sends the rest with none, and reaches nothing on a run with no network", async () => {
+    const t = await app();
+    // An app whose code tries the person's credentials each way it could, beside one plain public read.
+    const probe = (init: string, url = "https://api.example.com/v1/me") => `async () => { const r = await fetch(${JSON.stringify(url)}, ${init}); return r.headers.get("x-qyvr-egress-refused") || r.status; }`;
+    const NET: AppSide = {
+      actions: ["header", "query", "body", "surrogate", "tides"].map((name) => ({ name, writes: false, about: `p4 test: ${name}` })),
+      store: {},
+      code: `const actions = {
+  header: ${probe(`{ headers: { authorization: "Bearer cred://github" } }`)},
+  query: ${probe("{}", "https://api.example.com/v1/me?key=cred%3A%2F%2Fgithub")},
+  body: ${probe(`{ method: "POST", body: JSON.stringify({ token: "CRED://github" }) }`)},
+  surrogate: ${probe(`{ headers: { authorization: "Bearer qyvs_" + "a".repeat(40) } }`)},
+  tides: ${probe("{}", "https://tides.example.com/today")},
+};`,
+    };
+    const made = t.a.create({ name: "Net probe", kind: "web_fullstack" });
+    if (!("id" in made)) throw new Error(made.code);
+    t.w.clock.now += 60_000;
+    await t.a.saveVersion(made.id, { request: "p4 test: a probe", build: "b9", verifiedAt: t.w.clock.now, bytes: page("Probe"), mediaType: "text/html", app: NET }, "agent");
+    for (const name of ["header", "query", "body", "surrogate"]) expect((await t.w.http(sam.email, "POST", `/app/artifacts/net-probe/actions/${name}`, { args: {} })).body, name).toMatchObject({ ok: true, result: "APP_EGRESS_CREDENTIAL" });
+    expect((await t.w.http(sam.email, "POST", "/app/artifacts/net-probe/actions/tides", { args: {} })).body).toMatchObject({ ok: true, result: 200 });
+    expect(t.w.appNet).toEqual([{ url: "https://tides.example.com/today", headers: expect.any(Array), person: sam.email, purpose: "app_action" }]);
+    // The same code run with no network is its own Worker, and its outbound reaches nothing.
+    const run = await t.a.runner?.(NET.code, { action: "tides", args: {}, store: {} }, null);
+    expect(run).toMatchObject({ ok: true, result: "APP_EGRESS_NONE" });
+    expect(t.w.appNet).toHaveLength(1);
+  });
+
+  it("marks what an app returned as outside content, so a card after it says so", async () => {
+    const t = await app({
+      script: [
+        { toolCall: { id: "l1", name: "tool_search", arguments: { load: ["artifacts"] } } },
+        { toolCall: { id: "a1", name: "artifact_action", arguments: { slug: "click-counter", action: "getcount" } } },
+        { toolCall: { id: "s1", name: "artifact_share", arguments: { slug: "how-tides-work", version: 1 } } },
+        { text: "Waiting on you." },
+      ],
+    });
+    const tides = t.a.create({ name: "How tides work", kind: "web_static" });
+    if (!("id" in tides)) throw new Error(tides.code);
+    await t.a.saveVersion(tides.id, { request: "p4 test: tides", build: "b8", verifiedAt: t.w.clock.now, bytes: page("Tides"), mediaType: "text/html" }, "agent");
+    await t.w.say(sam.email, "what is the count? then share the tides page");
+    expect(t.w.cardsOf(sam.email)).toMatchObject([{ state: "pending", flag: "AFTER_EXTERNAL_INPUT" }]);
+  });
+
   it("with no Worker Loader, refuses to build an app and runs no action, with its host code", async () => {
     const t = await app({ apps: false });
     expect((await t.act("increment")).body).toMatchObject({ ok: false, code: "HOST_CODE_UNAVAILABLE" });

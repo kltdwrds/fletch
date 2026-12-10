@@ -20,7 +20,7 @@ import { type ArtifactActor, type ArtifactCall, PersonArtifacts } from "../artif
 import { type GoalActor, type GoalCall, PersonGoals } from "../goals/store.ts";
 import { cutOffBuilds, PersonBuilds } from "../artifacts/builds.ts";
 import { codeRunner } from "../artifacts/apps.ts";
-import { codeFor } from "../code/egress.ts";
+import { appCodeFor } from "../code/egress.ts";
 import { browserOf } from "../browse/binding.ts";
 import { modelBuilder, snapshotWith } from "../artifacts/builder.ts";
 import { type DocumentCall, documentCall, PersonLinks } from "../files/links.ts";
@@ -426,8 +426,8 @@ export class Person extends Agent<Env> {
     if (this.artifactsInstance) return this.artifactsInstance;
     this.artifactsInstance = new PersonArtifacts(this.ctx.storage.sql, this.env.AGENT_BUCKET as never, this.name, () => Date.now(), { write: (row) => ledger().journal(row), rows: (subjectRef) => ledger().journalRows({ principal: this.name, subjectRef }) });
     this.artifactsInstance.shares = this.links;
-    // An app's actions run as Code Mode's Dynamic Workers, the person's own egress their only network (delta 9).
-    if (this.env.LOADER) this.artifactsInstance.runner = codeRunner(codeFor({ env: this.env, exports: this.ctx.exports as never }, this.name));
+    // An app's actions run as Code Mode's Dynamic Workers, an app's own egress with no credential their only network (delta 9).
+    if (this.env.LOADER) this.artifactsInstance.runner = codeRunner(appCodeFor({ env: this.env, exports: this.ctx.exports as never }, this.name));
     return this.artifactsInstance;
   }
   private buildsInstance?: PersonBuilds;

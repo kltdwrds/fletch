@@ -23,7 +23,7 @@ export { Chat, Company, Ingress, Job, Ledger, Person, Vault } from "./objects/in
 export { SubAgent } from "./objects/subagent.ts";
 export { Renderer } from "./objects/renderer.ts";
 /** Code Mode's outbound (M25.5): every Dynamic Worker's `globalOutbound`, loaded with the tenant and person in props. */
-export { Egress } from "./code/egress.ts";
+export { AppEgress, Egress } from "./code/egress.ts";
 
 setHost(singleAccountHost);
 

@@ -10,7 +10,7 @@
 // their own removal. An app's version also keeps its server side, and its saved state is the app's own store, changed
 // only by its declared actions (`apps.ts`, delta 9). Every call is the owner's alone.
 import type { JournalRow } from "../grants/journal.ts";
-import { ACTION_NAME, type AppAction, type AppRunner, type AppSide, checkApp, STORE_MAX } from "./apps.ts";
+import { ACTION_NAME, APP_PURPOSE, type AppAction, type AppRunner, type AppSide, checkApp, STORE_MAX } from "./apps.ts";
 import { homeKey } from "../memory/home.ts";
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS artifacts (
@@ -442,7 +442,7 @@ export class PersonArtifacts implements ArtifactsApi {
     if (!runner) return refuse("HOST_CODE_UNAVAILABLE", "this deploy has no Worker Loader, which runs an app's actions; nothing ran");
     const turn = (this.running.get(r.id) ?? Promise.resolve()).then(async (): Promise<ArtifactResult> => {
       const row = this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0];
-      const run = await runner(app.code, { action: name, args, store: JSON.parse(row?.store ?? "{}") });
+      const run = await runner(app.code, { action: name, args, store: JSON.parse(row?.store ?? "{}") }, APP_PURPOSE);
       const kept = run.ok && declared.writes ? JSON.stringify(run.store) : null;
       const outcome = !run.ok ? run.code : kept !== null && kept.length > STORE_MAX ? "ARTIFACT_STORE_TOO_LARGE" : "DONE";
       if (outcome === "DONE" && kept !== null) this.sql.exec("INSERT INTO artifact_stores (artifact, store, updated_at) VALUES (?, ?, ?) ON CONFLICT (artifact) DO UPDATE SET store = excluded.store, updated_at = excluded.updated_at", r.id, kept, this.now());
