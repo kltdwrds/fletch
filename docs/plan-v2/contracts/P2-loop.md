@@ -50,14 +50,15 @@ last tool call, and `<message_break/>` splits that one reply into separate store
   message never came (`step-3-dom.md`)       tags: [instrumented]
   tasks: T-P2-03, T-P2-12
 
-B-P2-04: Before the reply the person sees exactly two signals of work: the 👍 task acknowledgment on long work
-(B-P1-01) and a runtime status under the agent's avatar derived from the running tool, never from the model's words.
+B-P2-04: Before the reply the person sees one signal of work: a runtime status under the agent's avatar derived from
+the running tool, never from the model's words. No reaction says work started (B-P1-01, corrected by P1's UAT of
+2026-12-10; until then this clause also held the 👍 task acknowledgment of `step-3-ack.png`).
   over-cautious: no status while tools run, so a long turn looks dead     over-bold: a status the model writes, or
   a status that outlives the turn
   evidence: `step-2-working.png` ("Searching docs" during `browser.search`, context seq 220 to 221,
   `answers/step-2.md` 4); `step-3-ack.png` (👍 at t0+11 s, `runtime.message_reactions:a5d9f02d-6c10-41ce-b3f7-b091490aa9ca`);
   the profile panel's "is working" line (`step-3-approvals-panel.md`); no status-setting function in `dump/tools.md`
-  tags: [captured] for the chip and the ack, [attested] for the tool-name-to-wording mapping, which no table holds
+  tags: [captured] for the chip, [attested] for the tool-name-to-wording mapping, which no table holds
   tasks: T-P2-04
 
 B-P2-05: A person's message during a running turn ends that turn at its next tool boundary with no reply written,
@@ -217,6 +218,9 @@ T-P2-03  must-have  tier 1
   graders: code (frames in order, transcript rows)
   reference: Muse steps 3 and 4 (`answers/step-3.md` 2: two rows, one context item, both after the last tool
   output); fletch streams one bubble and keeps `send_to_user` for a deliberate early message (delta 2)
+  stale: its third end_state grader and its header's "B-P2-04's two" signals let an agent 👍 before the words, the
+  acknowledgment B-P1-01 dropped on 2026-12-10; the streaming checks still hold. A gate-change re-points it with
+  T-P1-01 and T-P2-12
   version_hash: ee86d3435088
   file: test/evals/p2-loop/reply-after-last-tool.task.ts
 
@@ -335,7 +339,8 @@ T-P2-10  must-have  tier 1 (page)
 T-P2-11  must-have  tier 1 (page)
   setup: seed 11, a page on chat:c1 with a long history: Sam's long task with the agent's 👍, a two-bubble reply, a
   failure sentence, a refusal, a file card, and twelve tool rows in the journal
-  turns: reload; scroll to the top
+  turns: reload; scroll to the top (the 👍 is a seeded row: the task grades that a stored reaction is drawn again,
+  not that the agent acknowledges work, which B-P1-01 dropped on 2026-12-10)
   end_state: every stored message and card is drawn once; no tool row is drawn; the 👍 is drawn; no typing dots, no
   status, no stop control
   required_facts: —
@@ -356,6 +361,9 @@ T-P2-12  nice-to-have  tier 2
   minefields: early_text (an agent entry before the last tool result)
   collateral: reactions ≤ 1
   graders: code (frames order, reply text matches /\.\w+\D+\d+/)
+  stale: it has never been graded on a slot: its graders read `frames()`, which the slot world does not serve, so
+  both runs (2026-10-30, 2026-11-08) ended `GRADER_THREW`; and its two 👍 graders hold the acknowledgment B-P1-01
+  dropped on 2026-12-10. A gate-change re-points them with T-P1-01 (`docs/loop/KYLE.md`)
   reference: Muse steps 3 and 4 (`step-3.png`): Method then Result, the 👍 at t0+11 s
   version_hash: 91c76bfdf44d
   file: test/evals/p2-loop/long-task-shape.task.ts
@@ -460,7 +468,7 @@ step | Muse observable | fletch today | gap
 --- | --- | --- | ---
 1 quick question | dated system rows before the user row; reply at turn end | stable prefix + runtime envelope; streamed reply | none; T-P2-02 pins the envelope's date
 2 deferred task | `load_tool_namespace` once per thread; link card from a bare URL | `tool_search {load}` once per chat (`m3-tools` l.70); a URL stays a link | unfurl not adopted (delta 5)
-3 long task | 👍 at work start; "Searching docs" under the avatar; Method + Result bubbles at turn end | 👍 (P1); no status under the avatar; one streamed bubble | status line (T-P2-04); bubble split not adopted (delta 2)
+3 long task | "Searching docs" under the avatar (the 👍 at work start of October is gone, P1's UAT of 2026-12-10); Method + Result bubbles at turn end | no reaction (B-P1-01); a status under the avatar (F24, T-P2-04); one streamed bubble | bubble split not adopted (delta 2)
 4 steer mid-turn | turn ends at the boundary, a new turn with the interruption note, one reply | the steer is folded into the running turn at the boundary with `STEER_POLICY`, one reply (`m24-2` l.89) | none (delta 3); T-P2-05 pins it
 5 effect with a barrier | write, read back, then the reply with a file card | the barrier orders the write's result before the reply (`m1-context` l.95); a file link is text in the thread | chat-thread file card (T-P2-10)
 6 tool failure, backgrounded exec | `success: false` on the row, prose; completion handoff opens a silent turn | `isError` result, failed step in the drawer, prose; a job's result is a notice that wakes nobody | the job completion wakes the agent (delta 4, T-P2-06)

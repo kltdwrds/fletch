@@ -634,7 +634,7 @@ exists (M24.3, `PersonLinks`) and is not changed.
 Web artifacts (`web_static`, `web_fullstack`), their public pages, actions, inspection and refresh schedules (P4's
 track); the artifact record and its address beyond D-0010's stub; goal documents (`goal_id`, P6's Q19); Google Docs,
 Sheets and Slides publishing (connectors, P9; D-0016); a PDF engine and an xlsx writer (delta 3; a later part when
-Kyle wants one); the reaction as a task acknowledgement (P1); the generated hero image on a deck (P10 media);
+Kyle wants one); the reaction as a task acknowledgement (P1; dropped 2026-12-10, B-P1-01); the generated hero image on a deck (P10 media);
 background builds and `artifact.send_input`/`cancel` (delta 2); `muse.db` identity rows and Muse's widget table
 (fletch's file row is its record); the dump diff against the previous slice (`dump/diff-deferred.md`, Kyle's Mac).
 

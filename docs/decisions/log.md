@@ -100,3 +100,11 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   staging (only its owner may add one), a browser in the watcher (a passkey page needs an authenticator, not a
   renderer), and a deploy token in the watcher to refresh the twin by itself (a credential; the twin is refreshed
   over the Cloudflare API by whoever holds one, and the watcher warns when it trails staging).
+- 2026-12-10 P1 holds Muse's "playful nod" (🍕 on "Making pizza for dinner tonight.", P1's UAT, step 5b) out of
+  fletch's `REACTING` until a slot run can measure it beside T-P1-02's count and T-P1-09's instrument ask, which must
+  take no reaction (P1 contract, delta 9). Rejected: adding the line now, which risks reflex reactions that only a
+  real-model run would show.
+- 2026-12-10 P1 adopts Muse's dropped work acknowledgment: B-P1-01 now holds no reaction to say work started, and
+  fletch's `REACTING` line and `react` tool description no longer ask for a 👍 (P1's UAT, steps 2, 2b, 2d and 9; graded
+  by T-P1-13). Rejected: keeping the ack as a fletch choice, which would draw a reaction Muse no longer draws on every
+  tool-work ask, beside the status line that already shows the work.
