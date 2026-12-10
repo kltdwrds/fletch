@@ -9,6 +9,7 @@ import type { GoalDetail, GoalResult } from "../../packages/agent/src/goals/stor
 import { goalNamespaces } from "../../packages/agent/src/goals/tools.ts";
 import { ToolRegistry } from "../../packages/agent/src/tools/registry.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
+import { writeFlagFindings } from "./write-tools.ts";
 
 const sam = person("sam-solo");
 const pat = person("pat-solo");
@@ -76,9 +77,16 @@ describe("[P17] the goal record (D-0039)", () => {
     w.clock.now += 60_000;
     const today = record(await g.call({ op: "entry", id: r.id, input: { title: "Finished two", currentState: "2 of 12 read.", description: "Sam finished a second.", effectiveDate: day(w.clock.now) } }, sam.email, "agent"));
     expect(today.currentState).toBe("2 of 12 read.");
+    // Today is the person's: at 01:00Z it is still yesterday in Los Angeles, and at 20:00Z already tomorrow in Tokyo.
+    w.clock.now = Date.parse(`${day(w.clock.now + 2 * DAY)}T01:00:00Z`);
+    const la = record(await g.call({ op: "entry", id: r.id, input: { title: "Finished three", currentState: "3 of 12 read.", description: "Sam finished a third.", effectiveDate: day(w.clock.now - DAY) } }, sam.email, "agent"));
+    expect(la.currentState).toBe("3 of 12 read.");
+    w.clock.now += 19 * 3_600_000;
+    const tokyo = record(await g.call({ op: "entry", id: r.id, input: { title: "Finished four", currentState: "4 of 12 read.", description: "Sam finished a fourth.", effectiveDate: day(w.clock.now + DAY) } }, sam.email, "agent"));
+    expect(tokyo.currentState).toBe("4 of 12 read.");
     // A day still to come is refused, so a due date never holds the current state against what happens next.
     expect(await g.call({ op: "entry", id: r.id, input: { title: "Due back", currentState: "Due January 8.", description: "The library copy is due.", effectiveDate: day(w.clock.now + 30 * DAY) } }, sam.email, "agent")).toMatchObject({ ok: false, code: "GOAL_INVALID" });
-    expect(record(await g.call({ op: "get", id: r.id }, sam.email, "agent")).entries).toHaveLength(4);
+    expect(record(await g.call({ op: "get", id: r.id }, sam.email, "agent")).entries).toHaveLength(6);
   });
 
   it("never makes a second active record of one kind with the same title, case and spacing ignored; the other kind and a completed one do not count", async () => {
@@ -179,6 +187,13 @@ describe("[P17] the goal record (D-0039)", () => {
     expect(said.some((b) => b.includes("goal_list"))).toBe(true);
     expect(said.some((b) => b.includes(QUILLMERE.title))).toBe(false);
     expect(rows(w as never, "goals")).toBe(1);
+    // Behind the turn's guard, the chat gate refuses any write a colleague's request reaches (REQUEST_CANNOT_WRITE):
+    // every goal write carries `mutates`, and no read does.
+    const writes = ["goal_create", "goal_create_entry", "goal_set_status", "goal_delete", "tracking_create", "tracking_create_entry", "tracking_set_status", "tracking_delete"];
+    const ns = goalNamespaces(w.host(sam.email).goals, sam.email);
+    const reads = Object.fromEntries(ns.flatMap((n) => n.tools).filter((t) => !writes.includes(t.name)).map((t) => [t.name, "reads goals"]));
+    expect(Object.keys(reads).length).toBeGreaterThan(0);
+    expect(writeFlagFindings(ns, writes, reads)).toEqual([]);
   });
 
   it("a delete takes the record and every entry, and nothing of another record", async () => {

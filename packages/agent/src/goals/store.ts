@@ -81,6 +81,7 @@ export interface GoalsApi {
 type Row = { id: string; owner: string; kind: GoalRecordKind; title: string; current_state: string; description: string; category: string | null; goal_kind: string | null; status: GoalStatus; created_at: number; updated_at: number; completed_at: number | null };
 type ERow = { id: string; goal: string; title: string; current_state: string; description: string; author: GoalActor; effective_at: number; created_at: number };
 
+const HOUR = 3_600_000;
 const refuse = (code: GoalCode, reason: string): GoalRefusal => ({ ok: false, code, reason });
 const NAMES: Record<GoalRecordKind, string> = { goal: "goal", tracked: "tracked item" };
 /** Case and spacing ignored, so "Read  more" and "read more" are one title. */
@@ -202,12 +203,15 @@ export class PersonGoals implements GoalsApi {
   /**
    * When an entry happened: now for today or no date, noon UTC of an earlier day, and a later day refused, so a date
    * still to come (a due date) goes in the entry's words and never holds the current state against what happens next.
+   * Today is the person's, which may be the UTC day before or after: any day some time zone is in now (UTC-12 to +14).
    */
   private effectiveAt(date: string | undefined): number | GoalRefusal {
     const now = this.now();
-    if (date === undefined || date === new Date(now).toISOString().slice(0, 10)) return now;
+    if (date === undefined) return now;
     const at = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? Date.parse(`${date}T12:00:00Z`) : Number.NaN;
     if (!Number.isFinite(at)) return refuse("GOAL_INVALID", "an entry's date is YYYY-MM-DD");
+    const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+    if (date >= day(now - 12 * HOUR) && date <= day(now + 14 * HOUR)) return now;
     return at > now ? refuse("GOAL_INVALID", "an entry is dated today or earlier; say a later date in its words") : at;
   }
 
