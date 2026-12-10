@@ -15,10 +15,13 @@ the chat socket).
 ## In CI (D-0015, proposed)
 
 `.github/workflows/tier2.yml` runs the same command on main: a smoke (`pnpm evals T-P11-16`) on a leased branch slot
-after every successful staging deploy, and every cluster nightly with its results opened as one PR. Each job leases
-with `pnpm preview up --ttl 2`, frees the slot with `pnpm preview down` even on failure, and opens or updates a
-`trunk-watch` issue when red. Its secrets come from one command on Kyle's Mac, with gh logged in and the slot token
-`pnpm preview token` wrote in qyvr's .env:
+after every successful staging deploy, and every cluster nightly, one at a time, with the results files each cluster
+changed opened as one PR. Each job leases with `pnpm preview up` (waiting a minute between tries while no branch slot
+is free), frees the slot with `pnpm preview down` even on failure, and opens or updates a `trunk-watch` issue when red.
+Until the `tier2` environment has its secrets, each run says so in a notice and runs nothing else. Spend: 1 task x 3
+trials per green merge and every tier-2 task x 3 trials nightly (59 today), with no automatic cap (D-0015). Its
+secrets come from one command on Kyle's Mac, with gh logged in and the slot token `pnpm preview token` wrote in qyvr's
+.env:
 
 ```bash
 pnpm preview tier2 secrets
