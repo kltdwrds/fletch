@@ -306,7 +306,7 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
           missed.push(j.ok ? `${kept && !kept.ok ? kept.code : "ARTIFACT_UNAVAILABLE"}` : `${j.code}: ${j.reason}`);
         }
         const refresh = jobs.length
-          ? ` Its refresh schedule${jobs.length > 1 ? "s" : ""}: ${jobs.map((j) => `${j.when} (job ${j.id})`).join("; ")}, registered OFF. Call jobs_enable with each id so the person gets its card, and say in your reply when it refreshes.`
+          ? ` Its refresh schedule${jobs.length > 1 ? "s" : ""}: ${jobs.map((j) => `${j.when} (job ${j.id})`).join("; ")}, registered OFF. Call jobs_enable with each id so the person gets its card, which says only "Refresh an app": name the app in your reply, and say when it refreshes.`
           : "";
         const notKept = missed.length ? ` NOT SCHEDULED: ${missed.length} refresh schedule(s) were not registered (${missed.join("; ")}); tell the person the app will not refresh on that schedule.` : "";
         return text(`BUILD STARTED: "${r.record.name}" (${r.record.slug}, ${r.record.kind}) is building in the background.${refresh}${notKept} ${STARTED}`, { slug: r.record.slug, build: r.build?.id, jobs: jobs.map((j) => j.id) });

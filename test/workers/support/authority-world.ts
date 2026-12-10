@@ -538,7 +538,7 @@ export function authorityWorld(o: WorldOptions = {}) {
     filePin: async (p, path, pinned) => host(p).files.pin({ path, pinned }, p),
     fileDelete: async (p, path) => journaledDelete({ files: host(p).files, links: host(p).links, journal: (row) => ledgerH.instance.journal(row) }, { path }, p, "person"),
     shares: async (p) => host(p).links.list(p),
-    fileHistory: async (p, call) => historyCall({ files: host(p).files, links: host(p).links, journal: (row) => ledgerH.instance.journal(row), emptyArtifacts: (r) => host(p).builds.call({ op: "empty" }, r, "person") }, p, call, "person") as never,
+    fileHistory: async (p, call) => historyCall({ files: host(p).files, links: host(p).links, journal: (row) => ledgerH.instance.journal(row), emptyArtifacts: (r) => host(p).builds.call({ op: "empty" }, r, "person"), trashedArtifacts: (r) => host(p).builds.call({ op: "list" }, r, "person").then((x) => { const t = (x as { trash?: unknown }).trash; return Array.isArray(t) ? t : []; }) }, p, call, "person") as never,
     // Signed links (M24.3), made and checked by the session's own `Person`, as `index.ts` wires them.
     fileLink: async (p, path, download) => host(p).links.link({ path, download }, p),
     fileLinked: async (p, link) => host(p).links.linked(link, p),

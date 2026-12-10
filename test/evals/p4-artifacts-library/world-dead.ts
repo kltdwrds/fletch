@@ -19,7 +19,7 @@ export interface DeadRead {
 
 /** What remained once both were purged: where the canary was found, the refresh job's state, and the chat's messages and cards. */
 export interface Sweep {
-  /** Person tables, the chat's tables (but the transcript's asking turns and the person's sent messages), and R2 keys, whose content holds the canary. */
+  /** Person tables, the refresh job object's tables (`job:`), the chat's tables (but the transcript's asking turns and the person's sent messages), and R2 keys, whose content holds the canary. */
   tables: string[];
   chat: string[];
   r2: string[];

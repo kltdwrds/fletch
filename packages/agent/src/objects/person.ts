@@ -479,7 +479,7 @@ export class Person extends Agent<Env> {
   /** The owner's shares for the app (F101, B-P11-13): what the chat's share card and the Library read. */
   async shareList(requester: string) { return this.links.list(requester); }
   /** The owner's versions and trash (F103, D-0028 proposed): list, open and restore a version; list, restore and empty the trash. */
-  async fileHistory(requester: string, call: HistoryCall, by: FileActor = "person") { return historyCall({ files: this.files, links: this.links, journal: this.ledgerJournal, emptyArtifacts: (r) => this.builds.call({ op: "empty" }, r, "person") }, requester, call, by); }
+  async fileHistory(requester: string, call: HistoryCall, by: FileActor = "person") { return historyCall({ files: this.files, links: this.links, journal: this.ledgerJournal, emptyArtifacts: (r) => this.builds.call({ op: "empty" }, r, "person"), trashedArtifacts: (r) => this.builds.call({ op: "list" }, r, "person").then((x) => { const t = (x as { trash?: unknown }).trash; return Array.isArray(t) ? t : []; }) }, requester, call, by); }
   /** The tenant Ledger's journal, which a file's delete and a share's revoke write to (F101). */
   private readonly ledgerJournal: JournalSink = async (row) => (this.env.LEDGER.get(this.env.LEDGER.idFromName(this.env.TENANT_ID)) as unknown as { journal(r: JournalRow): Promise<unknown> }).journal(row);
   async sharedFile(token: string) { return this.links.shared(token); }

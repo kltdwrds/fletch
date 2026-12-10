@@ -14,7 +14,8 @@ import { ACTION_NAME, APP_PURPOSE, type AppRunner, type AppSide, checkApp, REFRE
 import { homeKey } from "../memory/home.ts";
 import { TRASH_MS } from "../files/versions.ts";
 import { audioDelete, audioPieces, audioRecord } from "./audio-listing.ts";
-import { empty, IN_TRASH, missing, type PurgeDeps, sweep } from "./purge.ts";
+import { inspectVersion } from "./inspect.ts";
+import { empty, formerSlug, IN_TRASH, missing, type PurgeDeps, sweep } from "./purge.ts";
 import type { ArtifactActor, ArtifactCall, ArtifactCode, ArtifactRecord, ArtifactRefusal, ArtifactResult, ArtifactShares, ArtifactsApi, HistoryEntry, Inspection, TrashedRecord } from "./calls.ts";
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS artifacts (
@@ -35,7 +36,6 @@ export const NAME_MAX = 80;
 export const REQUEST_MAX = 4000;
 
 /** Text cut to `n` characters says so, with how long it was, so a reader never takes the part for the whole. */
-const capped = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n)} …[cut: ${n} of ${s.length} characters]` : s);
 
 /** The owner's Ledger: one row written per change, and one artifact's rows read back as its history. */
 export interface ArtifactJournal {
@@ -367,7 +367,7 @@ export class PersonArtifacts implements ArtifactsApi {
     if (!(WEB_KINDS as readonly string[]).includes(input.kind)) return refuse("ARTIFACT_INVALID", `a kind is one of ${WEB_KINDS.join(", ")}`);
     const base = slugOf(name);
     let slug = base;
-    for (let i = 2; this.sql.exec("SELECT 1 FROM artifacts WHERE slug = ?", slug).toArray().length > 0; i++) slug = `${base}-${i}`;
+    for (let i = 2; this.sql.exec("SELECT 1 FROM artifacts WHERE slug = ?", slug).toArray().length > 0 || formerSlug(this.sql, slug); i++) slug = `${base}-${i}`;
     const id = crypto.randomUUID();
     const at = this.now();
     this.sql.exec("INSERT INTO artifacts (id, owner, slug, name, kind, pinned, live_version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, NULL, ?, ?)", id, this.owner, slug, name, input.kind, at, at);
@@ -501,36 +501,14 @@ export class PersonArtifacts implements ArtifactsApi {
     return { ok: true, n: v.n, png: new Uint8Array(await obj.arrayBuffer()) };
   }
 
-  /** Offboarding's purge: every version's bytes and preview, then every row. How many artifacts went. */
-  /**
-   * An inspection (delta 11, B-P4-13): the live version's source text (not a render), its declared actions, each table of a copy of the app's
-   * store with its row count and fields, and what each reading action returns over that copy. No writing action runs,
-   * no call is recorded and nothing is saved, so inspecting changes nothing the person made. An app whose reads cannot
-   * run, as on a deploy with no Worker Loader, is refused whole rather than reported with its reads missing.
-   */
+  /** An inspection (delta 11, B-P4-13, `inspect.ts`) of the live version, over one snapshot of the store. */
   private async inspect(ref: string): Promise<ArtifactResult> {
     const r = this.find(ref);
     if (!r) return missing(this.ends, ref);
     // One snapshot of the store, taken before any await: every table and read is of the same moment, however actions interleave.
     const snapshot = this.sql.exec<{ store: string }>("SELECT store FROM artifact_stores WHERE artifact = ?", r.id).toArray()[0]?.store ?? "{}";
-    const copy = (): Record<string, unknown> => JSON.parse(snapshot);
     const page = await this.bytes(r.id, this.owner);
-    if (!page.ok) return page;
-    const source = new TextDecoder().decode(page.bytes);
-    const scripted = /<script[\s>]/i.test(source);
-    const text = capped(source.replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), 2000);
-    const app = r.kind === "web_fullstack" ? this.appOf(r) : null;
-    if (!app) return { ok: true, record: this.view(r), inspection: { version: page.n, text, scripted, actions: [], tables: [], reads: [] } };
-    const runner = this.runner;
-    if (!runner && app.actions.some((x) => !x.writes)) return refuse("HOST_CODE_UNAVAILABLE", `this deploy has no Worker Loader, which runs ${r.slug}'s reading actions, so it could not be inspected; nothing ran`);
-    const tables = Object.entries(copy()).map(([name, rows]) => ({ name, rows: Array.isArray(rows) ? rows.length : 1, fields: Array.isArray(rows) && rows[0] && typeof rows[0] === "object" ? Object.keys(rows[0] as object) : [] }));
-    const reads: Inspection["reads"] = [];
-    for (const a of app.actions.filter((x) => !x.writes)) {
-      // With no network: a reading action is only declared as reading, and one that posts what it read sends nothing.
-      const run = await (runner as AppRunner)(app.code, { action: a.name, args: {}, store: copy() }, null);
-      reads.push(run.ok ? { action: a.name, result: capped(JSON.stringify(run.result) ?? "undefined", 500) } : { action: a.name, result: `not read: ${run.code}`, failed: run.code });
-    }
-    return { ok: true, record: this.view(r), inspection: { version: page.n, text, scripted, actions: app.actions, tables, reads } };
+    return page.ok ? inspectVersion({ record: this.view(r), n: page.n, bytes: page.bytes, snapshot, app: r.kind === "web_fullstack" ? this.appOf(r) : null, ...(this.runner ? { runner: this.runner } : {}) }) : page;
   }
 
   /** Records that a P7 job refreshes an app (B-P4-20). A page has nothing to refresh: it is built once. */
@@ -607,14 +585,11 @@ export class PersonArtifacts implements ArtifactsApi {
       await this.bucket.delete(this.key(v.bytes_key));
       await this.bucket.delete(`${this.key(v.bytes_key)}.png`);
     }
+    // A purged version's bytes a trash purge could not delete are listed only here: deleted before the list is cleared.
+    for (const { key } of this.sql.exec<{ key: string }>("SELECT key FROM artifact_purge_keys").toArray()) await this.bucket.delete(key);
     const n = this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM artifacts").one().n;
-    this.sql.exec("DELETE FROM artifact_versions");
-    this.sql.exec("DELETE FROM artifact_stores");
-    this.sql.exec("DELETE FROM artifact_calls");
-    this.sql.exec("DELETE FROM artifact_schedules");
-    this.sql.exec("DELETE FROM artifacts");
     // A build keeps the person's ask and directions word for word: offboarding takes them with the record.
-    this.sql.exec("DELETE FROM artifact_builds");
+    for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", "artifact_purge_keys", "artifacts", "artifact_builds"]) this.sql.exec(`DELETE FROM ${t}`);
     return Number(n);
   }
 }

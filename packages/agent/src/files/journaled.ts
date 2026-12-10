@@ -104,7 +104,7 @@ export type HistoryCall =
   | { op: "empty" };
 
 /** Runs one history call for `requester`, every refusal the store's own code. A version opens as text only when it is text. */
-export async function historyCall(d: { files: PersonFiles; links: PersonLinks; journal?: JournalSink; emptyArtifacts?: (requester: string) => Promise<{ ok: boolean; code?: string; reason?: string }> }, requester: string, call: HistoryCall, by: Actor) {
+export async function historyCall(d: { files: PersonFiles; links: PersonLinks; journal?: JournalSink; emptyArtifacts?: (requester: string) => Promise<{ ok: boolean; code?: string; reason?: string }>; trashedArtifacts?: (requester: string) => Promise<unknown[]> }, requester: string, call: HistoryCall, by: Actor) {
   const h = d.files.history;
   switch (call?.op) {
     case "versions": {
@@ -121,8 +121,11 @@ export async function historyCall(d: { files: PersonFiles; links: PersonLinks; j
     }
     case "restore":
       return journaledRestore(d, { path: String(call.path ?? ""), n: Number(call.n) }, requester, by);
-    case "trash":
-      return h.trash(requester);
+    case "trash": {
+      // One trash (D-0028): it shows the artifacts an empty would purge beside the files (P4 delta 8).
+      const r = await h.trash(requester);
+      return r.ok && d.trashedArtifacts ? { ...r, artifacts: await d.trashedArtifacts(requester) } : r;
+    }
     case "untrash":
       return journaledUntrash(d, { path: String(call.path ?? ""), ...(call.id ? { id: String(call.id) } : {}) }, requester, by);
     case "empty": {

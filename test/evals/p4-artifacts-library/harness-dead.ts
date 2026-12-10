@@ -192,6 +192,10 @@ export class P4Dead extends P4Viewer implements P4DeadWorld {
     await this.artifacts.call({ op: "list" }, sam.email, "agent");
     const names = this.ofSam("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((r) => String(r.name));
     const tables = names.filter((n) => JSON.stringify(this.ofSam(`SELECT * FROM "${n}"`)).includes(DEAD_CANARY));
+    // The refresh job's own object, whatever it keeps once removed: its definition and runs hold no name either.
+    const jobRows = (sql: string) => this.w.jobOf(sam.email, this.job).rows(sql) as Array<Record<string, unknown>>;
+    const ofJob = jobRows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((r) => String(r.name));
+    tables.push(...ofJob.filter((n) => JSON.stringify(jobRows(`SELECT * FROM "${n}"`)).includes(DEAD_CANARY)).map((n) => `job:${n}`), ...(this.job.includes(DEAD_CANARY) ? ["job:id"] : []));
     const chatRows = (sql: string) => this.w.chats.harness(this.chat as string).rows(sql) as Array<Record<string, unknown>>;
     const ofChat = chatRows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'").map((r) => String(r.name));
     // The chat's turns that asked for the builds and the delete keep the name (B-P4-18); every other row, and every

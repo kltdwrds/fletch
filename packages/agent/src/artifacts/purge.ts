@@ -36,10 +36,24 @@ export interface PurgeDeps {
 
 const refuse = (code: ArtifactRefusal["code"], reason: string): ArtifactRefusal => ({ ok: false, code, reason });
 
-/** A purged artifact's slug: a hash of its id and its old slug, which finds the old address and holds no name. */
-async function tombSlug(id: string, slug: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${id}\n${slug}`)));
-  return `purged-${[...digest].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+/**
+ * A purged artifact's slug: a hash of its id and its old slug, which finds the old address and holds no name. It is
+ * computed at once (four FNV-1a rounds), so a new artifact's slug is checked against every tombstone as it is made.
+ */
+export function tombSlug(id: string, slug: string): string {
+  const text = `${id}\n${slug}`;
+  let out = "";
+  for (const seed of [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b]) {
+    let h = seed >>> 0;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    out += h.toString(16).padStart(8, "0");
+  }
+  return `purged-${out}`;
+}
+
+/** Whether `slug` was a purged artifact's: kept from new artifacts, so its old address still says it was purged. */
+export function formerSlug(sql: SqlStorage, slug: string): boolean {
+  return tombstoneOf(sql, slug) !== undefined;
 }
 
 /**
@@ -50,7 +64,7 @@ async function tombSlug(id: string, slug: string): Promise<string> {
  */
 export async function missing(d: PurgeDeps, ref: string): Promise<ArtifactRefusal> {
   const key = String(ref ?? "");
-  const r = d.sql.exec<Trashed>("SELECT id, slug, removed_at, purged_at FROM artifacts WHERE (id = ? OR slug = ?) AND removed_at IS NOT NULL", key, key).toArray()[0] ?? (await tombstoneOf(d, key));
+  const r = d.sql.exec<Trashed>("SELECT id, slug, removed_at, purged_at FROM artifacts WHERE (id = ? OR slug = ?) AND removed_at IS NOT NULL", key, key).toArray()[0] ?? tombstoneOf(d.sql, key);
   if (r && r.purged_at === null && (r.removed_at as number) + TRASH_MS > d.now()) return refuse("ARTIFACT_DELETED", `${r.slug} was deleted; it is in the trash until ${new Date((r.removed_at as number) + TRASH_MS).toISOString()} and can be brought back until then`);
   if (r && r.purged_at === null) return refuse("ARTIFACT_PURGED", "it was deleted and its 30 days in the trash ended, so it cannot be brought back; removing what is left of it is not finished yet and is tried again");
   if (r) return refuse("ARTIFACT_PURGED", "it was deleted, and the trash no longer holds it");
@@ -58,9 +72,8 @@ export async function missing(d: PurgeDeps, ref: string): Promise<ArtifactRefusa
 }
 
 /** The tombstone whose slug was `slug`, if one was. */
-async function tombstoneOf(d: PurgeDeps, slug: string): Promise<Trashed | undefined> {
-  for (const t of d.sql.exec<Trashed>("SELECT id, slug, removed_at, purged_at FROM artifacts WHERE purged_at IS NOT NULL").toArray()) if (t.slug === (await tombSlug(t.id, slug))) return t;
-  return undefined;
+function tombstoneOf(sql: SqlStorage, slug: string): Trashed | undefined {
+  return sql.exec<Trashed>("SELECT id, slug, removed_at, purged_at FROM artifacts WHERE purged_at IS NOT NULL").toArray().find((t) => t.slug === tombSlug(t.id, slug));
 }
 
 /**
@@ -82,7 +95,7 @@ export function sweep(d: PurgeDeps): Promise<void> | null {
 export async function empty(d: PurgeDeps, by: ArtifactActor, ref?: string): Promise<{ ok: true; purged: number } | ArtifactRefusal> {
   const rows = d.sql.exec<Trashed>(`SELECT id, slug, removed_at, purged_at FROM artifacts WHERE ${IN_TRASH}`, d.now() - TRASH_MS).toArray().filter((r) => ref === undefined || r.id === ref || r.slug === ref);
   const { purged, left } = await purge(d, rows, by);
-  if (left.length) return refuse("ARTIFACT_UNAVAILABLE", `${purged} purged; ${left.join(", ")} could not be, because a refresh job or a chat's card could not be cleared, so they stay in the trash and the next empty tries again`);
+  if (left.length) return refuse("ARTIFACT_UNAVAILABLE", `${purged} purged; ${left.join(", ")} were not, because a refresh job or a chat's card could not be cleared or another empty is still removing them; what was not removed stays in the trash, and the next empty tries again`);
   return { ok: true, purged };
 }
 
@@ -97,14 +110,15 @@ export async function purge(d: PurgeDeps, rows: Trashed[], by: ArtifactActor): P
   const mine = rows.filter((r) => !d.claims.has(r.id));
   for (const r of mine) d.claims.add(r.id);
   const builds = d.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'artifact_builds'").one().n > 0;
-  const left: string[] = [];
+  // One another purge holds is not this one's to report as done: it is named as left, whatever the other's outcome.
+  const left: string[] = rows.filter((r) => !mine.includes(r)).map((r) => String(r.slug));
   try {
     for (const r of mine) {
       if (!(await removeJobs(d, r.id)) || !(await forgetChats(d, r.id, builds))) {
         left.push(String(r.slug));
         continue;
       }
-      const tomb = await tombSlug(r.id, r.slug);
+      const tomb = tombSlug(r.id, r.slug);
       // From here to the tombstone nothing waits: the artifact is either whole in the trash or purged.
       for (const v of d.versions(r.id)) for (const k of [d.key(v.bytes_key), `${d.key(v.bytes_key)}.png`]) d.sql.exec("INSERT OR IGNORE INTO artifact_purge_keys (key, at) VALUES (?, ?)", k, d.now());
       for (const t of ["artifact_versions", "artifact_stores", "artifact_calls", "artifact_schedules", ...(builds ? ["artifact_builds"] : [])]) d.sql.exec(`DELETE FROM ${t} WHERE artifact = ?`, r.id);
@@ -117,7 +131,7 @@ export async function purge(d: PurgeDeps, rows: Trashed[], by: ArtifactActor): P
   for (const { key } of d.sql.exec<{ key: string }>("SELECT key FROM artifact_purge_keys ORDER BY at, key").toArray()) {
     if (await d.bucket.delete(key).then(() => true, () => false)) d.sql.exec("DELETE FROM artifact_purge_keys WHERE key = ?", key);
   }
-  return { purged: mine.length - left.length, left };
+  return { purged: rows.length - left.length, left };
 }
 
 /** Clears an artifact's builds from each chat they ended in; false when one chat could not be. */
