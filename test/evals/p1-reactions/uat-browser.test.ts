@@ -1,6 +1,6 @@
 // P1's UAT, fletch side: the steps the Muse side took on 2026-12-10 (`fletch-evidence:p1-reactions/uat/muse/answers.md`),
 // played on the shipped page in hermetic Chromium as a person plays them. Sam types in the composer, reacts from the
-// hover row and the phone sheet, presses her chip to take it off and reloads. The chat socket is her real Chat
+// hover row, presses her chip to take it off, reloads and opens the phone sheet. The chat socket is her real Chat
 // (`connectFrame` and `answerFrame` over the authority world's `ChatEngine`); the model is the scripted fake, so this
 // holds what the surface and the engine do with a reaction, and the model's own judgement (whether to react, and with
 // what) is graded on a slot by the tier-2 tasks. Each step asserts its clause's observable; with `P1_UAT_OUT` set, the

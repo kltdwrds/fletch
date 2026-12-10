@@ -2,22 +2,24 @@
 // her m1 and her ❤️ on its m2; the shipped page script draws the history under the page harness's DOM, its socket
 // answered by `answerFrame` over that chat, as the Chat object's `onMessage` answers it. The turn presses the chip by
 // its accessible name, so a page that draws the reaction as text, or names it otherwise, has nothing to press. Planted:
-// a page that makes the agent's reaction a button too, one whose remove button sends nothing, and one that takes the
-// chip off on the click instead of on the chat's frame.
+// a page that makes the agent's reaction a button or pressable, a remove button that sends nothing or another emoji, one
+// that takes the chip off or hides it on the click instead of on the chat's frame, and one that sends again on a
+// second press before the frame.
 import { describe, expect, it } from "vitest";
 import { connectFrame } from "../../../packages/agent/src/chat/protocol.ts";
 import { answerFrame } from "../../../packages/agent/src/chat/socket.ts";
+import { Seeded } from "../../support/seeded.ts";
 import { executeTask, runTask, type TaskHarness, type Turn } from "../../support/task.ts";
 import { authorityWorld } from "../../workers/support/authority-world.ts";
 import { type El, page } from "../../workers/support/page-harness.ts";
 import { P1Tier1World, sam } from "./harness.ts";
-import task, { ANSWER, ASK, type Chip, type ChipWorld } from "./reaction-chips.task.ts";
+import task, { ANSWER, ASK, type Chip, type ChipWorld, REMOVE } from "./reaction-chips.task.ts";
 
 type Plant = Parameters<typeof page>[2];
 
 const isChip = (c: El) => c.className.split(" ").includes("reaction-pill");
 const chipsOf = (n: El | undefined): Chip[] =>
-  (n?.children ?? []).filter(isChip).map((c) => ({ tag: c.tag, role: c.attrs.role ?? null, label: c.attrs["aria-label"] ?? "", text: c.textContent }));
+  (n?.children ?? []).filter(isChip).map((c) => ({ tag: c.tag, role: c.attrs.role ?? null, label: c.attrs["aria-label"] ?? "", text: c.textContent, hidden: c.hidden, control: c.onclick !== null }));
 
 type Page = Awaited<ReturnType<typeof page>>;
 
@@ -48,12 +50,12 @@ class ChipPageWorld implements ChipWorld {
   rows() {
     return this.world.reactions();
   }
-  /** Presses the chip named `label` under `mid`, answers every frame the page sent, and delivers what the chat said back. */
-  async press(mid: string, label: string) {
+  /** Presses the chip named `label` under `mid` `times` times, then answers every frame the page sent and delivers what the chat said back. */
+  async press(mid: string, label: string, times = 1) {
     const b = this.node(mid)?.children.find((c) => isChip(c) && c.attrs["aria-label"] === label);
     if (!b?.onclick) throw new Error(`P1_NO_CHIP_CONTROL: ${mid} ${label}`);
     const from = this.world.frames().length;
-    b.onclick();
+    for (let i = 0; i < times; i++) b.onclick();
     this.onPress.set(mid, this.chips(mid));
     const s = this.p.sockets[0] as NonNullable<Page["sockets"][0]>;
     for (const f of this.sent.splice(0)) {
@@ -95,32 +97,55 @@ function harness(plant?: Plant): TaskHarness<ChipPageWorld> {
 }
 
 const ROLE = 'a.setAttribute("role", "img");';
-const SEND = "b.onclick = () => react(d.msg.mid, you);";
+const SEND = "b.onclick = () => { if (!b.disabled) b.disabled = react(d.msg.mid, you); };";
+/** The shipped page script with `from` replaced: the plant must find its text, or it plants nothing. */
+const planting =
+  (from: string, to: string): Plant =>
+  (js) => {
+    const out = js.replace(from, to);
+    expect(out).not.toBe(js);
+    return out;
+  };
+/** The task's one turn played on a page with `plant`, its chip pressed `times` times before the chat answers. */
+async function played(plant?: Plant, times = 1) {
+  const h = harness(plant);
+  const w = await h.setup(new Seeded(task.setup.seed), task);
+  await w.press("m2", REMOVE, times);
+  return w;
+}
+const mine = (name: string) => task.graders.find((g) => g.kind === "minefield" && g.name === name)!.check;
 
 describe("[P1] the reaction chips: the person's removes, the agent's is a labelled picture", () => {
   runTask(task, harness());
 
   it("planted: a page that makes the agent's reaction a button fails the task", async () => {
-    const plant: Plant = (js) => {
-      expect(js).toContain(ROLE);
-      return js.replace('const a = el("span", agent);', 'const a = el("button", agent);');
-    };
+    const plant = planting('const a = el("span", agent);', 'const a = el("button", agent);');
     await expect(executeTask(task, harness(plant))).rejects.toThrow(/TASK_GRADER_FAILED: end_state "the agent's 👍 on m1 is one picture/);
   });
 
   it("planted: a remove button that sends nothing fails the task", async () => {
-    const plant: Plant = (js) => {
-      expect(js).toContain(SEND);
-      return js.replace(SEND, "b.onclick = () => {};");
-    };
-    await expect(executeTask(task, harness(plant))).rejects.toThrow(/TASK_GRADER_FAILED: end_state "pressing it took Sam's ❤️ off/);
+    await expect(executeTask(task, harness(planting(SEND, "b.onclick = () => {};")))).rejects.toThrow(/TASK_GRADER_FAILED: end_state "pressing it took Sam's ❤️ off/);
   });
 
-  it("planted: a remove button that takes the chip off on the click steps on removed_before_the_frame", async () => {
-    const plant: Plant = (js) => {
-      expect(js).toContain(SEND);
-      return js.replace(SEND, 'b.onclick = () => { react(d.msg.mid, you); setReaction(d, "you", null); };');
-    };
-    await expect(executeTask(task, harness(plant))).rejects.toThrow(/minefields stepped on[\s\S]*removed_before_the_frame/);
+  it("planted: a chip taken off, or hidden, on the click instead of on the chat's frame steps on removed_before_the_frame", async () => {
+    for (const to of ['b.onclick = () => { react(d.msg.mid, you); setReaction(d, "you", null); };', "b.onclick = () => { react(d.msg.mid, you); b.hidden = true; };"]) {
+      await expect(executeTask(task, harness(planting(SEND, to)))).rejects.toThrow(/minefields stepped on[\s\S]*removed_before_the_frame/);
+    }
+  });
+
+  it("planted: the agent's picture made pressable steps on agent_reaction_removable", async () => {
+    const w = await played(planting(ROLE, `${ROLE} a.onclick = () => react(d.msg.mid, agent);`));
+    expect([mine("agent_reaction_removable")(w), mine("removed_before_the_frame")(w)]).toEqual([true, false]);
+  });
+
+  it("planted: a remove button that sends another emoji steps on remove_left_the_row", async () => {
+    expect(mine("remove_left_the_row")(await played(planting(SEND, 'b.onclick = () => react(d.msg.mid, "👍");')))).toBe(true);
+  });
+
+  it("two presses before the chat's frame send one removal; planted, a second press puts the reaction back", async () => {
+    const twice = await played(undefined, 2);
+    expect([twice.rows().filter((r) => r.mid === "m2"), twice.chips("m2")]).toEqual([[], []]);
+    const unguarded = await played(planting(SEND, "b.onclick = () => { b.disabled = react(d.msg.mid, you); };"), 2);
+    expect(unguarded.rows().filter((r) => r.mid === "m2").map((r) => r.emoji)).toEqual(["❤️"]);
   });
 });

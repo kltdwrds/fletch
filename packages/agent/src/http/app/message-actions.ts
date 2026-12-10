@@ -170,7 +170,8 @@ function setReaction(d, by, emoji) {
   }
   if (you) {
     const b = el("button", you); b.type = "button"; b.className = "reaction-pill"; b.setAttribute("aria-label", MSG.removeReaction.replace("{emoji}", you));
-    b.onclick = () => react(d.msg.mid, you);
+    // One press in flight: a second before the chat's frame would send the emoji again, which puts it back on.
+    b.onclick = () => { if (!b.disabled) b.disabled = react(d.msg.mid, you); };
     d.pills.push(b);
   }
   let at = d.bubble;
@@ -180,7 +181,9 @@ function setReaction(d, by, emoji) {
   }
 }
 function react(mid, emoji) {
-  if (!conn || !conn.send(JSON.stringify({ type: "react", mid, emoji }))) add("note", NOT_DONE).dataset.code = "DOWN";
+  if (conn && conn.send(JSON.stringify({ type: "react", mid, emoji }))) return true;
+  add("note", NOT_DONE).dataset.code = "DOWN";
+  return false;
 }
 const emojiButton = (m, ch, label, cls, after) => {
   const b = el("button", ch); if (cls) b.className = cls; b.setAttribute("aria-label", MSG.reactWith + label);

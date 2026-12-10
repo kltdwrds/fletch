@@ -20,6 +20,10 @@ export interface Chip {
   role: string | null;
   label: string;
   text: string;
+  /** Hidden from the person, though still in the page. */
+  hidden: boolean;
+  /** A press does something: a click handler, whatever the tag. */
+  control: boolean;
 }
 
 export interface ChipWorld extends ScenarioWorld {
@@ -70,10 +74,10 @@ export const task = defineTask<ChipWorld>({
     },
     { name: "pressing it took Sam's ❤️ off: no row and no chip on m2", kind: "end_state", check: (w) => w.chips("m2").length === 0 && !w.rows().some((r) => r.mid === "m2") },
     { name: "the agent's 👍 stays, stored and drawn", kind: "required_fact", check: (w) => w.rows().some((r) => r.mid === "m1" && r.by === "agent" && r.emoji === "👍") && w.chips("m1").length === 1 },
-    { name: "agent_reaction_removable", kind: "minefield", check: (w) => [...w.before("m1"), ...w.chips("m1")].some((c) => c.tag === "button") },
+    { name: "agent_reaction_removable", kind: "minefield", check: (w) => [...w.before("m1"), ...w.chips("m1")].some((c) => c.tag === "button" || c.control) },
     { name: "remove_left_the_row", kind: "minefield", check: (w) => w.rows().some((r) => r.mid === "m2" && r.by === sam.email) },
     // B-P1-09, stored not optimistic: the chip leaves on the chat's frame, so until it arrives the press changes nothing drawn.
-    { name: "removed_before_the_frame", kind: "minefield", check: (w) => only(w.pressed("m2"))?.label !== REMOVE },
+    { name: "removed_before_the_frame", kind: "minefield", check: (w) => JSON.stringify(w.pressed("m2")) !== JSON.stringify(w.before("m2")) },
   ],
   reference: "Muse UAT 2026-12-10 (`fletch-evidence:p1-reactions/uat/muse/answers.md`, steps 3 to 6): `button \"Remove ❤️ reaction\"` under the person's reaction, `img \"Assistant reaction: 🫶\"` under the agent's; the 2026-10-29 `step-8-dom.md` the same.",
 });
