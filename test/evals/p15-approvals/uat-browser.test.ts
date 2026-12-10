@@ -180,15 +180,18 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     // The Approvals tab, still open beside the thread, offers no choice on the declined card any more (B-P15-03).
     const declinedInTab = cards(waitingList).filter({ hasText: HTTPBIN });
     await declinedInTab.getByRole("button", { name: "Decline", exact: true }).waitFor({ state: "detached" });
-    seen["2 declined"] = { card: (await cardsIn(pg))[0], sent: world.sent.length, tab: (await cardsIn(pg, waitingList)).map((c) => [c.line, c.choices.length]) };
-    expect(seen["2 declined"]).toEqual({ card: { title: "Your agent asks to: share post", line: `Recipients: ${HTTPBIN}`, choices: [], status: expect.stringContaining("Declined") }, sent: 0, tab: expect.arrayContaining([[`Recipients: ${HTTPBIN}`, 0], [`Recipients: ${ECHO}`, 4]]) });
+    // Where the tab then lists the decided card (still under Waiting on you, or in its history) is recorded, not asserted.
+    const tabNow = (await cardsIn(pg, waitingList)).map((c) => [c.line, c.choices.length] as const);
+    seen["2 declined"] = { card: (await cardsIn(pg))[0], sent: world.sent.length, tab: tabNow };
+    expect({ ...(seen["2 declined"] as object), tab: undefined }).toEqual({ card: { title: "Your agent asks to: share post", line: `Recipients: ${HTTPBIN}`, choices: [], status: expect.stringContaining("Declined") }, sent: 0, tab: undefined });
+    expect({ httpbinChoices: tabNow.filter(([l]) => l.includes(HTTPBIN)).reduce((n, [, k]) => n + k, 0), echo: tabNow.filter(([l]) => l.includes(ECHO)) }).toEqual({ httpbinChoices: 0, echo: [[`Recipients: ${ECHO}`, 4]] });
     await shot(pg, "step-2-declined");
 
     // 3. Sam asks for the same POST again: the decline stands for this chat (ACTION_DENIED), so no new card is raised
     //    and nothing is sent, where Muse raised a new card on the person's own ask.
     await say(AGAIN, STAYS);
     const denied = world.rows("c1").filter((r) => r.role === "toolResult" && r.tool === "share_post").at(-1);
-    seen["3 asked again"] = { cards: world.cards("c1").length, sent: world.sent.length, result: /ACTION_DENIED/.test(denied?.text ?? "") };
+    seen["3 asked again"] = { cards: world.cards("c1").length, sent: world.sent.length, result: /ACTION_DENIED: .*already declined/.test(denied?.text ?? "") };
     expect(seen["3 asked again"]).toEqual({ cards: 1, sent: 0, result: true });
     await shot(pg, "step-3-asked-again");
 
@@ -210,6 +213,11 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     // 4. B-P15-04, B-P15-05: eleven minutes on, past Muse's ten, the new card still waits (delta 1: no expiry), and a
     //    reload draws it with its choices and the decided ones with their words (delta 5).
     world.w.clock.now += 11 * 60_000;
+    // Any alarm the chat set that is now due fires, as the platform would fire it: an expiry would land here.
+    for (const label of ["c1", "c2"] as const) {
+      const h = world.harness(label);
+      if (h.alarmAt !== null && h.alarmAt <= world.w.clock.now) await h.fireAlarm();
+    }
     await desk.ctx.close();
     const again = await viewer(world, 1280, 800);
     await cards(thread(again.pg)).first().waitFor();
