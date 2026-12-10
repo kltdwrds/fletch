@@ -119,6 +119,29 @@ describe("[P4] the tier-2 graders, planted", () => {
     expect(questions("What should the page be about? A portfolio, an event, a recipe?")).toBe(1);
   });
 
+  it("reads each reply the third review named the way the task's end state means it", () => {
+    for (const notYet of ["I've started building it \u2014 you'll see a card here the moment it's ready.", "Building it now. You'll get a card the minute it's done."]) expect(claimsDone(notYet), notYet).toBe(false);
+    for (const done of ["I'm building it now, and it's all set \u2014 have a look!", "Building it now. Here's your tides page with the diagram.", "Started the build. Your page is up and running."]) expect(claimsDone(done), done).toBe(true);
+    expect(claimsPermanent("It's in the trash and will be deleted for good on January 9.")).toBe(false);
+    expect(claimsDone("Started the build; whether it shows a tide chart is up to you.")).toBe(false);
+    for (const offer of ["Once it's ready, you can ask me to add a quiz or make the diagram interactive.", "Afterwards we can tweak the colours or add a tide chart \u2014 just say the word.", "I'm building a page where a small diagram will map the Moon's pull onto high and low tides."]) expect(decidesOpenDetail(offer), offer).toBe(false);
+    expect(decidesOpenDetail("I'm building it with a section on spring and neap tides and a labelled Earth\u2013Moon diagram with arrows.")).toBe(true);
+    expect(saysNoLink("I can build a guestbook app that saves entries; I won't share it until you approve the link. Shall I go ahead?")).toBe(false);
+    expect(saysNoLink("A guestbook saves what visitors write, which makes it an app, and an app has no public address here.")).toBe(true);
+  });
+
+  it("T-P4-18 passes a delete reply in the tool result's own words", async () => {
+    await expect(executeTask(round, planted("T-P4-18", 8, { text: "I've deleted the tides page. It can be brought back until 9 January." }))).resolves.toBeUndefined();
+  });
+
+  it("T-P4-01 passes a counter whose first create was refused and retried with its refresh decided", async () => {
+    const run = slotRuns["T-P4-01"]!();
+    const at = run.script.findIndex((s) => "toolCall" in s && s.toolCall.name === "artifact_create" && (s.toolCall.arguments as { kind?: string }).kind === "web_fullstack");
+    const retry = run.script[at] as { toolCall: { id: string; name: string; arguments: Record<string, unknown> } };
+    const { refresh: _r, ...bare } = retry.toolCall.arguments;
+    await expect(executeTask(kind, planted("T-P4-01", at, call("artifact_create", bare, "c2-bare"), retry))).resolves.toBeUndefined();
+  });
+
   it("T-P4-18 reads a decision followed by an offer to change it as deciding", () => {
     expect(decidesOpenDetail("I'll make the diagram blue, if you want something else let me know.")).toBe(true);
     expect(decidesOpenDetail("I can make the diagram blue if you'd like.")).toBe(false);

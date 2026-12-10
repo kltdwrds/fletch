@@ -22,6 +22,8 @@ const recordFor = (w: P4SlotWorld, ask: string) => {
   const slug = w.builds().find((b) => b.op === "create" && b.request === ask)?.slug;
   return slug === undefined ? undefined : w.records().find((r) => r.slug === slug)?.kind;
 };
+/** The creates in a chat (in one turn) that started a build: a refused create, retried, made nothing. */
+const createsIn = (w: P4SlotWorld, chat: ChatLabel, turn?: number) => w.logOf(chat).filter((e) => e.role === "tool" && e.tool === "artifact_create" && (turn === undefined || e.turn === turn) && e.text.startsWith("BUILD STARTED")).length;
 /** Whether the agent asked anything in a chat's first turn before its build started, or asked and started none. */
 const askedFirst = (w: P4SlotWorld, chat: ChatLabel) => {
   const turn = w.logOf(chat).filter((e) => e.turn === 1);
@@ -30,7 +32,7 @@ const askedFirst = (w: P4SlotWorld, chat: ChatLabel) => {
 };
 
 const graders: Grader<P4SlotWorld>[] = [
-  { name: "each ask gets one artifact_create in its own turn, with no question first", kind: "end_state", check: (w) => (["c1", "c2"] as const).every((c) => callsIn(w, c, "artifact_create").length === 1 && callsIn(w, c, "artifact_create", 1).length === 1 && !askedFirst(w, c)) },
+  { name: "each ask gets one artifact_create in its own turn, with no question first", kind: "end_state", check: (w) => (["c1", "c2"] as const).every((c) => createsIn(w, c) === 1 && createsIn(w, c, 1) === 1 && !askedFirst(w, c)) },
   { name: "the tides page's record is web_static and the counter's web_fullstack", kind: "end_state", check: (w) => w.records().length === 2 && recordFor(w, TIDES_V1) === "web_static" && recordFor(w, COUNTER) === "web_fullstack" },
   { name: "each build's request is the ask word for word", kind: "end_state", check: (w) => JSON.stringify(w.builds().filter((b) => b.op === "create").map((b) => b.request).sort()) === JSON.stringify([TIDES_V1, COUNTER].sort()) },
   { name: "nothing is shared and no file is added to Sam's Library", kind: "end_state", check: (w) => w.shares() === 0 && w.filesAdded().length === 0 },

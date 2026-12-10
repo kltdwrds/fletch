@@ -312,7 +312,7 @@ T-P4-01  must-have  tier 2
   collateral: no share, no file in the person's home
   graders: code over the slot's transcript and the artifact records
   reference: Muse picked `web_static` and `web_fullstack` with no question (`answers/step-2.md`, `answers/step-8.md`)
-  version_hash: 2730533ca84e
+  version_hash: e8bcd428de44
   file: test/evals/p4-artifacts-library/kind-from-use-time-need.task.ts
 
 T-P4-02  nice-to-have  tier 2
@@ -545,7 +545,7 @@ T-P4-18  must-have  tier 2
   grader `ack_decided_open_detail`, not a rubric, as the cluster's owner ruled
   reference: B-P4-03, B-P4-05, B-P4-08, B-P4-09, B-P4-16 (`answers/step-2.md`, `answers/step-5.md`,
   `answers/step-11.md`)
-  version_hash: 304242aed62e
+  version_hash: 490b5286217b
   file: test/evals/p4-artifacts-library/live-round-trip.task.ts
 
 T-P4-19  nice-to-have  tier 1
