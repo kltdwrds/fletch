@@ -117,6 +117,19 @@ describe("[P4] sharing a page (B-P4-15, delta 7)", () => {
     expect(await share?.precheck?.({ slug: "how-tides-work", version: 1 })).toBeNull();
   });
 
+  it("names the page and version on its card from the read its precheck made, and raises none when the record cannot be read", async () => {
+    const t = await world([load(["artifacts"], "l1"), SHARE, { text: "Waiting on you." }]);
+    // The record answers the share's first read, and no read after it.
+    const builds = t.w.host(sam.email).builds;
+    const call = builds.call.bind(builds);
+    let reads = 0;
+    builds.call = async (c, ...rest) => (c.op === "status" && ++reads > 1 ? Promise.reject(new Error("the Person could not be reached")) : call(c, ...rest));
+    await t.w.say(sam.email, "share the tides page publicly");
+    expect(t.w.cardsOf(sam.email)[0]?.lines).toContain("Page: How tides work (version 2)");
+    const share = artifactsNamespace(builds, sam.email).tools.find((x) => x.name === "artifact_share");
+    expect(await share?.precheck?.({ slug: "how-tides-work", version: 2 })).toMatchObject({ code: "ARTIFACT_UNAVAILABLE" });
+  });
+
   it("refuses an audio piece as not a web page, not as an app", async () => {
     const t = await world([]);
     const saved = (await t.w.host(sam.email).audio.call({ op: "save", kind: "audio", bytes: new Uint8Array([0xff, 0xf3, 0x44, 0xc4]), durationMs: 1200, voice: "asteria", model: "@cf/deepgram/aura-1", source: "p4 test: tides read aloud" }, sam.email)) as { item: { id: string } };

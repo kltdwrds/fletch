@@ -110,11 +110,13 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
       return text(statusText(s), { id: s.id, slug: s.slug, liveVersion: s.liveVersion, versions: s.versions.map((v) => v.n) });
     },
   };
-  // A share's precheck and card read the record: what goes public is the live version, named on the card.
+  // A share's precheck reads the record once: what goes public is the live version. The card's lines are drawn from that
+  // same read, so a card never goes out without the page and version it shares; a read that fails refuses the call.
   const live = async (ref: string) => {
-    const r = await api.call({ op: "status", ref }, person, "agent");
+    const r = await api.call({ op: "status", ref }, person, "agent").catch((e: unknown) => ({ ok: false as const, code: "ARTIFACT_UNAVAILABLE" as const, reason: `the page's record could not be read (${e instanceof Error ? e.message.slice(0, 120) : "no reason"})` }));
     return r.ok && "status" in r ? r.status : r;
   };
+  const checked = new Map<string, ArtifactStatus>();
   /** Why a record that is not a page has no public link: an app's saved state, or another kind's not being a page. */
   const notPage = (s: ArtifactStatus) => ({ code: "ARTIFACT_SHARE_STATIC_ONLY", reason: s.kind === "web_fullstack" ? `${s.slug ?? s.id} is an app, which saves what its visitors enter, so it has no public link; only a web page can be shared` : `${s.slug ?? s.name} is ${s.kind === "episode" ? "an episode" : "an audio piece"}, not a web page; only a web page can be shared by a public link` });
   const share: ToolSpec<typeof ShareParams> = {
@@ -131,11 +133,12 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
       if (s.kind !== "web_static") return notPage(s);
       if (s.liveVersion === null) return { code: "ARTIFACT_VERSION_NOT_FOUND", reason: `${s.slug} has no finished version to share yet` };
       if (Number(a.version) !== s.liveVersion) return { code: "ARTIFACT_VERSION_NOT_LIVE", reason: `${s.slug}'s live version is v${s.liveVersion}, not v${String(a.version)}; only the live version is shared` };
+      checked.set(String(a.slug ?? ""), s);
       return null;
     },
     cardLines: async (a) => {
-      const s = await live(String(a.slug ?? ""));
-      return "kind" in s ? [`Page: ${s.name} (version ${Number(a.version)})`, "Anyone with the link can open this version until you revoke the link."] : [];
+      const s = checked.get(String(a.slug ?? ""));
+      return s ? [`Page: ${s.name} (version ${Number(a.version)})`, "Anyone with the link can open this version until you revoke the link."] : [];
     },
     execute: async (_id, p) => {
       const r = (await run({ op: "share", ref: p.slug, n: p.version })) as { record: ArtifactRecord; share: { id: string; url: string; n: number; moved: boolean } };
