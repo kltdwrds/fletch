@@ -1,8 +1,42 @@
-# Scorecard (frozen 2026-12-09)
+# Scorecard
 
-The parity level per cluster as it stood when the loop moved to `docs/loop/`. It is no longer edited by hand: a
-generated scorecard, read from `test/evals/` and `docs/plan-v2/evidence/results/`, replaces it (`docs/loop/README.md`
-has the levels). Rows below are history.
+The parity level of each cluster against the levels table in `docs/loop/README.md`, as of 2026-12-11. A cluster's
+own contract (`docs/plan-v2/contracts/`, its `## Scorecard` row) and its UAT packet (`docs/plan-v2/uat/`) hold the
+detail; this table names them. Update a row in the PR that moves its level. A generated scorecard, read from
+`test/evals/` and `docs/plan-v2/evidence/results/`, will replace this table when it exists.
+
+## Current levels
+
+| cluster | level | held by | level 3 waits on |
+|---|---|---|---|
+| P1 reactions | 2 | tier 2 under the fake and plants #208, #215; packet `uat/P1-reactions.md` (#217) | Kyle's `pnpm evals P1` slot run (T-P1-02, T-P1-13) and draft #228's `gate-change` |
+| P2 loop, tools and deferral | 3 | #221, packet `uat/P2-loop.md` (#229, #238) | nothing |
+| P3 sub-agents and delegation | 3 | plants #247, packet `uat/P3-delegation.md` (#255) | nothing |
+| P4 artifacts and Library | 1 (11 of 13 must-haves) | plants #251, packet `uat/P4-artifacts-library.md` (#258) | Kyle's slot run of T-P4-01 and T-P4-18 (levels 2 and 3) |
+| P5 activity | 3 | plants #240, packet `uat/P5-activity.md` (#253) | nothing |
+| P6 memory | 3 | plants #237, packet `uat/P6-memory.md` (#246), the owner's forget page #260 (D-0043) | nothing |
+| P7 scheduling | 3 | plants #239, packet `uat/P7-scheduling.md` (#248) | nothing |
+| P8 group chats with outsiders | 1 | the history row below; not at level 2 | level 2 first (D-0025's doors) |
+| P9 connectors | 3 | plants #242, packet `uat/P9-connectors.md` (#249) | nothing |
+| P10 search, browser, places and media | 3 | tier 2 under the fake and plants #277, packet `uat/P10-search-browser-media.md` (#281) | nothing |
+| P11 files, documents and spreadsheets | 1 | tier 2 under the fake and plants #272, packet `uat/P11-files-documents.md` (#278) | Kyle's slot rerun of T-P11-16 at its current hash `3b19dd548fbe` (levels 2 and 3); the 3 of 3 below graded an earlier file |
+| P12 wallet and payments | 3 | plants #265, packet `uat/P12-wallet.md` (#266) | nothing |
+| P13 voice, audio and podcasts | 3 | tier 2 under the fake and plants #275, packet `uat/P13-voice-audio.md` (#286) | nothing |
+| P14 identity and settings | 3 | plants #264, packet `uat/P14-identity.md` (#269) | nothing |
+| P15 approvals, grants and discretion | 3 | #231, packet `uat/P15-approvals.md` (#236, #238) | nothing |
+| P16 shopping, bookings, travel and tickets | 3 | plants #270, packet `uat/P16-shopping-bookings.md` (#285) | nothing |
+| P17 goals and tracked items | 1 (6 of 10 must-haves) | tier 2 under the fake and plants #256, packet `uat/P17-goals.md` (#259) | Kyle's `pnpm evals P17` slot run (levels 2 and 3), after draft #263's `gate-change` |
+| P18 channels | 1 (14 of 16 must-haves) | packet `uat/P18-channels.md` (#257) | Kyle's slot run of T-P18-08 and T-P18-16 |
+| P19 contact with businesses | 1 (8 of 10 must-haves) | contract #244 | its tier-2 slot run |
+| P20 the Feed and Ideas | 1 (6 of 11 must-haves) | contract #243 | its tier-2 must-haves |
+
+Twelve clusters are locked. Every slot run named above is on `docs/loop/KYLE.md`. The `gate-change` drafts open
+for Kyle's label: #252 or #267 (one fix: P9's planted file times out on loaded shards), #263 (T-P17-12's grader),
+#284 (three P13 graders) and #228 (P1 and P2's 👍 checks); #263 and #284 each add their own line to `KYLE.md`.
+
+## History (frozen 2026-12-09)
+
+The parity level per cluster as it stood when the loop moved to `docs/loop/`. These rows are not edited.
 
 | cluster | level | must-have tasks passing | evidence (PR, accept line, verifier line) | last verified |
 |---|---|---|---|---|
