@@ -59,6 +59,14 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
 - `git rebase origin/main | tail -1 && git push --force-with-lease origin HEAD:<branch>` pushes main's commit when the
   rebase stops on a conflict: the pipe hides the rebase's exit code and HEAD is main's mid-rebase, so the branch equals
   main and GitHub closes the PR. Push only after `git status` shows no rebase, then `gh pr reopen` (2026-12-11, #253).
+- A task's committed tier-2 results are keyed by its version hash, so an edit to a task file after its slot run leaves
+  the level resting on a run of a task that no longer exists: before citing a run, compare its results file's name with
+  the task's `versionHash()` (2026-12-11, P11: T-P11-16's 3 of 3 is of the file before F103).
+- P11's fake Renderer answers every docx with the bytes `seedDocx` writes, so a render over a seeded docx leaves its sha
+  as it was and a "source changed" plant through it fires nothing; plant the overwrite with `file_write` (2026-12-11,
+  P11's `planted-minefields.test.ts`).
+- Two mutation runs that share one backup file restore each other's files: give each run its own backup, and run them
+  one at a time over a folder of frozen files (2026-12-11, P11).
 - The privacy scan's `identity-not-in-people-json:name` matches two or more capitalised words after a `name`,
   `displayName`, `fullName`, `personName` or `author` key, outside `docs/`, whoever they name: #260's plant failed on
   `memory_write`'s `{ name: "Ana Lima", ... }`, while the same name in a plain string passes. Under such a key use Sam
