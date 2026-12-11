@@ -88,3 +88,8 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
 - `pnpm exec biome check --write test/evals/<cluster>/` rewrites every file in the folder, the frozen task and planted
   files too (it reorders their imports), and a reordered task file then fails its contract's `version_hash` check. Pass
   Biome only the files you created, or let the pre-commit hook fix the staged ones (2026-12-11, #275).
+- On Muse, an agent-browser `screenshot` with no selector takes the whole window, side panel included, which lists
+  the account owner's scheduled tasks, and `set viewport` can lapse back to the window's own size between calls. Shoot
+  the chat log element only (`screenshot '[role=log]'`), check the width before each phone capture, and since Muse's
+  log draws only what is scrolled into view after a reload, scroll each message in first and trim the blank
+  (2026-12-11, P10's UAT).

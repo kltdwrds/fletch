@@ -218,3 +218,8 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   assistant and gives the third party no pronoun, where October's went out in the person's name. fletch already writes
   as the person's agent (delta 1), so no task changes; fletch keeps "name or they" where Muse uses the name alone, a
   named difference in the packet. Rejected: dropping "they" (a long note naming Pat in every sentence reads worse).
+- 2026-12-11 P10's UAT: asked to do what a page says, Muse now follows the page's link itself, and its social read no
+  longer says which networks it left out. fletch holds both clauses as written (P10 delta 12, B-P10-06 and B-P10-15): a
+  page's link is offered, never followed on its say-so, and a social read, once there is one, names what it did not
+  cover. No task changes. Rejected: adopting either (a page would steer the agent's next read; a partial read would
+  pass for all of social media).
