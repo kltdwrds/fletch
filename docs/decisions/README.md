@@ -95,4 +95,5 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0040](0040-the-persons-own-channels.md) | A messaging app reaches the agent only through a provider Kyle names, as the person's own linked account, and mail from the person's verified address is their request only when the platform authenticates its sender | proposed | one-way | 2026-12-10 | 2027-03-10 |
 | [D-0041](0041-feed-and-ideas-storage.md) | The person's feed brief, units and ideas are rows in the owner's Person object, written by two person loops | proposed | one-way | 2026-12-11 | 2027-03-11 |
 | [D-0042](0042-contact-with-businesses.md) | The agent talks with a company's own agent and calls a business only through a provider Kyle names; until then every deploy refuses both by name, and the rules are built on fletch's side | proposed | one-way | 2026-12-11 | 2027-03-11 |
+| [D-0043](0043-the-owners-memory-page-forgets.md) | The owner forgets a remembered line on their own signed-in memory page, by plan then confirm; the chat still has no forget | accepted | two-way | 2026-12-11 | 2027-03-11 |
 <!-- index:end -->
