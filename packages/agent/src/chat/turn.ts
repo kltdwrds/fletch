@@ -11,6 +11,7 @@ import { fence } from "../context/fence.ts";
 import { isCommentaryStep, markCommentary, saysWords } from "./commentary.ts";
 import { cutOnStop, type TurnCut } from "./stop.ts";
 import { type Effect, type EffectBuffer, refuseMalformed } from "./tools.ts";
+import { parseCode } from "../obs/code.ts";
 import { traceTool, traceTurn } from "../obs/spans.ts";
 
 export interface Step {
@@ -176,8 +177,8 @@ async function turnLoop(o: TurnLoopOptions): Promise<TurnOutcome> {
     (messages) => {
       const last = [...messages].reverse().find((m): m is AssistantMessage => (m as Message).role === "assistant");
       if (!failure && last && (last.stopReason === "error" || last.stopReason === "aborted")) {
-        const [code, ...rest] = (last.errorMessage ?? "MODEL_CALL_FAILED").split(": ");
-        failure = { code: code ?? "MODEL_CALL_FAILED", detail: rest.join(": ") };
+        const { code, reason } = parseCode(last.errorMessage);
+        failure = { code: code ?? "MODEL_CALL_FAILED", detail: reason };
       }
     },
     (err: unknown) => {

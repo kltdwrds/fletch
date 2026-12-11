@@ -14,8 +14,8 @@ import { refuseMalformed } from "../chat/tools.ts";
 import { EgressRefusedError, type HostRefusal } from "../connectors/egress.ts";
 import { scrubSurrogates, scrubValue } from "../egress/surrogate.ts";
 import type { Descriptor } from "../grants/types.ts";
+import { parseCode } from "../obs/code.ts";
 import { logToolFault } from "../obs/fault.ts";
-import { codeOf } from "../obs/spans.ts";
 import { DOCS_PREFIX, DOCS_READ_ONLY, reachesDocs, reachesPlatformSkills, SKILLS_PLATFORM_PREFIX, SKILLS_READ_ONLY } from "../skills/platform-docs.ts";
 import { type SpillSink, spillResult } from "../tree/spill.ts";
 
@@ -299,9 +299,8 @@ export class ToolSession {
       // no code is ACTION_FAILED and its whole message is the reason: the code is journaled as the outcome, and the
       // journal takes a code and nothing else (`checkJournalRow`).
       const message = scrubSurrogates(String(err instanceof Error ? err.message : err));
-      const head = codeOf(message);
-      const code = head === "_OTHER" ? "ACTION_FAILED" : head;
-      const reason = (head === "_OTHER" ? message : message.slice(head.length + 1)).trim();
+      const { code: head, reason } = parseCode(message);
+      const code = head ?? "ACTION_FAILED";
       const hostRefusal = err instanceof EgressRefusedError ? err.hostRefusal : null;
       return { ok: false, code, ...(reason ? { reason: reason.slice(0, 500) } : {}), ...(hostRefusal ? { hostRefusal } : {}) };
     }

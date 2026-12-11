@@ -375,7 +375,7 @@ export class ChatEngine {
     const task = this.taskFor(person, id), s = taskStop(task, this.owner() === person, this.store.runningTurn()?.id);
     if (!("halt" in s || "turn" in s)) return s;
     const refused = task && (await this.builds.stopTask(person, task.turnIds, "turn" in s)); // its builds stop first
-    return refused ? { ok: false, code: refused } : "turn" in s ? this.stop(person) : (this.store.transaction(() => haltTurn(this.store, s.halt, task?.groups ?? [], this.now())), this.hooks.subagents?.stopped?.(s.halt), { ok: true, turn: s.halt });
+    return refused ? { ok: false, code: refused } : "turn" in s ? this.stop(person) : (this.store.transaction(() => haltTurn(this.store, s.halt, task?.groups ?? [], this.now())), this.hooks.subagents?.stopped?.(s.halt), this.broadcast({ type: "turn_stopped", turn: s.halt, ...stoppedEntry(this.store, this.mailbox, s.halt) }), { ok: true, turn: s.halt }); // the open thread draws the stopped entry now, as a reload would
   }
 
   /** When the chat last had something to show (M29.3), for its owner alone; anyone else is refused. */

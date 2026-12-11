@@ -30,6 +30,35 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   id (`CardStore.add`), so the second `jobs_enable` parks with no card and a browser wait times out. Give every
   scripted call its own id (2026-12-11, P7 UAT). The P7 world's `c1` is not Sam's main chat: a page opened on `/`
   draws another chat, so open `/chats/<c1>`.
+- A browser UAT that opens its own chat with `chats.open` reads an empty transcript, because the page at `/` opens the
+  person's main chat: take the id from `GET /app/chats`'s `main` (2026-12-11, P17's `uat-browser.test.ts`).
+- A planted test that patches a shared table (`Reflect.set` on a words table or a gate) and restores it in `afterAll`
+  leaves the patch on for the later cases of its `describe`, so each of their plants also fires the patched grader and
+  none fires alone: restore in a `finally` around the one case (2026-12-11, P3's `planted.test.ts`, T-P3-11).
+- An orb (2 CPUs, 4 GB) runs a cluster's browser-heavy eval folder in five minutes but loses a one-file run that
+  imports six browser plant files to the OOM killer, silently, along with the desktop Chrome: run such a file on a Mac
+  satellite (`~/fletch`, the same clean env) and close each harness's browser as soon as its world is read, or the
+  open browsers starve one another's click waits (2026-12-11, P4 plants).
+- agent-browser's `mouse down` and `mouse up` press no click inside a cross-origin frame such as Muse's app viewer:
+  ask Muse to use the app's own action instead, and say so in `answers.md` (2026-12-11, P4 UAT).
+- `git reset --soft origin/main` to squash a branch after main moved stages the reversal of everything merged since
+  the branch began: squash with `git reset --soft $(git merge-base HEAD origin/main)`, then rebase (2026-12-11, P4).
+- A screenshot taken as soon as an artifact's sandboxed frame has its heading can still show the frame blank: wait two
+  animation frames inside the frame first (P4's `uat-browser.test.ts` `shot`). And Playwright's `locator.evaluate`
+  with a string does not pass the element in, so `"(i) => i.naturalWidth"` reads undefined: pass a function (2026-12-11,
+  P4's UAT).
+- In a browser test, Back after a reload of a viewer goes to `/library`, not the chat it came from: open the chat by its
+  address instead (2026-12-11, P4's UAT).
+- The fake model's `hold` wraps a streamed step only: a held `status` step throws inside the fake, the turn never
+  reaches the hold, and `fake.reached()` waits to the test's timeout. Hold a tool call before the refused step instead
+  (2026-12-11, P5's UAT test).
+- A mutation script that edits a source file in place shares the worktree with any test run beside it: run mutants
+  alone and restore the file before the next run (2026-12-11, P5's UAT test). Commit your own edits first: the
+  restoring `git checkout -- <file>` also throws away uncommitted work in that file, and every mutant then fails for
+  the wrong reason.
+- `git rebase origin/main | tail -1 && git push --force-with-lease origin HEAD:<branch>` pushes main's commit when the
+  rebase stops on a conflict: the pipe hides the rebase's exit code and HEAD is main's mid-rebase, so the branch equals
+  main and GitHub closes the PR. Push only after `git status` shows no rebase, then `gh pr reopen` (2026-12-11, #253).
 - A grader regex whose alternative starts with a `\b` before a non-word character (`\b(…|\/(export|account)\b)`) fires
   only when a word character sits before it, so a plant of `Visit /export.` stays quiet: test each planted sentence
   against the regex in `node -e` before writing the case (`app/export` fires) (2026-12-11, P14's planted minefields).

@@ -5,6 +5,7 @@
 // the Vault, through the egress module, types it into the page.
 import { Type } from "@earendil-works/pi-ai";
 import { EgressRefusedError } from "../connectors/egress.ts";
+import { parseCode } from "../obs/code.ts";
 import type { Namespace, ToolSpec } from "../tools/registry.ts";
 import { classify } from "./classify.ts";
 import { numberLinks } from "./markdown.ts";
@@ -88,7 +89,7 @@ async function renderLive(deps: BrowseDeps, sessionId: string, page: PageView): 
     try {
       clean = (await deps.fill.scrub(sessionId, parts.join(sep))).split(sep);
     } catch (e) {
-      throw err("BROWSE_SCRUB_FAILED", `the page was not shown because it could not be checked for credentials (${String(e instanceof Error ? e.message : e).split(": ")[0]})`);
+      throw err("BROWSE_SCRUB_FAILED", `the page was not shown because it could not be checked for credentials (${parseCode(e instanceof Error ? e.message : String(e)).code ?? "no code"})`);
     }
   }
   const [url = page.url, title = "", body = ""] = clean;
