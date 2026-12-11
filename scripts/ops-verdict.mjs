@@ -1,101 +1,185 @@
 #!/usr/bin/env node
 // The ops watcher's verdict becomes tracked work (the trunk watch at run time): reads the watcher's public `/status`
 // (docs/runbooks/ops-watcher.md), and for each cause it lists for longer than a deploy takes opens one `trunk-watch`
-// issue, or comments once per outage on the open one for that cause; when a cause is no longer listed, its issue gets a
-// comment saying so and is closed. The watcher holds no token, so this is its hands: `.github/workflows/ops-verdict.yml`
-// runs it on a schedule with `issues: write` alone, and it can run by hand:
+// issue, or comments once per outage on that cause's issue (reopening it if it was closed); when a verdict shows a cause
+// is off, its issue gets a comment saying so and is closed. The watcher holds no token, so this is its hands:
+// `.github/workflows/ops-verdict.yml` runs it on a schedule with `issues: write` alone, and it can run by hand:
 //
 //   GITHUB_REPOSITORY=owner/name node scripts/ops-verdict.mjs [--url https://…/status] [--dry-run]
 //
 // What is filed: a red alert (`staging_down`, `front_door`, `deploy_late`, and `signed_in` when the signed-in run failed
 // on the commit staging serves) and a warn alert (`errors`, `tail_silent`, `github_unreachable`), each once it has been
-// listed GRACE_MS. Never filed: `deploying` (a deploy in flight), `twin_behind` and a `signed_in` failure on another
-// commit than staging's (the signed-in copy lags staging after every deploy until it is refreshed: information, not a
-// failure). The issue quotes counts, commits and times only, which is all `/status` holds, redacted again on the way.
-// Exits 0 when it read the verdict (filed or not), 2 when the watcher did not answer.
+// listed for its grace; and `watcher_down`, its own cause, when the watcher gives no fresh verdict. Never filed:
+// `deploying` (a deploy in flight) and `twin_behind` (the signed-in copy lags staging after every deploy until it is
+// refreshed: information, not a failure).
+//
+// An issue closes only when a verdict shows its cause is off. A cause the verdict cannot judge keeps its issue as it is,
+// neither filed nor closed: `front_door` and `deploy_late` while `staging_down` hides them, `deploy_late` while
+// `github_unreachable` does, and `signed_in` whenever the signed-in run is not on staging's commit. A verdict that is
+// stale, unknown, malformed or not a 200 judges nothing. The issue quotes counts, commits and times only, which is all
+// `/status` holds, checked for shape on the way in and redacted again on the way out.
+// Exits 0 when every issue call it made worked (filed or not), 1 when one failed, 2 on a usage error.
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { closeResolved, realIo, reportFailure } from './trunk-watch-issue.mjs';
 
-export const STATUS_URL = 'https://fletch-ops.qyvr.dev/status?fresh=1';
+/** Not `?fresh=1`: the watcher checks on its own every few minutes, and a forced check per run adds half again. */
+export const STATUS_URL = 'https://fletch-ops.qyvr.dev/status';
 export const WORKFLOW = 'ops-watcher';
 /** How long a cause is listed before it is filed: longer than a deploy takes to reach every location. */
 export const GRACE_MS = 10 * 60_000;
+/**
+ * `errors` stays listed for an hour after a single failure row (the watcher counts the last hour), so it is filed only
+ * when failures kept coming past that hour; one failed tool call is a warning on the page, not an issue.
+ */
+export const ERRORS_GRACE_MS = 75 * 60_000;
 /** The alerts that are failures, and their level as the watcher judges them (scripts/ops-watcher/logic.mjs). */
 export const FILED = { staging_down: 'red', front_door: 'red', deploy_late: 'red', signed_in: 'red', errors: 'warn', tail_silent: 'warn', github_unreachable: 'warn' };
+/** This script's own cause: the watcher gave no fresh verdict. */
+export const WATCHER_DOWN = 'watcher_down';
+/** How many times, and how far apart, the watcher is asked before it counts as down. */
+const TRIES = 3;
+const TRY_GAP_MS = 20_000;
 
+const JUDGED = new Set(['green', 'deploying', 'red']);
+const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
+const SHA = /^[0-9a-f]{7,40}$/;
 const step = (code) => `alert ${code}`;
 const codeOf = (code) => `OPS_${code.toUpperCase()}`;
-const short = (sha) => (typeof sha === 'string' ? sha.slice(0, 12) : 'unknown');
+const short = (sha) => (typeof sha === 'string' && SHA.test(sha) ? sha.slice(0, 12) : 'unknown');
+const when = (t) => (typeof t === 'string' && ISO.test(t) ? t : 'unknown');
+const count = (n) => (Number.isFinite(n) ? n : '?');
+const grace = (code) => (code === 'errors' ? ERRORS_GRACE_MS : GRACE_MS);
 
 /**
- * The causes in a verdict: `listed`, every failure the watcher lists now (an issue for one of these stays open), and
- * `due`, those listed for GRACE_MS or more (to file), each `{ code, since, lines }`. `now` is the verdict's own clock.
+ * The causes a verdict cannot judge, because the watcher only looks for them when something else holds
+ * (scripts/ops-watcher/logic.mjs): their issues stay as they are.
  */
-export function judge(status, now = Date.parse(status?.checked_at ?? '') || Date.now()) {
-  const listed = [];
-  for (const a of status?.alerts ?? []) {
-    if (!(a?.code in FILED)) continue;
-    // A signed-in failure on another commit than staging's says nothing certain about staging (the watcher warns).
-    if (a.code === 'signed_in' && status.signed_in?.same_code_as_staging !== true) continue;
-    listed.push({ code: a.code, since: a.since ?? null });
-  }
-  const s = status ?? {};
-  const facts = [
-    `the ops watcher's verdict at ${s.checked_at ?? 'unknown'}: state ${s.state ?? 'unknown'}, ok ${s.ok}`,
-    `main ${short(s.main?.commit)}; staging ${short(s.staging?.commit)}, healthy ${s.staging?.healthy}, front door ${s.staging?.front_door}, serves main ${s.staging?.serves_main}`,
-    `failures from staging's tail: ${s.failures?.last_hour ?? '?'} in the last hour, ${s.failures?.last_24h ?? '?'} in 24 h ${JSON.stringify(s.failures?.by_kind_24h ?? {})}; last tail event ${s.tail?.last_event_at ?? 'none'}`,
-    `signed-in run at ${s.signed_in?.checked_at ?? 'never'}: ok ${s.signed_in?.ok}, on ${short(s.signed_in?.commit)} (staging's code: ${s.signed_in?.same_code_as_staging}), failed step ${s.signed_in?.failed_step ?? 'none'}`,
-  ];
-  const due = listed
-    .filter((c) => c.since !== null && now - Date.parse(c.since) >= GRACE_MS)
-    .map((c) => ({ ...c, lines: [`${codeOf(c.code)}: the ops watcher has listed ${c.code} (${FILED[c.code]}) since ${c.since}`, ...facts] }));
-  return { listed, due };
+export function unknowns(status) {
+  const on = new Set((status?.alerts ?? []).map((a) => a?.code));
+  const out = new Set();
+  if (on.has('staging_down')) out.add('front_door').add('deploy_late');
+  if (on.has('github_unreachable')) out.add('deploy_late');
+  if (status?.signed_in?.same_code_as_staging !== true) out.add('signed_in');
+  return out;
 }
 
 /**
- * Files what a verdict says: each due cause opened or commented once per outage (its `since`), and each open
- * ops-watcher issue whose cause is no longer listed closed with a note. Returns one line a cause.
+ * The causes in a fresh verdict: `listed`, every failure the watcher lists now that it can judge (its issue stays
+ * open), `unknown` (unknowns), and `due`, those listed for their grace or more (to file), each `{ code, since, lines }`.
+ * `now` is the verdict's own clock.
  */
-export function fileVerdict({ repo, status, url = STATUS_URL, io = realIo, dryRun = false }) {
-  const { listed, due } = judge(status);
+export function judge(status, now = Date.parse(status?.checked_at ?? '') || Date.now()) {
+  const unknown = unknowns(status);
+  const listed = [];
+  for (const a of status?.alerts ?? []) {
+    if (typeof a?.code !== 'string' || !Object.hasOwn(FILED, a.code) || unknown.has(a.code)) continue;
+    listed.push({ code: a.code, since: ISO.test(a.since ?? '') ? a.since : null });
+  }
+  const s = status ?? {};
+  const facts = [
+    `the ops watcher's verdict at ${when(s.checked_at)}: state ${JUDGED.has(s.state) ? s.state : 'unknown'}, ok ${s.ok === true}`,
+    `main ${short(s.main?.commit)}; staging ${short(s.staging?.commit)}, healthy ${s.staging?.healthy === true}, front door ${s.staging?.front_door === true}, serves main ${s.staging?.serves_main === true}`,
+    `failures from staging's tail: ${count(s.failures?.last_hour)} in the last hour, ${count(s.failures?.last_24h)} in 24 h; last tail event ${when(s.tail?.last_event_at)}`,
+    `signed-in run at ${when(s.signed_in?.checked_at)}: ok ${s.signed_in?.ok === true}, on ${short(s.signed_in?.commit)} (staging's code: ${s.signed_in?.same_code_as_staging === true})`,
+  ];
+  const due = listed
+    .filter((c) => c.since !== null && now - Date.parse(c.since) >= grace(c.code))
+    .map((c) => ({ ...c, lines: [`${codeOf(c.code)}: the ops watcher has listed ${c.code} (${FILED[c.code]}) since ${c.since}`, ...facts] }));
+  return { listed, unknown, due };
+}
+
+/**
+ * The watcher's answer, read: `{ status }` when it is a fresh verdict, else `{ problem }` saying why it is not one.
+ * Asks up to TRIES times, `wait`ing between, so one blip is not an outage.
+ */
+export async function readVerdict(url, { fetch: get = fetch, wait = sleep } = {}) {
+  let problem;
+  for (let i = 0; i < TRIES; i++) {
+    if (i) await wait(TRY_GAP_MS);
+    try {
+      const r = await get(url, { signal: AbortSignal.timeout(30_000) });
+      if (!r.ok) throw new Error(`answered ${r.status}`);
+      const s = await r.json();
+      if (!Array.isArray(s?.alerts) || typeof s?.state !== 'string') throw new Error('answered without a verdict');
+      // The watcher's own clock says its last check is over 15 minutes old, or it has none: nothing in it is current.
+      if (!JUDGED.has(s.state)) return { problem: `its verdict is ${s.state === 'stale' || s.state === 'unknown' ? s.state : 'of no known state'} (last check ${when(s.checked_at)})` };
+      if (!ISO.test(s.checked_at ?? '')) throw new Error('answered a verdict with no check time');
+      return { status: s };
+    } catch (e) {
+      problem = `did not answer with a verdict (${String(e.message).slice(0, 120)})`;
+    }
+  }
+  return { problem };
+}
+
+/**
+ * Files what a reading says, one line a cause. With `problem` (no fresh verdict) it files `watcher_down` and judges
+ * nothing else. With a fresh `status` it files each due cause, and closes each open ops-watcher issue whose cause the
+ * verdict shows is off, `watcher_down` included. One failed issue call does not stop the others: `failed` counts them.
+ */
+export function fileVerdict({ repo, status = null, problem = null, url = STATUS_URL, io = realIo, dryRun = false, now = new Date() }) {
   const out = [];
+  let failed = 0;
+  const attempt = (what, f) => {
+    try {
+      f();
+    } catch (e) {
+      failed++;
+      out.push(`${what}: failed (${e.message})`);
+    }
+  };
+  const run = url.replace(/\?.*$/, '');
+  if (problem !== null) {
+    if (dryRun) return { lines: [`${WATCHER_DOWN}: would file`], failed };
+    // One outage of the watcher is one report: its issue is reopened or commented once, then left alone while it lasts.
+    const lines = [`${codeOf(WATCHER_DOWN)}: the ops watcher ${problem}, so nothing it watches was judged at ${now.toISOString()}`];
+    attempt(WATCHER_DOWN, () => {
+      const r = reportFailure({ repo, workflow: WORKFLOW, step: step(WATCHER_DOWN), lines, run, sha: 'unknown', episode: 'down', io });
+      out.push(`${WATCHER_DOWN}: ${r.action}${r.number ? ` #${r.number}` : ''}`);
+    });
+    return { lines: out, failed };
+  }
+  const { listed, unknown, due } = judge(status);
   for (const c of due) {
     if (dryRun) {
       out.push(`${c.code}: would file`);
       continue;
     }
-    const r = reportFailure({ repo, workflow: WORKFLOW, step: step(c.code), lines: c.lines, run: url.replace(/\?.*$/, ''), sha: status.main?.commit ?? 'unknown', episode: `${c.code}:${c.since}`, io });
-    out.push(`${c.code}: ${r.action}${r.number ? ` #${r.number}` : ''}`);
+    attempt(c.code, () => {
+      const r = reportFailure({ repo, workflow: WORKFLOW, step: step(c.code), lines: c.lines, run, sha: short(status.main?.commit), episode: `${c.code}:${c.since}`, io });
+      out.push(`${c.code}: ${r.action}${r.number ? ` #${r.number}` : ''}`);
+    });
   }
-  const still = new Set(listed.map((c) => step(c.code)));
   if (!dryRun) {
-    const note = (s) => `Cleared: the ops watcher's verdict at ${status.checked_at} no longer lists ${s.replace(/^alert /, '')} (state ${status.state}; staging serves ${short(status.staging?.commit)}, main is ${short(status.main?.commit)}). Closing; it opens again if the cause returns.`;
-    for (const n of closeResolved({ repo, workflow: WORKFLOW, failing: (s) => still.has(s), note, io })) out.push(`closed #${n}`);
+    const keep = new Set([...listed.map((c) => c.code), ...unknown].map(step));
+    const note = (s) =>
+      `Cleared: the ops watcher's verdict at \`${when(status.checked_at)}\` shows ${s.replace(/^alert /, '')} is off (state \`${JUDGED.has(status.state) ? status.state : 'unknown'}\`; staging serves \`${short(status.staging?.commit)}\`, main is \`${short(status.main?.commit)}\`). Closing; it reopens if the cause returns.`;
+    const onError = (n, e) => {
+      failed++;
+      out.push(`close #${n}: failed (${e.message})`);
+    };
+    attempt('close', () => {
+      for (const n of closeResolved({ repo, workflow: WORKFLOW, failing: (s) => keep.has(s), note, io, onError })) out.push(`closed #${n}`);
+    });
   }
-  return out;
+  return { lines: out, failed };
 }
 
-async function main(argv) {
+export async function main(argv, { env = process.env, fetch: get = fetch, wait = sleep, io = realIo, log = console.log, error = console.error } = {}) {
   const dryRun = argv.includes('--dry-run');
   const at = argv.indexOf('--url');
   const url = at >= 0 ? argv[at + 1] : STATUS_URL;
-  const repo = process.env.GITHUB_REPOSITORY;
+  const repo = env.GITHUB_REPOSITORY;
   if (!url || (!repo && !dryRun)) {
-    console.error('usage: GITHUB_REPOSITORY=owner/name node scripts/ops-verdict.mjs [--url URL] [--dry-run]');
+    error('usage: GITHUB_REPOSITORY=owner/name node scripts/ops-verdict.mjs [--url URL] [--dry-run]');
     return 2;
   }
-  let status;
-  try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(30_000) });
-    status = await r.json();
-    if (!Array.isArray(status?.alerts)) throw new Error(`answered ${r.status} without a verdict`);
-  } catch (e) {
-    console.error(`ops-verdict: the watcher did not answer (${e.message}); nothing filed`);
-    return 2;
-  }
-  const lines = fileVerdict({ repo, status, url, dryRun });
-  console.log(`ops-verdict: ${status.state}; main ${short(status.main?.commit)}, staging ${short(status.staging?.commit)}; ${lines.length ? lines.join(', ') : 'nothing filed'}`);
-  return 0;
+  const reading = await readVerdict(url, { fetch: get, wait });
+  const { lines, failed } = fileVerdict({ repo, ...reading, url, io, dryRun });
+  const head = reading.status ? `${reading.status.state}; main ${short(reading.status.main?.commit)}, staging ${short(reading.status.staging?.commit)}` : `no verdict: the watcher ${reading.problem}`;
+  log(`ops-verdict: ${head}; ${lines.length ? lines.join(', ') : 'nothing filed'}`);
+  return failed ? 1 : 0;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2));

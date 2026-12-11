@@ -151,12 +151,15 @@ const episodeMarker = (episode) => `<!-- trunk-watch-episode: ${String(episode).
 /** The marker's parts: workflow, step and code, as failureKey writes them on the body's last line. */
 const MARKER = /^<!-- trunk-watch: (.+?) \| (.+?) \| (.+?) -->$/;
 const lastLine = (body) => (body ?? '').trimEnd().split('\n').at(-1).trim();
+/** gh says OPEN or CLOSED; a listing that names no state lists open issues. */
+const isOpen = (i) => String(i.state ?? 'OPEN').toUpperCase() === 'OPEN';
 
 /**
  * Opens or updates the issue for one failed run, from `quote`'s report (`step`, `lines`), redacted again here.
  * With `episode` (a standing cause's start, such as an alert's `since`), an issue that already reports that episode
- * is left alone, so a cause seen on every run is one comment per outage, not one per run.
- * Returns `{ action: 'created' | 'commented' | 'unchanged', number? , key }`.
+ * is left alone, so a cause seen on every run is one comment per outage, not one per run. A cause whose issue was closed
+ * reopens that issue rather than opening another.
+ * Returns `{ action: 'created' | 'commented' | 'reopened' | 'unchanged', number? , key }`.
  */
 export function reportFailure({ repo, workflow, step, lines = [], run, sha, episode = null, io = realIo }) {
   // Redacted again, capped, and with no HTML comment opener, so no quoted line can carry a marker of either kind.
@@ -166,17 +169,27 @@ export function reportFailure({ repo, workflow, step, lines = [], run, sha, epis
   const quoted = clean.length ? fenced(clean) : `(no lines quoted: the job failed before it could quote the step's log, or GitHub withheld the quote; the run's log has it)`;
   const mark = episode === null ? '' : `\n\n${episodeMarker(episode)}`;
   const what = `**Failing step:** \`${named}\`\n**Run:** ${run}\n**Commit:** \`${sha}\`\n\n${quoted}${mark}`;
-  const open = JSON.parse(gh(io, ['issue', 'list', '--repo', repo, '--label', LABEL, '--state', 'open', '--limit', '100', '--json', 'number,body,comments']) || '[]');
-  // The marker counts only as the body's last line, where this script writes it.
-  const tracked = open.find((i) => lastLine(i.body) === key.marker);
-  const said = (i) => [i.body ?? '', ...(i.comments ?? []).map((c) => c.body ?? '')].some((t) => t.includes(episodeMarker(episode)));
+  const issues = JSON.parse(gh(io, ['issue', 'list', '--repo', repo, '--label', LABEL, '--state', 'all', '--limit', '300', '--json', 'number,state,author,body,comments']) || '[]');
+  // The marker counts only as the body's last line, where this script writes it. One cause keeps one issue for its
+  // whole life: the open one, or else the latest closed one, reopened.
+  const mine = issues.filter((i) => lastLine(i.body) === key.marker).sort((a, b) => b.number - a.number);
+  const tracked = mine.find(isOpen) ?? mine[0];
+  if (tracked && !isOpen(tracked)) {
+    gh(io, ['issue', 'reopen', String(tracked.number), '--repo', repo]);
+    gh(io, ['issue', 'comment', String(tracked.number), '--repo', repo, '--body-file', '-'], `Failed again, so reopened.\n\n${what}`);
+    return { action: 'reopened', number: tracked.number, key };
+  }
+  // An episode counts as reported only in the issue's body or a comment by whoever opened the issue (this job), so
+  // nobody else's comment can quiet the next report.
+  const by = (i, c) => !!c.author?.login && c.author.login === i.author?.login;
+  const said = (i) => [i.body ?? '', ...(i.comments ?? []).filter((c) => by(i, c)).map((c) => c.body ?? '')].some((t) => t.includes(episodeMarker(episode)));
   if (tracked && episode !== null && said(tracked)) return { action: 'unchanged', number: tracked.number, key };
   if (tracked) {
     gh(io, ['issue', 'comment', String(tracked.number), '--repo', repo, '--body-file', '-'], `Failed again.\n\n${what}`);
     return { action: 'commented', number: tracked.number, key };
   }
   const title = `${workflow} fails at "${named}"${key.code ? `: ${key.code}` : ''}`;
-  const body = `\`${workflow}\` failed on main.\n\n${what}\n\nOpened by the workflow's failure job (\`scripts/trunk-watch-issue.mjs\`). A later failure with the same step and code comments here instead of opening another issue.\n\n${key.marker}`;
+  const body = `\`${workflow}\` failed on main.\n\n${what}\n\nOpened by the workflow's failure job (\`scripts/trunk-watch-issue.mjs\`). A later failure with the same step and code comments here, reopening this issue if it was closed, instead of opening another.\n\n${key.marker}`;
   gh(io, ['issue', 'create', '--repo', repo, '--label', LABEL, '--title', title, '--body-file', '-'], body);
   return { action: 'created', key };
 }
@@ -184,17 +197,22 @@ export function reportFailure({ repo, workflow, step, lines = [], run, sha, epis
 /**
  * Closes each open issue of `workflow` whose cause has cleared: `failing(step, code)` says whether the cause its marker
  * names still fails. Each gets `note` (text, or a function of the step and code) as a comment first. Returns the
- * numbers closed.
+ * numbers closed. With `onError`, a gh call that fails for one issue is handed to it and the rest are still closed.
  */
-export function closeResolved({ repo, workflow, failing, note, io = realIo }) {
+export function closeResolved({ repo, workflow, failing, note, io = realIo, onError = null }) {
   const open = JSON.parse(gh(io, ['issue', 'list', '--repo', repo, '--label', LABEL, '--state', 'open', '--limit', '100', '--json', 'number,body']) || '[]');
   const closed = [];
   for (const i of open) {
     const m = MARKER.exec(lastLine(i.body));
     if (!m || m[1] !== workflow || failing(m[2], m[3] === 'no code' ? null : m[3])) continue;
-    gh(io, ['issue', 'comment', String(i.number), '--repo', repo, '--body-file', '-'], redact(typeof note === 'function' ? note(m[2], m[3]) : note));
-    gh(io, ['issue', 'close', String(i.number), '--repo', repo]);
-    closed.push(i.number);
+    try {
+      gh(io, ['issue', 'comment', String(i.number), '--repo', repo, '--body-file', '-'], redact(typeof note === 'function' ? note(m[2], m[3]) : note));
+      gh(io, ['issue', 'close', String(i.number), '--repo', repo]);
+      closed.push(i.number);
+    } catch (e) {
+      if (!onError) throw e;
+      onError(i.number, e);
+    }
   }
   return closed;
 }
