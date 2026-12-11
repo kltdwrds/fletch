@@ -42,6 +42,9 @@ under `packages/` does not need it.
      launch, `--out` was not empty, or the 5-minute limit came while booting.
    - **128 plus the signal**: it was stopped.
 
+   Once the limit or a signal has stopped a run, its last line and exit code are the stop's (`smoke: stopped ...` or
+   `smoke: could not run: the run passed its ... limit`), never a verdict of the steps it cut short.
+
    On each of those exits it stops the Worker (SIGTERM, then SIGKILL to wrangler and its workerd after 5 s, said as
    `the Worker ignored SIGTERM and was killed`) and removes its config and state. A second Ctrl-C skips the 5 s wait.
    Only a SIGKILL of the smoke itself leaves them; then remove `packages/agent/wrangler.smoke-*.jsonc` and the
@@ -70,7 +73,7 @@ do not touch each other: each has its own config file, port, state, wrangler hom
 - **It reaches no account** because of how it runs, not because of the environment you run it in. The Worker gets no
   `CLOUDFLARE_*` or `CF_*` variable and a wrangler home of its own, so no `wrangler login` session is in reach either,
   and a config asking for a remote resource is refused before boot: `remote: true` anywhere, or a binding wrangler dev
-  always serves from the account (`ai`, `ai_search`, `media`, `artifacts`, `k2`, `agent_memory`, `vpc_*`).
+  always serves from the account (`REMOTE_KINDS` in `scripts/smoke.mjs`, checked against the pinned wrangler).
 
 ## Traps
 

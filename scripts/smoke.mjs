@@ -121,8 +121,11 @@ export function isolatedEnv(env, home) {
   return out;
 }
 
-/** Bindings wrangler dev always serves from the account, `remote: true` or not. */
-export const REMOTE_KINDS = /^(ai|ai_search|media|artifacts|k2|agent_memory|vpc_.+)$/;
+/**
+ * The config keys of bindings wrangler dev always serves from the account, `remote: true` or not: the kinds its
+ * `getBindingLocalSupport` says will never have a local simulator (wrangler 4.149.0), by the key that declares them.
+ */
+export const REMOTE_KINDS = /^(ai|ai_search|ai_search_namespaces|agent_memory|analytics|artifacts|k2|media|vpc_.+)$/;
 
 /**
  * Where a config asks for a remote resource, as dotted paths; none may: `remote: true` anywhere, and a binding of a
@@ -499,6 +502,29 @@ async function walk({ origin, out, setup }) {
 /** Writes what is buffered on stdout and stderr, so an explicit exit loses no line. */
 const flush = () => Promise.all([process.stdout, process.stderr].map((s) => new Promise((r) => s.write('', r))));
 
+/**
+ * Once a stop has begun (the run limit or a signal): its exit code, once the Worker is stopped, its files removed and
+ * its line printed. From then on the verdict is the stop's: the run prints none of its own and exits with that code.
+ */
+let halted = null;
+
+/** Stops the run with `code`, its last line `say(how the Worker stopped)`. A second stop skips the wait. */
+function halt(code, say) {
+  if (halted) {
+    cleanup();
+    process.exit(code);
+  }
+  if (walking) walking.stopped = true;
+  halted = (async () => {
+    const how = await stopWorker();
+    cleanup();
+    console.error(say(stoppedWords[how]));
+    await flush();
+    return code;
+  })();
+  halted.then((c) => process.exit(c));
+}
+
 async function main(argv) {
   const o = parseArgs(argv);
   if (!o) {
@@ -508,21 +534,7 @@ async function main(argv) {
   // Every way out stops the Worker and removes its files: a normal exit, the time limit, or a signal, from the start.
   // A second signal while the Worker is stopping skips the wait: SIGKILL to its tree, the files removed, exit.
   process.on('exit', cleanup);
-  let stopping = false;
-  const stopAndExit = async (code, say) => {
-    if (stopping) {
-      cleanup();
-      process.exit(code);
-    }
-    stopping = true;
-    if (walking) walking.stopped = true;
-    const how = await stopWorker();
-    cleanup();
-    console.error(say(stoppedWords[how]));
-    await flush();
-    process.exit(code);
-  };
-  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => stopAndExit(128 + constants.signals[sig], (w) => `smoke: stopped by ${sig}; ${w} and its files removed`));
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => halt(128 + constants.signals[sig], (w) => `smoke: stopped by ${sig}; ${w} and its files removed`));
   const runId = `${new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')}-${randomBytes(3).toString('hex')}`;
   const out = o.out ?? path.join(ROOT, '.smoke', runId);
   try {
@@ -535,6 +547,7 @@ async function main(argv) {
   // Past the limit once the walk has begun, the product was too slow or stuck to walk: a failure (1), with the steps
   // so far already printed and the one in flight named. Before it (booting, launching Chromium), the run could not run (2).
   const limit = setTimeout(() => {
+    if (halted) return;
     const walk = walking;
     const at = `the run passed its ${DEADLINE_MS / 1000} s limit`;
     if (walk) {
@@ -542,41 +555,45 @@ async function main(argv) {
       const failed = walk.steps.filter((s) => !s.ok).length + (walk.current ? 1 : 0);
       console.log(`smoke: stopped: ${at} after ${walk.steps.length} step(s), ${failed} failed; captures in ${path.relative(process.cwd(), out) || '.'}`);
     }
-    stopAndExit(walk ? 1 : 2, (w) => `smoke: ${walk ? 'stopped' : 'could not run'}: ${at}; ${w} and its files removed`);
+    halt(walk ? 1 : 2, (w) => `smoke: ${walk ? 'stopped' : 'could not run'}: ${at}; ${w} and its files removed`);
   }, DEADLINE_MS);
+  // The run's own verdict, printed only after the Worker is stopped and only if no stop has begun.
+  let verdict;
   try {
     let target;
     try {
       target = await bootLocal({ runId, keep: o.keep });
     } catch (e) {
-      console.error(`smoke: could not start: ${e.message}`);
-      return 2;
+      verdict = { code: 2, line: `smoke: could not start: ${e.message}`, err: true };
     }
-    try {
-      const steps = await walk({ origin: target.origin, out, setup: target.setup });
-      const r = report(steps, path.relative(process.cwd(), out) || '.');
-      console.log(r.text);
-      return r.failed ? 1 : 0;
-    } catch (e) {
-      // Chromium did not launch, or the walk broke outside a step: with no step failed, it could not run.
-      const failed = walking?.steps.some((s) => !s.ok);
-      console.error(`smoke: ${failed ? 'stopped' : 'could not run'}: ${e.message}`);
-      return failed ? 1 : 2;
+    if (target) {
+      try {
+        const steps = await walk({ origin: target.origin, out, setup: target.setup });
+        const r = report(steps, path.relative(process.cwd(), out) || '.');
+        verdict = { code: r.failed ? 1 : 0, line: r.text };
+      } catch (e) {
+        // Chromium did not launch, or the walk broke outside a step: with no step failed, it could not run.
+        const failed = walking?.steps.some((s) => !s.ok);
+        verdict = { code: failed ? 1 : 2, line: `smoke: ${failed ? 'stopped' : 'could not run'}: ${e.message}`, err: true };
+      }
     }
   } finally {
     clearTimeout(limit);
-    if (!stopping) {
-      stopping = true;
+    if (!halted) {
       const how = await stopWorker();
       if (how === 'killed') console.error(`smoke: ${stoppedWords.killed}`);
       cleanup();
     }
   }
+  if (halted) return halted;
+  (verdict.err ? console.error : console.log)(verdict.line);
+  return verdict.code;
 }
 
-// An explicit exit: nothing left open (a pipe, a timer) can hold the run once it has its verdict.
+// An explicit exit: nothing left open (a pipe, a timer) can hold the run once it has its verdict. A stop begun after
+// the verdict (a signal while it is written) exits on its own, with its own code.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const code = await main(process.argv.slice(2));
   await flush();
-  process.exit(code);
+  if (!halted) process.exit(code);
 }
