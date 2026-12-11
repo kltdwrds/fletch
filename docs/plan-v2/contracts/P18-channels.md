@@ -10,6 +10,9 @@ to 10:45Z, ask-only, in one throwaway side chat on the owner's account, since de
 store `kltdwrds/fletch-evidence` (D-0035). The survey's scenarios S-P18-01 (channels) and S-P18-02 (mailbox) ran as one,
 S-P18-01, steps 3 to 7 for the first and 8 to 11 for the second.
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P18-channels.md`, the captures in
+`fletch-evidence:p18-channels/uat/`. It found no Muse change; level 3 waits only on the slot run that level 2 needs.
+
 Nothing was connected, configured, created or sent. Opening the WhatsApp entry put the connection in `link_pending`
 with no database row; Muse's own guide says an unlinked connection needs no teardown (`answers/step-7.md`). The owner has
 no Muse Mail mailbox (`MAILBOX_NOT_FOUND`, `answers/step-8.md`), no WhatsApp side chat, no message bindings and no mail
