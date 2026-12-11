@@ -38,8 +38,9 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   provider in your name, a spend cap for calls, and `company_agents` and `calls` `HostFeature`s in `@qyvr/host`. Until
   then every deploy refuses with `HOST_COMPANY_AGENTS_UNAVAILABLE` and `HOST_CALLS_UNAVAILABLE` (P19's contract).
   Opening calls is also a gate change: T-P13-01's tool-name check must cover `calls_place` or exempt it.
-- **P19's tier-2 run** (credential: the slot token): `pnpm evals P19` on a slot runs T-P19-07, 09, 10 and 12; P19's
-  level 2 waits on it.
+- **P19's tier-2 run** (credential: the slot token): `pnpm evals P19` on a slot runs T-P19-07, 09, 10 and 12. Its
+  results file moves P19 from 8 to 10 must-haves, which is level 2; its planted minefields and its UAT packet
+  (`docs/plan-v2/uat/P19-business-contact.md`) are in, so it is also level 3.
 - **P18's tier-2 run** (credential: the slot token): `pnpm evals P18` on a slot runs T-P18-08 and T-P18-16, three
   trials each; P18's level 2 waits on it, and with its UAT packet (`docs/plan-v2/uat/P18-channels.md`) in,
   so does its level 3.
