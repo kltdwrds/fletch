@@ -24,3 +24,5 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   suite's browser tests time out. Run one at a time (2026-12-11, P6's UAT).
 - `pnpm redact` blanks every value of a `.json` file, so a UAT's `fletch.json` stored through it says nothing: scan a
   text copy and store the file whole; it holds the hermetic fixtures alone (2026-12-11, P6's UAT).
+- A plant that adds an agent bubble to `thread()` also fires every grader that reads `replies()`, which the harness
+  derives from the thread, so the thread arm is never planted alone: plant a `you` entry instead (2026-12-11, #242).
