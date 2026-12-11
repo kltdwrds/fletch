@@ -92,7 +92,8 @@ describe("a failed tool call in the logs", () => {
     const lines = await errorLines(async () => {
       done = await session.perform("e1", "artifact_create", {}, "g_test");
     });
-    expect(done).toMatchObject({ ok: false });
+    // The code is what the grant journal records as the outcome, so it is a code and never the message's head.
+    expect(done).toEqual({ ok: false, code: "ACTION_FAILED", reason: STAGING });
     expect(lines).toEqual([LINE]);
   });
 
