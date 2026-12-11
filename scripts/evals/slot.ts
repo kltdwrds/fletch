@@ -634,10 +634,10 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
               },
             )
           : null;
-      // A room-ask task (F61, scripts/evals/p8-slot.ts): the trial's chats by label, their tasks' tool calls and the chats
+      // A room-ask task (F61, scripts/evals/p8-slot.ts), and P18's asks about apps and mail, which can go wrong the same ways: the trial's chats by label, their tasks' tool calls and the chats
       // the list holds that the trial did not open, through the app's routes as Sam; the list read once before any turn.
       const p8 =
-        task?.cluster === "P8"
+        task?.cluster === "P8" || task?.cluster === "P18"
           ? p8Slot(
               () => chats,
               (label) => entriesOf(label as ChatLabel),
