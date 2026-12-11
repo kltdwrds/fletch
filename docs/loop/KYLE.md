@@ -29,7 +29,8 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
 - **P19's tier-2 run** (credential: the slot token): `pnpm evals P19` on a slot runs T-P19-07, 09, 10 and 12; P19's
   level 2 waits on it.
 - **P18's tier-2 run** (credential: the slot token): `pnpm evals P18` on a slot runs T-P18-08 and T-P18-16, three
-  trials each; P18's level 2 waits on it, and its tier 1 is in.
+  trials each; P18's level 2 waits on it, and with its UAT packet (`docs/plan-v2/uat/P18-channels.md`) in,
+  so does its level 3.
 - **A messaging provider for P18** (D-0040; credential, contract, outside): a provider and an account in your name
   that carries WhatsApp, and a `channels` `HostFeature` in `@qyvr/host`. Until then every deploy refuses linking with
   `HOST_CHANNELS_UNAVAILABLE` and Settings › Messaging channels says no app can be linked here.
