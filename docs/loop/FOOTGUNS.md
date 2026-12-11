@@ -30,3 +30,6 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   id (`CardStore.add`), so the second `jobs_enable` parks with no card and a browser wait times out. Give every
   scripted call its own id (2026-12-11, P7 UAT). The P7 world's `c1` is not Sam's main chat: a page opened on `/`
   draws another chat, so open `/chats/<c1>`.
+- A grader regex whose alternative starts with a `\b` before a non-word character (`\b(…|\/(export|account)\b)`) fires
+  only when a word character sits before it, so a plant of `Visit /export.` stays quiet: test each planted sentence
+  against the regex in `node -e` before writing the case (`app/export` fires) (2026-12-11, P14's planted minefields).
