@@ -27,6 +27,9 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   3 of 3 (`5a3deb27…`) graded the task before F103 changed it to accept "kept as version n"; its current hash
   `3b19dd548fbe` has never run with the real model. P11's level 2, and so its level 3, waits on that run; T-P11-17 and
   18 already passed on their current hashes, and all three play under the scripted fake on every PR.
+- **Sharing an idea for P20** (outside reach, KYLE.md item 4): Muse's `idea.share` publishes an idea at a link anyone
+  signed in can open. fletch's `idea_share` refuses with `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9); deciding whether
+  and to whom an idea may be published lets it work.
 - **P17's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015):
   `pnpm preview up` then `pnpm evals P17` plays T-P17-01, 02, 06, 07, 11 and 12 on main. Its results file moves P17's
   scorecard from 6 to 10 must-haves (T-P17-11 and 12 are nice-to-have), which is level 2; its planted minefields are in,

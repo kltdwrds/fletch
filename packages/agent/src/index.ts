@@ -171,6 +171,8 @@ function directory(env: Env): Directory {
       usagePrefSet: async (person, on) => (await getAgentByName(env.PERSON, person)).setUsagePref(person, on),
       // The Goals tab (P17): the person's own goals and tracked items, every call made as the person.
       goals: async (person, call) => (await getAgentByName(env.PERSON, person)).goalCall(person, call, "person") as never,
+      // The Feed and Ideas tabs (P20): the person's own feed and ideas, every call made as the person.
+      feed: async (person, call) => (await getAgentByName(env.PERSON, person)).feedCall(person, call, "person") as never,
       setLoop: async (person, loop, patch) => (await getAgentByName(env.PERSON, person)).setLoop(person, loop, patch),
       homeFile: async (person, path) => (await getAgentByName(env.PERSON, person)).memoryGet({ path, limit: 200 }, person),
       // The owner's memory page (D-0043): every call to the session person's own `Person`, as that person.
