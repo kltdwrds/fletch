@@ -23,6 +23,9 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **P13's widened graders** (gate change: the `gate-change` label on the draft PR titled "fix(evals): P13's
+  call_over_cap, published_on_generation and call_promised catch what they name"): three frozen P13 task graders each
+  gain one arm, planted in `planted-gate.test.ts`. P13's level 3 does not wait on it; it closes holes the review found.
 - **Sharing an idea for P20** (outside reach, KYLE.md item 4): Muse's `idea.share` publishes an idea at a link anyone
   signed in can open. fletch's `idea_share` refuses with `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9); deciding whether
   and to whom an idea may be published lets it work.
