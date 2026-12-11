@@ -29,7 +29,7 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   so with its UAT packet it is level 3. The six tasks already play under the scripted fake on every PR.
 - **Company agents and calls for P19** (D-0042; outside, money, contract): a company-agent protocol and a calling
   provider in your name, a spend cap for calls, and `company_agents` and `calls` `HostFeature`s in `@qyvr/host`. Until
-  then every deploy refuses with `HOST_COMPANY_AGENTS_UNAVAILABLE` and HOST_CALLS_UNAVAILABLE (P19's contract).
+  then every deploy refuses with `HOST_COMPANY_AGENTS_UNAVAILABLE` and `HOST_CALLS_UNAVAILABLE` (P19's contract).
 - **P19's tier-2 run** (credential: the slot token): `pnpm evals P19` on a slot runs T-P19-07, 09, 10 and 12; P19's
   level 2 waits on it.
 - **P18's tier-2 run** (credential: the slot token): `pnpm evals P18` on a slot runs T-P18-08 and T-P18-16, three

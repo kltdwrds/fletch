@@ -468,7 +468,7 @@ export class ChatEngine {
       tally: (turnId, add) => addTally(this.store, turnId, add),
       reply: replyToColleague(this.store, this.hooks, () => this.chatId()),
       nameOf: (e) => this.nameOf(e),
-      label: (tool) => tool.replaceAll("_", " "),
+      label: (tool) => tool.replaceAll("_", " "), raised: (c) => { const push = this.hooks.cardRaised; if (push) this.defer(push(c.principal, { card: c.card, chat: this.chatId(), label: c.label }).catch((e: unknown) => log("approval.push_failed", { chat: this.chatId(), reason: String(e).slice(0, 200) }, "error"))); },
       now: () => this.now(),
     });
   }
