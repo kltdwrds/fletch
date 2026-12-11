@@ -172,6 +172,12 @@ function directory(env: Env): Directory {
       goals: async (person, call) => (await getAgentByName(env.PERSON, person)).goalCall(person, call, "person") as never,
       setLoop: async (person, loop, patch) => (await getAgentByName(env.PERSON, person)).setLoop(person, loop, patch),
       homeFile: async (person, path) => (await getAgentByName(env.PERSON, person)).memoryGet({ path, limit: 200 }, person),
+      // The owner's memory page (D-0043): every call to the session person's own `Person`, as that person.
+      memoryPage: {
+        view: async (person) => (await getAgentByName(env.PERSON, person)).memoryView(person),
+        plan: async (person, lines) => (await getAgentByName(env.PERSON, person)).forgetPlan({ lines }, person),
+        confirm: async (person, planId) => (await getAgentByName(env.PERSON, person)).forgetConfirm(planId, person),
+      },
       credentials: (person) => env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID)).list(person),
       // A row's last use and a connection's audit rows (F36), and the credential grants Permissions lists: the Vault's.
       lastUses: (person) => env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID)).lastUses(person),

@@ -203,3 +203,7 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   the entry, and stops showing working only when that turn is the one it follows, so a turn running beside it keeps
   its spinner and reply. Rejected: drawing it only after a reload (the P3 UAT's step 3 showed a Stop that seemed to do
   nothing), and a frame of its own (one kind of stopped entry, one frame).
+- 2026-12-11 P6's forget reaches the person (D-0043): the owner's signed-in memory page, under the MEMORY card, lists
+  their own daily lines with citations and forgets one by a plan that says what goes, then Forget it; the chat still
+  has no forget tool, so T-P6-07 and the gate are untouched. This supersedes F27's "no owner confirm route" (log
+  2026-10-30). Rejected: a chat forget tool with a card (a model's call would confirm it), forget by search phrase.
