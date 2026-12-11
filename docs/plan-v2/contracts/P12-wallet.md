@@ -28,6 +28,11 @@ wallet read returned empty lists, and every clause about a connected wallet, a c
 quoted docs ([quoted]) or on Muse's word ([attested]), never on a row: no checkout ran. All 77 files written passed
 `pnpm redact` (`redact: 77 files, 0 failed`); the gate masked the fixture address in `scenario.md` step 3 in place.
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P12-wallet.md`, the captures in
+`fletch-evidence:p12-wallet/uat/`. No clause changed. Muse still draws a typed card in clear, writes daily-note lines
+unasked and has no `/settings` route, which fletch's deltas hold. Its browser item is now titled from the task, so
+B-P12-03's over-bold example is October's. Two of its four providers now read `unavailable`.
+
 Scope of the cluster: what the agent knows and says of a payment method and a wallet provider (state, methods,
 addresses, claims and limits as counts and masked labels), how a payment method enters (the provider's page, never the
 chat) and what a card typed in chat becomes, how a purchase that cannot be served is refused, the two checkpoints
@@ -664,3 +669,4 @@ tasks, 5 deltas (a sixth added 2026-12-10), one one-way door proposed: D-0017, a
 2026-11-08); interrogation 2026-10-30Z by two Opus agents under the orchestrator's scenario,
 `evidence/p12-wallet/trace.json` validates (10 steps), 77 files through `pnpm redact`; F38 and F39 in `parts.md` |
 2026-10-30
+level 3 | the must-haves as at level 2 (T-P12-10 and T-P12-11 3 of 3, F39 and F43, and the Muse Spark sweep of 2026-11-08); tier 1 and `uat-browser.test.ts` under vitest in CI, the tier-2 tasks under the scripted fake (`tier2-fake.test.ts`); every minefield planted, each alone (`planted.test.ts`, `planted-minefields.test.ts`, #265) | `../uat/P12-wallet.md`; `fletch-evidence:p12-wallet/uat/` (Muse 14 files, fletch 10, `pnpm redact` 0 failed); D-0017 a named difference | 2026-12-11

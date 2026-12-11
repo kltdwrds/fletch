@@ -43,3 +43,5 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   ask Muse to use the app's own action instead, and say so in `answers.md` (2026-12-11, P4 UAT).
 - `git reset --soft origin/main` to squash a branch after main moved stages the reversal of everything merged since
   the branch began: squash with `git reset --soft $(git merge-base HEAD origin/main)`, then rebase (2026-12-11, P4).
+- Muse has no `/settings` route: at phone width it draws the home page and the owner's chat list. Read any Muse address
+  as text before screenshotting it, and capture nothing that shows the list (2026-12-11, P12's UAT).
