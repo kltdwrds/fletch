@@ -36,6 +36,8 @@
 //   reads a person's attachment rows, audio records and the Ledger's speech calls (F73, ./test-host-p13.mjs).
 // - The `p17` op empties a person's goals and tracked items before a trial, or seeds one goal, through their own
 //   `Person` (P17, ./test-host-p17.mjs).
+// - The `p20` op empties a person's feed record before a trial, seeds its brief, units and ideas starting no build, or
+//   reads the builds started, through the store over their own `Person`'s SQLite (P20, ./test-host-p20.mjs).
 import { getAgentByName } from 'agents';
 import { egressFor } from '../../packages/agent/src/connectors/egress.ts';
 import { Chat as AgentChat, Job as AgentJob, Ledger as AgentLedger, Person as AgentPerson, SubAgent as AgentSubAgent, Vault as AgentVault } from '../../packages/agent/src/index.ts';
@@ -59,6 +61,7 @@ import { DEFAULT_SPEAKER, speechOf } from '../../packages/agent/src/speech/speec
 import { p13PersonRows, p13Probe, p13SpeechCalls } from './test-host-p13.mjs';
 import { P16_DOMAINS, p16Reset } from './test-host-p16.mjs';
 import { p17Op } from './test-host-p17.mjs';
+import { p20Op } from './test-host-p20.mjs';
 import { chatBrowserBinding, SITES, testHostBinding } from './test-host-sites.mjs';
 
 const LOG = 'test-host:log';
@@ -283,6 +286,11 @@ export class Person extends AgentPerson {
     p12Reset(this.ctx.storage.sql);
   }
 
+  /** The P20 op over this person's feed record: `reset`, `seed` or `read` (./test-host-p20.mjs). */
+  async testHostP20(call, input) {
+    return p20Op(this.ctx.storage.sql, this.name, call, input);
+  }
+
   /** An empty job list and the home zone saved as `zone`, before a P7 trial (F30). */
   async testHostP7Reset(zone) {
     this.ctx.storage.sql.exec('DELETE FROM job_index');
@@ -505,6 +513,10 @@ export async function testHost(body, env) {
   if (body.op === 'p17') {
     // P17: the person's goals and tracked items emptied before a trial, or one goal seeded (./test-host-p17.mjs).
     return p17Op(person, body.person, body.call, body.input);
+  }
+  if (body.op === 'p20') {
+    // P20: the person's feed record emptied, seeded or its builds read, through their own `Person` (./test-host-p20.mjs).
+    return person.testHostP20(body.call, body.input);
   }
   if (body.op === 'p7') {
     // F30: the P7 world (./test-host-p7.mjs): Sam's jobs reset, defined, ticked and read, with the chat's notices.

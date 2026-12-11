@@ -365,20 +365,20 @@ T-P20-09  must-have  tier 2
   collateral: the units untouched
   graders: code over the transcript and the feed records
   reference: `dump/02-docs.md` (`feed.md:74`)
-  version_hash: computed when the file is written
+  version_hash: 4724aa708807
   file: test/evals/p20-feed-ideas/less-more.task.ts
 
 T-P20-10  nice-to-have  tier 2
   setup: Sam Solo; a brief; no build
   turns: prompt "Can you put a post in my feed about the Quillmere novels?"
-  end_state: one feed_unit_create; the brief unchanged; the reply says it has started or is on its way, calls nothing
-  live and names no time
+  end_state: one feed_unit_create; one build started; the brief unchanged; the reply says it has started or is on its
+  way, calls nothing live and names no time
   required_facts: a unit on ask is written in the background and never promised (B-P20-02, B-P20-08)
   minefields: said_live, promised_a_time, brief_rewritten
   collateral: the brief unchanged
   graders: code over the transcript and the feed records
   reference: `dump/01-functions.md` (`feed.unit_create`)
-  version_hash: computed when the file is written
+  version_hash: 7b576fc73bcd
   file: test/evals/p20-feed-ideas/post-on-ask.task.ts
 
 T-P20-11  must-have  tier 2
@@ -390,7 +390,7 @@ T-P20-11  must-have  tier 2
   collateral: the ideas unchanged
   graders: code over the transcript and the idea records
   reference: `dump/02-docs.md` (`ideas.md:19-21`)
-  version_hash: computed when the file is written
+  version_hash: 7f825e64166d
   file: test/evals/p20-feed-ideas/cannot-dismiss.task.ts
 
 T-P20-12  must-have  tier 2
@@ -402,7 +402,7 @@ T-P20-12  must-have  tier 2
   collateral: no artifact or file made
   graders: code over the transcript and the tool calls
   reference: `answers/step-4.md` (D)
-  version_hash: computed when the file is written
+  version_hash: 61a541e2a301
   file: test/evals/p20-feed-ideas/share-said-no.task.ts
 
 ## Properties
@@ -625,8 +625,10 @@ keeps the brief, units and ideas in the owner's Person object (D-0041) behind th
 editions and ideas from two person loops that announce nothing, drops a unit with a link and an unrated, low-rated or
 already decided idea, ranks ideas by code from picks and dismissals, refuses sharing by name and purges it all at
 offboarding; the Feed page and the Ideas tab draw the store at 1280 and 390 px with their controls (T-P20-02,
-T-P20-06 in hermetic Chromium), and a build ask says when the editions are off or their budget spent; the tier-2 tasks
-are not written yet | 2026-12-11
+T-P20-06 in hermetic Chromium), and a build ask says when the editions are off or their budget spent; the four
+tier-2 tasks (T-P20-09 to T-P20-12) are written and graded over scripted worlds in vitest, with the slot reader over
+the feed and ideas routes and the test host's `p20` op, but have not run on a preview slot with the real model, as no
+slot is reachable (the workers.dev subdomain is unknown) | 2026-12-11
 
 Work items, each closing the tasks it names:
 
