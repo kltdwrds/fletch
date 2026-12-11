@@ -366,7 +366,8 @@ function frame(e) {
   const f = JSON.parse(e.data);
   // A turn that ended is never shown as working. One whose reply the page drew less of than the chat
   // streamed (frames lost, or a turn joined midway) asks for the history, and stays working until it is drawn.
-  if (f.type === "turn_failed" || f.type === "turn_stopped") { current = null; working(false); }
+  // A task stopped after its turn ended (its delegation out) says so while another turn may run: only the followed turn stops working.
+  if (f.type === "turn_failed" || (f.type === "turn_stopped" && (!current || f.turn === current))) { current = null; working(false); }
   if (f.type === "turn_done") { const missed = f.turn !== current || drawn !== f.chars; current = null; if (missed) act(true); else working(false); }
   // A check answered on the same socket while the turn the page follows still runs changes nothing drawn (M19.1).
   if (f.type === "history" && !fresh && current && f.running && f.running.turn === current) { watchTurn(); return; }
@@ -414,7 +415,7 @@ function frame(e) {
   else if (f.type === "queued") { nameSent(taken(f.id) || (f.text ? add("you", f.text, true) : null), f.mid, f.text); settleReply(); }
   else if (f.type === "duplicate") taken(f.id);
   else if (f.type === "turn_stopping") { if (f.turn === current) { stopping = current; $("stop").disabled = true; $("busy").textContent = STOP.stopping; } }
-  else if (f.type === "turn_stopped") { endThinking(); settleReply(); stoppedNote(f); }
+  else if (f.type === "turn_stopped") { if (!current || f.turn === current) { endThinking(); settleReply(); } stoppedNote(f); }
   else if (f.type === "reasoning") { settleReply(); startThinking(); }
   // The running tool, worded by the page's table (F24); never the model's words.
   else if (f.type === "status") statusLine(f.tool);

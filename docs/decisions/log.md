@@ -198,3 +198,8 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   recorded none: the timeline then says when and by whom the record was completed (P17 delta 9, B-P17-11, the UAT
   packet `docs/plan-v2/uat/P17-goals.md`). Rejected: dropping the entry to match Muse (T-P17-08 grades it, so that is a
   gate change). Reopen if Muse brings the entry back or a person finds the extra row confusing.
+- 2026-12-11 A task stopped from its drawer after its turn ended, with its delegation still out, is said on the open
+  thread at once: the Chat sends `turn_stopped` with the stopped entry, as a Stop during the turn does. The page draws
+  the entry, and stops showing working only when that turn is the one it follows, so a turn running beside it keeps
+  its spinner and reply. Rejected: drawing it only after a reload (the P3 UAT's step 3 showed a Stop that seemed to do
+  nothing), and a frame of its own (one kind of stopped entry, one frame).
