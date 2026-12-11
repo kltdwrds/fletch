@@ -6,6 +6,7 @@ import { normalizeContext } from "@earendil-works/pi-ai";
 import { fence } from "../context/fence.ts";
 import { createStreamFn } from "../model/adapter.ts";
 import { type ModelConfig, modelFor } from "../model/routes.ts";
+import { parseCode } from "../obs/code.ts";
 import type { LedgerSink } from "../ledger/types.ts";
 import type { Verdict } from "./store.ts";
 
@@ -61,8 +62,8 @@ export async function verifyHandoff(deps: VerifyDeps, who: { person: string; sub
   const message = await (await streamFn(model, context, { maxTokens: model.maxTokens })).result();
   const tokens = message.usage.input + message.usage.output;
   if (message.stopReason === "error" || message.stopReason === "aborted") {
-    const [code, ...rest] = (message.errorMessage ?? "VERIFIER_CALL_FAILED").split(": ");
-    return { verdict: "unverified", reason: `${code}: ${rest.join(": ") || "the verifier call failed"}`, tokens };
+    const { code, reason } = parseCode(message.errorMessage);
+    return { verdict: "unverified", reason: `${code ?? "VERIFIER_CALL_FAILED"}: ${reason || "the verifier call failed"}`, tokens };
   }
   const answer = message.content.map((c) => (c.type === "text" ? c.text : "")).join("");
   const v = parseVerdict(answer);

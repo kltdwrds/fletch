@@ -49,6 +49,16 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   P4's UAT).
 - In a browser test, Back after a reload of a viewer goes to `/library`, not the chat it came from: open the chat by its
   address instead (2026-12-11, P4's UAT).
+- The fake model's `hold` wraps a streamed step only: a held `status` step throws inside the fake, the turn never
+  reaches the hold, and `fake.reached()` waits to the test's timeout. Hold a tool call before the refused step instead
+  (2026-12-11, P5's UAT test).
+- A mutation script that edits a source file in place shares the worktree with any test run beside it: run mutants
+  alone and restore the file before the next run (2026-12-11, P5's UAT test). Commit your own edits first: the
+  restoring `git checkout -- <file>` also throws away uncommitted work in that file, and every mutant then fails for
+  the wrong reason.
+- `git rebase origin/main | tail -1 && git push --force-with-lease origin HEAD:<branch>` pushes main's commit when the
+  rebase stops on a conflict: the pipe hides the rebase's exit code and HEAD is main's mid-rebase, so the branch equals
+  main and GitHub closes the PR. Push only after `git status` shows no rebase, then `gh pr reopen` (2026-12-11, #253).
 - A task's committed tier-2 results are keyed by its version hash, so an edit to a task file after its slot run leaves
   the level resting on a run of a task that no longer exists: before citing a run, compare its results file's name with
   the task's `versionHash()` (2026-12-11, P11: T-P11-16's 3 of 3 is of the file before F103).

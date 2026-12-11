@@ -10,6 +10,7 @@ import { dayStart } from "../ledger/budget.ts";
 import type { LedgerSink, RunRow, RunSignal } from "../ledger/types.ts";
 import { createStreamFn } from "../model/adapter.ts";
 import { type ModelConfig, modelFor } from "../model/routes.ts";
+import { parseCode } from "../obs/code.ts";
 
 export const PERSON_LOOPS = ["memory-upkeep", "relationships", "reflection", "skill-review"] as const;
 export const COMPANY_LOOPS = ["company-upkeep", "company-skill-review", "onboarding-study", "cost-report"] as const;
@@ -181,7 +182,7 @@ export class LoopRun {
     const message = await (await streamFn(model, context, { maxTokens: model.maxTokens })).result();
     if (message.stopReason === "error" || message.stopReason === "aborted") {
       const text = message.errorMessage ?? "MODEL_CALL_FAILED: no detail";
-      return refuse(text.includes(":") ? text.slice(0, text.indexOf(":")) : "MODEL_CALL_FAILED", text);
+      return refuse(parseCode(text).code ?? "MODEL_CALL_FAILED", text);
     }
     const raw = message.content.map((c) => (c.type === "text" ? c.text : "")).join("");
     try {

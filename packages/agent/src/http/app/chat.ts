@@ -217,6 +217,9 @@ function showState() {
 function drawSend() { $("send").hidden = !(input.value || "").trim() && !staged.length; }
 // An error the page has to say (a list it could not read): the one line under the header, with its code kept.
 const lineError = (text, code) => { const n = $("conn"); n.hidden = false; return coded(n, text, code); };
+// A task's row starts and settles with its turns (B-P5-01): an Activity tab already open reads it again on each, so it
+// never says "Nothing yet" over a task that runs, nor an old status over one that has ended.
+const TURN_FRAMES = new Set(["turn_started", "turn_done", "turn_stopped", "turn_failed"]);
 // While a turn is shown working, a socket quiet for TURN_CHECK_MS is asked once more; any frame restarts the wait.
 function watchTurn() {
   if (watch !== null) { clearTimeout(watch); watch = null; }
@@ -440,6 +443,7 @@ function frame(e) {
     if (f.type === "refused" && stopping !== null) { stopping = null; if (busyNow) working(true); }
     add("note", NOT_DONE).dataset.code = f.code || "";
   }
+  if (TURN_FRAMES.has(f.type) && panelNow === "activity") sheetActivity();
   watchTurn();
 }
 // The list's row for the open chat wears aria-current; on the placeholder (null) none does.

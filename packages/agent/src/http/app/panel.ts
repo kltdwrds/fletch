@@ -155,14 +155,14 @@ export const PANEL_MARKUP = `<div id="panel">
 ${PANEL_TABS.map((k) => `      <button id="panel-tab-${k}" class="tab" role="tab" aria-selected="${k === "activity"}" aria-label="${PANEL_TEXT.tabs[k]}" title="${PANEL_TEXT.tabs[k]}">${ic(PANEL_GLYPH[k], "xs")}${k === "approvals" ? `<span id="approvals-count" class="qf-badge" hidden></span>` : ""}</button>`).join("\n")}
     </div>
     <div id="panel-panes" class="panel-body">
-      <div id="panel-activity" class="panel-body"></div>
-      <div id="panel-approvals" class="panel-body" hidden>
+      <div id="panel-activity" role="tabpanel" aria-labelledby="panel-tab-activity" class="panel-body"></div>
+      <div id="panel-approvals" role="tabpanel" aria-labelledby="panel-tab-approvals" class="panel-body" hidden>
         <p id="approvals-note" class="panel-note"></p>
         <div id="approvals-waiting" hidden><h3 class="panel-h">${PANEL_TEXT.waitingTitle}</h3><div id="approval-list" role="region" aria-label="${PANEL_TEXT.waitingTitle}"></div></div>
         <h3 class="panel-h">${PANEL_TEXT.historyTitle}</h3><div id="approval-history" class="panel-body" role="region" aria-label="${PANEL_TEXT.historyTitle}"></div>
       </div>
-      <div id="panel-upcoming" class="panel-body" hidden><p id="jobs-note" class="panel-note"></p><div id="job-list" class="panel-body"></div></div>
-      <div id="panel-identity" hidden>
+      <div id="panel-upcoming" role="tabpanel" aria-labelledby="panel-tab-upcoming" class="panel-body" hidden><p id="jobs-note" class="panel-note"></p><div id="job-list" class="panel-body"></div></div>
+      <div id="panel-identity" role="tabpanel" aria-labelledby="panel-tab-identity" hidden>
         <p id="profile-note" class="panel-note"></p>
         <div class="qf-idname"><h3>${PANEL_TEXT.title}</h3><p id="profile-name-note" class="panel-note">${PANEL_TEXT.nameNote}</p></div>
         <div class="qf-idgrid">${idCard("soul", "soul")}${idCard("memory", "mem")}</div>
