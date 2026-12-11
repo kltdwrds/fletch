@@ -139,6 +139,8 @@ export class Chat extends Agent<Env> {
       },
       // No transport to a company's agent on any deploy until D-0042's door opens (P19).
       companyAgents: companyTransportOf(this.env),
+      // A card for the person's decision reaches their devices through their delivery outbox when no client is open (P19).
+      cardRaised: async (person, c) => (await getAgentByName(this.env.PERSON, person)).deliveryCall(person, { op: "card", ...c }),
       nameOf: displayNames(host.memberSeed),
       ...(host.tenant.shape === "company" ? { companyInstructions: async () => this.companyText(await this.company().instructions()) } : {}),
       namespaces: (view) => [onboardingNamespace(this.onboardingApi(), () => view.owner() ?? ""), ...this.moreNamespaces()],

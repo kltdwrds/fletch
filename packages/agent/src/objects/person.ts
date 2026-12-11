@@ -28,6 +28,7 @@ import { type Actor as FileActor, type HistoryCall, historyCall, type JournalSin
 import { forgetConfirmed } from "../vault/browser-state.ts";
 import { runTreeCall, type TreeCall, treeOf } from "../tree/rpc.ts";
 import type { EntityInput } from "../memory/entities.ts";
+import type { ForgetInput } from "../memory/forget.ts";
 import { MemoryService } from "../memory/service.ts";
 import { PersonMemory } from "../memory/store.ts";
 import { legFor, type SemanticLeg } from "../memory/semantic.ts";
@@ -572,9 +573,8 @@ export class Person extends Agent<Env> {
     return this.memory.upsertEntity(input, writer);
   }
 
-  async forgetPlan(input: { claimIds?: string[]; query?: string; sites?: string[] }, requester: string) {
-    return this.memory.forgetPlan(input, requester, forgetProducers({ env: this.env, storage: this.ctx.storage, person: this.name }));
-  }
+  async forgetPlan(input: ForgetInput, requester: string) { return this.memory.forgetPlan(input, requester, forgetProducers({ env: this.env, storage: this.ctx.storage, person: this.name })); }
+  async memoryView(requester: string) { return this.memory.memoryView(requester); }
   async forgetConfirm(planId: string, requester: string) {
     // The plan's sites take their saved browser logins with them (M24.3); a Vault that did not answer is said.
     const r = await forgetConfirmed(this.memory, () => this.env.VAULT.get(this.env.VAULT.idFromName(this.env.TENANT_ID)), this.name, planId, requester);
