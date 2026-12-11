@@ -8,6 +8,7 @@ import { admitPolicy, BUDGET_KEYS, type Budgets, chargeMicros, type CompanyPolic
 import { computeRollup, type DeliveryCounts, dayBounds, type PlatformRollup, platformRollup, type Rollup } from "../ledger/rollup.ts";
 import type { Admission, AdmitResult, BrowserRow, LedgerSink, ModelCallRow, RunRow, TurnEndRow } from "../ledger/types.ts";
 import { DEFAULT_TIER, isModelTier } from "../model/routes.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import { queryLedgerView } from "../views/ledger-views.ts";
 import type { ViewInput, ViewResult } from "../views/select.ts";
 import type { BudgetService } from "@qyvr/host";
@@ -103,6 +104,7 @@ export class Ledger extends DurableObject<Env> implements LedgerSink {
       return cap.ok ? local : { ok: false, code: "BUDGET_STAGING_CAP", reason: cap.reason };
     } catch (err) {
       // A cap that cannot be read refuses: an unaccounted call is never the default.
+      logCaughtFault("ledger.staging_check", "BUDGET_UNAVAILABLE", err);
       return { ok: false, code: "BUDGET_UNAVAILABLE", reason: `the staging cap could not be read: ${String(err)}` };
     }
   }

@@ -582,15 +582,14 @@ export class Person extends Agent<Env> {
     return r;
   }
 
-  /**
-   * The render timer: buffered daily lines go to R2, and queued chunks to the index (M12.2). A failed
-   * sync leaves them queued and keyword-searchable; it is reported, and the next write retries it.
-   */
+  /** The render timer: daily lines to R2, queued chunks to the index (M12.2); a failed sync stays queued and keyword-searchable, is reported, and the next write retries it. */
   async flushMemory(): Promise<void> {
     await this.memory.renderPending();
     const synced = await this.memory.syncVectors();
-    if (!synced.ok) log("memory.index.sync", { code: synced.code }, "error");
-    else if (this.semantic?.pending()) await this.schedule(RENDER_DELAY_S, "flushMemory");
+    if (!synced.ok) {
+      // An `*_UNAVAILABLE` code wrote its one `fault.caught` line where it was caught (`logCaughtFault`); any other is logged here.
+      if (!synced.code.endsWith("_UNAVAILABLE")) log("memory.index.sync", { code: synced.code }, "error");
+    } else if (this.semantic?.pending()) await this.schedule(RENDER_DELAY_S, "flushMemory");
   }
 
   private async armRender(): Promise<void> {

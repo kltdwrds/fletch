@@ -10,6 +10,7 @@
 // returns the keyword half and says so, never as a complete answer.
 import type { LedgerSink } from "../ledger/types.ts";
 import { embed } from "../model/adapter.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import type { ModelConfig } from "../model/routes.ts";
 import { sha256Hex } from "./home.ts";
 import type { Refusal } from "./store.ts";
@@ -118,6 +119,7 @@ export class SemanticLeg {
       }
       if (del.length) await this.index.deleteByIds(del.map((id) => `${ns}:${id}`));
     } catch (err) {
+      logCaughtFault("memory.index_sync", "MEMORY_INDEX_UNAVAILABLE", err);
       return refuse("MEMORY_INDEX_UNAVAILABLE", String(err));
     }
     const done = queued.map((q) => q.row_id);
@@ -136,6 +138,7 @@ export class SemanticLeg {
     try {
       for (let i = 0; i < all.length; i += PURGE_BATCH) await this.index.deleteByIds(all.slice(i, i + PURGE_BATCH).map((id) => `${ns}:${id}`));
     } catch (err) {
+      logCaughtFault("memory.index_purge", "MEMORY_INDEX_UNAVAILABLE", err);
       return refuse("MEMORY_INDEX_UNAVAILABLE", String(err));
     }
     return { ok: true, vectors: all.length };
@@ -161,6 +164,7 @@ export class SemanticLeg {
         }
       }
     } catch (err) {
+      logCaughtFault("memory.index_recall", "MEMORY_INDEX_UNAVAILABLE", err);
       return refuse("MEMORY_INDEX_UNAVAILABLE", String(err));
     }
     return { ok: true, ids: [...best.entries()].sort(([a, x], [b, y]) => y - x || a - b).map(([id]) => id) };

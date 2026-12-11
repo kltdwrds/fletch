@@ -7,8 +7,8 @@
 // one. Values go from this object to the browser and nowhere else: the chat sees a site and a count.
 // The person's forget path removes a site's saved login (`memory/forget.ts`), and offboarding's
 // departure removes everything the person keeps here (`purgePerson`, from `Company.depart`).
-
 import { parseCode } from "../obs/code.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import { type GrantInfo, VaultCore } from "./core.ts";
 import { type CredentialGrant, GRANT_MAX_MS, newNonce, sign } from "./grants.ts";
 import { checkHost, checkWriter } from "./hosts.ts";
@@ -261,6 +261,7 @@ export async function forgetConfirmed<R extends Confirmed>(
   try {
     return { ...r, logins: await vault().forgetBrowserStates(person, r.sites) };
   } catch (e) {
+    logCaughtFault("vault.forget_browser_states", "VAULT_UNAVAILABLE", e);
     return { ...r, logins: refuse("VAULT_UNAVAILABLE", `the saved logins for ${r.sites.join(", ")} were not removed: ${String(e instanceof Error ? e.message : e).slice(0, 120)}`) };
   }
 }

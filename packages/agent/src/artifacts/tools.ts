@@ -13,6 +13,7 @@
 import { BUILD_STARTING, type BuildChange } from "../chat/build-lines.ts";
 import { Type } from "@earendil-works/pi-ai";
 import { refreshScheduleRefusal, Schedule_, type ScheduleInput } from "../jobs/tools.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import type { Namespace, ToolSpec } from "../tools/registry.ts";
 import type { ArtifactRecord, ArtifactResult, ArtifactStatus, ArtifactsApi, BuildView, Inspection, TrashedRecord, TrashState } from "./calls.ts";
 
@@ -151,7 +152,10 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
   // A share's precheck reads the record once: what goes public is the live version. The card's lines are drawn from that
   // same read, so a card never goes out without the page and version it shares; a read that fails refuses the call.
   const live = async (ref: string) => {
-    const r = await api.call({ op: "status", ref }, person, "agent").catch((e: unknown) => ({ ok: false as const, code: "ARTIFACT_UNAVAILABLE" as const, reason: `the page's record could not be read (${e instanceof Error ? e.message.slice(0, 120) : "no reason"})` }));
+    const r = await api.call({ op: "status", ref }, person, "agent").catch((e: unknown) => {
+      logCaughtFault("artifact.share_status", "ARTIFACT_UNAVAILABLE", e);
+      return { ok: false as const, code: "ARTIFACT_UNAVAILABLE" as const, reason: `the page's record could not be read (${e instanceof Error ? e.message.slice(0, 120) : "no reason"})` };
+    });
     return r.ok && "status" in r ? r.status : r;
   };
   const checked = new Map<string, ArtifactStatus>();
@@ -172,7 +176,7 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
       if (s.liveVersion === null) return { code: "ARTIFACT_VERSION_NOT_FOUND", reason: `${s.slug} has no finished version to share yet` };
       if (Number(a.version) !== s.liveVersion) return { code: "ARTIFACT_VERSION_NOT_LIVE", reason: `${s.slug}'s live version is v${s.liveVersion}, not v${String(a.version)}; only the live version is shared` };
       // The card names the page in this chat: kept on the record first, so the page's purge clears it here (B-P4-18).
-      const held = chatId ? await api.call({ op: "card", ref: s.id, chatId }, person, "agent").catch(() => null) : { ok: true };
+      const held = chatId ? await api.call({ op: "card", ref: s.id, chatId }, person, "agent").catch((e: unknown) => { logCaughtFault("artifact.share_card", "ARTIFACT_UNAVAILABLE", e); return null; }) : { ok: true };
       if (!held?.ok) return { code: "ARTIFACT_UNAVAILABLE", reason: "the page's record could not note this chat's card, so no card was raised; try again" };
       checked.set(String(a.slug ?? ""), s);
       return null;
@@ -299,7 +303,7 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
         if (before.length) return text(`BUILD STARTED: "${r.record.name}" (${r.record.slug}, ${r.record.kind}) is building in the background. Its refresh schedules from the first ask stay (job ${before.join(", job ")}); none was added. ${STARTED}`, { slug: r.record.slug, build: r.build?.id, jobs: before });
         for (const s of asked) {
           const j = await (schedule as RefreshScheduler).define({ name: r.record.name, artifact: r.record.id, schedule: s });
-          const kept = j.ok ? await api.call({ op: "schedule", ref: r.record.id, job: j.id }, person, "agent").catch(() => null) : null;
+          const kept = j.ok ? await api.call({ op: "schedule", ref: r.record.id, job: j.id }, person, "agent").catch((e: unknown) => { logCaughtFault("artifact.schedule", "ARTIFACT_UNAVAILABLE", e); return null; }) : null;
           if (j.ok && kept?.ok) {
             jobs.push({ id: j.id, when: j.when });
             continue;

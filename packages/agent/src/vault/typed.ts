@@ -2,6 +2,7 @@
 // plainly credentials are held in the `Vault` as `typed` credentials, used once, and the message keeps
 // `[credential:cred://typed-<id>]` in their place: the transcript, the model, logs and memory see only
 // the reference. Pure: finding the values and rewriting the text; the holding is the caller's.
+import { logCaughtFault } from "../obs/fault.ts";
 
 /** How long a typed secret waits to be used once: a day, then it expires unused. */
 export const TYPED_TTL_MS = 24 * 3_600_000;
@@ -86,7 +87,10 @@ export async function holdTypedSecrets(text: string, hold: (value: string) => Pr
   let at = 0;
   const refs: string[] = [];
   for (const f of found) {
-    const r = await hold(text.slice(f.start, f.end)).catch((): { ok: false; code: string } => ({ ok: false, code: "VAULT_UNAVAILABLE" }));
+    const r = await hold(text.slice(f.start, f.end)).catch((e: unknown): { ok: false; code: string } => {
+      logCaughtFault("vault.hold_typed", "VAULT_UNAVAILABLE", e);
+      return { ok: false, code: "VAULT_UNAVAILABLE" };
+    });
     if (!r.ok) return { ok: false, code: "SECRET_NOT_HELD" };
     refs.push(r.ref);
     out += `${text.slice(at, f.start)}[credential:${r.ref}]`;

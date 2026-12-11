@@ -4,6 +4,7 @@
 // tombstone keeps the artifact's id, kind and times, and in place of its slug a hash of the slug with the id, so the old
 // address still says it was deleted while no store holds its name. The record (`store.ts`) calls these over its storage.
 import { TRASH_MS } from "../files/versions.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import { log } from "../obs/log.ts";
 import type { ArtifactActor, ArtifactRefusal } from "./calls.ts";
 import type { ArtifactBucket } from "./store.ts";
@@ -96,8 +97,9 @@ function tombstoneOf(sql: SqlStorage, slug: string): Trashed | undefined {
 export function sweep(d: PurgeDeps): Promise<void> | null {
   const expired = d.sql.exec<Trashed>("SELECT id, slug, removed_at, purged_at FROM artifacts WHERE removed_at IS NOT NULL AND removed_at <= ? AND purged_at IS NULL", d.now() - TRASH_MS).toArray();
   if (!expired.length && !d.sql.exec("SELECT 1 FROM artifact_purge_keys LIMIT 1").toArray().length) return null;
+  // A slug left by a rejection already wrote its `fault.caught` line where it was caught: only the others are told here.
   return purge(d, expired, "agent").then(
-    ({ left }) => void (left.length && log("artifacts.sweep_left", { owner: d.owner, left: left.length }, "error")),
+    ({ left, caught }) => void (left.length > caught && log("artifacts.sweep_left", { owner: d.owner, left: left.length }, "error")),
     (err: unknown) => void log("artifacts.sweep_failed", { owner: d.owner, error: String((err as Error)?.name ?? "Error") }, "error"),
   );
 }
@@ -117,19 +119,23 @@ export async function empty(d: PurgeDeps, by: ArtifactActor, ref?: string): Prom
  * with its versions' keys listed, and the keys are deleted from R2; a key that could not be is left listed for the next
  * sweep. How many went, and the slugs that stayed.
  */
-export async function purge(d: PurgeDeps, rows: Trashed[], by: ArtifactActor): Promise<{ purged: number; left: string[] }> {
+export async function purge(d: PurgeDeps, rows: Trashed[], by: ArtifactActor): Promise<{ purged: number; left: string[]; caught: number }> {
   const mine = rows.filter((r) => !d.claims.has(r.id));
   for (const r of mine) d.claims.add(r.id);
   const builds = d.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'artifact_builds'").one().n > 0;
   // One another purge holds is not this one's to report as done: it is named as left, whatever the other's outcome.
   const left: string[] = rows.filter((r) => !mine.includes(r)).map((r) => String(r.slug));
+  let caught = 0;
   try {
     for (const r of mine) {
       // A build's end still on its way to its chat would land after the chat is cleared: the next empty or sweep purges it.
       const owed = builds && d.sql.exec("SELECT 1 FROM artifact_builds WHERE artifact = ? AND delivered_at IS NULL AND (notice IS NOT NULL OR state = 'stopped') LIMIT 1", r.id).toArray().length > 0;
       // The chats first: a job that then cannot go leaves the artifact restorable with its schedules, its cards named by id.
-      if (owed || !(await forgetChats(d, r.id, builds)) || !(await removeJobs(d, r.id))) {
+      const chats = owed ? "refused" : await forgetChats(d, r.id, builds);
+      const cleared = chats === "ok" ? await removeJobs(d, r.id) : chats;
+      if (cleared !== "ok") {
         left.push(String(r.slug));
+        if (cleared === "caught") caught++;
         continue;
       }
       const tomb = tombSlug(r.id, r.slug);
@@ -145,31 +151,38 @@ export async function purge(d: PurgeDeps, rows: Trashed[], by: ArtifactActor): P
   for (const { key } of d.sql.exec<{ key: string }>("SELECT key FROM artifact_purge_keys ORDER BY at, key").toArray()) {
     if (await d.bucket.delete(key).then(() => true, () => false)) d.sql.exec("DELETE FROM artifact_purge_keys WHERE key = ?", key);
   }
-  return { purged: rows.length - left.length, left };
+  return { purged: rows.length - left.length, left, caught };
 }
+
+/** Whether a step of a purge went, was refused, or threw (`caught`, its `fault.caught` line written). */
+type Cleared = "ok" | "refused" | "caught";
 
 /**
  * Clears an artifact from each chat that holds its builds or raised a card naming it (its share's): its builds' cards
- * and notices, and its share cards, keep only its id. False when one chat could not be.
+ * and notices, and its share cards, keep only its id. Not `ok` when one chat could not be.
  */
-async function forgetChats(d: PurgeDeps, id: string, builds: boolean): Promise<boolean> {
-  if (!d.forget) return true;
+async function forgetChats(d: PurgeDeps, id: string, builds: boolean): Promise<Cleared> {
+  if (!d.forget) return "ok";
   const byChat = new Map<string, string[]>();
   if (builds) for (const b of d.sql.exec<{ id: string; chat_id: string }>("SELECT id, chat_id FROM artifact_builds WHERE artifact = ? ORDER BY started_at, id", id).toArray()) byChat.set(b.chat_id, [...(byChat.get(b.chat_id) ?? []), b.id]);
   for (const c of d.sql.exec<{ chat_id: string }>("SELECT chat_id FROM artifact_card_chats WHERE artifact = ?", id).toArray()) byChat.set(c.chat_id, byChat.get(c.chat_id) ?? []);
   const { slug } = d.sql.exec<{ slug: string }>("SELECT slug FROM artifacts WHERE id = ?", id).one();
-  for (const [chat, ids] of byChat) if (!(await d.forget(chat, id, ids, slug).catch(() => null))?.ok) return false;
-  return true;
+  for (const [chat, ids] of byChat) {
+    const r = await d.forget(chat, id, ids, slug).catch((e: unknown) => { logCaughtFault("artifact.purge_forget", "ARTIFACT_UNAVAILABLE", e); return null; });
+    if (!r?.ok) return r === null ? "caught" : "refused";
+  }
+  return "ok";
 }
 
-/** Removes an artifact's refresh jobs, each schedule row as its job goes; false when one could not be (one already gone counts as removed). */
-async function removeJobs(d: PurgeDeps, id: string): Promise<boolean> {
+/** Removes an artifact's refresh jobs, each schedule row as its job goes; not `ok` when one could not be (one already gone counts as removed). */
+async function removeJobs(d: PurgeDeps, id: string): Promise<Cleared> {
   for (const job of d.schedules(id)) {
-    const r = (await d.jobs?.remove(job).catch(() => null)) as { ok?: boolean; code?: string } | null | undefined;
-    if (r === null || (r && r.ok === false && r.code !== "JOB_UNKNOWN")) return false;
+    const r = (await d.jobs?.remove(job).catch((e: unknown) => { logCaughtFault("artifact.purge_job", "ARTIFACT_UNAVAILABLE", e); return null; })) as { ok?: boolean; code?: string } | null | undefined;
+    if (r === null) return "caught";
+    if (r && r.ok === false && r.code !== "JOB_UNKNOWN") return "refused";
     d.sql.exec("DELETE FROM artifact_schedules WHERE job = ?", job);
   }
-  return true;
+  return "ok";
 }
 
 /**

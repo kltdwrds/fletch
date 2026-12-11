@@ -44,13 +44,14 @@ the model (`docs/runbooks/evals.md`).
    (`packages/agent/src/obs/fault.ts`): a fault in the tool or its store, not a refusal. The agent told the person
    something went wrong and the turn, the approval or the job run went on. The row names the tool and, for a store
    fault, SQLite's code; the message is never logged, so reproduce it against a store as old as staging's. It
-   raises `errors`, a warning: the page stays green. A fault that a tool catches and returns as its own coded
-   refusal (the `*_UNAVAILABLE` codes) writes no row. A browse tool whose page failed to load or closed refuses
-   with a code (`BROWSER_CDP_ERROR`, `BROWSER_CONNECT_FAILED`) and writes no row either; a failed connection
-   writes an info line, `browse.connect_failed`, so an outage of Browser Run can still be counted in the logs. A
-   scheduled job's read whose arguments do not fit its tool is refused before it runs (`TOOL_ARGS_INVALID`) and
-   writes no row. A row in the minute after a deploy or under load is likely not a fault in the tool: an object
-   restarting or overloaded under a call.
+   raises `errors`, a warning: the page stays green. A fault that the code catches and returns as its own coded
+   refusal (the `*_UNAVAILABLE` codes) writes one `fault.caught` row instead, naming the site that caught it and the
+   code (`packages/agent/src/obs/fault.ts`). A browse tool whose page failed to load or closed refuses with a code
+   (`BROWSER_CDP_ERROR`, `BROWSER_CONNECT_FAILED`) and writes no row; a failed connection writes an info line,
+   `browse.connect_failed`, so an outage of Browser Run can still be counted in the logs. A scheduled job's read
+   whose arguments do not fit its tool is refused before it runs (`TOOL_ARGS_INVALID`) and writes no row. A row in
+   the minute after a deploy or under load is likely not a fault in the tool: an object restarting or overloaded
+   under a call.
 3. `deploy_late`: open the `deploy-staging` run for that commit. No run means the push trigger did not fire; a red
    run names its own step.
 4. `tail_silent` (no tail event for 20 minutes, though the watcher's own health read should arrive every five): the
