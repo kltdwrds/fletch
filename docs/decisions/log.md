@@ -184,3 +184,13 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   frozen UAT test records, and does not assert, that no forget control or tool exists, so the forget gap can land
   without a gate change. Muse's forget was not played (Kyle's rule; it resets the feed). Rejected: asserting today's
   missing forget in the frozen test, which would make closing the gap a gate change.
+- 2026-12-11 P7 delta 8: a job the agent registers stays off until the person decides its one card, and a change in
+  place asks again, where Muse sets a one-shot in one turn (UAT of 2026-12-11). Nothing runs later on the model's word
+  alone. Reopen if Muse's one-turn set is wanted: `jobs_create` registering on for the owner's own chat, and T-P7-01's
+  frozen card grader is then a gate change.
+- 2026-12-11 P7 delta 9: Upcoming keeps cadence headings (Reminders, Daily, Weekly, then Off), where Muse's panel now
+  lists tasks with their cadence word. T-P7-14's frozen grader holds the headings; the difference is wording and
+  placement. Reopen with that grader's gate change.
+- 2026-12-11 An open job dialog reads its job again when that job's notice reaches the chat, so a run started with Run
+  now is never left saying "running" after its result has landed. Rejected: polling the job route while the dialog is
+  open (a read per second for a run that may take minutes).

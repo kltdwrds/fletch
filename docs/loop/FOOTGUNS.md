@@ -24,3 +24,9 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   suite's browser tests time out. Run one at a time (2026-12-11, P6's UAT).
 - `pnpm redact` blanks every value of a `.json` file, so a UAT's `fletch.json` stored through it says nothing: scan a
   text copy and store the file whole; it holds the hermetic fixtures alone (2026-12-11, P6's UAT).
+- A plant that adds an agent bubble to `thread()` also fires every grader that reads `replies()`, which the harness
+  derives from the thread, so the thread arm is never planted alone: plant a `you` entry instead (2026-12-11, #242).
+- A scripted fake that reuses one tool-call id for two calls loses the second card: a chat keeps a card once per call
+  id (`CardStore.add`), so the second `jobs_enable` parks with no card and a browser wait times out. Give every
+  scripted call its own id (2026-12-11, P7 UAT). The P7 world's `c1` is not Sam's main chat: a page opened on `/`
+  draws another chat, so open `/chats/<c1>`.

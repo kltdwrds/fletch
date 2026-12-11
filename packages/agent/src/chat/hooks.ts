@@ -70,6 +70,8 @@ export interface EngineHooks {
   goals?: (person: string) => import("../goals/store.ts").GoalsApi;
   /** The owner's messaging app links and mail record on their `Person` (P18); without it there is no `channels` namespace. */
   channels?: (person: string) => import("../channels/tools.ts").ChannelsApi;
+  /** The transport to a company's own agent (P19, D-0042): the deploy's refusal until Kyle opens the door; a fake in tests. Absent is the refusal too. */
+  companyAgents?: import("../contact/talks.ts").CompanyTransport | import("../contact/talks.ts").CompanyAgentsRefusal;
   /** Further namespaces: fixtures in tests; a function receives the chat's view (its pending simulated calls). */
   namespaces?: Namespace[] | ((view: ChatView) => Namespace[]);
   /** The principal's grants on their `Person` (M7.1); without it nothing gated runs. */

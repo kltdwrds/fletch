@@ -9,6 +9,7 @@
   "scripts": {
     "prepare": "simple-git-hooks",
     "dev": "node --conditions=development scripts/dev.ts",
+    "smoke": "node --conditions=development scripts/smoke.mjs",
     "preview": "node scripts/preview.mjs",
     "self-host": "node scripts/self-host.mjs",
     "redact": "node scripts/redact-capture.mjs",
