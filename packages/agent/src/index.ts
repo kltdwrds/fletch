@@ -16,6 +16,7 @@ import { jobName } from "./objects/job.ts";
 import { dayRollup } from "./obs/dashboard.ts";
 import { appAttachments } from "./attachments/wiring.ts";
 import { routeShare } from "./files/links.ts";
+import { memoryPageOf } from "./http/memory-routes.ts";
 import { sweepTenant } from "./migrations/sweep.ts";
 import { channelProviderOf } from "./channels/apps.ts";
 
@@ -172,6 +173,8 @@ function directory(env: Env): Directory {
       goals: async (person, call) => (await getAgentByName(env.PERSON, person)).goalCall(person, call, "person") as never,
       setLoop: async (person, loop, patch) => (await getAgentByName(env.PERSON, person)).setLoop(person, loop, patch),
       homeFile: async (person, path) => (await getAgentByName(env.PERSON, person)).memoryGet({ path, limit: 200 }, person),
+      // The owner's memory page (D-0043): every call to the session person's own `Person`, as that person.
+      memoryPage: memoryPageOf((person) => getAgentByName(env.PERSON, person)),
       credentials: (person) => env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID)).list(person),
       // A row's last use and a connection's audit rows (F36), and the credential grants Permissions lists: the Vault's.
       lastUses: (person) => env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID)).lastUses(person),

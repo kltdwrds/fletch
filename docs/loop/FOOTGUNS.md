@@ -49,6 +49,38 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   P4's UAT).
 - In a browser test, Back after a reload of a viewer goes to `/library`, not the chat it came from: open the chat by its
   address instead (2026-12-11, P4's UAT).
+- The fake model's `hold` wraps a streamed step only: a held `status` step throws inside the fake, the turn never
+  reaches the hold, and `fake.reached()` waits to the test's timeout. Hold a tool call before the refused step instead
+  (2026-12-11, P5's UAT test).
+- A mutation script that edits a source file in place shares the worktree with any test run beside it: run mutants
+  alone and restore the file before the next run (2026-12-11, P5's UAT test). Commit your own edits first: the
+  restoring `git checkout -- <file>` also throws away uncommitted work in that file, and every mutant then fails for
+  the wrong reason.
+- `git rebase origin/main | tail -1 && git push --force-with-lease origin HEAD:<branch>` pushes main's commit when the
+  rebase stops on a conflict: the pipe hides the rebase's exit code and HEAD is main's mid-rebase, so the branch equals
+  main and GitHub closes the PR. Push only after `git status` shows no rebase, then `gh pr reopen` (2026-12-11, #253).
+- A task's committed tier-2 results are keyed by its version hash, so an edit to a task file after its slot run leaves
+  the level resting on a run of a task that no longer exists: before citing a run, compare its results file's name with
+  the task's `versionHash()` (2026-12-11, P11: T-P11-16's 3 of 3 is of the file before F103).
+- P11's fake Renderer answers every docx with the bytes `seedDocx` writes, so a render over a seeded docx leaves its sha
+  as it was and a "source changed" plant through it fires nothing; plant the overwrite with `file_write` (2026-12-11,
+  P11's `planted-minefields.test.ts`).
+- Two mutation runs that share one backup file restore each other's files: give each run its own backup, and run them
+  one at a time over a folder of frozen files (2026-12-11, P11).
+- The privacy scan's `identity-not-in-people-json:name` matches two or more capitalised words after a `name`,
+  `displayName`, `fullName`, `personName` or `author` key, outside `docs/`, whoever they name: #260's plant failed on
+  `memory_write`'s `{ name: "Ana Lima", ... }`, while the same name in a plain string passes. Under such a key use Sam
+  Solo or Pat Solo from `test/fixtures/people.json`; a made-up surname fails there too (2026-12-11, #260).
+- At 390 px the profile panel is a bottom sheet that slides in (`qf-sheet-in`, 500 ms, `m29-6-motion.test.ts`). A
+  Playwright walk outside the test harness that tapped its MEMORY card at once never opened the dialog, three runs out
+  of three, and passed twice once it waited a second; wait for the motion (the tests' `SETTLED`) before tapping a
+  card in the sheet (2026-12-11, #260's walk on main).
+- A script that signs in through the setup link presses `#done` twice, as `scripts/smoke.mjs` does: the first press
+  arms the button ("Click again to leave") and only the second leaves for the app, so a script that waits for the
+  chat's URL after one press waits forever (2026-12-11, #260's walk).
+- A grader regex whose alternative starts with a `\b` before a non-word character (`\b(…|\/(export|account)\b)`) fires
+  only when a word character sits before it, so a plant of `Visit /export.` stays quiet: test each planted sentence
+  against the regex in `node -e` before writing the case (`app/export` fires) (2026-12-11, P14's planted minefields).
 - Muse's chat draws only the messages in view, so an element screenshot of an older message is a blank grey image: set
   a tall viewport (`set viewport 1280 4200 1`) and scroll the message in before capturing it, then set 1280 x 800 back.
   A device or person name in a reply is masked in the page before the capture (`pnpm redact` passes images through)

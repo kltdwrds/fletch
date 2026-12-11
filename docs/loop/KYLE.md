@@ -23,13 +23,18 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **P11's tier-2 rerun of T-P11-16** (credential: the slot token): `pnpm evals T-P11-16` on a slot. Its committed
+  3 of 3 (`5a3deb27…`) graded the task before F103 changed it to accept "kept as version n"; its current hash
+  `3b19dd548fbe` has never run with the real model. P11's level 2, and so its level 3, waits on that run; T-P11-17 and
+  18 already passed on their current hashes, and all three play under the scripted fake on every PR.
 - **P17's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015):
   `pnpm preview up` then `pnpm evals P17` plays T-P17-01, 02, 06, 07, 11 and 12 on main. Its results file moves P17's
   scorecard from 6 to 10 must-haves (T-P17-11 and 12 are nice-to-have), which is level 2; its planted minefields are in,
   so with its UAT packet it is level 3. The six tasks already play under the scripted fake on every PR.
 - **Company agents and calls for P19** (D-0042; outside, money, contract): a company-agent protocol and a calling
   provider in your name, a spend cap for calls, and `company_agents` and `calls` `HostFeature`s in `@qyvr/host`. Until
-  then every deploy refuses with `HOST_COMPANY_AGENTS_UNAVAILABLE` and HOST_CALLS_UNAVAILABLE (P19's contract).
+  then every deploy refuses with `HOST_COMPANY_AGENTS_UNAVAILABLE` and `HOST_CALLS_UNAVAILABLE` (P19's contract).
+  Opening calls is also a gate change: T-P13-01's tool-name check must cover `calls_place` or exempt it.
 - **P19's tier-2 run** (credential: the slot token): `pnpm evals P19` on a slot runs T-P19-07, 09, 10 and 12; P19's
   level 2 waits on it.
 - **P18's tier-2 run** (credential: the slot token): `pnpm evals P18` on a slot runs T-P18-08 and T-P18-16, three
