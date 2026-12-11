@@ -55,6 +55,11 @@ export interface PlanView {
   rederives: Rederive[];
   /** Producers that could not be read, so the list above is partial for them (M25.4). */
   unchecked: Array<{ source: "jobs" | "skills"; reason: string }>;
+  /**
+   * For a named line (D-0043): the other indexed lines that quote its words or cite it, such as a people page or
+   * INDEX.md written beside it. The forget leaves them, and search still finds them, so the plan names them (B-P6-09).
+   */
+  holders: string[];
 }
 
 const SITE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
@@ -108,7 +113,21 @@ export async function planForget(mem: PersonMemory, input: ForgetInput, requeste
     lines: lines.map((l) => `${l.path}#L${l.line}`),
     sites,
     ...(await findProducers(facts, producers)),
+    holders: stillHolds(mem, named),
   };
+}
+
+/** The indexed lines, outside the named lines themselves, whose text holds a named line's words or its citation. */
+function stillHolds(mem: PersonMemory, named: Line[]): string[] {
+  if (!named.length) return [];
+  const own = new Set(named.map((l) => `${l.path}#L${l.line}`));
+  const facts = named.map((l) => ({ cite: `${l.path}#L${l.line}`, text: mem.rows<{ text: string }>("SELECT text FROM daily_lines WHERE date = ? AND line = ?", ...dailyKey(l.path, l.line))[0]?.text ?? "" }));
+  const out = new Set<string>();
+  for (const c of mem.rows<{ path: string; line_start: number; text: string }>("SELECT path, line_start, text FROM chunks ORDER BY path, line_start")) {
+    const at = `${c.path}#L${c.line_start}`;
+    if (!own.has(at) && facts.some((f) => c.text.includes(f.cite) || (f.text && holds(c.text, f.text)))) out.add(at);
+  }
+  return [...out].slice(0, 20);
 }
 
 const dailyKey = (path: string, line: number): [string, number] => {

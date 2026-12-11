@@ -15,6 +15,20 @@ export interface MemoryPage {
   confirm(person: string, planId: string): Promise<unknown>;
 }
 
+/** What the page calls on the person's own memory: their `Person` in a deploy, its `MemoryService` in the test world. */
+export interface OwnMemory {
+  memoryView(requester: string): Promise<unknown>;
+  forgetPlan(input: { lines: string[] }, requester: string): Promise<unknown>;
+  forgetConfirm(planId: string, requester: string): Promise<unknown>;
+}
+
+/** The page wired to the session person's own memory, every call made as that person; `index.ts` and the tests share it. */
+export const memoryPageOf = (own: (person: string) => Promise<OwnMemory> | OwnMemory): MemoryPage => ({
+  view: async (person) => (await own(person)).memoryView(person),
+  plan: async (person, lines) => (await own(person)).forgetPlan({ lines }, person),
+  confirm: async (person, planId) => (await own(person)).forgetConfirm(planId, person),
+});
+
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 const statusOf = (code: string) => (/NOT_OWNER/.test(code) ? 403 : /UNKNOWN/.test(code) ? 404 : /STATE/.test(code) ? 409 : 400);
 const answer = (r: unknown) => ((r as Refusal | null)?.ok === false ? json(r, statusOf((r as Refusal).code)) : json(r));

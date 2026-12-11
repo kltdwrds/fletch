@@ -64,6 +64,7 @@ import { type FakeMode, FakeModel, type FakeStep } from "../../support/fake-mode
 import { harnessNamespace, ObjectHarness } from "../../support/object-harness.ts";
 import { seedPlatformDocs } from "../../support/platform-docs.ts";
 import { asBucket, FakeR2 } from "./fake-r2.ts";
+import { memoryPageOf } from "../../../packages/agent/src/http/memory-routes.ts";
 import { type WiredSubAgents, wireSubAgents } from "./subagent-wiring.ts";
 
 export const TENANT = "solo-sam";
@@ -535,7 +536,7 @@ export function authorityWorld(o: WorldOptions = {}) {
     chatTask: async (p, chatId, turnId) => chatTask(chats.harness(chatId).instance, p, turnId, subagents.get(chatId)?.record ?? { group: () => [], handedOffAt: () => null, transcript: async () => [] }),
     homeFile: async (p, path) => host(p).memory.memoryGet({ path, limit: 200 }, p),
     // The owner's memory page (D-0043), as `index.ts` wires it to the session person's own `Person`.
-    memoryPage: { view: async (p) => host(p).memory.memoryView(p), plan: async (p, lines) => host(p).memory.forgetPlan({ lines }, p), confirm: async (p, planId) => host(p).memory.forgetConfirm(planId, p) },
+    memoryPage: memoryPageOf((p) => host(p).memory),
     // The Library's files (M23.4): each person's own `PersonFiles`, decided there for the session's person.
     files: async (p) => host(p).files.list({ preview: true }, p),
     fileRead: async (p, path, from) => host(p).files.read({ path, from }, p),

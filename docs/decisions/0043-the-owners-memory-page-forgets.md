@@ -38,7 +38,9 @@ including the agent's own `agent:` principal); a write from another origin is re
 (`APP_ORIGIN`); a plan is found only in the owner's own memory, so another person's session finds none
 (`MEMORY_FORGET_UNKNOWN`); and a plan runs once (`MEMORY_FORGET_STATE`). The plan step stays because the person is
 told what will go (the line, the facts drawn from it, its search entries) and that the chat keeps their words, before
-anything goes.
+anything goes. A forget removes the line, not a people page or index written beside it (those are the agent's
+curated files), so the plan names every other indexed line that still holds the words or cites the line, and the
+message after it says search still finds them there; it says search no longer finds the line only when none does.
 
 ## Options
 
@@ -53,6 +55,7 @@ anything goes.
 ## Consequences
 
 `planForget` takes daily lines by citation and refuses one that is not the owner's own personal line or is already
-`[forgotten]` (`MEMORY_FORGET_LINE_UNKNOWN`). `MemoryService.memoryView` serves the page, owner only, the newest 500
+`[forgotten]` (`MEMORY_FORGET_LINE_UNKNOWN`), and its plan lists `holders`, the other indexed lines that still hold
+the words. `MemoryService.memoryView` serves the page, owner only, the newest 500
 lines. The planted guards are in `test/evals/p6-memory/planted-forget-page.test.ts`; the browser replay of B-P6-08 at
 1280 and 390 px is `test/evals/p6-memory/uat-forget-browser.test.ts`.

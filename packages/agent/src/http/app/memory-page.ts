@@ -18,14 +18,16 @@ export const MEMORY_PAGE_TEXT = {
   forget: "Forget",
   planning: "Finding every copy in memory…",
   planTitle: "Forget this?",
-  willGo: "This goes from memory: the line, which will read [forgotten], {claims} drawn from it, and its search entries.",
-  claim: ["one fact", "{n} facts"],
+  willGo: "This goes from memory: the line, which will read [forgotten], {claims}and its search entries.",
+  claim: ["", "one fact drawn from it, ", "{n} facts drawn from it, "],
+  holders: "These other lines still hold its words, and stay as they are: {list}. Search will still find them there.",
   producers: "These still quote it and stay as they are: {list}.",
   unchecked: "Could not check {list}, so they may still quote it.",
   stays: "The chat where you said it keeps your words; a forget never changes a chat.",
   confirm: "Forget it",
   keep: "Keep it",
   done: "Forgotten. The line now reads [forgotten], and search no longer finds it.",
+  doneHeld: "Forgotten. The line now reads [forgotten]; search still finds its words in {list}.",
   refused: "Not forgotten: {reason}",
 };
 
@@ -80,10 +82,11 @@ async function memoryPlan(l) {
   const b = await r.json().catch(() => ({ ok: false, code: "BAD_ANSWER" }));
   if (!r.ok || !b.ok) { coded(note, memFill(MEMP.refused, { reason: b.reason || b.code || "HTTP_" + r.status }), b.code); return; }
   coded(note, "", "");
-  const n = b.claims.length, facts = n === 1 ? MEMP.claim[0] : memFill(MEMP.claim[1], { n });
+  const n = b.claims.length, facts = memFill(MEMP.claim[Math.min(n, 2)], { n }), held = (b.holders || []).join(", ");
   plan.append(el("p", l.text), el("p", memFill(MEMP.willGo, { claims: facts })));
   if (b.rederives.length) plan.append(el("p", memFill(MEMP.producers, { list: b.rederives.map((x) => x.kind + " " + x.id).join(", ") })));
   if (b.unchecked.length) plan.append(el("p", memFill(MEMP.unchecked, { list: b.unchecked.map((x) => x.source).join(", ") })));
+  if (held) plan.append(el("p", memFill(MEMP.holders, { list: held })));
   plan.append(el("p", MEMP.stays));
   const acts = el("div"); acts.className = "acts";
   const yes = el("button", MEMP.confirm); yes.className = "qf-btn qf-btn--destructive";
@@ -95,7 +98,7 @@ async function memoryPlan(l) {
     const cb = await c.json().catch(() => ({ ok: false, code: "BAD_ANSWER" }));
     if (!c.ok || !cb.ok) { yes.disabled = no.disabled = false; coded(note, memFill(MEMP.refused, { reason: cb.reason || cb.code || "HTTP_" + c.status }), cb.code); return; }
     await memoryPage(true);
-    coded($("memory-note"), MEMP.done, "");
+    coded($("memory-note"), held ? memFill(MEMP.doneHeld, { list: held }) : MEMP.done, "");
   };
   acts.append(yes, no); plan.append(acts); plan.hidden = false;
 }`;
