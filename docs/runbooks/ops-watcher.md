@@ -86,8 +86,11 @@ the model (`docs/runbooks/evals.md`).
    may leave the twin naming staging's commit; its modules are the ones that passed the first proof. Either way run
    it again; if it throws the same way, the message says which proof failed (a deploy of staging in the middle of a
    run is the usual cause of "not the code staging serves"). Cloudflare's list of what the twin serves can trail an
-   upload by a few seconds, so each proof waits for a version newer than the one shown before its upload, up to
-   twenty seconds; "did not show as its serving version" means it never came, and the twin is left with no commit.
+   upload by a few seconds, and for a twin just made it can be empty or missing. So each proof waits, for about
+   twenty seconds, for a version other than the ones shown before its upload. "first upload did not show as its
+   serving version" means the first never came and the twin has no commit; "second upload did not show" means the
+   label's upload never came, and the twin may already name staging's commit over modules that passed the first
+   proof. Any other error from Cloudflare stops the run at once.
    It does not look for a
    zone route to the twin: only someone with the account's zones could add one. The etag proof was checked live for
    one module under different bindings; a staging with several modules has not been through it. Nothing refreshes

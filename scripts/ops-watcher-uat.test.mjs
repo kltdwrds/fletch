@@ -410,9 +410,61 @@ describe('the twin of staging', () => {
   it('gives up without a commit when its upload never shows as the serving version', async () => {
     const a = await refreshed();
     const stuck = lagging(a, { stale: Number.POSITIVE_INFINITY });
-    await assert.rejects(syncTwin(stuck.api, { staging: 'staging', watcher: 'fletch-ops', wait: stuck.wait }), /did not show as its serving version/);
+    await assert.rejects(syncTwin(stuck.api, { staging: 'staging', watcher: 'fletch-ops', wait: stuck.wait }), /first upload did not show as its serving version/);
     assert.equal(a.label(), UNPROVEN);
-    assert.ok(stuck.waits.length >= 5);
+    // Bounded: ten reads, a pause between them and none after the last.
+    assert.equal(stuck.waits.length, 9);
+  });
+
+  it('says so when it is the second upload that never shows, where the twin already names the commit', async () => {
+    const a = await refreshed();
+    const waits = [];
+    let puts = 0;
+    let before = null;
+    const api = async (call) => {
+      if (call.method === 'PUT' && call.path === '/workers/scripts/fletch-uat') {
+        puts += 1;
+        before = a.scripts.get('fletch-uat').version;
+        return a.api(call);
+      }
+      if (puts === 2 && call.path === '/workers/scripts/fletch-uat/deployments') return { deployments: [{ versions: [{ version_id: before, percentage: 100 }] }] };
+      return a.api(call);
+    };
+    await assert.rejects(syncTwin(api, { staging: 'staging', watcher: 'fletch-ops', wait: async (ms) => void waits.push(ms) }), /second upload did not show as its serving version/);
+    assert.deepEqual([a.label(), waits.length], ['b'.repeat(40), 9]);
+  });
+
+  it('refreshes a twin that was left serving two versions', async () => {
+    const a = await refreshed();
+    let uploaded = false;
+    const api = async (call) => {
+      if (call.method === 'PUT' && call.path === '/workers/scripts/fletch-uat') uploaded = true;
+      if (!uploaded && call.path === '/workers/scripts/fletch-uat/deployments') return { deployments: [{ versions: [{ version_id: 'old-a', percentage: 50 }, { version_id: 'old-b', percentage: 50 }] }] };
+      return a.api(call);
+    };
+    await syncTwin(api, { staging: 'staging', watcher: 'fletch-ops', wait: async () => {} });
+    assert.deepEqual([a.label(), a.scripts.get('fletch-uat').source], ['b'.repeat(40), a.source]);
+  });
+
+  it('waits for a first twin whose deployment list is still empty or missing', async () => {
+    const a = account();
+    const waits = [];
+    const answers = [() => ({ deployments: [] }), () => Promise.reject(gone())];
+    const api = async (call) => (call.path === '/workers/scripts/fletch-uat/deployments' && answers.length ? answers.shift()() : a.api(call));
+    const made = await syncTwin(api, { staging: 'staging', watcher: 'fletch-ops', wait: async (ms) => void waits.push(ms) });
+    assert.deepEqual([made.first, a.label(), waits.length], [true, 'a'.repeat(40), 2]);
+  });
+
+  it('stops at once on an error that is not a missing version', async () => {
+    const a = await refreshed();
+    const waits = [];
+    const broken = Object.assign(new Error('HTTP 500'), { status: 500 });
+    const api = async (call) => {
+      if (/^\/workers\/scripts\/fletch-uat\/(versions\/|deployments$)/.test(call.path) && a.puts.length > 2) throw broken;
+      return a.api(call);
+    };
+    await assert.rejects(syncTwin(api, { staging: 'staging', watcher: 'fletch-ops', wait: async (ms) => void waits.push(ms) }), /HTTP 500/);
+    assert.deepEqual([a.label(), waits.length], [UNPROVEN, 0]);
   });
 
   it('copies several modules when told which is the main one, and leaves an unproven twin without a commit', async () => {
