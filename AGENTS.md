@@ -134,6 +134,10 @@ conversation that made it. A gap's commits name it (`feat(agent): P7 …`).
   test that plants the violation on the production path.
 - **Hermetic by default.** Tests see no credential and no network; the model is the scripted fake; live calls only
   under `pnpm evals`, against a preview slot. Own the store, not the clock: no sleeps and no retries (`scripts/check-test-hygiene.mjs`).
+- **A released migration is frozen.** Every live object applied it once and never runs it again, so an edit to its
+  statements reaches new objects only and the old ones keep the old shape. A change to a table is a new migration
+  appended to the object's list (`addColumns` for a column, `packages/agent/src/migrations/`);
+  `test/workers/released-migrations.test.ts` holds each migration to the statements it was released with.
 - **No backwards compatibility until fletch has users.** A removed thing is deleted outright. Delete this rule when
   the first owner other than Kyle runs a deploy.
 
@@ -151,6 +155,12 @@ the dependencies and the browsers, never a production credential. The orb puts i
 and keeps its own Node, so gotcha 1 applies to every test run there, `pnpm verify` included. Work on a branch, push,
 open the PR ready for review (a draft never auto-merges) and put the proof in its body; nothing waits for a person
 between green CI and merge except Kyle's list.
+
+The thread that ships a change owns it on staging (Kyle, 2026-12-10). CI starts every store empty, and staging's
+objects are older than the change, so green CI is not proof there. After the merge, read the watcher's verdict
+(`https://fletch-ops.qyvr.dev/status`, `docs/runbooks/ops-watcher.md`) until staging serves the merge commit with no
+alert standing, and check what the change touches as far as the thread can reach it. A break the change caused is
+that thread's to fix, in a new PR, before any other work.
 
 ## Gotchas
 

@@ -15,3 +15,6 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   (AGENTS.md, Commands).
 - Parallel PRs each green against an older main can land a pair nobody tested together: require branches to be up to
   date before merge, or use a merge queue (2026-12-09 plan review).
+- Green CI is fresh stores only: a change that leans on a shape older rows or older tables lack passes every test and
+  breaks the object that already exists. The thread that ships reads staging after its merge (AGENTS.md, In an orb).
+  The one form seen so far, an edit to a released migration, is a check (2026-12-10, staging's builds after #201).
