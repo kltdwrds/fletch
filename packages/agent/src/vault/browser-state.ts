@@ -7,6 +7,8 @@
 // one. Values go from this object to the browser and nowhere else: the chat sees a site and a count.
 // The person's forget path removes a site's saved login (`memory/forget.ts`), and offboarding's
 // departure removes everything the person keeps here (`purgePerson`, from `Company.depart`).
+
+import { parseCode } from "../obs/code.ts";
 import { type GrantInfo, VaultCore } from "./core.ts";
 import { type CredentialGrant, GRANT_MAX_MS, newNonce, sign } from "./grants.ts";
 import { checkHost, checkWriter } from "./hosts.ts";
@@ -130,7 +132,7 @@ export class BrowserStateVault extends VaultCore {
       if (!parsed.ok) return parsed;
       captured = stateForSite(parsed.state, site.value);
     } catch (e) {
-      return refuse("BROWSER_STATE_CAPTURE_FAILED", String(e instanceof Error ? e.message : e).split(": ")[0] ?? "the session could not be read");
+      return refuse("BROWSER_STATE_CAPTURE_FAILED", parseCode(e instanceof Error ? e.message : String(e)).code ?? "the session could not be read");
     }
     if (!captured.cookies.length && !captured.origins.some((o) => o.localStorage.length)) return refuse("BROWSER_STATE_EMPTY", `the session holds no login for ${site.value}`);
     const value = JSON.stringify(captured);
@@ -177,7 +179,7 @@ export class BrowserStateVault extends VaultCore {
     try {
       await this.browser.restore(String(req.session), parsed.state);
     } catch (e) {
-      return refuse("BROWSER_STATE_RESTORE_FAILED", String(e instanceof Error ? e.message : e).split(": ")[0] ?? "the session did not take the login");
+      return refuse("BROWSER_STATE_RESTORE_FAILED", parseCode(e instanceof Error ? e.message : String(e)).code ?? "the session did not take the login");
     }
     this.event(person, row.ref, "restored", `agent:${person}`, `${site.value}; ${grant.nonce}`);
     return { ok: true, restored: true, site: site.value, ref: row.ref, grant: grant.nonce, cookies: parsed.state.cookies.length };

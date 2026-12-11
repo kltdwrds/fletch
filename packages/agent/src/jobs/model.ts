@@ -12,6 +12,7 @@ import { scrubSurrogates, scrubValue } from "../egress/surrogate.ts";
 import type { LedgerSink } from "../ledger/types.ts";
 import { createStreamFn } from "../model/adapter.ts";
 import { type ModelConfig, modelFor } from "../model/routes.ts";
+import { parseCode } from "../obs/code.ts";
 import { logToolFault } from "../obs/fault.ts";
 import type { ToolSpec } from "../tools/registry.ts";
 import { readOnlyForJob, TERMINAL_SPECS, TERMINAL_TOOLS } from "./job-tools.ts";
@@ -56,9 +57,8 @@ export interface JobModelDeps {
 const resultText = (r: unknown) => ((r as { content?: Array<{ type: string; text?: string }> })?.content ?? []).map((c) => (c.type === "text" ? (c.text ?? "") : "")).join("");
 
 function failure(message: AssistantMessage): { code: string; reason: string } {
-  const text = message.errorMessage ?? "MODEL_CALL_FAILED: no detail";
-  const at = text.indexOf(":");
-  return { code: at > 0 ? text.slice(0, at) : "MODEL_CALL_FAILED", reason: at > 0 ? text.slice(at + 1).trim() : text };
+  const { code, reason } = parseCode(message.errorMessage);
+  return { code: code ?? "MODEL_CALL_FAILED", reason: reason || "no detail" };
 }
 
 /**
@@ -111,7 +111,7 @@ export async function jobLoop(call: (messages: Message[]) => Promise<AssistantMe
         } catch (err) {
           logToolFault(c.name, err);
           const m = scrubSurrogates(String(err instanceof Error ? err.message : err));
-          const code = /^[A-Z][A-Z0-9_]+(?=:)/.exec(m)?.[0] ?? "TOOL_FAILED";
+          const code = parseCode(m).code ?? "TOOL_FAILED";
           calls.push({ id: c.id, tool: c.name, ok: false, code });
           out = { text: m, isError: true };
         }

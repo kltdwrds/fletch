@@ -3,12 +3,12 @@
 // is told and the turn, the approval or the job run goes on, so the line is what marks it in the logs.
 // Every place that catches a tool's throw calls this once: the loop's tool (`toAgentTool`), an approved
 // action from the outbox (`ToolSession.perform`) and a scheduled job's read (`jobLoop`).
+import { parseCode } from "./code.ts";
 import { errorName, log } from "./log.ts";
-import { codeOf } from "./spans.ts";
 
 /** Logs `err` from `tool` when its message has no stable code. The message stays out (M15.3); a store's own code in it is kept. */
 export function logToolFault(tool: string, err: unknown): void {
   const message = err instanceof Error ? err.message : String(err);
-  if (codeOf(message) !== "_OTHER") return;
+  if (parseCode(message).code !== null) return;
   log("tool.failed", { tool, error: errorName(err), cause: /\bSQLITE_[A-Z_]+\b/.exec(message)?.[0] }, "error");
 }
