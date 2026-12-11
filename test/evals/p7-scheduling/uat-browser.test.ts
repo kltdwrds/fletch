@@ -245,6 +245,8 @@ describe("[P7] the UAT steps on the shipped page, in Chromium", () => {
     await Promise.all([pg.waitForResponse(/\/app\/jobs\/[^/]+$/), fern3.getByRole("button", { name: "Turn on", exact: true }).click()]);
     await fern3.getByRole("button", { name: "Run now", exact: true }).waitFor();
     await Promise.all([pg.waitForResponse(/\/app\/jobs\/[^/]+$/), fern3.getByRole("button", { name: "Run now", exact: true }).click()]);
+    // The dialog draws the manual run, still under way, before its alarm fires: only the job's notice can then redraw it.
+    await fern3.getByText(/manual/).waitFor();
     await due(id);
     await thread(pg).getByText(RAN).waitFor();
     const fernRuns = world.runs().filter((r) => r.job === FERN2);
