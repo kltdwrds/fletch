@@ -25,7 +25,7 @@ The owner's connected services appear in the evidence as kinds in angle brackets
 
 UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P9-connectors.md`, the captures in
 `fletch-evidence:p9-connectors/uat/`. No clause changed; Muse's surfaces still miss B-P9-02, 07, 08, 10, 12 and 14,
-which fletch's deltas hold.
+which fletch's deltas hold (07 as in October: no connector audit row).
 
 Scope of the cluster: how a credential enters the agent's keeping and is bound to its hosts, what the person sees and
 can end of a setup, what a connector call may do (observation or action, the card, the audit row), what a secret

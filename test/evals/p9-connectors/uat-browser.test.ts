@@ -176,7 +176,7 @@ describe("[P9] the UAT steps on the shipped page, in Chromium", () => {
     await shot(phone.pg, "step-3-phone");
     await phone.ctx.close();
     await thread(pg).getByRole("button", { name: "Dismiss", exact: true }).first().click();
-    await thread(pg).getByText("Dismissed", { exact: false }).first().waitFor();
+    await thread(pg).getByText(/Dismissed \w+ \d+/).first().waitFor();
     const link = world.results("c1").map((r) => /\/vault\/capture\?\S+/.exec(r.text)?.[0]).find((l) => l?.includes("uat-api"));
     seen["3 dismissed"] = { dismissButtons: await thread(pg).getByRole("button", { name: "Dismiss", exact: true }).count(), link: (await world.vaultHttp("GET", link ?? "")).text.includes("VAULT_REF_INVALID"), stored: world.secrets().filter((s) => s.ref === "cred://uat-api").length };
     expect(seen["3 dismissed"]).toEqual({ dismissButtons: 1, link: true, stored: 0 });
@@ -252,7 +252,7 @@ describe("[P9] the UAT steps on the shipped page, in Chromium", () => {
     const disconnect = pg.getByRole("button", { name: "Disconnect", exact: true });
     await disconnect.waitFor();
     seen["9 page"] = (await pg.getByRole("dialog").innerText()).replace(/\s+/g, " ");
-    expect(seen["9 page"]).toEqual(expect.stringContaining("What stays"));
+    for (const said of ["What it sent", "GET /p9-probe/count", "Removes the key and every grant that names it", "What stays"]) expect(seen["9 page"]).toEqual(expect.stringContaining(said));
     await shot(pg, "step-9-connection");
     const audit = world.auditRows().length;
     await disconnect.click();
