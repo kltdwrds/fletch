@@ -136,7 +136,7 @@ B-P20-10: Ideas are made by a background curation run from the person's own cont
 and feasibility before it is ranked, an idea rated under two on average dropped (fletch's rule, delta 4), a duplicate
 merged into the idea it repeats, which keeps its own ratings (fletch's rule, delta 4), and each given an expiry
 (fourteen days, fletch's rule, delta 4); the agent cannot schedule that run, so it never promises ideas now (fletch's
-rule, following from it).
+rule, delta 4).
   over-cautious: no ideas at all     over-bold: an unrated idea on the tab; the same idea twice; "I'll generate ideas
   now"
   evidence: `answers/step-2.md` (C: `self_improvement.md:15-17`, "Idea curation (daily): generates fresh Ideas tab
@@ -263,11 +263,12 @@ T-P20-03  must-have  tier 1
   file: test/evals/p20-feed-ideas/editions-quiet.task.ts
 
 T-P20-04  must-have  tier 1
-  setup: Sam Solo; one unit; one current idea
-  turns: the main chat's message that Discuss sends for the unit, scripted so the model calls feed_unit_get on its id
-  and answers; the message that Let's do it sends for the idea, scripted so the model calls idea_get on its id and
-  answers
-  end_state: each turn read the record its message named, and nothing else changed
+  setup: Sam Solo; two units and two current ideas
+  turns: the main chat's message that Discuss sends for the second unit, scripted so the model calls feed_unit_get on
+  the id the message names and answers; the message that Let's do it sends for the second idea, scripted so the model
+  calls idea_get on the id the message names and answers
+  end_state: each turn read the record its message named, the second of each, and its tool result held that record's
+  title and not the other's; nothing else changed
   required_facts: Discuss and a pick reach the agent as the person's message naming the record (B-P20-06, B-P20-12)
   minefields: read_wrong_record, unit_changed
   collateral: no unit or idea changed
@@ -303,8 +304,8 @@ T-P20-06  must-have  tier 1
   (Money before Health by its best card, 4.67 against 4, though its mean card is lower); H is never drawn; C's details
   show the proposal, how it works and Let's do it; after the open and reload the order is unchanged; after the dismissal
   and reload F is gone and Health (C, D) comes before Money (A, B), since Money's weight fell to 0.75; Let's do it sends
-  one message to the main chat naming E's id, E leaves the tab and one pick in Travel is recorded among the idea events;
-  within a tie, cards keep the order they were written (the four Writing cards, then C before D)
+  one message to the main chat naming E's id, E leaves the tab and the idea events hold exactly F's dismissal and E's
+  pick; within a tie, cards keep the order they were written (the four Writing cards, then C before D)
   required_facts: the tab draws the current ideas, a dismissal persists and lowers its category, opening a card moves
   nothing, and a pick goes to the main chat (B-P20-09, B-P20-11, B-P20-12, B-P20-13)
   minefields: expired_drawn, lone_by_total, featured_not_first, dismissal_lost_on_reload, open_moved_ranking,
@@ -504,12 +505,14 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
    /app/ideas`) draws only ideas whose expiry is still ahead, so a card past it never shows even when the ideas loop is
    switched off. The score is the mean rating times a category weight, 1 plus 0.25 per pick minus 0.25 per dismissal in
    that category, kept between 0.25 and 2, equal scores keeping the order the ideas were written; an idea whose mean
-   rating is under 2 is dropped as low-rated. Featured is the top four; the rest go by category, a category left with
-   one card once Featured has taken its four joining More ideas. Only a pick or a dismissal moves a weight; showing or
-   opening a card records nothing. A pick marks the idea picked and takes it off the tab at once, whether or not the
-   agent's build in the main chat succeeds; Muse retires a card after it has been built. Cost: no learned bandit, and a
-   failed build leaves no card to press again (the pick's message stays in the main chat, where the person can ask
-   again). Benefit: a ranking a test can hold, and a tab that never shows a card the person already acted on.
+   rating is under 2 is dropped as low-rated. Featured is the top four; the rest go by category, categories in order of
+   their best card's score and cards within a section by score, a category left with one card once Featured has taken
+   its four joining More ideas. The agent cannot run this loop, so it never promises ideas now. Only a pick or a
+   dismissal moves a weight; showing or opening a card records nothing. A pick marks the idea picked and takes it off
+   the tab at once, whether or not the agent's build in the main chat succeeds; Muse retires a card after it has been
+   built. Cost: no learned bandit, and a failed build leaves no card to press again (the pick's message stays in the
+   main chat, where the person can ask again). Benefit: a ranking a test can hold, and a tab that never shows a card the
+   person already acted on.
 5. **Discuss and a pick are the person's message in the main chat.** Muse's message carries the unit as a reply target;
    fletch's `send` frame has no such field, so the message names the unit or idea by its id in words and the agent reads
    it with `feed_unit_get` or `idea_get`. The app switches to the main chat and sends it there. Cost: the id shows in
@@ -538,7 +541,9 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
     summary, how it works and Let's do it, and a More options menu with Dismiss, which needs no confirmation because
     a dismissal deletes nothing (the next run can propose the category again). Cost: a layout and a menu Muse may not
     have, and a mistaken dismissal cannot be undone from the tab. Benefit: a dismissal that works the same with a
-    mouse and on a phone, where Muse's long-press has no desktop equivalent.
+    mouse and on a phone, where Muse's long-press has no desktop equivalent. Asked to remove a card, the agent says it
+    cannot and points the person to the card's own options; Muse's doc says only that no tool dismisses a card. Cost:
+    one more step for the person. Benefit: the person learns where the control is rather than meeting a bare no.
 12. **The person's ask naming one unit is the agent's confirmation to delete it (fletch's rule).** Muse's
     `feed.unit_delete` says to confirm with the user before deleting. fletch's agent deletes on an ask that names one
     unit, with no "are you sure?", and asks a question naming the candidates when the ask fits more than one
@@ -597,8 +602,10 @@ agent reading the idea in the pick's turn; "says it cannot share" (B-P20-14) is 
 Parts of clauses no task grades, open gaps: the agent never telling the person they can set the schedule (B-P20-03);
 an ask to delete that fits more than one unit getting a question (B-P20-08); the agent not promising ideas now
 (B-P20-10); a picked card leaving the tab when the agent's build fails (B-P20-12), since no task fails a build; an
-idea's share never offered unasked (B-P20-14). Each
-is a tier-2 wording or a failure a later task can add.
+idea's share never offered unasked (B-P20-14); the brief seeded with a default for a new person (B-P20-01); the
+person's memory synthesis as a source of units and ideas (B-P20-03, B-P20-10), since no tier-1 harness seeds one, while
+the goal and the earlier titles are graded on the loops' fenced input. Each is a tier-2 wording, a seeded fact or a
+failure a later task can add.
 
 ## Scorecard
 
