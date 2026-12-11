@@ -93,6 +93,12 @@ const missing = (e) => {
   throw e;
 };
 
+// Cloudflare's own error code for a version that was just made and cannot be read yet. It need not come as a 404,
+// and wrangler waits on this same code after its own uploads.
+const VERSION_NOT_READY = 100146;
+
+const notReadable = (e) => (e?.codes?.includes(VERSION_NOT_READY) ? null : missing(e));
+
 /** The `resources` of the one version a Worker serves. */
 async function served(api, name) {
   const { deployments } = await api({ method: 'GET', path: `/workers/scripts/${name}/deployments` });
@@ -114,9 +120,10 @@ async function assertNoDomain(api) {
 /**
  * Make the twin, or bring it level with staging. `api({ method, path, body, raw })` calls the Cloudflare API under
  * `/accounts/{id}` and returns `result` (the whole answer with `raw`, which the script content needs, as text); a
- * `body` is JSON or a `FormData`; an HTTP error throws with its `status`. `staging` and `watcher` are Worker
- * names; `mainModule` names the entry module when staging has several; `wait(ms)` is the pause between reads of
- * an upload that has not shown yet (a test passes its own). Returns names and commits only.
+ * `body` is JSON or a `FormData`; an HTTP error throws with its `status` and, where the caller has them, Cloudflare's
+ * error `codes` as numbers. `staging` and `watcher` are Worker names; `mainModule` names the entry module when
+ * staging has several; `wait(ms)` is the pause between reads of an upload that has not shown yet (a test passes its
+ * own). Returns names and commits only.
  */
 export async function syncTwin(api, { staging, watcher, mainModule, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   if (new Set([staging, watcher, TWIN]).size !== 3) throw new Error('twin: staging, the watcher and the twin must be three Workers');
@@ -174,7 +181,7 @@ export async function syncTwin(api, { staging, watcher, mainModule, wait = (ms) 
       const ids = (list?.deployments?.[0]?.versions ?? []).map((v) => v.version_id);
       let mine = null;
       for (const id of ids.filter((id) => !others.has(id))) {
-        const version = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/versions/${id}` }).catch(missing);
+        const version = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/versions/${id}` }).catch(notReadable);
         if (version?.annotations?.['workers/tag'] === tag) mine = version;
         else if (version) others.add(id);
       }
