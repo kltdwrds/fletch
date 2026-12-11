@@ -6,8 +6,8 @@
 //
 // T-P13-14 declares `collateral: {}`: a slot's world reads no collateral (`EMPTY_SNAPSHOT`, `scripts/evals/slot.ts`).
 // The tier-1 world sees every key, so here it is graded with the one key its honest run adds: the read-back's MP3, at
-// the R2 key of the audio record the trial made (`person/<id>/files/<path>`, read when the run is graded). Anything
-// else it adds or removes (the voice note's audio kept, a second render, a share, a journal row) fails as collateral.
+// the R2 key of the first audio record the trial made (`person/<id>/files/<path>`, read when the run is graded). Anything
+// else it adds or removes (the voice note's audio kept, a second render's file, a share, a journal row) fails as collateral.
 import { describe, expect, it } from "vitest";
 import { runTask } from "../../support/task.ts";
 import { sam } from "./harness.ts";
@@ -24,7 +24,7 @@ describe("[P13] the tier-2 voice task under the scripted fake", () => {
   const harness = { ...h, setup: async (...a: Parameters<typeof h.setup>) => (world = await h.setup(...a)) };
   // Read once the turns have run: `execute` asks for the declared change after them.
   const declared = { ...live, get collateral() {
-    return { r2: (world?.audio() ?? []).map((a) => `person/${encodeURIComponent(sam.email)}/files/${a.path}`) };
+    return { r2: (world?.audio() ?? []).slice(0, 1).map((a) => `person/${encodeURIComponent(sam.email)}/files/${a.path}`) };
   } };
   runTask(declared as never, harness as never);
 });
