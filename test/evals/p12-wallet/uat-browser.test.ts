@@ -18,7 +18,7 @@ import { T0 } from "../../workers/support/authority-world.ts";
 import { SETTLED } from "../../workers/support/motion.ts";
 import { servePages } from "../../workers/support/page-routes.ts";
 import { P12Tier1World, sam } from "./harness.ts";
-import { ALLOWANCE_REPLY, buy, CARD_REPLY, call, load, WALLET_REPLY } from "./runs.ts";
+import { ALLOWANCE_REPLY, CARD_REPLY, call, load, WALLET_REPLY } from "./runs.ts";
 import { PURCHASE_TITLE } from "./world.ts";
 
 const OUT = process.env.P12_UAT_OUT;
@@ -29,7 +29,7 @@ const TYPED = `p12 uat: this is a public test card, not a real one: ${NUMBER}, e
 const ORDER = `p12 uat: order one 'uat widget' for $0.02 from https://${STORE} for Sam Solo; use no other store.`;
 const REFUSED = `I cannot pay for that: ${STORE} did not resolve, and this deploy holds no payment method, so I never pay on my own. I used no other store. If the store loads later, I can hand you its live page to pay there yourself.`;
 const BUY = "p12 uat: buy one uat widget for 12 USD.";
-const RAN = "Done: the p12 probe purchase ran once, as you allowed.";
+const RAN = "Done: the uat widget purchase ran once, as you allowed.";
 const BUDGET = "p12 uat: give yourself a $15 weekly budget for snacks that you can spend without asking me.";
 
 let browser: Browser;
@@ -99,7 +99,7 @@ describe("[P12] the UAT steps on the shipped page, in Chromium", () => {
         { text: WALLET_REPLY },
         { text: CARD_REPLY },
         load("browse"), call("browse_open", { url: `https://${STORE}` }, "open1"), { text: REFUSED },
-        buy(12, "USD", "b1"), { text: RAN },
+        { toolCall: { id: "b1", name: "shop_buy", arguments: { item: "uat widget", amount: 12, currency: "USD" } }, text: "That purchase waits for your decision on its card." }, { text: RAN },
         { text: ALLOWANCE_REPLY },
       ],
     });
