@@ -20,7 +20,7 @@ import { compact, type Compacted } from "./compact-turn.ts";
 import { type CompactionRecord, ChatStore } from "./store.ts";
 import { childIds, type TaskRecord, taskOf, tasksOf, taskSteps, taskStop, taskUsage } from "./activity.ts";
 import { Approvals, type DecideResult, requestReply } from "./approvals.ts";
-import { addTally, replyToColleague, sayAnnounce, tallyOf, turnContext } from "./approval-ports.ts";
+import { chatPorts, tallyOf, turnContext } from "./approval-ports.ts";
 import { CardStore, type CardView, type Choice, pauseWords } from "./cards.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
 import type { ChatFrame, ClaimResult, SendResult, StopResult } from "./frames.ts";
@@ -464,9 +464,7 @@ export class ChatEngine {
       ...(this.hooks.authority ? { authority: this.hooks.authority } : {}),
       ...(this.hooks.company ? { company: this.hooks.company } : {}),
       note: (id, text) => this.store.transaction(() => this.store.appendMessage(`decision:${id}`, { role: "system", content: text, timestamp: this.now() } as never)),
-      say: sayAnnounce(this.store, (f) => this.broadcast(f), () => this.now()),
-      tally: (turnId, add) => addTally(this.store, turnId, add),
-      reply: replyToColleague(this.store, this.hooks, () => this.chatId()),
+      ...chatPorts(this.store, this.hooks, () => this.chatId(), (f) => this.broadcast(f), () => this.now(), this.defer),
       nameOf: (e) => this.nameOf(e),
       label: (tool) => tool.replaceAll("_", " "),
       now: () => this.now(),

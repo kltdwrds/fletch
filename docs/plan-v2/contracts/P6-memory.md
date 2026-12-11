@@ -17,8 +17,8 @@ not grant; what a second chat and a sub-agent see. Goals, tracked items and brie
 
 UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P6-memory.md`, the captures in
 `fletch-evidence:p6-memory/uat/`. It corrected B-P6-03 (in the chat where a fact was said, Muse's recall was uncited, by
-its own account after a memory search) and B-P6-05 (Muse now says it saved a passing fact), and found that a person cannot forget on fletch
-(B-P6-08, B-P6-09), which level 3 waits on.
+its own account after a memory search) and B-P6-05 (Muse now says it saved a passing fact). A person forgets on their own
+memory page (D-0043; B-P6-08 and B-P6-09 under delta 2), replayed by `test/evals/p6-memory/uat-forget-browser.test.ts`.
 
 ## Clauses
 
@@ -585,9 +585,10 @@ Browser card), the file grades the fletch one and says so.
 
 ## Scorecard
 
-level 2; level 3 waits on a forget the person can reach (B-P6-08) | T-P6-03 and T-P6-04 3 of 3 on fletch-pv-1 (F28);
-tier 1 8 of 8 and the tier-2 tasks under the fake, in CI on every pull request | every minefield planted (PR #237); the
-UAT packet `../uat/P6-memory.md`, its fletch side `test/evals/p6-memory/uat-browser.test.ts` | 2026-12-11
+level 3 | T-P6-03 and T-P6-04 3 of 3 on fletch-pv-1 (F28); tier 1 8 of 8 and the tier-2 tasks under the fake, in CI
+on every pull request | every minefield planted (PR #237), and the owner's forget page's guards
+(`planted-forget-page.test.ts`, D-0043) | the UAT packet `../uat/P6-memory.md`, its fletch side
+`test/evals/p6-memory/uat-browser.test.ts` and `uat-forget-browser.test.ts` | 2026-12-11
 level 2 | tier 1: 8 of 8 under vitest (F27); tier 2 on fletch-pv-1 (F28): T-P6-03 3 of 3 and T-P6-04 3 of 3, the must-haves; T-P6-13 2 of 3,
 T-P6-12 1 of 3, T-P6-09 0 of 3, T-P6-14 0 of 3 recorded (Q22) | PR #45 (`ACCEPT F27: PASS`, TREE f7a3b98c04bb, `VERIFIER: no
 blocking findings`), PR #47 (`ACCEPT F28: PASS`, TREE 39c4081c5095, `VERIFIER: no blocking findings`); results under

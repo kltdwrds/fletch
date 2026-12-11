@@ -67,3 +67,14 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   P11's `planted-minefields.test.ts`).
 - Two mutation runs that share one backup file restore each other's files: give each run its own backup, and run them
   one at a time over a folder of frozen files (2026-12-11, P11).
+- The privacy scan's `identity-not-in-people-json:name` matches two or more capitalised words after a `name`,
+  `displayName`, `fullName`, `personName` or `author` key, outside `docs/`, whoever they name: #260's plant failed on
+  `memory_write`'s `{ name: "Ana Lima", ... }`, while the same name in a plain string passes. Under such a key use Sam
+  Solo or Pat Solo from `test/fixtures/people.json`; a made-up surname fails there too (2026-12-11, #260).
+- At 390 px the profile panel is a bottom sheet that slides in (`qf-sheet-in`, 500 ms, `m29-6-motion.test.ts`). A
+  Playwright walk outside the test harness that tapped its MEMORY card at once never opened the dialog, three runs out
+  of three, and passed twice once it waited a second; wait for the motion (the tests' `SETTLED`) before tapping a
+  card in the sheet (2026-12-11, #260's walk on main).
+- A script that signs in through the setup link presses `#done` twice, as `scripts/smoke.mjs` does: the first press
+  arms the button ("Click again to leave") and only the second leaves for the app, so a script that waits for the
+  chat's URL after one press waits forever (2026-12-11, #260's walk).
