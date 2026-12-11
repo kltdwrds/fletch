@@ -29,7 +29,7 @@ detail; this table names them. Update a row in the PR that moves its level. The 
 | P17 goals and tracked items | 1 (6 of 10 must-haves) | tier 2 under the fake and plants #256, packet `uat/P17-goals.md` (#259) | Kyle's `pnpm evals P17` slot run (levels 2 and 3), after draft #263's `gate-change` |
 | P18 channels | 1 (14 of 16 must-haves) | packet `uat/P18-channels.md` (#257) | Kyle's slot run of T-P18-08 and T-P18-16 |
 | P19 contact with businesses | 1 (8 of 10 must-haves) | contract #244; build and tier-2 tasks #254, #261, #276; packet `uat/P19-business-contact.md` | Kyle's `pnpm evals P19` slot run (levels 2 and 3) |
-| P20 the Feed and Ideas | 1 (6 of 11 must-haves) | contract #243; build #273 | the Feed and Ideas pages, its tier-2 tasks and their slot run, and a UAT packet |
+| P20 the Feed and Ideas | 1 (8 of 11 must-haves) | contract #243; build #273; pages #290; tier 2 under the fake #291; packet `uat/P20-feed-ideas.md` | Kyle's `pnpm evals P20` slot run (levels 2 and 3) |
 
 Twelve clusters are locked. Every slot run named above is on `docs/loop/KYLE.md`. The `gate-change` drafts open
 for Kyle's label: #252 or #267 (one fix: planted-minefield files time out on loaded shards; #252 covers P9's file alone, #267 every planted file through `vitest.config.ts`), #263 (T-P17-12's grader),

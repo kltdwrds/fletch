@@ -15,6 +15,11 @@ The survey of 2026-12-10 proposed this cluster as gap G-16 (`../gaps-2026-12-10.
 held out of scope with no task (P7 delta 6, Q21), and the Ideas half of P5's Q19 (the Goals half is P17's); those
 pointers now name this file.
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P20-feed-ideas.md`, the captures in
+`fletch-evidence:p20-feed-ideas/uat/`. It changed no clause: Muse still queues a brief changed during a build, asks
+"are you sure?" before a delete the person named and can reorder posts, which deltas 2, 12 and 7 hold; and it now
+describes sharing an idea as available, which fletch keeps refused (delta 9).
+
 ## Clauses
 
 Where a clause asks for something the evidence does not show Muse doing, it says "fletch's rule" and names the delta
@@ -539,7 +544,8 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
    their brief alone. Benefit: nothing about what a person reads or loves leaves the deploy.
 9. **Sharing an idea is refused by name.** Publishing reaches people outside the deploy (`../../loop/KYLE.md`, item
    4); `idea_share` exists so the agent meets a stable refusal rather than improvising, and answers
-   `HOST_IDEA_SHARE_UNAVAILABLE`. Muse's own catalog lacks the tool today. The instruction line says never to offer it.
+   `HOST_IDEA_SHARE_UNAVAILABLE`. S-P20-01 found the tool absent from Muse's catalog; the UAT of 2026-12-11 found Muse
+   describing it as available. The instruction line says never to offer it.
    Cost: the person cannot share an idea even when they ask. Benefit: nothing of the person's leaves the deploy until
    Kyle decides publishing.
 10. **The feed can be switched off.** Both loops carry the enable flag every person loop has (Settings, M12); Muse has
@@ -628,7 +634,9 @@ offboarding; the Feed page and the Ideas tab draw the store at 1280 and 390 px w
 T-P20-06 in hermetic Chromium), and a build ask says when the editions are off or their budget spent; the four
 tier-2 tasks (T-P20-09 to T-P20-12) are written and graded over scripted worlds in vitest, with the slot reader over
 the feed and ideas routes and the test host's `p20` op, but have not run on a preview slot with the real model, as no
-slot is reachable (the workers.dev subdomain is unknown) | 2026-12-11
+slot is reachable (the workers.dev subdomain is unknown); the UAT packet `../uat/P20-feed-ideas.md` sets Muse and
+fletch side by side, its fletch side held by `uat-browser.test.ts`, so level 2, and with it level 3, waits on
+`pnpm evals P20` on a slot (`docs/loop/KYLE.md`) | 2026-12-11
 
 Work items, each closing the tasks it names:
 

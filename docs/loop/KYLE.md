@@ -23,6 +23,13 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **P20's tier-2 run** (credential: the slot token): `pnpm evals P20` on a slot runs T-P20-09 to 12. Its results
+  file moves P20 from 8 to 11 must-haves (T-P20-10 is nice-to-have), which is level 2; its planted minefields and its
+  UAT packet (`docs/plan-v2/uat/P20-feed-ideas.md`) are in, so it is also level 3. It waits on a reachable slot
+  (`FLETCH_PREVIEW_SUBDOMAIN` is unset). Three limits for the first run (#291): an edition still being written when a
+  trial resets its seed fails that trial loudly rather than passing it; the editions loop's daily budget is not cleared
+  by a reset, so many trials in one day can fail T-P20-09 and 10's build count; and `hashOf` hashes each grader's own
+  source but not the module-level regexes it calls.
 - **Sharing an idea for P20** (outside reach, KYLE.md item 4): Muse's `idea.share` publishes an idea at a link anyone
   signed in can open. fletch's `idea_share` refuses with `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9); deciding whether
   and to whom an idea may be published lets it work.
