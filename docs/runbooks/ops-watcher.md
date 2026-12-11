@@ -37,13 +37,23 @@ the model (`docs/runbooks/evals.md`).
 
 The watcher holds no token, so `.github/workflows/ops-verdict.yml` files its verdict every ten minutes
 (`scripts/ops-verdict.mjs`, which also runs by hand: `GITHUB_REPOSITORY=kltdwrds/fletch node scripts/ops-verdict.mjs`,
-or `--dry-run` to see what it would file). A cause listed for ten minutes or more opens one `trunk-watch` issue
-(`ops-watcher fails at "alert <code>"`), or one comment per outage on the open issue for that cause; when the verdict
-no longer lists it, the issue gets a comment saying so and is closed. Filed: `staging_down`, `front_door`,
-`deploy_late`, `errors`, `tail_silent`, `github_unreachable`, and `signed_in` when the run failed on the commit
-staging serves. Never filed: `deploying`, `twin_behind`, and a `signed_in` failure on another commit (the signed-in
-copy lags staging after every deploy until step 7 refreshes it). The issue quotes counts, commits and times, which is
-all `/status` holds.
+or `--dry-run` to see what it would file). Each cause has one `trunk-watch` issue for its whole life
+(`ops-watcher fails at "alert <code>"`): filed once the cause has been listed for ten minutes, commented once per
+outage, closed when a verdict shows the cause is off, and reopened if it returns.
+
+- **Filed:** `staging_down`, `front_door`, `deploy_late`, `tail_silent`, `github_unreachable`, `signed_in` when the
+  run failed on the commit staging serves, and `errors` only once it has been listed for 75 minutes: one failure keeps
+  it listed for an hour, so a single failed tool call stays a warning on the page. `watcher_down` is the script's own:
+  the watcher gave no fresh verdict after three tries (no answer, not a 200, no verdict in it, or state `stale` or
+  `unknown`). It is reported once per outage and closed by the next fresh verdict.
+- **Never filed:** `deploying` and `twin_behind`.
+- **Left as it is, neither filed nor closed,** while the verdict cannot judge it: `front_door` and `deploy_late` while
+  `staging_down` is listed, `deploy_late` while `github_unreachable` is, and `signed_in` whenever the signed-in run is
+  not on staging's commit (the copy lags staging after every deploy until step 7 refreshes it). With no fresh verdict,
+  nothing but `watcher_down` is touched.
+
+The issue quotes counts, commits and times, which is all `/status` holds; a field without the shape of one is quoted as
+`unknown`. A run exits 1 when an issue call failed, after trying the rest.
 
 ## Steps
 
