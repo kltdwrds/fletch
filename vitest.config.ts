@@ -20,6 +20,9 @@ export default defineConfig({
     exclude: ["**/node_modules/**"],
     setupFiles: ["test/support/hermetic.setup.ts", "test/support/host.setup.ts"],
     environment: "node",
+    // Vitest's 10 s default is too short for a beforeAll that plays several scripted chats once the whole suite
+    // shares one runner, as release's verify does on main. A file that needs longer still sets its own.
+    hookTimeout: 60_000,
     // The Agents SDK imports `cloudflare:*` modules; inlining it lets the aliases above apply.
     server: { deps: { inline: ["agents", "@cloudflare/computer"] } },
   },
