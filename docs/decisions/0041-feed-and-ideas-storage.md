@@ -27,8 +27,8 @@ as one unit before any owner's unit is written, and the contract's deltas are re
 ## Context
 
 S-P20-01 (2026-12-11, evidence in `fletch-evidence:p20-feed-ideas/`) found that Muse keeps its Feed in 16 `feed.*`
-tables (prompts, runs and their steps, units, interactions, a preferences projection and five outboxes to a shared
-"fleet-learning" service) and its Ideas in 22 `ideas.*` tables (ideas, items, tags, sources, quality scores,
+tables (prompts, runs and their steps, units, interactions, a preferences projection and five `fleet_*` tables, two of them
+outboxes to a shared "fleet-learning" service) and its Ideas in 22 `ideas.*` tables (ideas, items, tags, sources, quality scores,
 deduplication, snapshots and a bandit policy). fletch has a Feed tab with no data and no Ideas tab. P7 delta 6 named a
 feed store as a one-way door to propose when the cluster was wanted (Q21); the 2026-12-10 survey proposed it as P20.
 
