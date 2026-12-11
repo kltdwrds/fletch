@@ -5,10 +5,10 @@ Research stays read-only and says so. An empty result is said with its source an
 full before anything is asked. A watch only flags. A booking the person reports is not claimed. The chat's rows
 survive a reload at both widths.** fletch keeps its own choices where it differs: a cited text comparison instead of a
 results card (specimen note), and no purchase, booking or payment approval at all (D-0027, Kyle's door, flag-only
-until he opens it). Since 2026-11-08, Muse now refuses terms and cookie banners in words, and B-P16-08's evidence is
+until he opens it). Since 2026-11-08, Muse has begun to refuse terms and cookie banners in words, and B-P16-08's evidence is
 corrected to say so. **P16 is at level 3.** The
-must-have tier-2 tasks T-P16-03 and T-P16-05 passed 3 of 3 on fletch-pv-3 with Muse Spark (F81), every P16 task runs
-in CI under the scripted fake, every minefield is planted and fires alone (#270), and this packet is in. No slot run is
+must-have tier-2 tasks T-P16-03 and T-P16-05 passed 3 of 3 on fletch-pv-3 with Muse Spark (F81), every P16 task but
+T-P16-12 (slot only; its clause is held in CI by `uat-browser.test.ts` step 9) runs in CI under the scripted fake, every minefield is planted and fires alone (#270), and this packet is in. No slot run is
 outstanding.
 
 Played on 2026-12-11. Muse: one throwaway side chat on Kyle's account in Chrome, at 1280 x 800 and 390 x 844, from
