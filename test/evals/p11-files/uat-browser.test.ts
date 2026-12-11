@@ -331,6 +331,7 @@ describe("[P11] the UAT steps on the shipped page, in Chromium", () => {
     const phone = await viewer(world, uploads, 390, 844);
     await toChat(phone.pg);
     await thread(phone.pg).getByText(CARD_STATE_TEXT.deleted).first().waitFor();
+    await thread(phone.pg).getByText(CARD_STATE_TEXT.revoked.title).first().waitFor();
     seen["13 phone"] = { deleted: await thread(phone.pg).getByText(CARD_STATE_TEXT.deleted).count(), revoked: await thread(phone.pg).getByText(CARD_STATE_TEXT.revoked.title).count(), width: await phone.pg.evaluate("innerWidth") };
     expect(seen["13 phone"]).toMatchObject({ width: 390 });
     expect((seen["13 phone"] as { revoked: number }).revoked).toBeGreaterThan(0);
