@@ -109,7 +109,8 @@ export class P20Tier1 implements P20World {
   async setBrief(text: string): Promise<void> {
     const r = await this.store.call({ op: "brief-set", text }, sam.email, "person");
     if (!r.ok) throw new Error(`P20_SEED: ${r.code}`);
-    this.store.endBuild();
+    const pending = this.store.pendingBuild();
+    if (pending) this.store.endBuild(pending.since);
   }
 
   /** Units written as an edition writes them, a day apart, oldest first; loved ones loved by the person. */

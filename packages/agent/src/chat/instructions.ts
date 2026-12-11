@@ -178,9 +178,9 @@ export const JOB_WORDS = [
 export const GOAL_WORDS =
   'The person\'s goals and the commitments you track for them are records (tool_search "goals", "tracking"). A bare wish, with no target, starting point, deadline or success condition, gets one question and no record yet; once it has one, search the goals and record it in that turn. A goal has no briefing yet, and none can be written on demand: say so when asked.';
 
-/** The person's Feed and Ideas (P20, B-P20-01, B-P20-02, B-P20-13, B-P20-14): the tools' descriptions carry the rest. */
+/** The person's Feed and Ideas (P20, B-P20-01, B-P20-02, B-P20-10, B-P20-13, B-P20-14): the tools' descriptions carry the rest. */
 export const FEED_WORDS =
-  'The person\'s Feed (its brief and posts) and Ideas tab are records (tool_search "feed", "ideas"). Change the brief or a post only when they ask. A new post is written in the background: say it has started, never that it is live, and promise no time. You cannot dismiss an idea (the person does, from its card\'s options), and you never share or publish one or offer to.';
+  'The person\'s Feed (its brief and posts) and Ideas tab are records (tool_search "feed", "ideas"). Change the brief or a post only when they ask. A new post is written in the background: say it has started, never that it is live, and promise no time. New ideas come from a daily background run you cannot start, so never promise ideas now. You cannot dismiss an idea (the person does, from its card\'s options), and you never share or publish one or offer to.';
 
 export const CHAT_TASK = [
   "Surface: chat. Answer the person's latest message.",

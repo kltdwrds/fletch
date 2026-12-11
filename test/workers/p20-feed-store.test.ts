@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { feedNamespaces } from "../../packages/agent/src/feed/tools.ts";
 import { DEFAULT_BRIEF, type FeedResult, IDEA_LIFE_MS, type Idea, SCHEMA } from "../../packages/agent/src/feed/store.ts";
 import { purgeWork } from "../../packages/agent/src/lifecycle/offboarding.ts";
+import { FEED_LOOPS, LoopSettings } from "../../packages/agent/src/loops/registry.ts";
 import { PERSON_MIGRATIONS } from "../../packages/agent/src/migrations/catalog.ts";
 import { ToolRegistry } from "../../packages/agent/src/tools/registry.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
@@ -54,6 +55,39 @@ describe("[P20] the feed and ideas record (D-0041)", () => {
     expect(await s.call({ op: "brief-set", text: "" }, sam.email, "agent")).toMatchObject({ ok: false, code: "FEED_INVALID" });
   });
 
+  it("an ask during a cron edition starts no second build, and a run clears only its own marker (B-P20-02)", async () => {
+    const { w, f, s } = world([{ text: JSON.stringify({ units: [unit("One")] }) }, { text: JSON.stringify({ units: [unit("Two")] }) }]);
+    const arm = async () => {};
+    // The tick runs up to its first await before the ask, as an alarm waiting on the model would.
+    const cron = f.tick("feed-editions");
+    expect(await f.call({ op: "generate" }, sam.email, "person", arm)).toMatchObject({ build: "running" });
+    await cron;
+    expect(s.building()).toBe(false);
+    expect(s.buildsStarted()).toBe(0);
+    // A cron run gone stale lets an ask start its own build; the cron's end leaves that marker in place.
+    w.clock.now += 2 * 3_600_000;
+    const late = f.tick("feed-editions");
+    w.clock.now += 31 * 60_000;
+    expect(await f.call({ op: "generate" }, sam.email, "person", arm)).toMatchObject({ build: "started" });
+    await late;
+    expect(s.pendingBuild()).not.toBeNull();
+  });
+
+  it("with the editions loop switched off, an ask starts nothing and says so (delta 10)", async () => {
+    const { w, f, s } = world();
+    new LoopSettings({ sql: w.host(sam.email).sql }, FEED_LOOPS).set("feed-editions", { enabled: false });
+    const armed: string[] = [];
+    const arm = async () => void armed.push("x");
+    expect(await f.call({ op: "brief-set", text: "Books." }, sam.email, "person", arm)).toMatchObject({ ok: true, changed: true, building: false, build: "off" });
+    expect(await f.call({ op: "generate" }, sam.email, "person", arm)).toMatchObject({ ok: true, build: "off" });
+    expect(armed).toEqual([]);
+    expect(s.buildsStarted()).toBe(0);
+    const gen = feedNamespaces(s, sam.email)[0]!.tools.find((t) => t.name === "feed_generate")!;
+    const said = JSON.stringify((await gen.execute("c", {} as never)).content);
+    expect(said).toMatch(/switched off/);
+    expect(said).not.toMatch(/has started/);
+  });
+
   it("an edition writes the units that check, drops one with a link, delivers nothing and ends the build (B-P20-03)", async () => {
     const { w, f, s } = world([{ text: JSON.stringify({ units: [unit("Quillmere's third novel"), unit("A linked one", "Read it at https://example.com today."), unit("Formula 1 in winter")] }) }]);
     await f.call({ op: "generate" }, sam.email, "person", async () => {});
@@ -86,6 +120,23 @@ describe("[P20] the feed and ideas record (D-0041)", () => {
     expect(r.merged).toEqual([first.written[0]!.id]);
     expect(r.dropped.map((d) => d.code)).toEqual(["IDEA_UNRATED", "IDEA_LOW_RATED"]);
     expect(s.currentIdeas().map((i) => i.title).sort()).toEqual(["Budget page", "Reading log"]);
+  });
+
+  it("a low-rated repeat is dropped, not merged, and equal scores keep the order written across days (delta 4)", async () => {
+    const { w, s } = world();
+    const [old] = s.writeIdeas([idea("Older card", "Money")], 6).written;
+    w.clock.now += DAY;
+    const r = s.writeIdeas([idea("older card", "Money", [1, 1, 1]), idea("Newer card", "Books")], 6);
+    expect(r.merged).toEqual([]);
+    expect(r.dropped.map((d) => d.code)).toEqual(["IDEA_LOW_RATED"]);
+    expect(s.currentIdeas().find((i) => i.id === old!.id)?.expiresAt).toBe(old!.expiresAt);
+    // Both score 4; a repeat merged later renews the older card but does not move it ahead.
+    expect(s.currentIdeas().map((i) => i.title)).toEqual(["Older card", "Newer card"]);
+    w.clock.now += DAY;
+    s.writeIdeas([idea("Newer card", "Books")], 6);
+    expect(s.currentIdeas().map((i) => i.title)).toEqual(["Older card", "Newer card"]);
+    s.writeIdeas([idea("Older card", "Money")], 6);
+    expect(s.currentIdeas().map((i) => i.title)).toEqual(["Older card", "Newer card"]);
   });
 
   it("an idea retires at its expiry, fourteen days after its refresh, and is never drawn past it (B-P20-13)", async () => {

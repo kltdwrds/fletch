@@ -20,7 +20,7 @@ export interface PersonFeedWiring {
 
 export function personFeed(o: { sql: SqlStorage; owner: string; state: LoopSettings; model: { ai: Ai; ledger: unknown; tenant: string; wait: (ms: number) => Promise<void> }; memory: PersonMemory; goals: PersonGoals; now?: () => number }): PersonFeedWiring {
   const now = o.now ?? (() => Date.now());
-  const store = new PersonFeed(o.sql, o.owner, now);
+  const store = new PersonFeed(o.sql, o.owner, now, () => o.state.get("feed-editions").enabled);
   const loops = new FeedLoops({
     feed: store, state: o.state, now,
     model: { ai: o.model.ai, ledger: o.model.ledger as LoopLedger, tenant: o.model.tenant, wait: o.model.wait },

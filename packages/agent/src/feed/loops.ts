@@ -61,10 +61,12 @@ export class FeedLoops {
   private async edition(slot: number): Promise<LoopOutcome> {
     const { feed } = this.d;
     const pending = feed.pendingBuild();
+    // A cron edition marks itself running, so an ask during it starts no second build; each run clears only its own marker.
+    const since = pending?.since ?? feed.markCronBuild();
     // A build the person or the agent started runs in its own slot, so a cron in the same hour does not answer for it.
     const started = LoopRun.start({ loop: "feed-editions", owner: feed.owner, state: this.d.state, model: this.d.model, now: this.d.now, slot: pending ? this.d.now() : slot });
     if (!(started instanceof LoopRun)) {
-      feed.endBuild();
+      feed.endBuild(since);
       return started;
     }
     const run = started;
@@ -84,7 +86,7 @@ export class FeedLoops {
       const { written, dropped } = feed.writeUnits(items(answer.json.units), instruction ? "agent" : "edition", max);
       return run.finish(written.length ? "notify" : "nothing_to_report", dropped[0]?.code ?? null, dropped.length ? `${dropped.length} dropped: ${dropped.map((x) => x.code).join(", ")}` : null);
     } finally {
-      feed.endBuild();
+      feed.endBuild(since);
     }
   }
 

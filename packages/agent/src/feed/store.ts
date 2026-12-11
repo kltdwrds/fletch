@@ -45,8 +45,8 @@ export type FeedRefusal = { ok: false; code: FeedCode; reason: string };
 export interface FeedUnit { id: string; title: string; kicker: string; category: string; body: string; reason: string | null; editionDay: string; origin: string; loved: boolean; createdAt: number }
 export interface Idea { id: string; title: string; summary: string; how: string; category: string; ratings: [number, number, number]; score: number; status: string; refreshedAt: number; expiresAt: number }
 export interface IdeasTab { featured: Idea[]; sections: Array<{ category: string; ideas: Idea[] }> }
-/** What a call did to the build: started one, found one running, or left the feed as it was. */
-export type BuildWord = "started" | "running" | "none";
+/** What a call did to the build: started one, found one running, left the feed as it was, or found the editions loop switched off (delta 10). */
+export type BuildWord = "started" | "running" | "none" | "off";
 
 export type FeedCall =
   | { op: "brief" }
@@ -102,11 +102,14 @@ export class PersonFeed implements FeedApi {
   private readonly sql: SqlStorage;
   readonly owner: string;
   private readonly now: () => number;
+  /** Whether the editions loop may run: its flag in Settings (delta 10). */
+  private readonly canBuild: () => boolean;
 
-  constructor(sql: SqlStorage, owner: string, now: () => number) {
+  constructor(sql: SqlStorage, owner: string, now: () => number, canBuild: () => boolean = () => true) {
     this.sql = sql;
     this.owner = owner;
     this.now = now;
+    this.canBuild = canBuild;
   }
 
   private state(): { brief: string; is_default: number; building_since: number | null; build_instruction: string | null; builds: number } {
@@ -122,22 +125,31 @@ export class PersonFeed implements FeedApi {
     return s !== null && this.now() - s < BUILD_STALE_MS;
   }
 
-  /** Marks one build started, unless one runs (B-P20-02); the Person runs the editions loop on `started`. */
+  /** Marks one build started, unless one runs (B-P20-02) or the loop is off; the Person runs the editions loop on `started`. */
   private startBuild(instruction: string | null): BuildWord {
+    if (!this.canBuild()) return "off";
     if (this.building()) return "running";
     this.sql.exec("UPDATE feed_state SET building_since = ?, build_instruction = ?, builds = builds + 1 WHERE id = 1", this.now(), instruction);
     return "started";
   }
 
-  /** The build the editions loop is to run: its instruction, or none for a whole edition. */
-  pendingBuild(): { instruction: string | null } | null {
+  /** The build the editions loop is to run: its marker and instruction, or none for a whole edition. */
+  pendingBuild(): { since: number; instruction: string | null } | null {
     const s = this.state();
-    return s.building_since === null ? null : { instruction: s.build_instruction };
+    return s.building_since === null ? null : { since: s.building_since, instruction: s.build_instruction };
   }
 
-  /** Ends the build marker, whatever the run's outcome, so the next ask can start one. */
-  endBuild(): void {
-    this.sql.exec("UPDATE feed_state SET building_since = NULL, build_instruction = NULL WHERE id = 1");
+  /** Marks a cron edition in flight, so an ask during it answers `running` (B-P20-02); not counted as a build started. */
+  markCronBuild(): number {
+    this.state();
+    const since = this.now();
+    this.sql.exec("UPDATE feed_state SET building_since = ?, build_instruction = NULL WHERE id = 1", since);
+    return since;
+  }
+
+  /** Ends the marker this run set, whatever its outcome, so the next ask can start one; a later ask's marker stays. */
+  endBuild(since: number): void {
+    this.sql.exec("UPDATE feed_state SET building_since = NULL, build_instruction = NULL WHERE id = 1 AND building_since = ?", since);
   }
 
   /** How many builds the brief, Generate and the agent have started, ever: the count a test reads. */
@@ -176,7 +188,7 @@ export class PersonFeed implements FeedApi {
   currentIdeas(): Idea[] {
     const w = this.weights();
     // Past its expiry a card is never drawn, even before a run retires it (delta 4); equal scores keep the order written.
-    return this.sql.exec<IRow>("SELECT * FROM ideas WHERE status = 'current' AND expires_at > ? ORDER BY created_at, rowid", this.now()).toArray().map((r) => this.idea(r, w)).sort((a, b) => b.score - a.score || b.refreshedAt - a.refreshedAt);
+    return this.sql.exec<IRow>("SELECT * FROM ideas WHERE status = 'current' AND expires_at > ? ORDER BY created_at, rowid", this.now()).toArray().map((r) => this.idea(r, w)).sort((a, b) => b.score - a.score);
   }
 
   /** The tab: the best four featured, then each category by its best card, a category of one card joining More ideas last (B-P20-09). */
@@ -213,7 +225,7 @@ export class PersonFeed implements FeedApi {
         if (text === s.brief) return { ok: true, brief: s.brief, isDefault: s.is_default === 1, building: this.building(), changed: false, build: "none" };
         this.sql.exec("UPDATE feed_state SET brief = ?, is_default = 0, updated_at = ? WHERE id = 1", text, this.now());
         const build = this.startBuild(null);
-        return { ok: true, brief: text, isDefault: false, building: true, changed: true, build };
+        return { ok: true, brief: text, isDefault: false, building: build !== "off", changed: true, build };
       }
       case "generate": {
         const instruction = c.instruction === undefined ? null : str(c.instruction, BODY_MAX);
@@ -358,14 +370,14 @@ export class PersonFeed implements FeedApi {
         dropped.push({ code: "IDEA_UNRATED", title: label });
         continue;
       }
+      if ((r as number[]).reduce((a, b) => a + b, 0) / 3 < 2) {
+        dropped.push({ code: "IDEA_LOW_RATED", title: label });
+        continue;
+      }
       const same = this.sql.exec<IRow>("SELECT * FROM ideas WHERE status = 'current'").toArray().find((x) => sameTitle(x.title) === sameTitle(title));
       if (same) {
         this.sql.exec("UPDATE ideas SET refreshed_at = ?, expires_at = ?, updated_at = ? WHERE id = ?", now, now + IDEA_LIFE_MS, now, same.id);
         merged.push(same.id);
-        continue;
-      }
-      if ((r as number[]).reduce((a, b) => a + b, 0) / 3 < 2) {
-        dropped.push({ code: "IDEA_LOW_RATED", title: label });
         continue;
       }
       if (written.length >= max) {
