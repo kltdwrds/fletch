@@ -210,3 +210,4 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   stopped first build leaves a record that does not say it was stopped; fletch holds its record that says so and how to
   finish it (delta 13, B-P4-14). No task changes. Rejected: adopting the read-action look (a look would then add call
   records to the person's app) and the silent record (the agent would guess why a page is empty).
+- 2026-12-11, P16 UAT: Muse now refuses terms and cookie banners in words, so B-P16-08's evidence is corrected (fletch's no-click guard is unchanged); Muse's background note-taker writing daily-note lines about research is a named difference, not adopted: fletch writes memory only when asked by name (delta 4). No task changes.
