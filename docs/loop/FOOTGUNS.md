@@ -99,3 +99,9 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   the chat log element only (`screenshot '[role=log]'`), check the width before each phone capture, and since Muse's
   log draws only what is scrolled into view after a reload, scroll each message in first and trim the blank
   (2026-12-11, P10's UAT).
+- A pull request that conflicts with main gets only `gate-guard` (a `pull_request_target` run): GitHub starts no
+  `pull_request` run, so `ci` never appears and auto-merge waits for ever, and closing and reopening the PR changes
+  nothing. Check `gh pr view <n> --json mergeable` when `ci` is missing, then merge main in (2026-12-11, P16's UAT).
+- `pnpm smoke` beside another agent's `pnpm verify` or mutation run times out on page loads at 390 px and exits 1. That
+  is the orb's load, not the product: check `uptime`, and run it again alone before you call the product broken
+  (2026-12-11, P16's staging walk).
