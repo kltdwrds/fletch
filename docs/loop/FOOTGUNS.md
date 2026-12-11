@@ -59,3 +59,12 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
 - `git rebase origin/main | tail -1 && git push --force-with-lease origin HEAD:<branch>` pushes main's commit when the
   rebase stops on a conflict: the pipe hides the rebase's exit code and HEAD is main's mid-rebase, so the branch equals
   main and GitHub closes the PR. Push only after `git status` shows no rebase, then `gh pr reopen` (2026-12-11, #253).
+- A test that names a person outside `test/fixtures/people.json` ("Ana Lima") fails `pnpm check`'s privacy scan
+  with `identity-not-in-people-json:name`, even as a made-up name in a memory fact: use Sam Solo or Pat Solo, or a
+  made-up surname that reads as no one's ("Robin Uatsix") (2026-12-11, #260).
+- At 390 px the profile panel is a bottom sheet that slides in: a click on its MEMORY or SOUL card during that motion
+  lands on nothing and the dialog never opens. A script outside the test harness waits for the motion to end (the
+  tests' `SETTLED`) before it taps a card (2026-12-11, #260's walk on main).
+- A script that signs in through the setup link must press `#done` twice, as `scripts/smoke.mjs` does: the first
+  press closes the recovery code's note and the second leaves for the app; one press waits forever for the chat's URL
+  (2026-12-11, #260's walk).
