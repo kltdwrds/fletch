@@ -14,6 +14,8 @@ import { refuseMalformed } from "../chat/tools.ts";
 import { EgressRefusedError, type HostRefusal } from "../connectors/egress.ts";
 import { scrubSurrogates, scrubValue } from "../egress/surrogate.ts";
 import type { Descriptor } from "../grants/types.ts";
+import { logToolFault } from "../obs/fault.ts";
+import { codeOf } from "../obs/spans.ts";
 import { DOCS_PREFIX, DOCS_READ_ONLY, reachesDocs, reachesPlatformSkills, SKILLS_PLATFORM_PREFIX, SKILLS_READ_ONLY } from "../skills/platform-docs.ts";
 import { type SpillSink, spillResult } from "../tree/spill.ts";
 
@@ -222,6 +224,8 @@ export function toAgentTool(spec: ToolSpec, gate: Gate = NO_GATE, spill?: SpillS
     try {
       return scrubValue(await call(id, args, signal, onUpdate));
     } catch (err) {
+      // A call the person's Stop cut ends however its tool ends it: that is not a fault.
+      if (!signal?.aborted) logToolFault(spec.name, err);
       throw new Error(scrubSurrogates(String(err instanceof Error ? err.message : err)));
     }
   };
@@ -290,10 +294,14 @@ export class ToolSession {
       const text = scrubSurrogates(r?.content?.map((c) => (c.type === "text" ? c.text : "")).join("") ?? "");
       return { ok: true, ...(text ? { text } : {}) };
     } catch (err) {
-      // The thrown message is "CODE: reason"; the code is stable and the reason says what happened.
+      logToolFault(tool, err);
+      // A refusal's message is "CODE: reason"; the code is stable and the reason says what happened. A throw with
+      // no code is ACTION_FAILED and its whole message is the reason: the code is journaled as the outcome, and the
+      // journal takes a code and nothing else (`checkJournalRow`).
       const message = scrubSurrogates(String(err instanceof Error ? err.message : err));
-      const code = message.split(": ")[0] || "ACTION_FAILED";
-      const reason = message.slice(code.length + 2).trim();
+      const head = codeOf(message);
+      const code = head === "_OTHER" ? "ACTION_FAILED" : head;
+      const reason = (head === "_OTHER" ? message : message.slice(head.length + 1)).trim();
       const hostRefusal = err instanceof EgressRefusedError ? err.hostRefusal : null;
       return { ok: false, code, ...(reason ? { reason: reason.slice(0, 500) } : {}), ...(hostRefusal ? { hostRefusal } : {}) };
     }

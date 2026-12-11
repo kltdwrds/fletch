@@ -12,6 +12,7 @@ import { scrubSurrogates, scrubValue } from "../egress/surrogate.ts";
 import type { LedgerSink } from "../ledger/types.ts";
 import { createStreamFn } from "../model/adapter.ts";
 import { type ModelConfig, modelFor } from "../model/routes.ts";
+import { logToolFault } from "../obs/fault.ts";
 import type { ToolSpec } from "../tools/registry.ts";
 import { readOnlyForJob, TERMINAL_SPECS, TERMINAL_TOOLS } from "./job-tools.ts";
 import { type CallRecord, certifySilence, replyRule, type SilenceClaim } from "./silence.ts";
@@ -108,6 +109,7 @@ export async function jobLoop(call: (messages: Message[]) => Promise<AssistantMe
           calls.push({ id: c.id, tool: c.name, ok: true });
           out = { text: resultText(r) || "(empty)", isError: false };
         } catch (err) {
+          logToolFault(c.name, err);
           const m = scrubSurrogates(String(err instanceof Error ? err.message : err));
           const code = /^[A-Z][A-Z0-9_]+(?=:)/.exec(m)?.[0] ?? "TOOL_FAILED";
           calls.push({ id: c.id, tool: c.name, ok: false, code });
