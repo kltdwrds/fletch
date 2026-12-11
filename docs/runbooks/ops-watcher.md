@@ -40,6 +40,10 @@ the model (`docs/runbooks/evals.md`).
    is older than a minute.
 2. Read the failures behind an `errors` alert in the D1 database `fletch-ops`:
    `SELECT datetime(at, 'unixepoch'), script, kind, path, message FROM failures ORDER BY at DESC LIMIT 50`.
+   A `log` row whose message holds `tool.failed` is a tool that threw with no stable code
+   (`packages/agent/src/obs/spans.ts`): a fault in the tool or its store, not a refusal. The agent told the person
+   something went wrong and the turn went on, so this row is the only sign. It names the tool and, for a store
+   fault, SQLite's code; the message is never logged, so reproduce it against a store as old as staging's.
 3. `deploy_late`: open the `deploy-staging` run for that commit. No run means the push trigger did not fire; a red
    run names its own step.
 4. `tail_silent` (no tail event for 20 minutes, though the watcher's own health read should arrive every five): the
