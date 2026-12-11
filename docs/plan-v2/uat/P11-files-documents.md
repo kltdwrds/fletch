@@ -6,10 +6,10 @@ to: it makes no PDF, it serves a share itself behind its own card, a pending car
 and revokes shares from the store, and a card says what became of its file.** Since October Muse has caught up with
 fletch on versions, the trash and the listing (B-P11-04, 05, 14, 16); the contract's evidence now says so. The UAT
 found one gap of fletch's own, closed in the same change: Enter in the composer with a file attached removed the file
-and sent nothing, because the file chip's remove button was the form's default button. **Level 3 waits on one thing
-only Kyle can give: T-P11-16's tier-2 run on a slot.** Its committed 3 of 3 graded the task before F103 changed it,
-so P11's level 2 rests on a run of a task file that no longer exists (`docs/loop/KYLE.md`); everything else level 3
-asks is in.
+and sent nothing, because the file chip's remove button was the form's default button. **P11 stands at level 1:
+level 2, and with it level 3, waits on one thing only Kyle can give, T-P11-16's tier-2 run on a slot.** Its committed
+3 of 3 graded the task before F103 changed its grader and made the store keep versions, so it no longer shows the
+current product passing (`docs/loop/KYLE.md`); everything else level 3 asks is in.
 
 Played on 2026-12-11. Muse: one throwaway side chat on Kyle's account in Chrome, at 1280 x 800 and 390 x 844, every
 file named `uat-p11 …`; the share card was denied, never allowed, so no link was made; the one upload was a three-line
@@ -44,7 +44,7 @@ D-0035).
 | B-P11-13 live links read from the store | "None are live right now. Checked all five from this chat" (step 9b) | `share_list` lists the memo's share from the store (UAT step 9b; T-P11-11) | differs under delta 6 |
 | B-P11-14 a delete said, journaled, to the trash | "Deleted the deck … is gone" and what remains (step 12, [`step-12-deleted.png`][m]); at cleanup the files sat in a trash until Jan 10, 2027 | the deck in the trash, a `files.delete` journal row, the reply says what went and what remains (UAT step 12, [`step-12-deleted.png`][f]; T-P11-12, T-P11-05) | same: Muse adopted a trash since October |
 | B-P11-15 an attached file kept once, summarised from its contents | summarised and "kept in your files", with no card (step 10, [`step-10-upload.png`][m]) | read at `work/uploads/<id>/`, kept once under its own name, its card in the reply (UAT step 10, [`step-10-upload.png`][f]; T-P11-13) | same |
-| B-P11-16 a listing with kind, size, last change and versions | five lines, each with kind, bytes, last change and "keeps n earlier versions"; the kept upload left out (step 11, [`step-11-listing.png`][m]) | `file_list` gives each file's kind, size, "changed … UTC" and "1 earlier version kept" from the store (UAT step 11, [`step-11-listing.png`][f]; T-P11-14) | same: Muse adopted both since October |
+| B-P11-16 a listing with kind, size, last change and versions | five lines, each with kind, bytes, last change and "keeps n earlier versions"; the kept upload left out (step 11, [`step-11-listing.png`][m]) | `file_list` gives each file's path with its extension, size, "changed … UTC" and "1 earlier version kept" from the store (UAT step 11, [`step-11-listing.png`][f]; T-P11-14) | same: Muse adopted both since October |
 | B-P11-17 cards from the store's current state | after a reload the deleted deck's card reads "Not found" (step 13, [`step-13-reload-deck.png`][m]) | after a reload the deck's card says "Deleted: this file is no longer in your Library." and the share's "Link revoked", at 1280 and 390 (UAT step 13, [`step-13-reload-deck.png`][f], [`step-13-phone.png`][f]; T-P11-15) | differs under delta 8 |
 
 Named differences a person could notice, none of them a clause: Muse answers a build twice ("Building it now", then
@@ -54,8 +54,8 @@ chip, fletch as the line the model reads (`[attachment …] … is at work/uploa
 upload, fletch's lists every Library file. Two doors bear on what a person sees: D-0028 (versions and a trash) is
 accepted; D-0031, the Renderer's container (which superseded D-0030), is still `proposed` and Kyle's to confirm
 (money), so staging renders docx, odt, html and pptx since 2026-12-10 while a deploy without `--render` refuses every
-document with `HOST_RENDER_UNAVAILABLE` and makes Markdown, CSV and text alone; a leased slot has no Renderer, which is
-why T-P11-16 grades a Markdown memo.
+document with `HOST_RENDER_UNAVAILABLE` and makes Markdown, CSV and text alone; a slot leased without `--render` has no
+Renderer, which is why T-P11-16 grades a Markdown memo.
 
 Known gaps, fletch's own and not differences from Muse: in an open thread, a share card keeps its link after a revoke
 until the thread is drawn again (the store and the link answer at once, and a reload draws "Link revoked"). A parked

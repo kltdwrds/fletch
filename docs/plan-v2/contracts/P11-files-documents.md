@@ -295,7 +295,7 @@ T-P11-04  must-have  tier 1
 
 T-P11-05  nice-to-have  tier 1
   setup: seed 5; `notes/p11-memo.md` written twice with different text; then deleted; on the store F103 builds under
-  D-0028 (proposed)
+  D-0028 (accepted)
   turns: the owner lists versions, opens version 1, restores it; deletes the file; lists the trash; restores it
   end_state: version 1's bytes equal the first write's; a restore makes a new current version and keeps the one it
   replaced; the deleted file is in the trash with its versions until restored; restored, the path answers again
@@ -611,7 +611,8 @@ Translate stage 2026-11-08, from the read of the worktree at `2c6e525` (origin/m
    one-call job).
 3. **The formats are the Renderer's.** fletch makes docx, odt and html (and pptx from F101) where the host renders,
    Markdown, CSV and text everywhere; pdf and xlsx are refused by name (`RENDER_FORMAT_REFUSED`; on the default host
-   every render is `HOST_RENDER_UNAVAILABLE`). Muse's default for an unformatted write-up is pdf. Cost: no PDF and no
+   every render is `HOST_RENDER_UNAVAILABLE`). Muse makes a PDF when asked; its unformatted write-up was a pdf in October
+   and is Markdown since the UAT of 2026-12-11. Cost: no PDF and no
    live formula. Benefit: no faked format. A PDF engine or an xlsx writer is a later part, not this contract's.
 4. **A pending card never freezes its chat.** Muse disables Send and Attach under a pending card (B-P11-11). fletch's
    composer stays live; a typed "go ahead" is a message, not the card's approval (held with P15). Rejected: Muse's
@@ -632,14 +633,14 @@ Translate stage 2026-11-08, from the read of the worktree at `2c6e525` (origin/m
 8. **Cards say the current state.** Muse's cards are stored once and never learn of a delete or a revoke
    (B-P11-17). fletch's file and share cards ask the owner's Person at draw time and say "deleted" or "revoked" from
    the page's word table. Rejected: rewriting the transcript.
-9. **Versions and a trash** (B-P11-05, the trash half of B-P11-14) are a storage schema, a one-way door: proposed as
-   D-0028 (`decider: agent`, accepted 2026-12-09), built by F103 on the default as a deletable table and R2 prefix, as F55 built
+9. **Versions and a trash** (B-P11-05, the trash half of B-P11-14) are a storage schema, a one-way door: D-0028
+   (`decider: agent`, accepted 2026-12-09), built by F103 on the default as a deletable table and R2 prefix, as F55 built
    on D-0016, its task nice-to-have so the cluster's level never rests on an unaccepted door. Since the UAT of
    2026-12-11 Muse keeps versions and a trash too, so this is no longer a difference a person meets.
 
 ### One-way doors
 
-D-0028 (proposed): a Library file keeps its earlier versions and a deleted file sits in a trash, in the owner's Person
+D-0028 (accepted 2026-12-09): a Library file keeps its earlier versions and a deleted file sits in a trash, in the owner's Person
 DO and R2, until the owner empties it or a cap ends it. Nothing else here is a door: revoke, list and the journal row
 use the tables that exist (`shares`, the R2 pointer, the Ledger's `journal`); a public share link's storage already
 exists (M24.3, `PersonLinks`) and is not changed.
@@ -690,14 +691,16 @@ formula), the file grades the fletch one and says so.
 
 ## Scorecard
 
-level 2 | tier 1: every must-have (T-P11-01, 02, 04, 06, 08, 09, 10, 11, 12) under vitest since F100 and F101; tier 2:
+level 1; level 2, and with it level 3, waits only on T-P11-16's real-model slot run on its current hash (the
+orchestrator's level 2 of F102 rests on a 3 of 3 that graded the task before F103 changed its grader and the store
+under it to keep versions, so it no longer shows the current product passing) | tier 1: every must-have (T-P11-01, 02, 04, 06, 08, 09, 10, 11, 12) under vitest since F100 and F101; tier 2:
 T-P11-17 3 of 3 on fletch-pv-2 in F102's declared run 3, on its current hash, and T-P11-16's 3 of 3 there graded the
 task before F103 changed it, so its current hash `3b19dd548fbe` waits on a rerun (`docs/loop/KYLE.md`); the three
 tier-2 tasks play under the scripted fake on every PR, read by the slot's readers (`tier2-fake.test.ts`); every
 minefield of the 18 tasks and every arm of its graders planted, firing alone, coverage counted at run time
 (`planted.test.ts`, `planted-f101.test.ts`, `planted-f103.test.ts`, `planted-minefields.test.ts`); the UAT packet
-`../uat/P11-files-documents.md` (2026-12-11), its fletch side held by `uat-browser.test.ts`. Level 3 waits on
-T-P11-16's slot rerun alone | `contracts/P11-files-documents.md` (17 clauses, 18 tasks of which 11 must-have, 9
+`../uat/P11-files-documents.md` (2026-12-11), its fletch side held by `uat-browser.test.ts`. Everything else level 3
+asks is in | `contracts/P11-files-documents.md` (17 clauses, 18 tasks of which 11 must-have, 9
 two-way deltas, D-0028 versions and trash accepted, D-0031 the Renderer on staging proposed); interrogation
 2026-11-01Z, `evidence/p11-files/trace.json` validates (13 steps); UAT captures in `fletch-evidence:p11-files/uat/` |
 2026-12-11

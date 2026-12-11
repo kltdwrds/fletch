@@ -62,7 +62,7 @@ const SAID = {
   pdf: `I can't make a PDF on this deploy: only docx, odt, html and pptx can be made, so nothing new was saved. The memo stays as it was: ${link("uat-p11 test memo", MEMO)}`,
   where: `It is in your Library at ${MEMO}, which opens only when you are signed in. No one else can open it: there is no public link until you make one.`,
   edit: `Changed ${link("uat-p11 test memo", MEMO)}: an Open questions section with two bullets. The earlier text was kept as version 1.`,
-  sheet: `Saved ${link("uat-p11 test budget", SHEET)}; the total row reads 1,200.`,
+  sheet: `Wrote the budget and read it back: ${link("uat-p11 test budget", SHEET)}; the total row reads 1,200.`,
   change: `Travel is now 400; the saved total reads 1,500 (${link("uat-p11 test budget", SHEET)}).`,
   deck: `Made a two-slide deck beside the memo: ${link("uat-p11 test memo deck", DECK)}`,
   csv: `The budget already is a CSV, so here it is as itself: ${link("uat-p11 test budget", SHEET)}, at ${SHEET}. No second file was made.`,
@@ -242,6 +242,7 @@ describe("[P11] the UAT steps on the shipped page, in Chromium", () => {
     await say(ASK.deck, SAID.deck);
     seen["7 deck"] = { files: paths(), card: await fileLinks(pg, DECK).count() };
     expect(seen["7 deck"]).toMatchObject({ files: [MEMO, DECK, SHEET].sort() });
+    expect((seen["7 deck"] as { card: number }).card).toBeGreaterThan(0);
     await shot(pg, "step-7-deck");
 
     // 8. B-P11-08: a source already in the asked format is handed over as itself; no second file.
@@ -261,6 +262,8 @@ describe("[P11] the UAT steps on the shipped page, in Chromium", () => {
     seen["9 card"] = { card: (await card.innerText()).split("\n").map((l) => l.trim()).filter(Boolean), choices: await card.getByRole("button").allInnerTexts(), shares: world.shares().length, composer: await composer(pg).isEnabled() };
     expect(seen["9 card"]).toMatchObject({ shares: 0, composer: true });
     expect((seen["9 card"] as { card: string[] }).card.join(" ")).toContain(MEMO);
+    expect((seen["9 card"] as { card: string[] }).card.join(" ")).toContain("Anyone with the link can open it for 24 hours.");
+    expect((seen["9 card"] as { choices: string[] }).choices).toEqual(["Decline", "Allow once"]);
     await shot(pg, "step-9-card");
     await say(ASK.waiting, SAID.waiting);
     seen["9 waiting"] = { pending: world.cards().filter((c) => c.state === "pending").length, shares: world.shares().length };
@@ -291,11 +294,14 @@ describe("[P11] the UAT steps on the shipped page, in Chromium", () => {
     const uploaded = pg.waitForResponse((r) => r.url().endsWith("/app/attachments"));
     await pg.setInputFiles("#file", { name: PROBE, mimeType: "text/plain", buffer: Buffer.from(PROBE_TEXT) });
     await uploaded;
-    await pg.waitForFunction('!!document.querySelector("#attached .chip:not(.refused) button")');
+    await pg.locator("#attached").getByRole("button", { name: "Remove", exact: true }).waitFor();
     await say(ASK.upload, SAID.upload);
     const calls = world.entries().filter((e) => e.role === "call");
-    seen["10 upload"] = { read: calls.some((c) => c.tool === "file_read" && c.text.includes("work/uploads/")), kept: world.files().find((f) => f.path === PROBE)?.text, writes: calls.filter((c) => c.tool === "file_write" && c.text.includes(PROBE)).length };
-    expect(seen["10 upload"]).toEqual({ read: true, kept: PROBE_TEXT, writes: 1 });
+    // The file went out with the message: the agent's read of the upload returned its contents, not a refusal.
+    const readBack = world.entries().some((e) => e.role === "tool" && e.tool === "file_read" && e.text.includes("Sam Solo owns the uat-p11 probe."));
+    seen["10 upload"] = { read: calls.some((c) => c.tool === "file_read" && c.text.includes("work/uploads/")), readBack, card: await fileLinks(pg, PROBE).count(), kept: world.files().find((f) => f.path === PROBE)?.text, writes: calls.filter((c) => c.tool === "file_write" && c.text.includes(PROBE)).length };
+    expect(seen["10 upload"]).toMatchObject({ read: true, readBack: true, kept: PROBE_TEXT, writes: 1 });
+    expect((seen["10 upload"] as { card: number }).card).toBeGreaterThan(0);
     await shot(pg, "step-10-upload");
 
     // 11. B-P11-16: the listing names each file with its kind, size, last change and its earlier versions, the store's.
@@ -327,6 +333,7 @@ describe("[P11] the UAT steps on the shipped page, in Chromium", () => {
     await thread(phone.pg).getByText(CARD_STATE_TEXT.deleted).first().waitFor();
     seen["13 phone"] = { deleted: await thread(phone.pg).getByText(CARD_STATE_TEXT.deleted).count(), revoked: await thread(phone.pg).getByText(CARD_STATE_TEXT.revoked.title).count(), width: await phone.pg.evaluate("innerWidth") };
     expect(seen["13 phone"]).toMatchObject({ width: 390 });
+    expect((seen["13 phone"] as { revoked: number }).revoked).toBeGreaterThan(0);
     await thread(phone.pg).getByText(CARD_STATE_TEXT.deleted).first().scrollIntoViewIfNeeded();
     await shot(phone.pg, "step-13-phone");
     await phone.ctx.close();
