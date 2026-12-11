@@ -4,6 +4,7 @@
 // Run for a tab-mode Live View URL and raises `Cloudflare.handoff` so a person can act in the page.
 // Facts from developers.cloudflare.com/browser-run (binding API, Kitesurf, human-in-the-loop, Oct 2026).
 import { parseCode } from "../obs/code.ts";
+import { errorName, log } from "../obs/log.ts";
 import type { BrowserPort, PageView, PortResult, ReadEngine, ReadResult } from "./port.ts";
 
 /** The parts of the binding this port uses; the binding itself is typed `Fetcher` by wrangler. */
@@ -29,9 +30,10 @@ const fail = (code: string, err: unknown): { ok: false; code: string; reason: st
 type Send = (method: string, params?: Record<string, unknown>, sessionId?: string) => Promise<Record<string, unknown>>;
 
 /**
- * Opens a CDP socket to a session for the length of `run`, and closes it after. Every failure it throws carries a
- * code: a session that cannot be reached is `BROWSER_CONNECT_FAILED`, and an error the browser answers a command
- * with (a closed page, a navigation it refused) is `BROWSER_CDP_ERROR` with the browser's words as the reason.
+ * Opens a CDP socket to a session for the length of `run`, and closes it after. Every failure it raises itself carries
+ * a code: a session that cannot be reached is `BROWSER_CONNECT_FAILED`, and an error the browser answers a command
+ * with (a closed page, a navigation it refused) is `BROWSER_CDP_ERROR` with the browser's words as the reason. What
+ * `run` throws passes through as it is.
  */
 async function withCdp<T>(b: BrowserBinding, sessionId: string, run: (send: Send, events: (method: string, ms: number) => Promise<void>) => Promise<T>): Promise<T> {
   let response: Response;
@@ -39,6 +41,8 @@ async function withCdp<T>(b: BrowserBinding, sessionId: string, run: (send: Send
     const conn = await b.connectSession(sessionId);
     response = await conn.webSocket.fetch("https://browser-binding.invalid", { headers: { Upgrade: "websocket" } });
   } catch (err) {
+    // Usually a session Browser Run has ended, which is no fault; an outage looks the same, so each one is counted.
+    log("browse.connect_failed", { error: errorName(err) });
     throw new Error(`BROWSER_CONNECT_FAILED: ${String(err instanceof Error ? err.message : err).slice(0, 300)}`);
   }
   const socket = response.webSocket;

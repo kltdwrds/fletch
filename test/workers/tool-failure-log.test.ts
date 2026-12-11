@@ -179,7 +179,11 @@ describe("a failed tool call in the logs", () => {
   it("a browse tool whose session Browser Run has ended refuses with BROWSER_CONNECT_FAILED and writes nothing", async () => {
     const browser = new FakeCdpBrowser();
     browser.connectError = "Session not found: it ended";
+    const info: unknown[] = [];
+    vi.spyOn(console, "log").mockImplementation((s: string) => void info.push(JSON.parse(s)));
     expect(await refusalOf(browseLive(browser))).toEqual({ message: "BROWSER_CONNECT_FAILED: Session not found: it ended", lines: [] });
+    // An outage of Browser Run looks the same, so each failed connection is still counted, at info.
+    expect(info).toContainEqual({ event: "browse.connect_failed", level: "info", error: "Error" });
   });
 
   it("a call that succeeds writes nothing", async () => {
