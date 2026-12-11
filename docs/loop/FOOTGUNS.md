@@ -43,3 +43,9 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   ask Muse to use the app's own action instead, and say so in `answers.md` (2026-12-11, P4 UAT).
 - `git reset --soft origin/main` to squash a branch after main moved stages the reversal of everything merged since
   the branch began: squash with `git reset --soft $(git merge-base HEAD origin/main)`, then rebase (2026-12-11, P4).
+- A screenshot taken as soon as an artifact's sandboxed frame has its heading can still show the frame blank: wait two
+  animation frames inside the frame first (P4's `uat-browser.test.ts` `shot`). And Playwright's `locator.evaluate`
+  with a string does not pass the element in, so `"(i) => i.naturalWidth"` reads undefined: pass a function (2026-12-11,
+  P4's UAT).
+- In a browser test, Back after a reload of a viewer goes to `/library`, not the chat it came from: open the chat by its
+  address instead (2026-12-11, P4's UAT).
