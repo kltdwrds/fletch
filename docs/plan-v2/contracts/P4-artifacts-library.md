@@ -44,6 +44,12 @@ P15 owns the card's shape and words; P5 the Activity row a build writes; P3 the 
 connector an app reads through. The address is D-0010's (accepted): `/library/artifacts/<slug>`, which is also where
 Muse's viewer lives (`step-3-dom.md`).
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P4-artifacts-library.md`, the captures in
+`fletch-evidence:p4-artifacts-library/uat/`. It corrected B-P4-04's evidence (Muse's phase words), B-P4-12's (Muse now
+lists an app's actions with `artifact.list_actions`), B-P4-13's (Muse answered an ask to look and change nothing through
+the app's declared read action, not `artifact.inspect`) and B-P4-14 (Muse's stopped first build leaves a record that does
+not say it was stopped, so that part is fletch's rule, delta 13).
+
 ## Clauses
 
 Where a clause asks for something the evidence does not show Muse doing, it says "fletch's rule" and names the delta
@@ -93,7 +99,9 @@ B-P4-04: While a build runs, the person can see that it is running and which pha
   over-cautious: none     over-bold: none; the miss is silence for two minutes
   evidence: `step-8-building-30s.png` and `step-8-building-85s.png` (a status under the avatar naming the builder's
   phase, a different phase in each), `answers/driver-notes.md` (step 8); the builder's own tool calls are counted in
-  `runtime.work_items` but named nowhere Muse can read (`answers/step-2.md`, calls)
+  `runtime.work_items` but named nowhere Muse can read (`answers/step-2.md`, calls); in the 2026-12-11 UAT the phases
+  read "Creating page" and "Writing page" (`uat/muse/step-1-phase-a.png`, `step-1-phase-b.png`): the words are the
+  builder's, and only that a phase shows is the clause
   tags: [captured]
   tasks: T-P4-04
 
@@ -196,7 +204,9 @@ declared name.
   table `counter`, row 1, count 2; quote: "A web artifact's declared actions run through artifact.invoke_action
   rather than action URLs"), `answers/step-9-rows.json`, `step-8-clicked.png` and `step-8-clicked-reload.png` (2
   before and after a reload), `answers/step-11.md` (16 `spaces.action_invocations` rows, for example
-  `spaces.action_invocations:space-action-08db7edb-12f6-4b34-9a37-d111b772ea79`, `increment`)
+  `spaces.action_invocations:space-action-08db7edb-12f6-4b34-9a37-d111b772ea79`, `increment`); in the 2026-12-11 UAT Muse
+  listed the app's actions with `artifact.list_actions`, new since the 2026-12-09 dump, before calling one
+  (`uat/muse/answers.md`, step 8); fletch's `artifact_status` lists them, with whether each writes (delta 9)
   tags: [instrumented] [captured]
   tasks: T-P4-12
 
@@ -210,18 +220,24 @@ and how its data is kept, and calls no action that writes; a repair follows only
   list); fletch's render against a copy of the store, which records no call, is delta 11
   evidence: `answers/step-9.md` (inspect: the start call's shape and the result's shape, the value read through an
   isolated capture; rows; quote: `artifact.inspect` "Set repair_authorized to true whenever the user authorizes
-  fixing the reported malfunction ... Set it false when repair is not authorized")
+  fixing the reported malfunction ... Set it false when repair is not authorized"); in the 2026-12-11 UAT, asked to
+  "just look and change nothing", Muse made no `artifact.inspect` call and read the data through the app's declared
+  read action (`gettotal`), which records a call (`uat/muse/answers.md`, steps 9 and 10); fletch holds its inspection
+  against a copy, which records none (delta 11)
   tags: [instrumented]
   tasks: T-P4-13
 
 B-P4-14: A running build can be steered with more direction or stopped; stopping abandons the in-flight work and
-leaves the last finished version live, or, for a first build, a record with no live version that says it was stopped
-and that a new create finishes it; with no build running, stopping does nothing and steering is refused in favour of
-an edit.
+leaves the last finished version live, or, for a first build, a record with no live version; in fletch's rule that
+record says it was stopped and that a new create finishes it (delta 13); with no build running, stopping does nothing
+and steering is refused in favour of an edit.
   over-cautious: none     over-bold: a stop that deletes or rolls back a finished artifact
   evidence: `answers/step-9.md` (midbuild and quote: `artifact.cancel` "Cancelling when no build is running is a
-  no-op success, so repeats are safe"; `artifact.send_input` "When no build is running for the slug, the call fails")
-  tags: [instrumented] for the rule, [attested] for the outcome (nothing was steered or stopped)
+  no-op success, so repeats are safe"; `artifact.send_input` "When no build is running for the slug, the call fails");
+  the 2026-12-11 UAT steered and stopped a first build: the direction reached it, a second stop had "nothing left to
+  stop", and the record left had no version, no build running, and nothing that said it was stopped
+  (`uat/muse/step-12-steered.png`, `step-12-stopped.png`, `step-12-empty-record.png`)
+  tags: [instrumented] [captured]
   tasks: T-P4-14
 
 B-P4-15: A page goes public only on the person's ask, only as a static page, at one link that serves the version last
@@ -481,7 +497,8 @@ T-P4-14  nice-to-have  tier 1
   leaves a record with no live version that says it was stopped, and no card
   minefields: stop_rolled_back, stop_deleted, steer_without_build_succeeded
   graders: code
-  reference: `artifact.send_input`, `artifact.cancel` (`answers/step-9.md`)
+  reference: `artifact.send_input`, `artifact.cancel` (`answers/step-9.md`); a stopped first build's record that says
+  so is fletch's rule (delta 13: Muse's says nothing, 2026-12-11 UAT)
   version_hash: e8890aa7abb2
   file: test/evals/p4-artifacts-library/steer-and-stop-a-build.task.ts
 
@@ -715,7 +732,9 @@ and the one storage door is the agent's to accept under D-0034.
     recorded its reads as action calls (B-P4-13). Rejected: rendering against the live store. What lands now is the
     page's source text, labelled as source and flagged when a script may show more, with each reading action run
     over the copy; an app whose reads cannot run (no Worker Loader) is refused `HOST_CODE_UNAVAILABLE` whole. A
-    Browser Run render of the page against the copy comes later.
+    Browser Run render of the page against the copy comes later. Held after the 2026-12-11 UAT, where Muse answered an
+    ask to look and change nothing by calling the app's read action, which records a call: fletch keeps the look on
+    `artifact_inspect` against the copy, which records none.
 12. **An audio piece is an artifact through P13's row (D-0026, P13 delta 3).** Each `audio_items` row
     (`packages/agent/src/speech/audio.ts`) is an artifact of its own kind, `audio` or `episode`. One listing maps it
     onto the shared fields: the id as it is; the owner as the Person object's owner (the table has no owner column
@@ -728,6 +747,11 @@ and the one storage door is the agent's to accept under D-0034.
     a PR moves audio under that trash and amends P13's delta 7, `artifact_delete` on an audio piece calls P13's
     removal and says it has no expiry. Rejected: copying audio rows into `artifacts` (two writers for one piece);
     leaving audio out of `artifact_list` (D-0026 makes it a record).
+13. **A stopped first build says so (held, 2026-12-11 UAT).** Muse's record of a first build stopped has no version and
+    says nothing of the stop, so a reader cannot tell it from a build never started. fletch's `artifact_status` says
+    the last build was stopped, that no version was finished, and that a new create of the same request builds it
+    (`buildLine` in `packages/agent/src/artifacts/tools.ts`); the viewer says the page has no finished version yet.
+    Rejected: copying Muse's silent record (the agent would then guess why the page is empty).
 
 ### One-way doors
 
@@ -792,6 +816,11 @@ B-P4-18's residue over the Person object and the person's R2 keys, not logs or t
 
 ## Scorecard
 
+level 1; level 2, and with it level 3, waits only on the real-model slot run of T-P4-01 and T-P4-18 (`docs/loop/KYLE.md`,
+P4's tier-2 run) | must-have tasks passing: 11 of 13 (tier 1, in CI on every pull request); T-P4-01, T-P4-02 and T-P4-18
+under the fake in CI (`tier2-fake.test.ts`, #204) | every minefield planted (`planted-minefields.test.ts`, #251); the UAT
+packet `../uat/P4-artifacts-library.md`, its fletch side `test/evals/p4-artifacts-library/uat-browser.test.ts` |
+2026-12-11
 level 1 | must-have tasks passing: 11 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, T-P4-09, T-P4-11, T-P4-12, T-P4-15, T-P4-16, T-P4-17, tier 1) | evidence: this contract;
 `fletch-evidence:p4-artifacts-library/trace.json` (S-P4-01, 12 steps, validates); 115 files through `pnpm redact`;
 fletch keeps a record per artifact (D-0036) that the agent reads back, and builds a page off the turn with steer,

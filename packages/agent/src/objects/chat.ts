@@ -15,6 +15,7 @@ import type { StopResult } from "../chat/frames.ts";
 import { displayNames } from "../company/members.ts";
 import { connectFrame, ownerOnly, type ProtocolFrame } from "../chat/protocol.ts";
 import { answerFrame } from "../chat/socket.ts";
+import { companyTransportOf } from "../contact/talks.ts";
 import { appOnly, boundApp, type ChannelApp, type ChannelSent, chatChannelCalls, channelClients } from "../channels/apps.ts";
 import { codeFor, type CodeHost } from "../code/egress.ts";
 import { bindingPort, type BrowserBinding, browserOf } from "../browse/binding.ts";
@@ -136,6 +137,8 @@ export class Chat extends Agent<Env> {
           mailRecord: async (r) => (await p()).mailTrustCall(person, { op: "append", ...r }) as never,
         };
       },
+      // No transport to a company's agent on any deploy until D-0042's door opens (P19).
+      companyAgents: companyTransportOf(this.env),
       nameOf: displayNames(host.memberSeed),
       ...(host.tenant.shape === "company" ? { companyInstructions: async () => this.companyText(await this.company().instructions()) } : {}),
       namespaces: (view) => [onboardingNamespace(this.onboardingApi(), () => view.owner() ?? ""), ...this.moreNamespaces()],

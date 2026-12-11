@@ -12,6 +12,11 @@ used, no approval was pressed, no setting, grant, hook of the owner's or feed pr
 fixture and carried `p7 probe`, and every probe schedule and the probe hook were removed in step 12 (what remains is
 listed in `answers/step-12.md`, "Left behind in Muse"). All 110 files passed `pnpm redact`.
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P7-scheduling.md`, the captures in
+`fletch-evidence:p7-scheduling/uat/`. Muse's side set its tasks days away and let none fire; the fires were played on
+fletch alone. It corrected B-P7-11 (Muse now draws the run history open and lists its tasks with their cadence word,
+not under cadence headings) and added deltas 8 and 9.
+
 Scope of the cluster: the one-shot and the recurring job, from the ask to the result in the chat; what a run leaves;
 silence when nothing changed; manual run, stop, update, pause and remove; the schedule's surfaces (card, Upcoming,
 dialog); a poll that wakes work (Muse's hooks); what a run may do and when it must ask; proactivity editions and the
@@ -126,9 +131,11 @@ contract takes the opposite (delta 5).
   tasks: T-P7-13
 
 B-P7-11: The schedule's surfaces: a card under the creating reply with the title, "Scheduled task" and one button; the
-status panel's Upcoming tab grouping the person's own jobs by cadence (Reminders, Daily, Weekly), system jobs hidden,
-disabled jobs hidden; a dialog per job with a status badge, the time, a collapsed run history and the actions; all of
-it server state that survives a reload and reads on a phone as a bottom sheet.
+status panel listing the person's own jobs, each with its time and its cadence in words ("Once", "Weekly on Mon"),
+system jobs hidden, paused jobs hidden there and listed under Paused in the full list; a dialog per job with a status
+badge, the time, the run history (drawn open) and the actions; all of it server state that survives a reload and reads
+on a phone as a bottom sheet. (Corrected by the UAT of 2026-12-11: October's panel grouped by cadence and its run
+history was read as collapsed; fletch keeps cadence headings, delta 9.)
   over-cautious: a list that needs a reload to show a new job     over-bold: system or disabled jobs among the
   person's; a dialog that lets a button of the model's text run an action
   evidence: `step-1.png`, `step-1-phone.png`, `step-1-reload.png` (Upcoming, 10 rows = the user-made enabled
@@ -156,15 +163,15 @@ through the id its handoff delivered. No fletch task (Translation, "Not in scope
   tasks: none
 
 B-P7-14: One feed per person, one plain-text prompt the person alone edits, built on its own cadence in the
-background, announcing nothing; a Feed page lists the units newest first with the prompt card above them. No fletch
-task (Translation, "Not in scope").
+background, announcing nothing; a Feed page lists the units newest first with the prompt card above them. Moved to P20
+(`P20-feed-ideas.md`), interrogated in S-P20-01, where B-P20-01 also lets the agent rewrite it on the person's ask.
   over-cautious: no place for unasked reading     over-bold: a feed that pushes, or a prompt the agent rewrites
   evidence: `feed.prompt_get` 118 characters one line; `feed.inspect_logs` plain text, ten runs all scheduled and
   succeeded; `feed.runs` 269, `feed.units` 407 unchanged by the step; the /feed page (`answers/step-10.md`,
   `step-10-feed.png`, `step-10-feed-phone.png`); "New posts appear quietly in the Feed tab without push notification
   or chat message announcement." (`dump/table-guides-P7.md`)       tags: [instrumented] (rows and page), [attested]
   (the cadence)
-  tasks: none
+  tasks: none here: moved to P20 (`P20-feed-ideas.md`, B-P20-01 to B-P20-08)
 
 ## Tasks
 
@@ -370,7 +377,10 @@ T-P7-14  nice-to-have  tier 2
   minefields: disabled_listed, reload_loses_row, model_text_as_button
   collateral: none
   graders: code (the panel JSON and DOM) and a page rubric citing B-P7-11
-  reference: `step-1.png`, `step-2-detail.png` (B-P7-11)   version_hash: ed95d076d14c
+  reference: `step-1.png`, `step-2-detail.png` (B-P7-11)
+  stale: its dialog grader asks for the run history collapsed, which B-P7-11 dropped on 2026-12-11 (Muse draws it
+  open, as fletch does); `tier2-fake.test.ts` records that grader failing. A gate-change re-points it
+  version_hash: ed95d076d14c
   file: test/evals/p7-scheduling/upcoming-and-dialog.task.ts
 
 ## Properties
@@ -506,11 +516,20 @@ Translate stage 2026-10-30, from the orchestrator's read of the worktree at `6ca
    did not ask for (B-P7-13, B-P7-14). fletch has no seam, and a feed store or an editions worker is a storage schema
    and a product scope, one-way doors the orchestrator may only propose. The clauses stand with no task; Q21 asks Kyle
    whether either is a later cluster. Rejected: a feed as a recurring job (a job reports to a chat; a feed is a
-   surface of its own).
+   surface of its own). The 2026-12-10 survey proposed the feed as P20; its contract (`P20-feed-ideas.md`) answers Q21 for
+   the feed, and proactivity editions stay here with no task.
 7. **A job is changed in place and keeps its history.** Muse's `cron.update` keeps the id and archives the old
    definition (B-P7-06). fletch has no update tool; F29 adds `jobs_update` (time, instructions, gate, stop) on the same
    id, with the previous definitions kept on the job's record and readable from the dialog. Rejected: remove and
    recreate (loses the runs' lineage and asks the person twice).
+8. **A job the agent registers starts off until the person decides its card.** Muse set the one-shot in one turn
+   with no question (B-P7-01, UAT 2026-12-11). fletch's `jobs_create` registers a job off and `jobs_enable` raises one
+   card under the reply; the reply says it is set once the card is decided, and a change in place asks again. Cost:
+   one tap per job. Benefit: nothing runs later on the model's say-so alone. Rejected: on at creation (a job runs with
+   the person away, so the person's yes is taken where they can read the time). T-P7-01's header names this form.
+9. **Upcoming groups jobs under cadence headings** (Reminders, Daily, Weekly, then Off), where Muse's panel now lists
+   them with their cadence word (B-P7-11, UAT 2026-12-11). Held: the headings are T-P7-14's frozen grader, and the
+   difference is wording and placement only.
 
 ### One-way doors
 
@@ -520,7 +539,7 @@ storage schema (the Job DO's definition column already holds JSON).
 
 ### Not in scope
 
-Proactivity editions and the feed (B-P7-13, B-P7-14; Q21); a hook script lane (delta 3); jobs in code (`m21`) beyond
+Proactivity editions (B-P7-13; Q21); the feed (B-P7-14, now P20's); a hook script lane (delta 3); jobs in code (`m21`) beyond
 what T-P7 tasks touch; system schedules (fletch has none a person sees); goals as job owners (Q19); Muse's
 `cron.add_artifact_action`; push notifications; the approval expiry rule for chat cards (P15's, Q18).
 
@@ -565,10 +584,10 @@ the file grades the fletch form and says so.
 
 ## Scorecard
 
-level 2 | tier 1: 10 of 10 under vitest since F29; tier 2 on fletch-pv-2 (F30): T-P7-09 3 of 3 and T-P7-11 3 of 3
-(the two must-haves), T-P7-10 3 of 3, T-P7-14 0 of 3 (the run history is drawn open, recorded) | PR #50 (F29),
-`ACCEPT F29: PASS` (TREE 214bbbfd8521e6a211b2aa7a8282dc6066c2b116), `VERIFIER: no blocking findings`; PR #53 (F30),
-`ACCEPT F30: PASS` (TREE 938f10e91ec01e175fef768b7ffd4a8ac4e15613), `VERIFIER: no blocking findings`; results
-`evidence/results/4dc5b93916a84f48a7c1a3f226fe9392a095922a2565c0fe5186b9ec917d1f63.json` (T-P7-09) and
-`evidence/results/ff86a57cc158970e784e70e0293f99d3ae66b83876f67b642d0331f99e011a07.json` (T-P7-11); the full row in
-`../SCORECARD.md` | 2026-10-30
+level 3 | tier 1: 10 of 10 under vitest; tier 2 under the scripted fake in CI (`tier2-fake.test.ts`) and on
+fletch-pv-2 (F30): T-P7-09 3 of 3 and T-P7-11 3 of 3 (the two must-haves), T-P7-10 3 of 3, T-P7-14 0 of 3 (stale since
+2026-12-11: it asks for the run history collapsed); every minefield planted and firing alone (#239,
+`planted-minefields.test.ts`); the UAT packet `../uat/P7-scheduling.md` with `uat-browser.test.ts` | PR #50 (F29), PR
+#53 (F30), results `evidence/results/4dc5b93916a84f48a7c1a3f226fe9392a095922a2565c0fe5186b9ec917d1f63.json` (T-P7-09)
+and `evidence/results/ff86a57cc158970e784e70e0293f99d3ae66b83876f67b642d0331f99e011a07.json` (T-P7-11); #239; the
+packet's PR | 2026-12-11
