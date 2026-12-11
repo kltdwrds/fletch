@@ -14,7 +14,7 @@ adds the migration `person.feed` accepts it under D-0034 (no `kyle:` field) and 
 
 Ruling: a person's feed and ideas live in four tables of the owner's Person Durable Object under one named migration
 `person.feed`: `feed_state` (one row: the brief, whether it is the default, the build marker), `feed_units` (title,
-kicker, category, body, reason, edition day, origin, loved, discussed, times), `ideas` (title, summary, how it works,
+kicker, category, body, reason, edition day, origin, loved, times), `ideas` (title, summary, how it works,
 category, three ratings and a score, status `current`, `picked`, `dismissed` or `retired`, refresh and expiry times)
 and `idea_events` (a pick or a dismissal, by idea and category); the units are written by the person loop
 `feed-editions` and the ideas by the person loop `ideas`, each with its enable flag and token budget; nothing of
@@ -37,7 +37,7 @@ feed store as a one-way door to propose when the cluster was wanted (Q21); the 2
 - **Chosen:** four tables in the Person object, the tab computed from the ideas' rows, two person loops.
 - Rejected: Muse's 38 tables (run steps, search vectors, snapshots per refresh, the fleet outboxes and the bandit hold
   what no P20 clause grades).
-- Rejected: units as files in the person's home (a reaction, a discussion count and an order are a record's).
+- Rejected: units as files in the person's home (a reaction and an order are a record's).
 - Rejected: editions as P7 jobs (a job reports to a chat; a feed announces nothing; P7 delta 6).
 - Rejected: a stored snapshot per ideas refresh (the tab is the current rows ranked by code, so nothing goes stale
   between refreshes).

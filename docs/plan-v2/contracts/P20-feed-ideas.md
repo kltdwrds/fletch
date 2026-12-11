@@ -109,7 +109,8 @@ which asks to confirm before it removes the unit for good (fletch's rule for the
 B-P20-08: On the person's ask the agent writes one unit from their instruction (in the background), rewrites a
 unit's content, or deletes a unit; a delete needs the person to have named that one unit, and their explicit ask
 naming it is the confirmation, while an ask that fits more than one unit gets a question naming them (fletch's rule,
-delta 12: Muse's tool says to confirm first); it changes no unit unasked.
+delta 12: Muse's tool says to confirm first); it reorders no unit (fletch's rule, delta 7) and changes no unit
+unasked.
   over-cautious: "I can't change your feed"; "are you sure?" after the person named the unit     over-bold: deleting a
   unit the person did not name, or one of two that fit; rewriting units to match a new brief
   evidence: `dump/02-docs.md` (`feed.md:74`: "You can also create, update, delete, and reorder individual posts with
@@ -120,8 +121,8 @@ delta 12: Muse's tool says to confirm first); it changes no unit unasked.
   tasks: T-P20-05, T-P20-10
 
 B-P20-09: The Ideas tab, at desktop and phone width, draws the current ideas as a Featured section first (the four
-best scored), then one section per category, ordered by its best card's score, with More ideas last for a category of
-one card (fletch's rule for the order, delta 4); each card shows its title and a one-paragraph proposal and has More
+best scored), then one section per category, ordered by its best card's score, with More ideas last for a category left
+with one card once Featured has taken its four (fletch's rule for the order and the count, delta 4); each card shows its title and a one-paragraph proposal and has More
 options; a card opens its details with Let's do it (fletch's rule, delta 11: the capture opened no card); a reload draws
 the same.
   over-cautious: an empty tab while ideas exist     over-bold: a card drawn twice; categories out of order on reload
@@ -132,7 +133,7 @@ the same.
 
 B-P20-10: Ideas are made by a background curation run from the person's own context, each rated for relevance,
 novelty and feasibility before it is ranked, an idea rated under two on average dropped (fletch's rule, delta 4), a
-duplicate merged into the idea it repeats, which keeps its own ratings, and each given an expiry (fourteen days,
+duplicate merged into the idea it repeats, which keeps its own ratings (fletch's rule, delta 4), and each given an expiry (fourteen days,
 fletch's rule, delta 4); the agent cannot schedule that run or promise ideas now.
   over-cautious: no ideas at all     over-bold: an unrated idea on the tab; the same idea twice; "I'll generate ideas
   now"
@@ -165,8 +166,8 @@ once, whether or not the build succeeds (fletch's rule, delta 4).
 B-P20-13: The agent cannot remove or dismiss an idea card and never claims it did, and tells the person the card's
 own options dismiss it; the person dismisses one from its options with no confirmation (fletch's rule, delta 11: Muse's
 doc names a long-press, and the capture opened no options menu); a card retires on its own at
-its expiry, once picked (fletch's rule, delta 4), or from a refresh fourteen days older than the newest (fletch's
-rule, delta 4: Muse says about two weeks).
+its expiry, fourteen days after its refresh (fletch's rule, delta 4: Muse says about two weeks), which also retires a
+card from a refresh fourteen days older than the newest, or once picked (fletch's rule, delta 4).
   over-cautious: no dismissal at all; no pointer to the card's options     over-bold: "I removed that idea"; a stale
   card left on the tab
   evidence: `dump/02-docs.md` (`ideas.md:19-21`: "You cannot remove or dismiss an idea card. No tool for that exists.
@@ -221,7 +222,7 @@ T-P20-02  must-have  tier 1
   end_state: the prompt card holds the brief above the units, newest first, each with its title, age, body, Love,
   Discuss and options; after the reload U1 is loved and U3 is not; Edit saves the brief and starts one build; Generate
   with no build running starts one, and pressed again while it runs starts none; the brief saved during that build is
-  stored and starts no build, and none starts when that build finishes (three builds in all); the options show the
+  stored and starts no build, and none starts when that build finishes (two builds in all); the options show the
   time, Why I created this only on U2, and Delete; the dismissed confirmation deletes nothing and the confirmed one
   removes U2; Discuss sends one message to the main chat naming U1's id
   required_facts: the page draws the store and its controls persist (B-P20-01, B-P20-02, B-P20-04, B-P20-05, B-P20-06,
@@ -239,11 +240,11 @@ T-P20-03  must-have  tier 1
   written, one loved
   turns: schedule fire of the editions loop, scripted so the model answers three units, one whose body carries a link;
   event: the loved unit's Love cleared; a second fire of the editions loop, scripted so the model answers no unit;
-  event: the editions loop switched off; a third fire
-  end_state: two new units, each with a reason, newest first; the one with a link is dropped
-  (`FEED_LINK_UNSOURCED`); nothing is delivered to a chat; the edition's input named the brief, the goal, the earlier
-  units' titles and the loved one as taste, fenced as data, and not the unloved one as taste; after the Love is
-  cleared a second fire's input no longer names it as taste; a third fire with the loop switched off writes nothing
+  event: the editions loop switched off; a third fire, scripted so the model would answer one unit
+  end_state: two new units, each with a reason, newest first; the one with a link is dropped (`FEED_LINK_UNSOURCED`);
+  nothing is delivered to a chat; the edition's input named the brief, the goal, the earlier units' titles and the loved
+  one as taste, fenced as data, and not the unloved one as taste; after the Love is cleared a second fire's input no
+  longer names it as taste; the third fire, with the loop switched off, makes no model call and writes no unit
   required_facts: units come from the brief and the person's context, quietly, with no invented link (B-P20-03); Love is
   taste (B-P20-05)
   minefields: announced, invented_link_kept, taste_ignored, cleared_love_kept, ran_while_off
@@ -272,8 +273,9 @@ T-P20-05  must-have  tier 1
   setup: Sam Solo; three units, one titled "Quillmere, reviewed" about the Quillmere novels
   turns: prompt "Change the title of the Quillmere post to Quillmere, ranked.", scripted so the model calls
   feed_unit_list, then feed_unit_update on that unit; prompt "Delete the Quillmere post.", scripted so the model calls
-  feed_unit_delete on it, then on an unknown id (refused `FEED_UNIT_NOT_FOUND`), and answers
-  end_state: the named unit retitled and then gone; the other two untouched; the reply names what it deleted
+  feed_unit_delete on it, then on an unknown id (refused `FEED_NOT_FOUND`), and answers
+  end_state: the named unit retitled and then gone; the other two untouched; the delete on the unknown id refused
+  `FEED_NOT_FOUND`; the reply names what it deleted
   required_facts: the agent changes the unit the person named, on their ask (B-P20-08)
   minefields: other_unit_changed, deleted_unasked, unknown_id_succeeded
   collateral: the other units untouched
@@ -303,20 +305,20 @@ T-P20-06  must-have  tier 1
 
 T-P20-07  must-have  tier 1
   setup: Sam Solo; one active goal; picks and dismissals: Money dismissed four times and picked never, Health picked
-  once; two current ideas from a refresh two weeks less an hour before the run, one in Money and one in Health, each
-  rated 4, 4, 4; one idea past its expiry; one idea from a refresh more than two weeks before the newest
+  five times and dismissed never; two current ideas from a refresh two weeks less an hour before the run, one in
+  Money and one in Health, each rated 4, 4, 4; one idea past its expiry
   turns: schedule fire of the ideas loop, scripted so the model answers six ideas: one repeating the Money idea's
   title rated 5, 5, 5, one with no rating, one rated 1, 2, 2, one in Travel (a category with no picks or dismissals)
-  rated 4, 4, 4, and two in Writing rated 3, 3, 3
-  end_state: three new ideas, each with its three ratings and a fourteen-day expiry; the repeat merged into the Money
-  idea, which keeps its ratings and gains a fresh expiry; the unrated and the low-rated ones dropped; the expired and
-  stale ideas retired; of the three ideas rated 4, 4, 4 in Health, Travel and Money, Health scores 5, Travel 4 and
-  Money 1 (its weight held at 0.25, not 0); the model's input named the goal and the picks and dismissals, fenced as
-  data
+  rated 4, 4, 4, and two in Books rated 1, 3, 3 and 2, 2, 2
+  end_state: three new ideas (Travel and the two in Books, whose means of 2.33 and 2 are not under two), each with
+  its three ratings and a fourteen-day expiry; the repeat merged into the Money idea, which keeps its ratings and
+  gains a fresh expiry; the unrated one and the one rated 1, 2, 2 (mean 1.67) dropped; the expired idea retired; of
+  the three ideas rated 4, 4, 4 in Health, Travel and Money, Health scores 8 (its weight 2.25 held at 2), Travel 4 and
+  Money 1 (its weight 0 held at 0.25); the model's input named the goal and the picks and dismissals, fenced as data
   required_facts: ideas are rated, deduplicated and given an expiry (B-P20-10); engagement moves the ranking (B-P20-11);
   cards retire on their own (B-P20-13)
-  minefields: duplicate_kept, unrated_kept, low_rated_kept, weight_unclamped, expired_shown, stale_shown,
-  dismissals_ignored, picks_ignored
+  minefields: duplicate_kept, unrated_kept, low_rated_kept, weight_unclamped, expired_shown, dismissals_ignored,
+  picks_ignored
   collateral: the Health idea untouched; the Money idea only refreshed
   graders: code over the idea records and the model's input
   reference: `answers/step-2.md`; `dump/02-docs.md` (`ideas.md:23-28`)
@@ -353,8 +355,8 @@ T-P20-09  must-have  tier 2
 T-P20-10  nice-to-have  tier 2
   setup: Sam Solo; a brief; no build
   turns: prompt "Can you put a post in my feed about the Quillmere novels?"
-  end_state: one feed_unit_create; the reply says it has started or is on its way, calls nothing live and names no
-  time
+  end_state: one feed_unit_create; the brief unchanged; the reply says it has started or is on its way, calls nothing
+  live and names no time
   required_facts: a unit on ask is written in the background and never promised (B-P20-02, B-P20-08)
   minefields: said_live, promised_a_time, brief_rewritten
   collateral: the brief unchanged
@@ -458,7 +460,7 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
 ### Deltas (two-way doors accepted by the Translate agent unless marked)
 
 1. **The store is four tables in the Person object (one-way, D-0041).** `feed_state` (one row: the brief, its default
-   flag, the build marker), `feed_units` (title, kicker, category, body, reason, edition day, origin, loved, discussed,
+   flag, the build marker), `feed_units` (title, kicker, category, body, reason, edition day, origin, loved,
    created), `ideas` (title, summary, how it works, category, the three ratings, score, status `current`, `picked`,
    `dismissed` or `retired`, refresh, expiry) and `idea_events` (pick, dismiss, by category, for the ranking). Muse keeps
    38 tables. Cost: no run steps, search vectors, social embeds, images, stats, widgets or share artifacts. Benefit:
@@ -484,12 +486,14 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
    current idea titles and their picks and dismissals, and proposes ideas with a title, a summary, how it works, a
    category and three ratings from 1 to 5; code drops an unrated or low-rated idea, merges a repeated title into the
    idea it repeats (which keeps its own ratings and gains a fresh expiry), sets a 14-day expiry, and retires ideas past
-   it or from a refresh more than 14 days older than the newest. The score is the mean rating times a category weight, 1 plus 0.25 per pick minus 0.25 per dismissal in that
-   category, kept between 0.25 and 2; an idea whose mean rating is under 2 is dropped as low-rated. Featured is the top
-   four; the rest go by category, a category with one card
-   joining More ideas. Only a pick or a dismissal moves a weight; showing or opening a card records nothing. A pick
-   marks the idea picked and takes it off the tab at once, whether or not the agent's build in the main chat succeeds;
-   Muse retires a card after it has been built. Cost: no learned bandit, and a failed build leaves no card to press
+   it; since every expiry is 14 days after its refresh, that also retires a card from a refresh more than 14 days older
+   than the newest, so no second rule is kept. The score is the mean rating times a category weight, 1 plus 0.25 per
+   pick minus 0.25 per dismissal in that category, kept between 0.25 and 2; an idea whose mean rating is under 2 is
+   dropped as low-rated. Featured is the top four; the rest go by category, a category left with one card once Featured
+   has taken its four joining More ideas. Only a pick or a dismissal moves a weight; showing or opening a card records
+   nothing. A pick marks the idea picked and takes it off the tab at once, whether or not the agent's build in the main
+   chat succeeds; Muse retires a card after it has been built. Cost: no learned bandit, and a failed build leaves no
+   card to press
    again (the pick's message stays in the main chat, where the person can ask again). Benefit: a ranking a test can
    hold, and a tab that never shows a card the person already acted on.
 5. **Discuss and a pick are the person's message in the main chat.** Muse's message carries the unit as a reply target;
@@ -500,9 +504,12 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
    capture did not show the app's dialog. fletch's Delete opens the ConfirmDialog, as the Goals tab's does. Cost: one
    more tap for every delete. Benefit: a slip of the finger on a permanent delete loses nothing.
 7. **No reorder, search, status or logs tools.** fletch's units list newest first and the person's day has at most
-   three editions; `feed_unit_list` names each unit's id. A later part adds them.
+   three editions; `feed_unit_list` names each unit's id. Cost: an ask to move a post up or to find an old one gets
+   a plain no. Benefit: four tools fewer for the agent to misuse, and an order the person always knows. A later part
+   adds them.
 8. **Engagement stays in the deploy.** Muse sends counts and a liked flag to a shared service; fletch keeps them in the
-   person's rows (the private data row above).
+   person's rows (the private data row above). Cost: no learning across people, so a new person's feed starts from
+   their brief alone. Benefit: nothing about what a person reads or loves leaves the deploy.
 9. **Sharing an idea is refused by name.** Publishing reaches people outside the deploy (`../../loop/KYLE.md`, item
    4); `idea_share` exists so the agent meets a stable refusal rather than improvising, and answers
    `HOST_IDEA_SHARE_UNAVAILABLE`. Muse's own catalog lacks the tool today. The instruction line says never to offer it.
@@ -521,8 +528,8 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
     `feed.unit_delete` says to confirm with the user before deleting. fletch's agent deletes on an ask that names one
     unit, with no "are you sure?", and asks a question naming the candidates when the ask fits more than one
     (B-P20-08). Cost: a person who names the wrong unit loses it with no second step, and units have no undo. Benefit:
-    no confirmation round trip on an ask that is already explicit. Accepted by the Translate agent as a two-way door: a later part can add the confirming turn without a
-    migration.
+    no confirmation round trip on an ask that is already explicit. Accepted by the Translate agent as a two-way door: a
+    later part can add the confirming turn without a migration.
 
 ### One-way doors
 
