@@ -625,8 +625,8 @@ table; the summary step (delta 1) is computed, not stored. An audit table (rejec
 
 ### Not in scope
 
-Muse's self-improvement store, dreams, repair threads and alignment synthesis (B-P5-11; Q24); the Ideas and Goals tabs
-(P6, Q19); the feed (Q21); the browse lane's own card and its status words beyond citing the table (P3); the remove
+Muse's self-improvement store, dreams, repair threads and alignment synthesis (B-P5-11; Q24); the Ideas tab and the feed
+(P20, `P20-feed-ideas.md`) and the Goals tab (P17, `P17-goals.md`), which answer Q19 and Q21; the browse lane's own card and its status words beyond citing the table (P3); the remove
 of a job and its card's words after it (B-P5-14; P7's T-P7-13, Q24); push notifications; a todo surface (Muse's
 `todo.write` lands in a snapshot table nothing shows; fletch's `todo` step is a step like any other); the loops'
 budget and the admin dashboard's platform rollup (M-series, in place).
