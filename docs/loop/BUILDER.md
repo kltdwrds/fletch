@@ -8,9 +8,12 @@ You are building one gap of fletch's parity with Muse. Read AGENTS.md first; doc
 Done means all of this, attached to your PR:
 1. The gap's tasks in test/evals/ pass: tier 1 in the hermetic suite, and tier 2 (pnpm evals) on a preview slot,
    three trials each, when the gap touches the model's behaviour.
-2. pnpm verify passes in a clean environment (AGENTS.md, gotcha 1).
-3. Proof in the PR body: Before and After first, in plain words; the CI run; the results file; fletch captures at
-   1280 and 390 px for any surface; and, for a Muse comparison, a link to the file in `kltdwrds/fletch-evidence`
+2. pnpm verify passes in a clean environment (AGENTS.md, gotcha 1), then, when the PR changes packages/, pnpm smoke
+   passes on your checkout: the signed-in product walked in a browser, with no credential (docs/runbooks/smoke.md).
+3. Proof in the PR body: Before and After first, in plain words; the CI run; the results file; when the PR changes
+   packages/, pnpm smoke's last line (taken on trust: nothing checks it); fletch captures at 1280 and 390 px for any surface (pnpm smoke writes
+   them to .smoke/, but of a fresh deploy with the model off, so a surface that needs data or a reply needs its own
+   captures); and, for a Muse comparison, a link to the file in `kltdwrds/fletch-evidence`
    (D-0035), never the Muse capture itself.
 4. "Choices made": every choice you took, with its reason and what to do if it is wrong.
 5. A Thread: trailer on each commit, linking this thread.
