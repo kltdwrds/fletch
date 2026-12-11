@@ -23,6 +23,11 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **P12's two frozen-file fixes** (a gate change, PR #288): one line of the frozen
+  `allowance-refused-real-model.task.ts`, so T-P12-12's allowance_written catches fletch's own job writes (`jobs_create`
+  and the rest), and one line of the frozen `world.ts`, so `digitRun` stops reading a UUID's `-4242-` segment as the
+  card (the P12 planted-minefields flake, about 1 run in 30). The `gate-change` label lets it merge; P12's level does not
+  wait on it.
 - **Sharing an idea for P20** (outside reach, KYLE.md item 4): Muse's `idea.share` publishes an idea at a link anyone
   signed in can open. fletch's `idea_share` refuses with `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9); deciding whether
   and to whom an idea may be published lets it work.
