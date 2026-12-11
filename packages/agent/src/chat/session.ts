@@ -5,6 +5,7 @@ import { chatBrowse } from "../browse/hook.ts";
 import { URLS_KEY } from "../browse/urls.ts";
 import type { ArtifactActor, ArtifactCall } from "../artifacts/calls.ts";
 import { artifactsNamespace } from "../artifacts/tools.ts";
+import { feedNamespaces } from "../feed/tools.ts";
 import { goalNamespaces } from "../goals/tools.ts";
 import { codeNamespace } from "../code/tool.ts";
 import { colleaguesNamespace } from "../colleagues/tools.ts";
@@ -33,6 +34,7 @@ import { chatHistoryNamespace } from "./slash.ts";
 import { todoNamespace } from "./todo.ts";
 import { channelsNamespace } from "../channels/tools.ts";
 import { NO_TRANSPORT } from "../contact/talks.ts";
+import { callsNamespace } from "../contact/calls.ts";
 import { contactNamespace } from "../contact/tools.ts";
 import type { EffectBuffer } from "./tools.ts";
 
@@ -111,10 +113,14 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   // Goals and tracked items (P17): the owner's record too.
   const goals = ownTurn ? hooks.goals?.(person) : undefined;
   if (goals) namespaces.push(...goalNamespaces(goals, person));
+  // The feed and ideas (P20): the owner's record too.
+  const feed = ownTurn ? hooks.feed?.(person) : undefined;
+  if (feed) namespaces.push(...feedNamespaces(feed, person));
   // Channels and the mail record (P18): the owner's own, so a colleague's turn gets none.
   const channels = ownTurn ? hooks.channels?.(person) : undefined;
   if (channels) namespaces.push(channelsNamespace(channels, { person, card: d.card, completedCalls: () => completedCalls(store) }));
   // Conversations with a company's agent (P19): the owner's own, refused by name where the deploy has no transport (D-0042).
+  if (ownTurn) namespaces.push(callsNamespace());
   if (ownTurn) namespaces.push(contactNamespace({ person, talks: store.contact, transport: hooks.companyAgents ?? NO_TRANSPORT, card: d.card, now: d.now }));
   const extra = hooks.namespaces;
   namespaces.push(...(typeof extra === "function" ? extra({ owner: d.owner, pending: d.pending }) : (extra ?? [])));

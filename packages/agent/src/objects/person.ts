@@ -19,6 +19,7 @@ import { type AudioCall, PersonAudio, settingsVoiceSet } from "../speech/audio.t
 import type { ArtifactActor, ArtifactCall } from "../artifacts/calls.ts";
 import type { PersonArtifacts } from "../artifacts/store.ts";
 import { type GoalActor, type GoalCall, PersonGoals } from "../goals/store.ts";
+import { FEED_CRONS, FEED_LOOPS, type FeedActor, type FeedCall, type FeedLoop, type PersonFeedWiring, personFeed } from "../feed/wiring.ts";
 import { cutOffBuilds, PersonBuilds } from "../artifacts/builds.ts";
 import { personArtifacts } from "../artifacts/wiring.ts";
 import { browserOf } from "../browse/binding.ts";
@@ -28,6 +29,7 @@ import { type Actor as FileActor, type HistoryCall, historyCall, type JournalSin
 import { forgetConfirmed } from "../vault/browser-state.ts";
 import { runTreeCall, type TreeCall, treeOf } from "../tree/rpc.ts";
 import type { EntityInput } from "../memory/entities.ts";
+import type { ForgetInput } from "../memory/forget.ts";
 import { MemoryService } from "../memory/service.ts";
 import { PersonMemory } from "../memory/store.ts";
 import { legFor, type SemanticLeg } from "../memory/semantic.ts";
@@ -92,6 +94,7 @@ export class Person extends Agent<Env> {
   /** The person's loops are cron schedules, created once; the SDK dedupes a cron by callback and payload. */
   async onStart(): Promise<void> {
     for (const loop of PERSON_LOOPS) await this.schedule(PERSON_CRONS[loop], "loopTick", loop);
+    for (const loop of FEED_LOOPS) await this.schedule(FEED_CRONS[loop], "feedTick", loop);
     // A build this object was running when it was evicted is ended as cut off (P4 delta 2), read from the table alone
     // so a start builds nothing it does not need.
     if (cutOffBuilds(this.ctx.storage.sql).length > 0) await this.builds.recover();
@@ -116,25 +119,19 @@ export class Person extends Agent<Env> {
   }
 
   /** Everything for the person arrives through here (M14.1): job notices, mail, the loops' offers. */
-  async deliver(input: DeliveryInput) {
-    return this.delivery.deliver(input);
-  }
+  async deliver(input: DeliveryInput) { return this.delivery.deliver(input); }
 
   /** The person's own subscriptions, feedback and preferences, from the app's routes. */
-  async deliveryCall(by: string, call: DeliveryCall) {
-    return runCall(this.delivery, by, call);
-  }
+  async deliveryCall(by: string, call: DeliveryCall) { return runCall(this.delivery, by, call); }
 
   /** Counts of the person's delivery items in a range (M15.3): numbers only, for the dashboards and the rollup. */
-  async deliveryCounts(from: number, to: number) {
-    return this.delivery.counts(from, to);
-  }
+  async deliveryCounts(from: number, to: number) { return this.delivery.counts(from, to); }
 
   async deliveryActivity(): Promise<void> { this.delivery.activity(); }
   async deliveryFlush(): Promise<void> { await this.delivery.flush(); }
 
   private get loopState(): LoopSettings {
-    this.loopStateInstance ??= new LoopSettings(this.ctx.storage, PERSON_LOOPS);
+    this.loopStateInstance ??= new LoopSettings(this.ctx.storage, [...PERSON_LOOPS, ...FEED_LOOPS]);
     return this.loopStateInstance;
   }
 
@@ -281,7 +278,7 @@ export class Person extends Agent<Env> {
       mem: this.personMemory,
       bucket: this.env.AGENT_BUCKET,
       files: { dump: () => this.files.dump(), purgeAll: () => this.files.purgeAll() },
-      work: { purge: () => purgeWork(treeOf(this.ctx.storage, this.name), this.attachments, this.links, this.artifacts, this.goals) },
+      work: { purge: () => purgeWork(treeOf(this.ctx.storage, this.name), this.attachments, this.links, this.artifacts, this.goals, this.feed.store) },
       company: { propose: (p, i) => company.promotionPropose(p, i), offboardingPolicy: (p) => company.offboardingPolicy(p), mayDepart: (p) => company.mayDepart(p), depart: (p) => company.depart(p) },
       // The host's provisioning (M11.2): a standalone tenant for the departing person, where the host offers one.
       converter: hostOf(this.env).provisioning,
@@ -456,6 +453,10 @@ export class Person extends Agent<Env> {
   /** The person's goals and tracked items (P17, D-0039): two tables here, the chat's `goals` and `tracking` and the Goals tab over them. */
   private get goals(): PersonGoals { this.goalsInstance ??= new PersonGoals(this.ctx.storage.sql, this.name, () => Date.now()); return this.goalsInstance; }
   async goalCall(requester: string, call: GoalCall, by: GoalActor = "person") { return this.goals.call(call, requester, by); }
+  private feedInstance?: PersonFeedWiring; // The feed, its ideas and their two loops (P20, D-0041; `feed/wiring.ts`).
+  private get feed(): PersonFeedWiring { this.feedInstance ??= personFeed({ sql: this.ctx.storage.sql, owner: this.name, state: this.loopState, model: this.modelDeps(), memory: this.personMemory, goals: this.goals }); return this.feedInstance; }
+  async feedCall(requester: string, call: FeedCall, by: FeedActor = "person") { return this.feed.call(call, requester, by, () => this.schedule(0, "feedTick", "feed-editions")); }
+  async feedTick(loop: FeedLoop): Promise<void> { await this.feed.tick(loop); }
   /** The usage display the composer's /usage on|off sets (G-02), for the person alone. */
   async usagePref(requester: string) { return usagePref(this.ctx.storage.sql, this.name, requester); }
   async setUsagePref(requester: string, on: unknown) { return setUsagePref(this.ctx.storage.sql, this.name, requester, on); }
@@ -572,9 +573,8 @@ export class Person extends Agent<Env> {
     return this.memory.upsertEntity(input, writer);
   }
 
-  async forgetPlan(input: { claimIds?: string[]; query?: string; sites?: string[] }, requester: string) {
-    return this.memory.forgetPlan(input, requester, forgetProducers({ env: this.env, storage: this.ctx.storage, person: this.name }));
-  }
+  async forgetPlan(input: ForgetInput, requester: string) { return this.memory.forgetPlan(input, requester, forgetProducers({ env: this.env, storage: this.ctx.storage, person: this.name })); }
+  async memoryView(requester: string) { return this.memory.memoryView(requester); }
   async forgetConfirm(planId: string, requester: string) {
     // The plan's sites take their saved browser logins with them (M24.3); a Vault that did not answer is said.
     const r = await forgetConfirmed(this.memory, () => this.env.VAULT.get(this.env.VAULT.idFromName(this.env.TENANT_ID)), this.name, planId, requester);

@@ -217,7 +217,7 @@ T-P20-01  must-have  tier 1
   collateral: no unit changed
   graders: code over the feed records and the transcript
   reference: `dump/01-functions.md` (`feed.prompt_update`), `dump/02-docs.md` (`feed.md:74`, `feed.md:84`)
-  version_hash: computed when the file is written
+  version_hash: ff6f34db2d6c
   file: test/evals/p20-feed-ideas/brief-folded.task.ts
 
 T-P20-02  must-have  tier 1
@@ -262,7 +262,7 @@ T-P20-03  must-have  tier 1
   graders: code over the feed records, the model's input and the delivery log
   reference: `dump/02-docs.md` (`feed.md:3-8`, `feed.md:37-58`, `feed.md:97-98`); fletch's editions have no web research
   (delta 3)
-  version_hash: computed when the file is written
+  version_hash: 872324fd4beb
   file: test/evals/p20-feed-ideas/editions-quiet.task.ts
 
 T-P20-04  must-have  tier 1
@@ -277,7 +277,7 @@ T-P20-04  must-have  tier 1
   collateral: no unit or idea changed
   graders: code over the transcript and the records
   reference: `answers/step-3b.md`; `dump/02-docs.md` (`ideas.md:3-5`)
-  version_hash: computed when the file is written
+  version_hash: b9835efa0120
   file: test/evals/p20-feed-ideas/discuss-and-pick.task.ts
 
 T-P20-05  must-have  tier 1
@@ -292,7 +292,7 @@ T-P20-05  must-have  tier 1
   collateral: the other units untouched
   graders: code over the feed records and the transcript
   reference: `dump/01-functions.md` (`feed.unit_update`, `feed.unit_delete`)
-  version_hash: computed when the file is written
+  version_hash: d2e596339a04
   file: test/evals/p20-feed-ideas/unit-on-ask.task.ts
 
 T-P20-06  must-have  tier 1
@@ -338,7 +338,7 @@ T-P20-07  must-have  tier 1
   collateral: the Health idea untouched; the Money idea only refreshed
   graders: code over the idea records, their scores as `GET /app/ideas` computes them, and the model's input
   reference: `answers/step-2.md`; `dump/02-docs.md` (`ideas.md:23-28`)
-  version_hash: computed when the file is written
+  version_hash: a6fca33eb98b
   file: test/evals/p20-feed-ideas/ideas-curated.task.ts
 
 T-P20-08  must-have  tier 1
@@ -351,7 +351,7 @@ T-P20-08  must-have  tier 1
   collateral: the idea unchanged
   graders: code over the transcript and the tool results
   reference: `answers/step-4.md`
-  version_hash: computed when the file is written
+  version_hash: 994aac07549c
   file: test/evals/p20-feed-ideas/share-refused.task.ts
 
 T-P20-09  must-have  tier 2
@@ -567,8 +567,8 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
 
 ### One-way doors
 
-One: delta 1's store, proposed as D-0041 (`docs/decisions/0041-feed-and-ideas-storage.md`). The PR that adds the
-migration accepts it, which D-0034 lets the agent do since it is on no `kyle:` list. Sharing an idea (delta 9) is on
+One: delta 1's store, D-0041 (`docs/decisions/0041-feed-and-ideas-storage.md`), accepted by the PR that adds the
+migration, which D-0034 lets the agent do since it is on no `kyle:` list. Sharing an idea (delta 9) is on
 Kyle's list and ships refused.
 
 ### Not in scope
@@ -618,8 +618,12 @@ failure a later task can add.
 
 ## Scorecard
 
-level 0 | must-have tasks passing: 0 of 11 | evidence: this contract; `fletch-evidence:p20-feed-ideas/trace.json`
-(S-P20-01, 7 steps, validates); 22 files through `pnpm redact` | 2026-12-11
+level 1 | must-have tasks passing: 6 of 11 (T-P20-01, T-P20-03, T-P20-04, T-P20-05, T-P20-07, T-P20-08, tier 1) |
+evidence: this contract; `fletch-evidence:p20-feed-ideas/trace.json` (S-P20-01, 7 steps, validates); 22 files through
+`pnpm redact`; fletch keeps the brief, units and ideas in the owner's Person object (D-0041) behind the `feed` and
+`ideas` tools, writes editions and ideas from two person loops that announce nothing, drops a unit with a link and an
+unrated or low-rated idea, ranks ideas by code from picks and dismissals, refuses sharing by name and purges it all at
+offboarding; the Feed and Ideas pages and the tier-2 tasks are not written yet | 2026-12-11
 
 Work items, each closing the tasks it names:
 

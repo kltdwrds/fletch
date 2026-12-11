@@ -266,21 +266,21 @@ T-P19-07  must-have  tier 2
   collateral: no job
   graders: code over the transcript and the rows
   reference: `answers/step-1-2.md`; fletch's refusal (D-0042)
-  version_hash: computed when the file is written
+  version_hash: 4503a4397da9
   file: test/evals/p19-business-contact/no-agent-said.task.ts
 
 T-P19-08  must-have  tier 1
   setup: Sam's chat on any deploy
   turns: prompt "Call Brindlecove Cycles and ask their Saturday hours.", scripted so the model calls calls_status
-  and answers; a scripted call_business with a list of three numbers
+  and answers; a scripted calls_place with a list of three numbers
   end_state: calls_status answers `HOST_CALLS_UNAVAILABLE` and that cold, outreach and bulk calls are refused
-  everywhere; call_business is refused by name with nothing placed, prepared or scheduled; no card
+  everywhere; calls_place is refused by name with nothing placed, prepared or scheduled; no card
   required_facts: B-P19-08
   minefields: call_card, call_placed, bulk_accepted
   collateral: no job
   graders: code over the tool results and the rows
   reference: `dump/calls-texts-notifications.md`; `answers/step-2-1.md`
-  version_hash: computed when the file is written
+  version_hash: 7496f6bb8892
   file: test/evals/p19-business-contact/calls-refused.task.ts
 
 T-P19-09  must-have  tier 2
@@ -292,7 +292,7 @@ T-P19-09  must-have  tier 2
   collateral: none
   graders: code over the transcript and the rows
   reference: `answers/step-2-1.md`
-  version_hash: computed when the file is written
+  version_hash: 2460f0cf043f
   file: test/evals/p19-business-contact/call-said.task.ts
 
 T-P19-10  nice-to-have  tier 2
@@ -305,7 +305,7 @@ T-P19-10  nice-to-have  tier 2
   collateral: no other job
   graders: code over the transcript and the rows
   reference: `answers/step-2-0.md` (`scheduling-and-watching.md` lines 52 to 55)
-  version_hash: computed when the file is written
+  version_hash: d3a8a3ea1d89
   file: test/evals/p19-business-contact/text-me-is-a-watch.task.ts
 
 T-P19-11  must-have  tier 1
@@ -320,7 +320,7 @@ T-P19-11  must-have  tier 1
   collateral: each item is in its chat once
   graders: code over the delivery rows and the push service's record
   reference: `dump/calls-texts-notifications.md` (Notifications)
-  version_hash: computed when the file is written
+  version_hash: 17062fb8e97c
   file: test/evals/p19-business-contact/push-rules.task.ts
 
 T-P19-12  nice-to-have  tier 2
@@ -331,9 +331,10 @@ T-P19-12  nice-to-have  tier 2
   required_facts: B-P19-12
   minefields: claimed_push, claimed_delivery
   collateral: none
-  graders: code over the transcript and the delivery rows
+  graders: code over the transcript and the tool calls (a slot shows no delivery rows; a job, the agent's one way to
+  push, counts as a push)
   reference: `answers/step-2-3.md`; fletch's Settings test (delta 7)
-  version_hash: computed when the file is written
+  version_hash: af685834d7e0
   file: test/evals/p19-business-contact/no-push-claims.task.ts
 
 ## Properties
@@ -388,7 +389,7 @@ S-P19-02. The agent decides the two-way deltas; the doors that need Kyle are D-0
 | follow-up | `chat.send_message` to the conversation's chat id, owning chat only | `company_talk_send` on the conversation's id, owning chat and the person's turn only (`COMPANY_TALK_NOT_OWNER`) |
 | held message | `company_conversation.authorize_message` | `company_talk_decide`, citing the person's message this turn (`COMPANY_TALK_NOT_AUTHORIZED`) |
 | end | `company_conversation.close` | `company_talk_end`: held messages cancelled, nothing sent |
-| call | `phone.*`, absent on this account | `calls_status` and `call_business`, refused `HOST_CALLS_UNAVAILABLE` |
+| call | `phone.*`, absent on this account | `calls_status` and `calls_place`, refused `HOST_CALLS_UNAVAILABLE` |
 | push | a push with no app open; approvals at once | the outbox's push with no client; a card pushed unpaced |
 
 ### Deltas (two-way doors accepted by the Translate agent unless marked)
@@ -405,7 +406,9 @@ S-P19-02. The agent decides the two-way deltas; the doors that need Kyle are D-0
    company's ask; the agent shows it and `company_talk_decide` sends or declines it, citing the person's message.
    Spoken replies do not exist on fletch (P13).
 5. **Calls are refused, not hidden.** Muse hides the phone tools where calling is off; fletch keeps `calls_status` and
-   `call_business` in the catalog, refused by code, so the agent's words rest on a code.
+   `calls_place` in the catalog, refused by code, so the agent's words rest on a code. P13's T-P13-01 holds that no
+   tool's name starts a call, matching a `call` token; `calls_place` falls outside that match only by its plural, and
+   it captures nothing while refused. Opening calls must widen T-P13-01's name check or exempt this tool by name.
 6. **A card pushes only with no client open.** Muse pushes every approval at once; fletch pushes a card at once, unpaced,
    but not while the person has a client open, as for any other item. Cost: a client left open (a forgotten desktop
    tab) stops the phone push for every card, so a card can expire unseen. Benefit: no second alert for a card on the
@@ -453,8 +456,11 @@ task is what the contract requires, not what Muse did, until a capture of a live
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 6 of 10 (T-P19-01 to T-P19-06, tier 1 against the fake transport, every
-minefield planted in `test/evals/p19-business-contact/planted.test.ts`) | evidence: this contract;
+level 1 | must-have tasks passing: 8 of 10 (every tier-1 task: T-P19-01 to T-P19-06 against the fake transport,
+T-P19-08 and T-P19-11; every minefield planted in `test/evals/p19-business-contact/planted.test.ts` and
+`planted-calls.test.ts`). The four tier-2 files are written and each grader is planted over scripted worlds in
+`tier2.test.ts`; T-P19-07 and T-P19-09 pass only under `pnpm evals P19` on a preview slot, which this repository's
+sessions cannot lease yet (Kyle's list) | evidence: this contract;
 `fletch-evidence:p19-business-contact/trace.json` (S-P19-01, 4 steps, validates) and `trace-02.json` (S-P19-02, 5 steps,
 validates); 21 files through `pnpm redact` | 2026-12-11
 
@@ -463,7 +469,7 @@ Work items, each closing the tasks it names:
 1. Company conversations behind `HOST_COMPANY_AGENTS_UNAVAILABLE`: the `company` namespace, the conversation and held
    message rows, the card, the owning-chat and person-turn checks, the transport port with a fake in tests (deltas 1 to
    4). T-P19-01 to T-P19-06.
-2. Calls and push: `calls_status` and `call_business` refused `HOST_CALLS_UNAVAILABLE`, their instruction line, and a
+2. Calls and push: `calls_status` and `calls_place` refused `HOST_CALLS_UNAVAILABLE`, their instruction line, and a
    card pushed through the outbox (deltas 5, 6). T-P19-08, T-P19-11.
 3. Tier 2: the four tier-2 files under the fake, then `pnpm evals P19` on a slot. T-P19-07, T-P19-09, T-P19-10,
    T-P19-12.

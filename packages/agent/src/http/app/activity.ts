@@ -26,6 +26,8 @@ export const ACTIVITY_TEXT = {
   notStopped: "This task could not be stopped",
   back: "Back",
   close: "Close",
+  /** The name of the drawer's detail pane, the open step. */
+  detail: "Step detail",
   steps: "Steps",
   summary: "Summary",
   showMore: "Show more",
@@ -81,7 +83,7 @@ export const STEP_GLYPH: Record<StepRecord["kind"], IconName> = {
 /** Every glyph the drawer's script copies is in the page's one glyph set. */
 for (const g of Object.values(STEP_GLYPH)) if (!(SCRIPT_GLYPHS as readonly string[]).includes(g)) throw new Error(`SCRIPT_GLYPHS lacks the drawer's glyph "${g}"`);
 
-/** Only what the bundle's task drawer block does not hold: the dialog's column, the head's Refresh, a tappable step, a section's lines. */
+/** Only what the bundle's task drawer block does not hold: the dialog's column, the head's Refresh and its wrap at phone width, a tappable step, a section's lines. */
 export const ACTIVITY_CSS = `
 #task-dialog { display: flex; flex-direction: column; }
 #task-dialog[hidden] { display: none; }
@@ -99,6 +101,12 @@ export const ACTIVITY_CSS = `
 .task-caption { margin: 0; color: var(--text-tertiary); font: 500 12px/16px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #task-pane { display: flex; flex-direction: column; gap: 12px; }
 #task-pane .task-result[data-code]:not([data-code=""]) { color: var(--status-error); }
+/* At phone width the head's pill and Refresh leave the title no room: the title takes its own line under them, as Muse's
+   detail draws its pill above its title (B-P5-02). */
+@container qf (max-width: 767px) {
+  #task-dialog .qf-task-head { flex-wrap: wrap; }
+  #task-dialog .qf-task-head h2 { order: 1; flex-basis: 100%; }
+}
 `;
 
 /** `#task-dialog`: the head (pill, title, Refresh, the X), a note for a read that failed, then the two panes. */
@@ -108,7 +116,7 @@ export const ACTIVITY_MARKUP = `<div id="task-dialog" class="qf-dlg qf-dlg--960"
   <p id="task-note" class="panel-note" role="status"></p>
   <div id="task-body" class="qf-task">
     <div id="task-steps" class="qf-task-list" aria-label="${ACTIVITY_TEXT.steps}"></div>
-    <div id="task-detail" class="qf-task-detail"><button id="task-back" class="qf-btn qf-btn--ghost qf-task-back">${ic("back", "xs")}${ACTIVITY_TEXT.back}</button><p id="task-detail-task" class="task-caption"></p><div id="task-pane"></div></div>
+    <div id="task-detail" class="qf-task-detail" role="region" aria-label="${ACTIVITY_TEXT.detail}"><button id="task-back" class="qf-btn qf-btn--ghost qf-task-back">${ic("back", "xs")}${ACTIVITY_TEXT.back}</button><p id="task-detail-task" class="task-caption"></p><div id="task-pane"></div></div>
   </div>
 </div>`;
 
