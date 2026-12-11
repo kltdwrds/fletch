@@ -12,6 +12,7 @@
 
 import { ACTIVITY_TEXT } from "../../obs/activity-words.ts";
 import { type IconName, ic } from "./icons.ts";
+import { MEMORY_PAGE_CSS, MEMORY_PAGE_MARKUP, MEMORY_PAGE_SCRIPT } from "./memory-page.ts";
 import { SCRIPT_GLYPHS } from "./shell.ts";
 
 /** The panel's own words, one table, so a test can walk them for a code shown as words (M20.1's rule). */
@@ -132,6 +133,7 @@ button.prow:hover { background: var(--fill-secondary); }
 .job-dot--wait { background: var(--fill-tertiary); }
 #job-remove { grid-column: 1 / -1; }
 #file-dialog .qf-dlg-body p.file-about { font-style: italic; }
+${MEMORY_PAGE_CSS}
 `;
 
 const closeBtn = (id: string) => `<button id="${id}" class="qf-ibtn qf-ibtn--glass qf-ibtn--28" aria-label="${PANEL_TEXT.closeDialog}">${ic("x", "xs")}</button>`;
@@ -181,7 +183,7 @@ ${PANEL_TABS.map((k) => `      <button id="panel-tab-${k}" class="tab" role="tab
   </div>
   <div id="file-dialog" class="qf-dlg qf-dlg--600" role="dialog" aria-labelledby="file-title" hidden>
     <div class="qf-dlg-head"><h2 id="file-title"></h2>${closeBtn("file-back")}</div>
-    <div class="qf-dlg-body"><p id="file-about" class="file-about" hidden>${PANEL_TEXT.soulAbout}</p><div id="file-lines"></div></div>
+    <div class="qf-dlg-body"><p id="file-about" class="file-about" hidden>${PANEL_TEXT.soulAbout}</p><div id="file-lines"></div>${MEMORY_PAGE_MARKUP}</div>
   </div>
 </div>`;
 
@@ -434,7 +436,9 @@ function openFile(name, f, about) {
   else if (!f.lines.length) box.append(el("p", PANEL.fileEmpty));
   else for (const x of f.lines) box.append(el("p", x.text));
   openDialog($("file-dialog"), { form: "full" });
+  memoryPage(name === "MEMORY.md");
 }
+${MEMORY_PAGE_SCRIPT}
 $("file-back").onclick = () => closeDialog($("file-dialog"));
 async function sheetProfile() {
   const note = $("profile-note"); coded(note, PANEL.reading, "");
