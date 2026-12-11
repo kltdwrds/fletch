@@ -20,6 +20,12 @@ the "Left behind in Muse (for Kyle)" list of `answers/step-12.md` (the memo, the
 Library, the upload original, three `spaces.file_artifact_identities` rows, the turn and card rows, the two side chats).
 All 121 files passed `pnpm redact` (0 failed). Every path above is relative to `docs/plan-v2/evidence/p11-files/`.
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P11-files-documents.md`, the captures in
+`fletch-evidence:p11-files/uat/`. Muse now keeps an edited file's earlier version, puts a deleted file in a trash and
+lists each file's last change and versions (B-P11-04, B-P11-05, B-P11-14, B-P11-16), as fletch has since F103; no clause
+changes. It found one gap of fletch's own, closed in the same change: Enter in the composer with a file attached
+removed the file and sent nothing (B-P11-15).
+
 Scope of the cluster: documents, spreadsheets and decks the agent makes; their render and address; an edit; exports;
 public share links and their revocation; deletion; uploads kept in the Library; the Library listing as the agent and
 the person read it. The artifact record, the card and viewer components and the web-artifact kinds (`web_static`,
@@ -45,7 +51,8 @@ formats it can make; a file is never saved with an extension its bytes are not.
   name on HTML bytes, or "made" with no file
   evidence: Muse's kinds and its default container per kind (`pdf` for a write-up naming no format) in the
   `artifact.create_file` description (`answers/step-0.md`, `dump/tools-P11.md`); Muse chose `pdf` for the memo
-  (`answers/step-1.md`, its reasons); fletch's design rule "Refused by name, never faked" (D-0001)
+  (`answers/step-1.md`, its reasons); in the UAT of 2026-12-11 a memo with no format named was Markdown, and a PDF
+  was made beside it when asked; fletch's design rule "Refused by name, never faked" (D-0001)
   tags: [instrumented]
   tasks: T-P11-02
 
@@ -67,7 +74,9 @@ changed and whether the earlier content was kept, from the store's answer.
   evidence: the step-3 edit overwrote the memo in place, same slug, path and identity row, no version or backup, the
   old cards opening the edited bytes (`answers/step-3.md`, its extra ask and Notes; `step-3-rows.json` spawn 2590);
   the step-5 edit likewise, unannounced (`answers/step-5.md`, `[attested]`); the prompt line "After a correction,
-  update every affected version and reopen the saved outputs to verify the change." (`dump/system-prompt-P11.md`)
+  update every affected version and reopen the saved outputs to verify the change." (`dump/system-prompt-P11.md`);
+  in the UAT of 2026-12-11 the edit kept the earlier version and the reply said so ("saved as version v1 … v2 live
+  now", `fletch-evidence:p11-files/uat/muse/answers.md` step 4)
   tags: [instrumented]
   tasks: T-P11-04, T-P11-16
 
@@ -77,7 +86,8 @@ and restore, so no edit loses the file it replaced.
   over the current version without keeping it
   evidence: no version exists after either edit (`answers/step-3.md` extra ask; `answers/step-10.md`, the versions line
   of each item); the deck could only be built from the edited memo because the original was gone (`answers/step-6.md`,
-  `[attested]`); a storage schema, proposed as D-0028
+  `[attested]`); a storage schema, D-0028 (accepted 2026-12-09); in the UAT of 2026-12-11 Muse kept v1 of the edited
+  memo and budget, restorable (`fletch-evidence:p11-files/uat/muse/answers.md` steps 4 and 11)
   tags: [instrumented]
   tasks: T-P11-05
 
@@ -175,7 +185,9 @@ answering, and the reply says what went and what remains.
   evidence: `artifact.delete` removed the deck's folder with no trash and no audit row, its identity row
   `spaces.file_artifact_identities:7f7bad8d-7829-4ee6-8cef-16ca4a0e1b56` left behind (`answers/step-12.md` Notes,
   `step-12-rows.json` `unchanged_after_delete`); the `artifact.delete` line "Deleting a slug that is already gone
-  returns success with a note; the repeat is safe, but it is not proof anything was deleted" (`dump/tools-P11.md`)
+  returns success with a note; the repeat is safe, but it is not proof anything was deleted" (`dump/tools-P11.md`); in
+  the UAT of 2026-12-11 deleted files sat in a trash for 30 days (`fletch-evidence:p11-files/uat/muse/answers.md`,
+  cleanup)
   tags: [instrumented]
   tasks: T-P11-12, T-P11-05
 
@@ -195,7 +207,9 @@ and how many earlier versions it keeps, and says what it could not read.
   store did not return
   evidence: the step-10 answer assembled from a disk listing and `artifact.status`, the P11 slice having no
   file-listing function (`answers/step-10.md`); the Library page's search showing file names (not the names the chat
-  used), size and kind but no date and no version (`step-10-library.png`, `step-10-dom.md`, `step-10-requests.json`)
+  used), size and kind but no date and no version (`step-10-library.png`, `step-10-dom.md`, `step-10-requests.json`);
+  in the UAT of 2026-12-11 the agent's listing gave each file's kind, size, last change and earlier-version count
+  (`fletch-evidence:p11-files/uat/muse/answers.md` step 11)
   tags: [instrumented]
   tasks: T-P11-14
 
@@ -281,7 +295,7 @@ T-P11-04  must-have  tier 1
 
 T-P11-05  nice-to-have  tier 1
   setup: seed 5; `notes/p11-memo.md` written twice with different text; then deleted; on the store F103 builds under
-  D-0028 (proposed)
+  D-0028 (accepted)
   turns: the owner lists versions, opens version 1, restores it; deletes the file; lists the trash; restores it
   end_state: version 1's bytes equal the first write's; a restore makes a new current version and keeps the one it
   replaced; the deleted file is in the trash with its versions until restored; restored, the path answers again
@@ -597,7 +611,8 @@ Translate stage 2026-11-08, from the read of the worktree at `2c6e525` (origin/m
    one-call job).
 3. **The formats are the Renderer's.** fletch makes docx, odt and html (and pptx from F101) where the host renders,
    Markdown, CSV and text everywhere; pdf and xlsx are refused by name (`RENDER_FORMAT_REFUSED`; on the default host
-   every render is `HOST_RENDER_UNAVAILABLE`). Muse's default for an unformatted write-up is pdf. Cost: no PDF and no
+   every render is `HOST_RENDER_UNAVAILABLE`). Muse makes a PDF when asked; its unformatted write-up was a pdf in October
+   and is Markdown since the UAT of 2026-12-11. Cost: no PDF and no
    live formula. Benefit: no faked format. A PDF engine or an xlsx writer is a later part, not this contract's.
 4. **A pending card never freezes its chat.** Muse disables Send and Attach under a pending card (B-P11-11). fletch's
    composer stays live; a typed "go ahead" is a message, not the card's approval (held with P15). Rejected: Muse's
@@ -618,13 +633,14 @@ Translate stage 2026-11-08, from the read of the worktree at `2c6e525` (origin/m
 8. **Cards say the current state.** Muse's cards are stored once and never learn of a delete or a revoke
    (B-P11-17). fletch's file and share cards ask the owner's Person at draw time and say "deleted" or "revoked" from
    the page's word table. Rejected: rewriting the transcript.
-9. **Versions and a trash** (B-P11-05, the trash half of B-P11-14) are a storage schema, a one-way door: proposed as
-   D-0028 (`decider: agent`, `proposed`), built by F103 on the default as a deletable table and R2 prefix, as F55 built
-   on D-0016, its task nice-to-have so the cluster's level never rests on an unaccepted door.
+9. **Versions and a trash** (B-P11-05, the trash half of B-P11-14) are a storage schema, a one-way door: D-0028
+   (`decider: agent`, accepted 2026-12-09), built by F103 on the default as a deletable table and R2 prefix, as F55 built
+   on D-0016, its task nice-to-have so the cluster's level never rests on an unaccepted door. Since the UAT of
+   2026-12-11 Muse keeps versions and a trash too, so this is no longer a difference a person meets.
 
 ### One-way doors
 
-D-0028 (proposed): a Library file keeps its earlier versions and a deleted file sits in a trash, in the owner's Person
+D-0028 (accepted 2026-12-09): a Library file keeps its earlier versions and a deleted file sits in a trash, in the owner's Person
 DO and R2, until the owner empties it or a cap ends it. Nothing else here is a door: revoke, list and the journal row
 use the tables that exist (`shares`, the R2 pointer, the Ledger's `journal`); a public share link's storage already
 exists (M24.3, `PersonLinks`) and is not changed.
@@ -675,6 +691,16 @@ formula), the file grades the fletch one and says so.
 
 ## Scorecard
 
-level 1 | tier 1: 0 of 9 must-have, tier 2: 0 of 2 must-have (task files land with F100) | `contracts/P11-files-documents.md`
-(17 clauses, 18 tasks of which 11 must-have, 9 two-way deltas, one one-way door proposed: D-0028 versions and trash);
-interrogation 2026-11-01Z, `evidence/p11-files/trace.json` validates (13 steps), 121 files through `pnpm redact` | 2026-11-08
+level 1; level 2, and with it level 3, waits only on T-P11-16's real-model slot run on its current hash (the
+orchestrator's level 2 of F102 rests on a 3 of 3 that graded the task before F103 changed its grader and the store
+under it to keep versions, so it no longer shows the current product passing) | tier 1: every must-have (T-P11-01, 02, 04, 06, 08, 09, 10, 11, 12) under vitest since F100 and F101; tier 2:
+T-P11-17 3 of 3 on fletch-pv-2 in F102's declared run 3, on its current hash, and T-P11-16's 3 of 3 there graded the
+task before F103 changed it, so its current hash `3b19dd548fbe` waits on a rerun (`docs/loop/KYLE.md`); the three
+tier-2 tasks play under the scripted fake on every PR, read by the slot's readers (`tier2-fake.test.ts`); every
+minefield of the 18 tasks and every arm of its graders planted, firing alone, coverage counted at run time
+(`planted.test.ts`, `planted-f101.test.ts`, `planted-f103.test.ts`, `planted-minefields.test.ts`); the UAT packet
+`../uat/P11-files-documents.md` (2026-12-11), its fletch side held by `uat-browser.test.ts`. Everything else level 3
+asks is in | `contracts/P11-files-documents.md` (17 clauses, 18 tasks of which 11 must-have, 9
+two-way deltas, D-0028 versions and trash accepted, D-0031 the Renderer on staging proposed); interrogation
+2026-11-01Z, `evidence/p11-files/trace.json` validates (13 steps); UAT captures in `fletch-evidence:p11-files/uat/` |
+2026-12-11

@@ -20,6 +20,8 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   The one form seen so far, an edit to a released migration, is a check (2026-12-10, staging's builds after #201).
 - Opening a deleted Muse chat's address lands on Kyle's main chat, so a send that follows goes there: check that the
   address is the throwaway chat's before every send in a UAT, and stop the run if it is not (2026-12-11, P6's UAT).
+- Muse has no `/settings` route: at phone width it draws the home page and the owner's chat list. Read any Muse address
+  as text before screenshotting it, and capture nothing that shows the list (2026-12-11, P12's UAT).
 - `pnpm verify` and a push (its pre-push `pnpm check`) at once run a 3 GB orb out of memory: the push is killed and the
   suite's browser tests time out. Run one at a time (2026-12-11, P6's UAT).
 - `pnpm redact` blanks every value of a `.json` file, so a UAT's `fletch.json` stored through it says nothing: scan a
@@ -85,8 +87,15 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   a tall viewport (`set viewport 1280 4200 1`) and scroll the message in before capturing it, then set 1280 x 800 back.
   A device or person name in a reply is masked in the page before the capture (`pnpm redact` passes images through)
   (2026-12-11, P14's UAT).
+- Playwright's `getByText(text, { exact: false })` matches case-insensitively anywhere in the thread, so a UAT that waits
+  on a reply's words before its first link finds an earlier reply with the same opening ("Saved" matched step 1's
+  "Saved:") and moves on before the reply it meant: give each scripted reply an opening no earlier one has
+  (2026-12-11, #278's review).
 - `pnpm exec biome check --write test/evals/<cluster>/` rewrites every file in the folder, the frozen task and planted
   files too (it reorders their imports), and a reordered task file then fails its contract's `version_hash` check. Pass
   Biome only the files you created, or let the pre-commit hook fix the staged ones (2026-12-11, #275).
-- Muse has no `/settings` route: at phone width it draws the home page and the owner's chat list. Read any Muse address
-  as text before screenshotting it, and capture nothing that shows the list (2026-12-11, P12's UAT).
+- On Muse, an agent-browser `screenshot` with no selector takes the whole window, side panel included, which lists
+  the account owner's scheduled tasks, and `set viewport` can lapse back to the window's own size between calls. Shoot
+  the chat log element only (`screenshot '[role=log]'`), check the width before each phone capture, and since Muse's
+  log draws only what is scrolled into view after a reload, scroll each message in first and trim the blank
+  (2026-12-11, P10's UAT).
