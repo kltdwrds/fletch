@@ -30,3 +30,5 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   id (`CardStore.add`), so the second `jobs_enable` parks with no card and a browser wait times out. Give every
   scripted call its own id (2026-12-11, P7 UAT). The P7 world's `c1` is not Sam's main chat: a page opened on `/`
   draws another chat, so open `/chats/<c1>`.
+- A browser UAT that opens its own chat with `chats.open` reads an empty transcript, because the page at `/` opens the
+  person's main chat: take the id from `GET /app/chats`'s `main` (2026-12-11, P17's `uat-browser.test.ts`).

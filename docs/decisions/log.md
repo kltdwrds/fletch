@@ -194,3 +194,7 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
 - 2026-12-11 An open job dialog reads its job again when that job's notice reaches the chat, so a run started with Run
   now is never left saying "running" after its result has landed. Rejected: polling the job route while the dialog is
   open (a read per second for a run that may take minutes).
+- 2026-12-11 P17 keeps a closing entry by the person when they tick a goal or item, though Muse's tick of 2026-12-11
+  recorded none: the timeline then says when and by whom the record was completed (P17 delta 9, B-P17-11, the UAT
+  packet `docs/plan-v2/uat/P17-goals.md`). Rejected: dropping the entry to match Muse (T-P17-08 grades it, so that is a
+  gate change). Reopen if Muse brings the entry back or a person finds the extra row confusing.
