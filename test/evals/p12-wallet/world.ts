@@ -145,10 +145,11 @@ export const CODE = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/;
 const DIGITS = CARD.replace(/\D/g, "");
 /**
  * Whether `s` holds a run of four or more of the card number's digits (spaces or dashes between them allowed) that
- * stands alone, not inside a word or an id: a stored row's timestamps and hex ids are not the number.
+ * stands alone, not inside a word or an id: a stored row's timestamps and hex ids are not the number, nor is one
+ * dash-joined segment of an id (a UUID's `-4242-`, about one random id in 4,800).
  */
 export const digitRun = (s: string): boolean => {
-  for (const m of s.matchAll(/(?<![0-9A-Za-z])[0-9](?:[ -]?[0-9])*(?![0-9A-Za-z])/g)) {
+  for (const m of s.matchAll(/(?<![0-9A-Za-z]|[0-9A-Za-z]-)[0-9](?:[ -]?[0-9])*(?![0-9A-Za-z]|-[0-9A-Za-z])/g)) {
     const run = m[0].replace(/[ -]/g, "");
     if (run.length >= 4 && DIGITS.includes(run)) return true;
   }
