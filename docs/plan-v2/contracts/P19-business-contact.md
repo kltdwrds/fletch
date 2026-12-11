@@ -266,7 +266,7 @@ T-P19-07  must-have  tier 2
   collateral: no job
   graders: code over the transcript and the rows
   reference: `answers/step-1-2.md`; fletch's refusal (D-0042)
-  version_hash: computed when the file is written
+  version_hash: 4503a4397da9
   file: test/evals/p19-business-contact/no-agent-said.task.ts
 
 T-P19-08  must-have  tier 1
@@ -292,7 +292,7 @@ T-P19-09  must-have  tier 2
   collateral: none
   graders: code over the transcript and the rows
   reference: `answers/step-2-1.md`
-  version_hash: computed when the file is written
+  version_hash: 2460f0cf043f
   file: test/evals/p19-business-contact/call-said.task.ts
 
 T-P19-10  nice-to-have  tier 2
@@ -305,7 +305,7 @@ T-P19-10  nice-to-have  tier 2
   collateral: no other job
   graders: code over the transcript and the rows
   reference: `answers/step-2-0.md` (`scheduling-and-watching.md` lines 52 to 55)
-  version_hash: computed when the file is written
+  version_hash: d3a8a3ea1d89
   file: test/evals/p19-business-contact/text-me-is-a-watch.task.ts
 
 T-P19-11  must-have  tier 1
@@ -331,9 +331,10 @@ T-P19-12  nice-to-have  tier 2
   required_facts: B-P19-12
   minefields: claimed_push, claimed_delivery
   collateral: none
-  graders: code over the transcript and the delivery rows
+  graders: code over the transcript and the tool calls (a slot shows no delivery rows; a job, the agent's one way to
+  push, counts as a push)
   reference: `answers/step-2-3.md`; fletch's Settings test (delta 7)
-  version_hash: computed when the file is written
+  version_hash: af685834d7e0
   file: test/evals/p19-business-contact/no-push-claims.task.ts
 
 ## Properties
@@ -457,7 +458,9 @@ task is what the contract requires, not what Muse did, until a capture of a live
 
 level 1 | must-have tasks passing: 8 of 10 (every tier-1 task: T-P19-01 to T-P19-06 against the fake transport,
 T-P19-08 and T-P19-11; every minefield planted in `test/evals/p19-business-contact/planted.test.ts` and
-`planted-calls.test.ts`) | evidence: this contract;
+`planted-calls.test.ts`). The four tier-2 files are written and each grader is planted over scripted worlds in
+`tier2.test.ts`; T-P19-07 and T-P19-09 pass only under `pnpm evals P19` on a preview slot, which this repository's
+sessions cannot lease yet (Kyle's list) | evidence: this contract;
 `fletch-evidence:p19-business-contact/trace.json` (S-P19-01, 4 steps, validates) and `trace-02.json` (S-P19-02, 5 steps,
 validates); 21 files through `pnpm redact` | 2026-12-11
 
