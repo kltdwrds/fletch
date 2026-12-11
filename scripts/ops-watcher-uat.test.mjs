@@ -220,7 +220,7 @@ describe('the twin of staging', () => {
 
   /** A Cloudflare account small enough to read: scripts, their uploads and secrets, buckets and indexes. */
   function account() {
-    const a = { scripts: new Map(), puts: [], buckets: ['fletch-pv-1-agent'], indexes: ['fletch-pv-1-memory'], secrets: new Map(), calls: [], staging: resources(), source: 'export default {};\n// é', serving: [{ version_id: 'v1', percentage: 100 }], parts: null, domains: [], subdomain: { enabled: true, previews_enabled: true }, settingsError: null };
+    const a = { scripts: new Map(), puts: [], buckets: ['fletch-pv-1-agent'], indexes: ['fletch-pv-1-memory'], secrets: new Map(), calls: [], staging: resources(), source: 'export default {};\n// é', serving: [{ version_id: 'v1', percentage: 100 }], versions: new Map(), parts: null, domains: [], subdomain: { enabled: true, previews_enabled: true }, settingsError: null };
     a.label = () => a.scripts.get('fletch-uat').bindings.find((b) => b.name === 'DEPLOY_COMMIT').text;
     a.writes = () => a.calls.filter((c) => !c.startsWith('GET '));
     a.api = async ({ method, path, body }) => {
@@ -244,6 +244,7 @@ describe('the twin of staging', () => {
         for (const [name, file] of body.entries()) if (name !== 'metadata') modules.push({ name, source: await file.text() });
         a.puts.push(metadata);
         a.scripts.set('fletch-uat', { metadata, version: `t${a.puts.length}`, tag: metadata.migrations?.new_tag ?? before?.tag, bindings: [...metadata.bindings, ...kept], modules, source: await body.get(metadata.main_module).text() });
+        a.versions.set(`t${a.puts.length}`, { etag: etagOf(modules), tag: metadata.annotations?.['workers/tag'] });
         return {};
       }
       if (path === '/workers/scripts/fletch-uat/subdomain') {
@@ -252,7 +253,13 @@ describe('the twin of staging', () => {
       }
       if (path === '/workers/domains?service=fletch-uat') return a.domains;
       if (path === '/workers/scripts/fletch-uat/deployments') return { deployments: [{ versions: [{ version_id: a.scripts.get('fletch-uat').version, percentage: 100 }] }] };
-      if (path === `/workers/scripts/fletch-uat/versions/${a.scripts.get('fletch-uat')?.version}`) return { resources: { script: { etag: etagOf(a.scripts.get('fletch-uat').modules) } } };
+      const version = /^\/workers\/scripts\/fletch-uat\/versions\/(.+)$/.exec(path)?.[1];
+      if (version) {
+        // Every version it made stays readable, as Cloudflare keeps them; one it never made is a 404.
+        if (!a.versions.has(version)) throw gone();
+        const { etag, tag } = a.versions.get(version);
+        return { annotations: { 'workers/triggered_by': 'upload', ...(tag ? { 'workers/tag': tag } : {}) }, resources: { script: { etag } } };
+      }
       if (method === 'PUT' && path === '/workers/scripts/fletch-ops/secrets') return a.secrets.set(body.name, body.text);
       throw new Error(`unexpected ${method} ${path}`);
     };
@@ -353,10 +360,8 @@ describe('the twin of staging', () => {
   // `stale` is how many reads of the list after each upload still show the version from before it; `missing` is
   // how many reads of a new version answer 404.
   function lagging(a, { stale = 0, missing = 0 }) {
-    const versions = new Map();
+    const made = new Set(a.versions.keys());
     const waits = [];
-    const remember = () => versions.set(a.scripts.get('fletch-uat').version, etagOf(a.scripts.get('fletch-uat').modules));
-    remember();
     let before = null;
     let left = 0;
     const absent = new Map();
@@ -364,20 +369,17 @@ describe('the twin of staging', () => {
       if (call.method === 'PUT' && call.path === '/workers/scripts/fletch-uat') {
         before = a.scripts.get('fletch-uat').version;
         left = stale;
-        const done = await a.api(call);
-        remember();
-        return done;
+        return a.api(call);
       }
       if (call.path === '/workers/scripts/fletch-uat/deployments' && left > 0) {
         left -= 1;
         return { deployments: [{ versions: [{ version_id: before, percentage: 100 }] }] };
       }
       const id = /^\/workers\/scripts\/fletch-uat\/versions\/(.+)$/.exec(call.path)?.[1];
-      if (id && versions.has(id)) {
+      if (id && !made.has(id) && a.versions.has(id)) {
         const seen = absent.get(id) ?? 0;
         absent.set(id, seen + 1);
-        if (id !== [...versions.keys()][0] && seen < missing) throw gone();
-        return { resources: { script: { etag: versions.get(id) } } };
+        if (seen < missing) throw gone();
       }
       return a.api(call);
     };
@@ -396,8 +398,8 @@ describe('the twin of staging', () => {
     const slow = lagging(a, { stale: 2 });
     const again = await syncTwin(slow.api, { staging: 'staging', watcher: 'fletch-ops', wait: slow.wait });
     assert.deepEqual([again.commit, again.sameCode, a.label(), a.scripts.get('fletch-uat').source], ['b'.repeat(40), true, 'b'.repeat(40), a.source]);
-    // Two stale reads after each of the two uploads, each waited out.
-    assert.equal(slow.waits.length, 4);
+    // Two stale reads after each of the two uploads, each waited out for two seconds.
+    assert.deepEqual(slow.waits, [2000, 2000, 2000, 2000]);
   });
 
   it('reads a version again when it is not readable yet', async () => {
@@ -434,16 +436,76 @@ describe('the twin of staging', () => {
     assert.deepEqual([a.label(), waits.length], ['b'.repeat(40), 9]);
   });
 
-  it('refreshes a twin that was left serving two versions', async () => {
+  it('refreshes a twin that was left serving two versions, also while the list still shows them', async () => {
     const a = await refreshed();
-    let uploaded = false;
+    const waits = [];
+    let stale = 0;
     const api = async (call) => {
-      if (call.method === 'PUT' && call.path === '/workers/scripts/fletch-uat') uploaded = true;
-      if (!uploaded && call.path === '/workers/scripts/fletch-uat/deployments') return { deployments: [{ versions: [{ version_id: 'old-a', percentage: 50 }, { version_id: 'old-b', percentage: 50 }] }] };
+      if (call.method === 'PUT' && call.path === '/workers/scripts/fletch-uat') stale = 1;
+      else if (call.path === '/workers/scripts/fletch-uat/deployments' && stale-- > 0) return { deployments: [{ versions: [{ version_id: 't1', percentage: 50 }, { version_id: 't2', percentage: 50 }] }] };
       return a.api(call);
     };
-    await syncTwin(api, { staging: 'staging', watcher: 'fletch-ops', wait: async () => {} });
-    assert.deepEqual([a.label(), a.scripts.get('fletch-uat').source], ['b'.repeat(40), a.source]);
+    await syncTwin(api, { staging: 'staging', watcher: 'fletch-ops', wait: async (ms) => void waits.push(ms) });
+    assert.deepEqual([a.label(), a.scripts.get('fletch-uat').source, waits.length], ['b'.repeat(40), a.source, 2]);
+  });
+
+  it('proves each upload on that upload alone, however far the list trails', async () => {
+    // The twin was refreshed a moment ago and staging has moved since. The list runs one whole upload behind: after
+    // this run's first upload it shows the earlier run's last, which holds the old code under a commit.
+    const a = await refreshed();
+    const waits = [];
+    const read = [];
+    let behind = 't1';
+    const api = async (call) => {
+      if (call.method === 'PUT' && call.path === '/workers/scripts/fletch-uat') {
+        behind = a.scripts.get('fletch-uat').version;
+        return a.api(call);
+      }
+      if (call.path === '/workers/scripts/fletch-uat/deployments' && behind) {
+        const versions = [{ version_id: behind, percentage: 100 }];
+        behind = null;
+        return { deployments: [{ versions }] };
+      }
+      const id = /versions\/(t\d+)$/.exec(call.path)?.[1];
+      if (id) read.push(id);
+      return a.api(call);
+    };
+    const again = await syncTwin(api, { staging: 'staging', watcher: 'fletch-ops', wait: async (ms) => void waits.push(ms) });
+    assert.deepEqual([again.sameCode, a.label(), a.scripts.get('fletch-uat').source], [true, 'b'.repeat(40), a.source]);
+    // Each proof ends on its own upload: t3 for the first, t4 for the second.
+    assert.deepEqual([read.at(-1), read.includes('t3'), waits.length], ['t4', true, 2]);
+  });
+
+  it('refuses a twin whose upload shares its traffic with another version', async () => {
+    const a = await refreshed();
+    const api = async (call) => {
+      if (call.path === '/workers/scripts/fletch-uat/deployments' && a.puts.length > 2) return { deployments: [{ versions: [{ version_id: a.scripts.get('fletch-uat').version, percentage: 50 }, { version_id: 't2', percentage: 50 }] }] };
+      return a.api(call);
+    };
+    await assert.rejects(syncTwin(api, { staging: 'staging', watcher: 'fletch-ops', wait: async () => {} }), /fletch-uat is not serving exactly one version/);
+    assert.equal(a.label(), UNPROVEN);
+  });
+
+  it('says which upload held other code than staging serves', async () => {
+    const a = await refreshed();
+    // Staging deploys between the read of its version and the read of its content: the copy is of newer code.
+    const api = async (call) => {
+      const answer = await a.api(call);
+      if (call.path === '/workers/scripts/staging/versions/v1') a.source = 'export default { newer: true };';
+      return answer;
+    };
+    await assert.rejects(syncTwin(api, { staging: 'staging', watcher: 'fletch-ops', wait: async () => {} }), /after its first upload the twin's code is not the code staging serves/);
+    assert.equal(a.label(), UNPROVEN);
+  });
+
+  it('passes on a missing staging as the error it is', async () => {
+    const a = await refreshed();
+    const api = async (call) => {
+      if (call.path === '/workers/scripts/staging/deployments') throw gone();
+      return a.api(call);
+    };
+    await assert.rejects(syncTwin(api, { staging: 'staging', watcher: 'fletch-ops', wait: async () => {} }), /HTTP 404/);
+    assert.deepEqual(a.writes().filter((c) => c.startsWith('PUT /workers/scripts/fletch-uat')).length, 2);
   });
 
   it('waits for a first twin whose deployment list is still empty or missing', async () => {
@@ -455,17 +517,19 @@ describe('the twin of staging', () => {
     assert.deepEqual([made.first, a.label(), waits.length], [true, 'a'.repeat(40), 2]);
   });
 
-  it('stops at once on an error that is not a missing version', async () => {
-    const a = await refreshed();
-    const waits = [];
-    const broken = Object.assign(new Error('HTTP 500'), { status: 500 });
-    const api = async (call) => {
-      if (/^\/workers\/scripts\/fletch-uat\/(versions\/|deployments$)/.test(call.path) && a.puts.length > 2) throw broken;
-      return a.api(call);
-    };
-    await assert.rejects(syncTwin(api, { staging: 'staging', watcher: 'fletch-ops', wait: async (ms) => void waits.push(ms) }), /HTTP 500/);
-    assert.deepEqual([a.label(), waits.length], [UNPROVEN, 0]);
-  });
+  for (const [what, failing] of [['the list of what the twin serves', /^\/workers\/scripts\/fletch-uat\/deployments$/], ["the upload's version", /^\/workers\/scripts\/fletch-uat\/versions\//]]) {
+    it(`stops at once on an error that is not a missing version, from ${what}`, async () => {
+      const a = await refreshed();
+      const waits = [];
+      const broken = Object.assign(new Error('HTTP 500'), { status: 500 });
+      const api = async (call) => {
+        if (failing.test(call.path) && a.puts.length > 2) throw broken;
+        return a.api(call);
+      };
+      await assert.rejects(syncTwin(api, { staging: 'staging', watcher: 'fletch-ops', wait: async (ms) => void waits.push(ms) }), /HTTP 500/);
+      assert.deepEqual([a.label(), waits.length], [UNPROVEN, 0]);
+    });
+  }
 
   it('copies several modules when told which is the main one, and leaves an unproven twin without a commit', async () => {
     const a = account();

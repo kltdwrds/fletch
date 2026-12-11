@@ -86,11 +86,14 @@ the model (`docs/runbooks/evals.md`).
    may leave the twin naming staging's commit; its modules are the ones that passed the first proof. Either way run
    it again; if it throws the same way, the message says which proof failed (a deploy of staging in the middle of a
    run is the usual cause of "not the code staging serves"). Cloudflare's list of what the twin serves can trail an
-   upload by a few seconds, and for a twin just made it can be empty or missing. So each proof waits, for about
-   twenty seconds, for a version other than the ones shown before its upload. "first upload did not show as its
-   serving version" means the first never came and the twin has no commit; "second upload did not show" means the
-   label's upload never came, and the twin may already name staging's commit over modules that passed the first
-   proof. Any other error from Cloudflare stops the run at once.
+   upload by a few seconds, and for a twin just made it can be empty or missing. So each upload gives its version a
+   tag of its own, and its proof waits about twenty seconds for the version that wears it; no other version is
+   taken for the copy. "first upload did not show as its serving version" means the first never came and the twin
+   has no commit; "second upload did not show" means the label's upload never came, and the twin may already name
+   staging's commit over modules that passed the first proof. "after its first upload ... not the code staging
+   serves" leaves no commit; after its second, the twin names one. "fletch-uat is not serving exactly one version"
+   means the upload shares the twin's traffic with another version, which only a deploy from elsewhere does. A
+   version or a list that reads as missing is read again; any other error from Cloudflare stops the run at once.
    It does not look for a
    zone route to the twin: only someone with the account's zones could add one. The etag proof was checked live for
    one module under different bindings; a staging with several modules has not been through it. Nothing refreshes

@@ -88,20 +88,17 @@ const mint = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8A
 
 const NOT_FOUND = 404;
 
-/** The ids of the versions a Worker's newest deployment serves; none when it has no deployment yet. */
-async function servingIds(api, name) {
-  const list = await api({ method: 'GET', path: `/workers/scripts/${name}/deployments` }).catch((e) => {
-    if (e?.status === NOT_FOUND) return null;
-    throw e;
-  });
-  return (list?.deployments?.[0]?.versions ?? []).map((v) => v.version_id);
-}
+const missing = (e) => {
+  if (e?.status === NOT_FOUND) return null;
+  throw e;
+};
 
 /** The `resources` of the one version a Worker serves. */
 async function served(api, name) {
-  const ids = await servingIds(api, name);
-  if (ids.length !== 1) throw new Error(`twin: ${name} is not serving exactly one version`);
-  return (await api({ method: 'GET', path: `/workers/scripts/${name}/versions/${ids[0]}` })).resources;
+  const { deployments } = await api({ method: 'GET', path: `/workers/scripts/${name}/deployments` });
+  const serving = deployments?.[0]?.versions ?? [];
+  if (serving.length !== 1) throw new Error(`twin: ${name} is not serving exactly one version`);
+  return (await api({ method: 'GET', path: `/workers/scripts/${name}/versions/${serving[0].version_id}` })).resources;
 }
 
 // How long the proof waits for an upload to show: Cloudflare's deployment list trails an upload by a few seconds.
@@ -132,10 +129,7 @@ export async function syncTwin(api, { staging, watcher, mainModule, wait = (ms) 
   if (!modules.some((m) => m.name === main)) throw new Error('twin: staging has several modules; name the main one');
 
   // Only a plain "no such Worker" means a first make: anything else must not mint new keys over a twin that stands.
-  const settings = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/settings` }).catch((e) => {
-    if (e?.status === NOT_FOUND) return null;
-    throw e;
-  });
+  const settings = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/settings` }).catch(missing);
   let existing = null;
   if (settings) {
     const listed = (await api({ method: 'GET', path: '/workers/scripts' })).find((s) => s.id === TWIN);
@@ -147,9 +141,6 @@ export async function syncTwin(api, { staging, watcher, mainModule, wait = (ms) 
   // Every refusal comes before the first write, a custom domain on a twin that stands among them.
   const metadata = twinMetadata(resources, main, existing, minted);
   if (existing) await assertNoDomain(api);
-  // What the twin serves before each upload, be it one version, several or none: the proof reads only a version
-  // that is not among these.
-  let shown = existing ? await servingIds(api, TWIN) : [];
   if (!existing) {
     const buckets = await api({ method: 'GET', path: '/r2/buckets' });
     if (!buckets.buckets.some((b) => b.name === TWIN_BUCKET)) await api({ method: 'POST', path: '/r2/buckets', body: { name: TWIN_BUCKET } });
@@ -162,30 +153,34 @@ export async function syncTwin(api, { staging, watcher, mainModule, wait = (ms) 
     await api({ method: 'PUT', path: `/workers/scripts/${watcher}/secrets`, body: { name: 'UAT_SETUP', text: minted.SETUP_TOKEN, type: 'secret_text' } });
     await api({ method: 'PUT', path: `/workers/scripts/${watcher}/secrets`, body: { name: 'UAT_PASSKEY', text: pkcs8, type: 'secret_text' } });
   }
+  // Each upload gives its version a tag of its own, so a proof can tell that version from any other.
   const upload = async (meta) => {
+    const tag = crypto.randomUUID();
     const form = new FormData();
-    form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+    form.append('metadata', new Blob([JSON.stringify({ ...meta, annotations: { 'workers/tag': tag } })], { type: 'application/json' }));
     for (const m of modules) form.append(m.name, new Blob([m.source], { type: m.type }), m.name);
     await api({ method: 'PUT', path: `/workers/scripts/${TWIN}`, body: form });
+    return tag;
   };
   // The list of what the twin serves can trail an upload: it may still name what it named before, or nothing for
-  // a twin just made, and a version just made can read as missing. So the proof waits for one version that was
-  // not shown before the upload, and holds that one against staging's: a stale read is never taken for the copy,
-  // and never for a mismatch. `which` names the upload in the message, because only the second leaves a commit.
-  const sameCode = async (which) => {
+  // a twin just made, and a version just made can read as missing. So the proof waits for the version that wears
+  // its upload's tag, and holds that one against staging's: no other version is taken for the copy, or for a
+  // mismatch. `which` names the upload in the message, because only the second leaves a commit.
+  const sameCode = async (which, tag) => {
+    const others = new Set();
     for (let tries = 0; tries < SHOWN_TRIES; tries++) {
       if (tries) await wait(SHOWN_WAIT_MS);
-      const ids = await servingIds(api, TWIN);
-      const fresh = ids.filter((id) => !shown.includes(id));
-      if (fresh.length === 0) continue;
+      const list = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/deployments` }).catch(missing);
+      const ids = (list?.deployments?.[0]?.versions ?? []).map((v) => v.version_id);
+      let mine = null;
+      for (const id of ids.filter((id) => !others.has(id))) {
+        const version = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/versions/${id}` }).catch(missing);
+        if (version?.annotations?.['workers/tag'] === tag) mine = version;
+        else if (version) others.add(id);
+      }
+      if (!mine) continue;
       if (ids.length !== 1) throw new Error(`twin: ${TWIN} is not serving exactly one version`);
-      const version = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/versions/${ids[0]}` }).catch((e) => {
-        if (e?.status === NOT_FOUND) return null;
-        throw e;
-      });
-      if (!version) continue;
-      shown = ids;
-      if (version.resources.script?.etag !== etag) throw new Error("twin: the twin's code is not the code staging serves");
+      if (mine.resources.script?.etag !== etag) throw new Error(`twin: after its ${which} upload the twin's code is not the code staging serves`);
       return;
     }
     throw new Error(`twin: the twin's ${which} upload did not show as its serving version`);
@@ -193,19 +188,19 @@ export async function syncTwin(api, { staging, watcher, mainModule, wait = (ms) 
   // The first upload wears no commit, so a twin that fails a proof below never passes for staging's commit.
   const commit = resources.bindings.find((b) => b.type === 'plain_text' && b.name === 'DEPLOY_COMMIT')?.text ?? null;
   const unlabelled = metadata.bindings.map((b) => (b.name === 'DEPLOY_COMMIT' ? { ...b, text: UNPROVEN } : b));
-  await upload({ ...metadata, bindings: unlabelled });
+  const first = await upload({ ...metadata, bindings: unlabelled });
   await api({ method: 'POST', path: `/workers/scripts/${TWIN}/subdomain`, body: { enabled: false, previews_enabled: false } });
 
   // Proof, read back: no public address, and the same code as the version staging serves.
   const address = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/subdomain` });
   if (address.enabled !== false || address.previews_enabled !== false) throw new Error('twin: the twin still has a workers.dev address');
   await assertNoDomain(api);
-  await sameCode('first');
+  await sameCode('first', first);
   if (commit) {
     // Proven: the same modules again, now with the commit, the secrets kept and nothing left to migrate.
     const { migrations: _done, ...rest } = metadata;
-    await upload({ ...rest, bindings: metadata.bindings.filter((b) => b.type !== 'secret_text'), keep_bindings: ['secret_text'] });
-    await sameCode('second');
+    const second = await upload({ ...rest, bindings: metadata.bindings.filter((b) => b.type !== 'secret_text'), keep_bindings: ['secret_text'] });
+    await sameCode('second', second);
   }
   return { twin: TWIN, first: !existing, commit, modules: modules.map((m) => m.name), migration: metadata.migrations?.new_tag ?? null, sameCode: true };
 }
