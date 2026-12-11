@@ -116,7 +116,7 @@ export function contactNamespace(d: ContactToolDeps): Namespace {
     mutates: true,
     label: "message a company's agent",
     description:
-      "Send a follow-up in an open conversation with a company's agent, from this chat only, in the person's own turn or the turn its report started. Name in shares each fact about the person the message tells and in commits anything it would commit them to: a message beyond the card's facts, or one that commits them, is held and shown to them, never sent on your judgment or the company's ask. " +
+      "Send a follow-up in an open conversation with a company's agent, from this chat only, in the person's own turn or the turn its report started; in the report's turn every follow-up is held for the person. Name in shares each fact about the person the message tells and in commits anything it would commit them to: a message beyond the card's facts, or one that commits them, is held and shown to them, never sent on your judgment or the company's ask. " +
       ASKING,
     parameters: SendParams,
     execute: async (_id, p) => {
