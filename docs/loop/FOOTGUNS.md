@@ -20,6 +20,8 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   The one form seen so far, an edit to a released migration, is a check (2026-12-10, staging's builds after #201).
 - Opening a deleted Muse chat's address lands on Kyle's main chat, so a send that follows goes there: check that the
   address is the throwaway chat's before every send in a UAT, and stop the run if it is not (2026-12-11, P6's UAT).
+- Muse has no `/settings` route: at phone width it draws the home page and the owner's chat list. Read any Muse address
+  as text before screenshotting it, and capture nothing that shows the list (2026-12-11, P12's UAT).
 - `pnpm verify` and a push (its pre-push `pnpm check`) at once run a 3 GB orb out of memory: the push is killed and the
   suite's browser tests time out. Run one at a time (2026-12-11, P6's UAT).
 - `pnpm redact` blanks every value of a `.json` file, so a UAT's `fletch.json` stored through it says nothing: scan a
