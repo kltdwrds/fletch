@@ -23,6 +23,10 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **P17's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015):
+  `pnpm preview up` then `pnpm evals P17` plays T-P17-01, 02, 06, 07, 11 and 12 on main. Its results file moves P17's
+  scorecard from 6 to 10 must-haves (T-P17-11 and 12 are nice-to-have), which is level 2; its planted minefields are in,
+  so with its UAT packet it is level 3. The six tasks already play under the scripted fake on every PR.
 - **Company agents and calls for P19** (D-0042; outside, money, contract): a company-agent protocol and a calling
   provider in your name, a spend cap for calls, and `company_agents` and `calls` `HostFeature`s in `@qyvr/host`. Until
   then every deploy refuses with HOST_COMPANY_AGENTS_UNAVAILABLE and HOST_CALLS_UNAVAILABLE (P19's contract).
