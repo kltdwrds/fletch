@@ -5,6 +5,7 @@
 // with the code, so the person sees what happened to it.
 import type { LedgerSink } from "../ledger/types.ts";
 import { type ModelConfig, modelFor } from "../model/routes.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import type { StandingCopy } from "../memory/standing.ts";
 import { extractUrls, UrlTable, URLS_KEY } from "../browse/urls.ts";
 import { admitTurn } from "./admission.ts";
@@ -35,7 +36,8 @@ export async function openTurn(d: IntakeDeps, row: MailRow, queued: boolean): Pr
   if (admitted.ok && d.hooks.memory) {
     try {
       standing = await d.hooks.memory(person).standingFiles();
-    } catch {
+    } catch (err) {
+      logCaughtFault("turn.standing_files", "MEMORY_UNAVAILABLE", err);
       if (!queued) {
         d.store.transaction(() => d.mailbox.forget(row.ordinal));
         return { kind: "refused", code: "MEMORY_UNAVAILABLE" };

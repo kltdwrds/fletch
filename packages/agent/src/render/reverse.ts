@@ -68,7 +68,7 @@ export async function readMarkdownResponse(res: Response, from: ReverseFormat): 
 export async function renderToMarkdown(raw: unknown, port: { fetch(req: Request): Promise<Response> }, pause: (ms: number) => Promise<void>): Promise<MarkdownResult> {
   const parsed = parseReverseInput(raw);
   if (!parsed.ok) return parsed;
-  const res = await untilReady(() => port.fetch(reverseRequest(parsed.input)), { attempts: 40, pause, pauseMs: 500 });
+  const res = await untilReady(() => port.fetch(reverseRequest(parsed.input)), { site: "render.reverse_ready", attempts: 40, pause, pauseMs: 500 });
   if (!res) return refuse("RENDER_UNAVAILABLE", "the render container did not answer within 20 s");
   return readMarkdownResponse(res, parsed.input.from);
 }

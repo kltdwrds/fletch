@@ -25,6 +25,7 @@ import { CALL_BOUNDS, EMBEDDING_DIMENSIONS, EMBEDDING_MODEL, EMBEDDING_POOLING, 
 import { abortable, guarded, readInto, type Served, tapped, zeroUsage } from "./read.ts";
 import { gatewayOption, ModelConfigInvalid, providerName, requestBody, send } from "./transport.ts";
 import { StreamFault, toWire } from "./wire.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import { traceChat } from "../obs/spans.ts";
 
 export { MALFORMED_ARGS_KEY } from "./read.ts";
@@ -130,7 +131,7 @@ async function callModel(
     finishedAt: timing.startedAt === null ? null : deps.now(),
   });
   // A Ledger that cannot take the row fails the call: a call nobody accounted for is not a success.
-  const record = (r: ModelCallRow) => deps.ledger.record(r).then(() => true, () => false);
+  const record = (r: ModelCallRow) => deps.ledger.record(r).then(() => true, (err: unknown) => { logCaughtFault("model.ledger_record", "LEDGER_UNAVAILABLE", err); return false; });
   const end = (code: string, detail: string) => {
     message.stopReason = signal?.aborted ? "aborted" : "error";
     message.errorMessage = `${code}: ${detail}`;
@@ -171,7 +172,10 @@ async function callModel(
     // reaches the model and is recorded as `refused` with its code.
     if (deps.ledger.admit) {
       const admitted = await deps.ledger.admit({ person: who.person, runId: who.runId, model: model.id, ...(who.ceiling !== undefined ? { ceiling: who.ceiling } : {}) }).catch(
-        (err: unknown) => ({ ok: false, code: "BUDGET_UNAVAILABLE", reason: String(err) }) as const,
+        (err: unknown) => {
+          logCaughtFault("model.admit", "BUDGET_UNAVAILABLE", err);
+          return { ok: false, code: "BUDGET_UNAVAILABLE", reason: String(err) } as const;
+        },
       );
       if (!admitted.ok) return fail(attempt, "refused", admitted.code, admitted.reason, null);
     }
@@ -298,13 +302,17 @@ export async function embed(deps: Pick<AdapterDeps, "ai" | "ledger" | "now" | "m
     httpStatus: null, inputTokens, outputTokens: 0, reasoningTokens: 0, cachedTokens: 0, at: deps.now(),
     startedAt: timing.startedAt, firstTokenAt: null, finishedAt: timing.startedAt === null ? null : deps.now(),
   });
+  const record = (r: ModelCallRow) => deps.ledger.record(r).then(() => true, (err: unknown) => { logCaughtFault("embed.ledger_record", "LEDGER_UNAVAILABLE", err); return false; });
   const fail = async (status: CallStatus, code: string, reason: string, tokens = 0): Promise<EmbedResult> => {
-    const recorded = await deps.ledger.record(row(status, code, tokens)).then(() => true, () => false);
+    const recorded = await record(row(status, code, tokens));
     return { ok: false, code, reason: recorded ? reason : `${reason}; LEDGER_UNAVAILABLE: the row was not written` };
   };
   if (deps.models?.fault) return fail("refused", deps.models.fault.code, deps.models.fault.reason);
   if (deps.ledger.admit) {
-    const admitted = await deps.ledger.admit({ person: who.person, runId: who.runId }).catch((err: unknown) => ({ ok: false, code: "BUDGET_UNAVAILABLE", reason: String(err) }) as const);
+    const admitted = await deps.ledger.admit({ person: who.person, runId: who.runId }).catch((err: unknown) => {
+      logCaughtFault("embed.admit", "BUDGET_UNAVAILABLE", err);
+      return { ok: false, code: "BUDGET_UNAVAILABLE", reason: String(err) } as const;
+    });
     if (!admitted.ok) return fail("refused", admitted.code, admitted.reason);
   }
   let out: { data?: unknown };
@@ -317,6 +325,6 @@ export async function embed(deps: Pick<AdapterDeps, "ai" | "ledger" | "now" | "m
   const data = out?.data;
   const valid = Array.isArray(data) && data.length === texts.length && data.every((v) => Array.isArray(v) && v.length === EMBEDDING_DIMENSIONS && v.every((x) => typeof x === "number" && Number.isFinite(x)));
   if (!valid) return fail("failed", "EMBED_SHAPE_INVALID", `expected ${texts.length} vectors of ${EMBEDDING_DIMENSIONS} numbers`, estimate);
-  if (!(await deps.ledger.record(row("ok", null, estimate)).then(() => true, () => false))) return { ok: false, code: "LEDGER_UNAVAILABLE", reason: "the embedding call's row was not written" };
+  if (!(await record(row("ok", null, estimate)))) return { ok: false, code: "LEDGER_UNAVAILABLE", reason: "the embedding call's row was not written" };
   return { ok: true, vectors: data as number[][] };
 }

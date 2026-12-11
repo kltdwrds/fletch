@@ -3,6 +3,7 @@
 // gate passes for everyone the turn answers. The stores decide; this only asks them with the turn's
 // readers and keeps the answer for the turn, so the prefix holds still across its steps.
 import type { MemoryApi } from "../memory/tools.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import type { TurnContext } from "./gate.ts";
 
 /**
@@ -35,6 +36,7 @@ export async function sharedContext(d: SharedDeps): Promise<Shared> {
   try {
     company = (await d.company?.()) ?? null;
   } catch (err) {
+    logCaughtFault("turn.company_instructions", "COMPANY_UNAVAILABLE", err);
     return { ok: false, code: "COMPANY_UNAVAILABLE", detail: detail(err) };
   }
   const base = company?.text.trim() ? { company } : {};
@@ -49,6 +51,7 @@ export async function sharedContext(d: SharedDeps): Promise<Shared> {
     d.keep(`disclosed:${d.turnId}`, JSON.stringify(lines));
     return { ok: true, ...base, memory: lines };
   } catch (err) {
+    logCaughtFault("turn.memory_search", "MEMORY_UNAVAILABLE", err);
     return { ok: false, code: "MEMORY_UNAVAILABLE", detail: detail(err) };
   }
 }

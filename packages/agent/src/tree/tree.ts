@@ -5,6 +5,7 @@
 // (`files/tools.ts`), and this store decides the owner on every call: whoever asks for anyone's tree
 // but their own is refused with TREE_NOT_OWNER. A path is validated against one pattern, so no call
 // reaches outside `/work` in the object's filesystem.
+import { logCaughtFault } from "../obs/fault.ts";
 
 /** What this store needs of `Workspace.fs`; the production object passes `new Workspace({ storage }).fs`. */
 export interface TreeFs {
@@ -88,6 +89,8 @@ const abs = (path: string) => `/${path}`;
 const rel = (path: string) => path.replace(/^\/+/, "");
 const utf8 = new TextEncoder();
 const fsCode = (err: unknown): string | undefined => (err as { code?: string } | null)?.code;
+/** What the filesystem says of a path whose shape is wrong (through a file, a loop, too long): the caller's mistake, not a fault in the store. */
+const PATH_SHAPE = new Set(["EEXIST", "ENOTDIR", "EINVAL", "ELOOP", "ENAMETOOLONG", "ENOTEMPTY"]);
 
 /** Pages of a text as `file_read` on the tree serves them: line and byte bounded, a line past the byte bound cut. */
 export function pageOf(all: string[], from: number, limit = TREE_PAGE_LINES): { lines: TreeLine[]; next: number | null; cut: number[] } {
@@ -135,7 +138,9 @@ export class PersonTree {
       if (st.isDirectory) return refuse("TREE_IS_DIRECTORY", `${path} is a directory; file_list or file_find shows what it holds`);
       size = st.size;
     } catch (err) {
-      return fsCode(err) === "ENOENT" ? refuse("TREE_NOT_FOUND", `no file at ${path}`) : refuse("TREE_UNAVAILABLE", `the tree could not stat ${path}: ${String(err)}`);
+      if (fsCode(err) === "ENOENT") return refuse("TREE_NOT_FOUND", `no file at ${path}`);
+      logCaughtFault("tree.stat", "TREE_UNAVAILABLE", err);
+      return refuse("TREE_UNAVAILABLE", `the tree could not stat ${path}: ${String(err)}`);
     }
     try {
       const bytes = new Uint8Array(await new Response(await this.fs.readFile(abs(path))).arrayBuffer());
@@ -143,6 +148,7 @@ export class PersonTree {
       if (bytes.byteLength !== size) return refuse("TREE_UNAVAILABLE", `${path} read ${bytes.byteLength} of ${size} bytes`);
       return bytes;
     } catch (err) {
+      logCaughtFault("tree.read", "TREE_UNAVAILABLE", err);
       return refuse("TREE_UNAVAILABLE", `the tree could not read ${path}: ${String(err)}`);
     }
   }
@@ -200,7 +206,10 @@ export class PersonTree {
       await this.fs.mkdir(abs(path.slice(0, path.lastIndexOf("/"))), { recursive: true });
       await this.fs.writeFile(abs(path), content);
     } catch (err) {
-      return fsCode(err) === "EISDIR" ? refuse("TREE_IS_DIRECTORY", `${path} is a directory`) : refuse("TREE_UNAVAILABLE", `the tree refused the write of ${path}: ${String(err)}`);
+      if (fsCode(err) === "EISDIR") return refuse("TREE_IS_DIRECTORY", `${path} is a directory`);
+      if (PATH_SHAPE.has(fsCode(err) ?? "")) return refuse("TREE_PATH_INVALID", `${path} goes through a file or is not a path the tree can hold (${fsCode(err)})`);
+      logCaughtFault("tree.write", "TREE_UNAVAILABLE", err);
+      return refuse("TREE_UNAVAILABLE", `the tree refused the write of ${path}: ${String(err)}`);
     }
     return { ok: true, path, size };
   }
@@ -252,7 +261,9 @@ export class PersonTree {
       const matches = await this.fs.grep(input.pattern, abs(path), { regex: input.regex === true, ignoreCase: input.ignoreCase === true, limit: TREE_MATCH_MAX + 1 });
       return { ok: true, matches: matches.slice(0, TREE_MATCH_MAX).map((m) => ({ path: rel(m.path), line: m.line, text: m.text.slice(0, 400) })), truncated: matches.length > TREE_MATCH_MAX };
     } catch (err) {
-      return fsCode(err) === "ENOENT" ? { ok: true, matches: [], truncated: false } : refuse("TREE_UNAVAILABLE", `the tree could not search ${path}: ${String(err)}`);
+      if (fsCode(err) === "ENOENT") return { ok: true, matches: [], truncated: false };
+      logCaughtFault("tree.grep", "TREE_UNAVAILABLE", err);
+      return refuse("TREE_UNAVAILABLE", `the tree could not search ${path}: ${String(err)}`);
     }
   }
 
@@ -270,7 +281,10 @@ export class PersonTree {
     try {
       return (await this.fs.find(abs(dir), pattern, { limit })).map((f) => ({ path: rel(f.path), type: f.type }));
     } catch (err) {
-      return fsCode(err) === "ENOENT" ? [] : refuse("TREE_UNAVAILABLE", `the tree could not walk ${dir}: ${String(err)}`);
+      if (fsCode(err) === "ENOENT") return [];
+      if (PATH_SHAPE.has(fsCode(err) ?? "")) return refuse("TREE_PATH_INVALID", `${dir} is not a folder (${fsCode(err)})`);
+      logCaughtFault("tree.find", "TREE_UNAVAILABLE", err);
+      return refuse("TREE_UNAVAILABLE", `the tree could not walk ${dir}: ${String(err)}`);
     }
   }
 
@@ -290,7 +304,10 @@ export class PersonTree {
       await this.fs.stat(abs(path));
       await this.fs.rm(abs(path), { recursive: true });
     } catch (err) {
-      return fsCode(err) === "ENOENT" ? refuse("TREE_NOT_FOUND", `no file at ${path}`) : refuse("TREE_UNAVAILABLE", `the tree could not delete ${path}: ${String(err)}`);
+      if (fsCode(err) === "ENOENT") return refuse("TREE_NOT_FOUND", `no file at ${path}`);
+      if (PATH_SHAPE.has(fsCode(err) ?? "")) return refuse("TREE_PATH_INVALID", `${path} goes through a file or is not a path the tree can hold (${fsCode(err)})`);
+      logCaughtFault("tree.remove", "TREE_UNAVAILABLE", err);
+      return refuse("TREE_UNAVAILABLE", `the tree could not delete ${path}: ${String(err)}`);
     }
     return { ok: true, path };
   }
