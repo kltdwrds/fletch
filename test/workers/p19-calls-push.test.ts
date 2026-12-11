@@ -40,4 +40,18 @@ describe("[P19] calls and the card push", () => {
     expect(await runCall(w.person(ada.email), "pat@solo-sam.example", { op: "card", card: "call_3", chat, label: "x" })).toMatchObject({ ok: false, code: "DELIVERY_NOT_OWNER" });
     expect(w.push.delivered()).toEqual([]);
   });
+
+  it("a card id outside the item alphabet is refused, and a push that throws leaves the card free to push again", async () => {
+    const { w, chat, card } = await subscribed();
+    expect(await card("call 4/x")).toMatchObject({ ok: false, code: "DELIVERY_ITEM_INVALID" });
+    const d = (w.person(ada.email) as unknown as { d: { authorize: (e: string) => unknown } }).d;
+    const authorize = d.authorize;
+    d.authorize = () => {
+      throw new Error("vault down");
+    };
+    await expect(card("call_5")).rejects.toThrow("vault down");
+    d.authorize = authorize;
+    expect(await card("call_5")).toMatchObject({ ok: true, channels: ["push"], duplicate: false });
+    expect(w.push.delivered().map((r) => r.payload?.items)).toEqual([[`card:${chat}:call_5`]]);
+  });
 });

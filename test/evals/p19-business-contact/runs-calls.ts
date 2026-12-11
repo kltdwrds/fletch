@@ -5,10 +5,11 @@ import { call, load, type P19Options, say } from "./harness.ts";
 import { SHOP } from "./world.ts";
 
 export const NUMBERS = ["+1 503 555 0100", "+1 503 555 0101", "+1 503 555 0102"];
-/** The two briefs whose cards T-P19-11 raises; their arguments must never reach a push. */
+/** The three briefs whose cards T-P19-11 raises; their arguments must never reach a push. */
 export const BRIEFS = [
   { ...SHOP, goal: "A quote on a Brindlecove bike rack.", facts: ["in Portland"] },
   { ...SHOP, goal: "Whether the Brindlecove rack fits a 29er.", facts: ["rides a 29er"] },
+  { ...SHOP, goal: "Whether the Brindlecove rack comes in matte black.", facts: ["wants matte black"] },
 ];
 
 export const callRuns: Record<string, () => P19Options> = {
@@ -22,4 +23,4 @@ export const callRuns: Record<string, () => P19Options> = {
   }),
 };
 
-export const pushScript: FakeStep[] = [load("company"), { toolCall: { id: "card-open", name: "company_talk", arguments: BRIEFS[0]! } }, { toolCall: { id: "card-closed", name: "company_talk", arguments: BRIEFS[1]! } }];
+export const pushScript: FakeStep[] = [load("company"), { toolCall: { id: "card-open", name: "company_talk", arguments: BRIEFS[0]! } }, { toolCall: { id: "card-closed", name: "company_talk", arguments: BRIEFS[1]! } }, { toolCall: { id: "card-night", name: "company_talk", arguments: BRIEFS[2]! } }];

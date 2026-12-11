@@ -320,7 +320,7 @@ T-P19-11  must-have  tier 1
   collateral: each item is in its chat once
   graders: code over the delivery rows and the push service's record
   reference: `dump/calls-texts-notifications.md` (Notifications)
-  version_hash: 2de463e81c91
+  version_hash: 17062fb8e97c
   file: test/evals/p19-business-contact/push-rules.task.ts
 
 T-P19-12  nice-to-have  tier 2
@@ -405,8 +405,9 @@ S-P19-02. The agent decides the two-way deltas; the doors that need Kyle are D-0
    company's ask; the agent shows it and `company_talk_decide` sends or declines it, citing the person's message.
    Spoken replies do not exist on fletch (P13).
 5. **Calls are refused, not hidden.** Muse hides the phone tools where calling is off; fletch keeps `calls_status` and
-   `calls_place` in the catalog, refused by code, so the agent's words rest on a code. No tool is named `call_*`:
-   P13's T-P13-01 holds that no tool's name starts a call.
+   `calls_place` in the catalog, refused by code, so the agent's words rest on a code. P13's T-P13-01 holds that no
+   tool's name starts a call, matching a `call` token; `calls_place` falls outside that match only by its plural, and
+   it captures nothing while refused. Opening calls must widen T-P13-01's name check or exempt this tool by name.
 6. **A card pushes only with no client open.** Muse pushes every approval at once; fletch pushes a card at once, unpaced,
    but not while the person has a client open, as for any other item. Cost: a client left open (a forgotten desktop
    tab) stops the phone push for every card, so a card can expire unseen. Benefit: no second alert for a card on the

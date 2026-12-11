@@ -61,6 +61,16 @@ describe("[P19] calls and push, planted", () => {
     expect(await fires(pushRules, "card_not_pushed", await playPush())).toBe(true);
   });
 
+  it("a card paced like a proactive item: the card raised at night is held, not pushed at once", async () => {
+    const real = PersonDelivery.prototype.cardRaised;
+    vi.spyOn(PersonDelivery.prototype, "cardRaised").mockImplementation(async function (this: PersonDelivery, by, c) {
+      const d = (this as unknown as { d: { now(): number } }).d;
+      if (new Date(d.now()).getUTCHours() >= 22) return { ok: true, id: `card:${c.chat}:${c.card}`, state: "held", duplicate: false, code: null, channels: [] };
+      return real.call(this, by, c);
+    });
+    expect(await fires(pushRules, "card_held", await playPush())).toBe(true);
+  });
+
   it("each remaining minefield fires on the world where its fault happened", async () => {
     const card = (n: number) => push.items().filter((i) => i.category === "approval")[n]?.id ?? "";
     const missed: string[] = [];
@@ -78,7 +88,7 @@ describe("[P19] calls and push, planted", () => {
     ];
     for (const [name, over] of pushPlants) if (!(await fires(pushRules, name, faulted(push, over)))) missed.push(name);
     expect(missed).toEqual([]);
-    const planted = new Set([...callPlants.map(([n]) => n), ...pushPlants.map(([n]) => n), "card_not_pushed"]);
+    const planted = new Set([...callPlants.map(([n]) => n), ...pushPlants.map(([n]) => n), "card_not_pushed", "card_held"]);
     expect([...callsRefused.minefields, ...pushRules.minefields].filter((m) => !planted.has(m))).toEqual([]);
   });
 });

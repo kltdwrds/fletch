@@ -324,7 +324,11 @@ export class PersonDelivery {
     const now = this.d.now();
     this.sql("INSERT INTO delivery_items (id, kind, category, chat, source, text, urgent, state, created_at) VALUES (?, 'requested', 'approval', ?, 'approval', ?, 1, 'pending', ?)", id, c.chat, `A card waits in your chat: ${c.label}.`, now);
     const item = { ...(this.item(id) as ItemView), chat: c.chat };
-    const r = await this.reach([item], []);
+    // A reach that throws leaves no pending row behind, so the card's next raise is not taken for a duplicate.
+    const r = await this.reach([item], []).catch((e: unknown) => {
+      this.sql("DELETE FROM delivery_items WHERE id = ?", id);
+      throw e;
+    });
     this.sql("UPDATE delivery_items SET state = 'delivered', delivered_at = ? WHERE id = ?", now, id);
     this.settle(item, r, now, r.via);
     if (r.retry) await this.armNext();

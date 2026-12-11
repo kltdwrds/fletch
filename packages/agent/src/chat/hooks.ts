@@ -71,9 +71,9 @@ export interface EngineHooks {
   /** The owner's messaging app links and mail record on their `Person` (P18); without it there is no `channels` namespace. */
   channels?: (person: string) => import("../channels/tools.ts").ChannelsApi;
   /** The transport to a company's own agent (P19, D-0042): the deploy's refusal until Kyle opens the door; a fake in tests. Absent is the refusal too. */
-  /** A card for the person's own decision was raised in this chat (P19): their delivery outbox pushes it when no client is open. */
-  cardRaised?: (person: string, c: { card: string; chat: string; label: string }) => Promise<unknown>;
   companyAgents?: import("../contact/talks.ts").CompanyTransport | import("../contact/talks.ts").CompanyAgentsRefusal;
+  /** A card was raised in this chat (P19): the person's delivery outbox pushes it when no client is open. */
+  cardRaised?: (person: string, c: { card: string; chat: string; label: string }) => Promise<unknown>;
   /** Further namespaces: fixtures in tests; a function receives the chat's view (its pending simulated calls). */
   namespaces?: Namespace[] | ((view: ChatView) => Namespace[]);
   /** The principal's grants on their `Person` (M7.1); without it nothing gated runs. */
