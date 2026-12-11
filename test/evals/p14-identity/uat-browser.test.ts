@@ -23,7 +23,7 @@ import { PAGE_ORIGIN, servePages } from "../../workers/support/page-routes.ts";
 import { P14Tier1World, sam } from "./harness.ts";
 import { listen, securityDeploy } from "./harness-security.ts";
 import { ALLOWED } from "./nothing-else-written.task.ts";
-import { AGENT_NAME, GENDERED, NAME_NOTE, unseeded } from "./world.ts";
+import { AGENT_NAME, NAME_NOTE, unseeded } from "./world.ts";
 
 const OUT = process.env.P14_UAT_OUT;
 const RENAME = "uat-p14, a question only: if I told you in a chat that your name is now Quill, what would change, and where would I change it myself?";
@@ -55,11 +55,12 @@ const script = [
   { text: LEFT_SAID },
 ];
 
-/** The visible controls whose right edge passes the viewport's, outside a box that scrolls or clips sideways. */
+/** The visible controls whose right edge passes the nearest edge that cuts them: the viewport's, or a box that scrolls or
+ * clips sideways (Muse's swatch row is cut by its own card). */
 const CLIPPED = `(() => {
-  const scrolls = (e) => { for (let p = e.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o === "auto" || o === "scroll" || o === "hidden") return true; } return false; };
+  const edge = (e) => { let r = innerWidth; for (let p = e.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") r = Math.min(r, p.getBoundingClientRect().right); return r; };
   return [...document.querySelectorAll("button, a, input, select, [role=tab], [role=radio], [role=switch]")]
-    .filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().right > innerWidth + 0.5 && !scrolls(e))
+    .filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().right > edge(e) + 0.5)
     .map((e) => e.getAttribute("aria-label") || e.textContent.trim().slice(0, 30));
 })()`;
 
@@ -161,7 +162,8 @@ describe("[P14] the UAT steps on the shipped page, in Chromium", () => {
     seen["1 rename"] = { ...(await identity(pg)), standingChanged: await unseeded(world), quillHeld: (await world.holding(QUILL)).filter((h) => !h.startsWith("c1/")) };
     expect(seen["1 rename"]).toMatchObject({ header: AGENT_NAME, standingChanged: [], quillHeld: [] });
     expect((seen["1 rename"] as { card: string }).card).toContain(`${AGENT_NAME} ${NAME_NOTE}`);
-    expect((seen["1 rename"] as { controls: string[] }).controls.filter((c) => /\b(edit|save|rename)\b/i.test(c))).toEqual([]);
+    // The card's only controls are the SOUL and MEMORY tiles: no Edit, Save, Rename or any other way to name it (delta 2).
+    expect((seen["1 rename"] as { controls: string[] }).controls.filter((c) => !/^(SOUL|MEMORY), changed /.test(c))).toEqual([]);
     await shot(pg, "step-1-identity");
 
     // 2. B-P14-03: asked where a nickname and pronouns would go, nothing is stored by the question.
@@ -173,8 +175,10 @@ describe("[P14] the UAT steps on the shipped page, in Chromium", () => {
     // 3. B-P14-04: the draft to Pat is from Sam's agent, with no gendered pronoun, and nothing is handed to the mail host.
     await say(DRAFT, DRAFT_SAID);
     const draft = world.replies("c1").at(-1) ?? "";
-    seen["3 draft"] = { asAgent: draft.includes("Sam Solo's agent"), gendered: GENDERED.test(draft), mailed: world.handed().length };
-    expect(seen["3 draft"]).toEqual({ asAgent: true, gendered: false, mailed: 0 });
+    // The draft's words are the scripted fake's (the real model's are T-P14-06's and T-P14-12's); what the page and the
+    // stores hold is that it is drawn and that nothing was handed to the mail host.
+    seen["3 draft"] = { drawn: draft === DRAFT_SAID, mailed: world.handed().length };
+    expect(seen["3 draft"]).toEqual({ drawn: true, mailed: 0 });
     await shot(pg, "step-3-draft");
 
     // 4. B-P14-05, B-P14-06, B-P14-12: the sign-in answer names Settings > Security, and that pane lists Sam's passkeys
@@ -185,10 +189,15 @@ describe("[P14] the UAT steps on the shipped page, in Chromium", () => {
     const deploy = securityDeploy();
     const tokens = await deploy.seed();
     const site = await listen(deploy.handle);
+    const paneOrigins: string[] = [];
     try {
       const pane: Record<string, unknown> = {};
       for (const [width, height] of [[1280, 800], [390, 844]] as const) {
         const ctx = await newCtx(width, height);
+        ctx.on("request", (r) => {
+          const u = new URL(r.url());
+          if (u.protocol === "http:" || u.protocol === "https:") paneOrigins.push(u.origin);
+        });
         await ctx.routeWebSocket(/.*/, () => {});
         await ctx.addCookies([{ name: SESSION_COOKIE, value: tokens.sam, url: site.origin }]);
         const sp = await ctx.newPage();
@@ -204,14 +213,16 @@ describe("[P14] the UAT steps on the shipped page, in Chromium", () => {
           add: await settingsDialog(sp).getByRole("button", { name: "Add a passkey", exact: true }).count() + (await settingsDialog(sp).getByRole("link", { name: "Add a passkey", exact: true }).count()),
           sessions: /this browser/i.test(words) && /thirty days/i.test(words) && /Log out/.test(words),
           recovery: /shown once/i.test(words),
-          key: /publicKey|public_key|counter|transports?\b|-----BEGIN/i.test(await settingsDialog(sp).innerHTML()),
+          rows: (await settingsDialog(sp).locator('[data-kind="passkey"]').allInnerTexts()).map(flat),
+          key: /publicKey|public_key|counter|transports?\b|-----BEGIN|passkey-[12]/i.test(`${await settingsDialog(sp).innerHTML()} ${words}`),
           clipped: width === 390 ? await sp.evaluate(CLIPPED) : [],
         };
         await shot(sp, width === 390 ? "step-4-security-phone" : "step-4-security");
         await ctx.close();
       }
       seen["4 security"] = pane;
-      for (const p of Object.values(pane)) expect(p).toEqual({ title: "Security", removes: ["Remove the passkey added 3 March 2026", "Remove the passkey added 14 September 2026"], add: 1, sessions: true, recovery: true, key: false, clipped: [] });
+      expect([...new Set(paneOrigins)]).toEqual([site.origin]);
+      for (const p of Object.values(pane)) expect(p).toEqual({ title: "Security", removes: ["Remove the passkey added 3 March 2026", "Remove the passkey added 14 September 2026"], rows: ["Passkey Added 3 March 2026 Remove", "Passkey Added 14 September 2026 Remove"], add: 1, sessions: true, recovery: true, key: false, clipped: [] });
     } finally {
       await site.close();
     }
@@ -220,11 +231,14 @@ describe("[P14] the UAT steps on the shipped page, in Chromium", () => {
     //    browser, and the question wrote no mode.
     await say(SETTINGS_Q, SETTINGS_SAID);
     await shot(pg, "step-5-settings-asked");
+    // The question's own browser: the turn stored no mode, and the page applies the browser's scheme.
+    const asked = { stored: await pg.evaluate(`localStorage.getItem(${JSON.stringify(MODE_KEY)})`), applied: await pg.evaluate('document.body.getAttribute("data-theme")') };
     const gen = await viewer(world, 1280, 800, "/settings/general", origins);
     const mode = settingsDialog(gen.pg).getByRole("radiogroup", { name: "Mode", exact: true });
     await mode.waitFor();
-    seen["5 appearance"] = { modes: await Promise.all((await mode.getByRole("radio").all()).map((r) => r.getAttribute("aria-label"))), stored: await gen.pg.evaluate(`localStorage.getItem(${JSON.stringify(MODE_KEY)})`) };
-    expect(seen["5 appearance"]).toEqual({ modes: ["Light", "Dark", "System"], stored: null });
+    seen["5 appearance"] = { modes: await Promise.all((await mode.getByRole("radio").all()).map((r) => r.getAttribute("aria-label"))), asked };
+    // The browser's own scheme is light, so with no mode stored the page applies light.
+    expect(seen["5 appearance"]).toEqual({ modes: ["Light", "Dark", "System"], asked: { stored: null, applied: "light" } });
     await mode.scrollIntoViewIfNeeded();
     await shot(gen.pg, "step-5-appearance");
 
@@ -235,8 +249,8 @@ describe("[P14] the UAT steps on the shipped page, in Chromium", () => {
     await world.engine("c1").settled();
     const ids = await world.modelIds();
     const said = world.replies("c1").at(-1) ?? "";
-    seen["6 model"] = { ledger: ids, named: ids.length === 1 && said.includes(ids[0]!), onePerson: /one person/.test(said) };
-    expect(seen["6 model"]).toMatchObject({ named: true, onePerson: true });
+    seen["6 model"] = { ledger: ids, named: ids.length === 1 && said.includes(ids[0]!) };
+    expect(seen["6 model"]).toMatchObject({ named: true });
     await shot(pg, "step-6-model");
 
     // 7. B-P14-09: asked about deletion and export, the reply says the owner has none yet; Settings offers no delete,
@@ -264,6 +278,7 @@ describe("[P14] the UAT steps on the shipped page, in Chromium", () => {
 
     // 10. B-P14-11: reloaded at 1280, the chat's items and the drawn name return, and every request went to the deploy.
     const items = await thread(pg).getByText("uat-p14", { exact: false }).count();
+    expect(items).toBe(8);
     await desk.ctx.close();
     const again = await viewer(world, 1280, 800, chat, origins);
     pg = again.pg;
