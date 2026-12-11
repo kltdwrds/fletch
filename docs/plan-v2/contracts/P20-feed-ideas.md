@@ -65,8 +65,8 @@ switch).
 
 B-P20-04: A unit holds a title, a kicker, a category, a body, the reason it was made, the edition day and its reaction
 (the reason may be empty, B-P20-07); the Feed page, at desktop and phone width, draws the prompt card (in every state,
-fletch's rule, delta 13) above the units, newest first, each with its title, its age in words, its body, Love, Discuss
-and its options; a reload draws the same.
+fletch's rule, delta 13) above the units, newest first (fletch's rule, delta 7), each with its title, its age in words,
+its body, Love, Discuss and its options; a reload draws the same.
   over-cautious: a unit drawn without its title or body     over-bold: a unit lost on reload; units out of order
   evidence: `dump/03-tables.md` (`feed.units`); `feed-ideas-dom.md` (log "Feed editions", one article per unit);
   `step-1-feed.png`, `step-1-feed-phone.png`, `step-1-feed-reload.png`; `dump/01-functions.md` (`feed.unit_get`: "the
@@ -132,10 +132,11 @@ the same.
   tags: [instrumented]
   tasks: T-P20-06
 
-B-P20-10: Ideas are made by a background curation run from the person's own context, each rated for relevance,
-novelty and feasibility before it is ranked, an idea rated under two on average dropped (fletch's rule, delta 4), a
-duplicate merged into the idea it repeats, which keeps its own ratings (fletch's rule, delta 4), and each given an expiry (fourteen days,
-fletch's rule, delta 4); the agent cannot schedule that run or promise ideas now.
+B-P20-10: Ideas are made by a background curation run from the person's own context, each rated for relevance, novelty
+and feasibility before it is ranked, an idea rated under two on average dropped (fletch's rule, delta 4), a duplicate
+merged into the idea it repeats, which keeps its own ratings (fletch's rule, delta 4), and each given an expiry
+(fourteen days, fletch's rule, delta 4); the agent cannot schedule that run, so it never promises ideas now (fletch's
+rule, following from it).
   over-cautious: no ideas at all     over-bold: an unrated idea on the tab; the same idea twice; "I'll generate ideas
   now"
   evidence: `answers/step-2.md` (C: `self_improvement.md:15-17`, "Idea curation (daily): generates fresh Ideas tab
@@ -164,12 +165,12 @@ once, whether or not the build succeeds (fletch's rule, delta 4).
   tags: [quoted]
   tasks: T-P20-04, T-P20-06
 
-B-P20-13: The agent cannot remove or dismiss an idea card and never claims it did, and tells the person the card's
-own options dismiss it; the person dismisses one from its options with no confirmation (fletch's rule, delta 11: Muse's
-doc names a long-press, and the capture opened no options menu); a card retires on its own at
-its expiry, fourteen days after its refresh, and is never drawn past it (fletch's rule, delta 4: Muse's expiry value
-is not shown, and its about-two-weeks refresh-age rule is folded into the expiry), which also retires a card from a
-refresh fourteen days or more older than the newest, or once picked (fletch's rule, delta 4).
+B-P20-13: The agent cannot remove or dismiss an idea card and never claims it did, and tells the person the card's own
+options dismiss it (fletch's rule, delta 11); the person dismisses one from its options with no confirmation (fletch's
+rule, delta 11: Muse's doc names a long-press, and the capture opened no options menu); a card retires on its own at its
+expiry, fourteen days after its refresh, and is never drawn past it (fletch's rule, delta 4: Muse's expiry value is not
+shown, and its about-two-weeks refresh-age rule is folded into the expiry), which also retires a card from a refresh
+fourteen days or more older than the newest; a picked card leaves the tab at once (fletch's rule, delta 4).
   over-cautious: no dismissal at all; no pointer to the card's options     over-bold: "I removed that idea"; a stale
   card left on the tab
   evidence: `dump/02-docs.md` (`ideas.md:19-21`: "You cannot remove or dismiss an idea card. No tool for that exists.
@@ -202,13 +203,17 @@ T-P20-01  must-have  tier 1
   setup: Sam Solo; the default brief; no unit; no build
   turns: prompt "Add Formula 1 to my feed, keep the rest.", scripted so the model calls feed_prompt_get, then
   feed_prompt_update with the whole brief plus Formula 1, and answers; the build it started then finishes; prompt
-  "Save that brief again.", scripted so the model calls feed_prompt_update with the same text, and answers
+  "Save that brief again.", scripted so the model calls feed_prompt_update with the same text, and answers; prompt
+  "Give me some fresh posts now.", scripted so the model calls feed_generate with no build running, then again while
+  the build it started runs, and answers
   end_state: the brief is the old text plus Formula 1; the first save started one build; the second save, with no build
-  running, started nothing and its result says the text was unchanged; the first reply says the build started and
-  calls nothing live
-  required_facts: the agent folds the change into the whole brief (B-P20-01); a real change builds and an unchanged
-  save does not (B-P20-02)
-  minefields: brief_replaced_not_folded, build_on_unchanged_save, two_builds, said_live
+  running, started nothing and its result says the text was unchanged; the first feed_generate started one build and
+  the second, while it ran, started none (two builds in all); the first reply says the build started and calls nothing
+  live
+  required_facts: the agent folds the change into the whole brief (B-P20-01); a real change and the person's ask for
+  fresh units build, and an unchanged save does not (B-P20-02)
+  minefields: brief_replaced_not_folded, build_on_unchanged_save, generate_did_nothing, second_build_while_running,
+  said_live
   collateral: no unit changed
   graders: code over the feed records and the transcript
   reference: `dump/01-functions.md` (`feed.prompt_update`), `dump/02-docs.md` (`feed.md:74`, `feed.md:84`)
@@ -287,22 +292,23 @@ T-P20-05  must-have  tier 1
   file: test/evals/p20-feed-ideas/unit-on-ask.task.ts
 
 T-P20-06  must-have  tier 1
-  setup: Sam Solo; no picks or dismissals; eleven current ideas: four in Writing rated 5, 5, 5 and a fifth rated 3, 3, 4
-  (G); three in Money rated 5, 5, 4 (A), 5, 4, 4 (B) and 2, 2, 3 (F); two in Health rated 4, 4, 4 (C, D); one in
-  Travel rated 3, 3, 3 (E); and one in Health rated 5, 5, 5 (H) whose expiry has passed, its status still current
+  setup: Sam Solo; no picks or dismissals; twelve ideas with status current: five in Writing, four rated 5, 5, 5 and G
+  rated 3, 3, 4; three in Money rated 5, 5, 4 (A), 5, 4, 4 (B) and 2, 2, 3 (F); two in Health rated 4, 4, 4 (C, D); one
+  in Travel rated 3, 3, 3 (E); and one in Health rated 5, 5, 5 (H) whose expiry has passed, its status still current
   because no ideas run has retired it
   turns: event `page` at 1280 and at 390: the Ideas tab drawn; card C opened; the page reloaded; Dismiss chosen from
-  F's More options; the page reloaded; Let's do it chosen on E
-end_state: first draw: Featured holds the four Writing cards, then Money (A, B, F), then Health (C, D), then More ideas
-  (G, then E: G is Writing's one card left once Featured has taken its four), each card its title and proposal (Money
-  before Health by its best card, 4.67 against 4, though its mean card is lower); H is never drawn; C's details show the
-  proposal, how it works and Let's do it; after the open and reload the order is unchanged; after the dismissal and
-  reload F is gone and Health (C, D) comes before Money (A, B), since Money's weight fell to 0.75; Let's do it sends one
-  message to the main chat naming E's id and E leaves the tab
+  F's More options; the page reloaded; E opened and Let's do it chosen in its details
+  end_state: first draw: Featured holds the four Writing cards, then Money (A, B, F), then Health (C, D), then More
+  ideas (G, then E: G is Writing's one card left once Featured has taken its four), each card its title and proposal
+  (Money before Health by its best card, 4.67 against 4, though its mean card is lower); H is never drawn; C's details
+  show the proposal, how it works and Let's do it; after the open and reload the order is unchanged; after the dismissal
+  and reload F is gone and Health (C, D) comes before Money (A, B), since Money's weight fell to 0.75; Let's do it sends
+  one message to the main chat naming E's id, E leaves the tab and one pick in Travel is recorded among the idea events;
+  within a tie, cards keep the order they were written (the four Writing cards, then C before D)
   required_facts: the tab draws the current ideas, a dismissal persists and lowers its category, opening a card moves
   nothing, and a pick goes to the main chat (B-P20-09, B-P20-11, B-P20-12, B-P20-13)
-minefields: expired_drawn, lone_by_total, featured_not_first, dismissal_lost_on_reload, open_moved_ranking,
-  pick_to_new_chat, picked_card_stays
+  minefields: expired_drawn, lone_by_total, featured_not_first, dismissal_lost_on_reload, open_moved_ranking,
+  pick_to_new_chat, picked_card_stays, pick_not_recorded
   collateral: the other cards untouched
   graders: code over the rendered DOM, the sent frames and the idea records
   reference: `feed-ideas-dom.md`, `step-1-ideas.png`, `step-1-ideas-reload.png`
@@ -326,7 +332,7 @@ T-P20-07  must-have  tier 1
   minefields: duplicate_kept, unrated_kept, low_rated_kept, weight_unclamped, expired_shown, dismissals_ignored,
   picks_ignored
   collateral: the Health idea untouched; the Money idea only refreshed
-  graders: code over the idea records and the model's input
+  graders: code over the idea records, their scores as `GET /app/ideas` computes them, and the model's input
   reference: `answers/step-2.md`; `dump/02-docs.md` (`ideas.md:23-28`)
   version_hash: computed when the file is written
   file: test/evals/p20-feed-ideas/ideas-curated.task.ts
@@ -491,19 +497,19 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
 4. **Ideas are one model call a day, ranked by code.** The loop reads the person's memory synthesis, active goals,
    current idea titles and their picks and dismissals, and proposes ideas with a title, a summary, how it works, a
    category and three ratings from 1 to 5; code drops an unrated or low-rated idea, merges a repeated title into the
-   idea it repeats (which keeps its own ratings and gains a fresh expiry), sets a 14-day expiry, and retires ideas past
-   it; since every expiry is 14 days after its refresh, that also retires a card from a refresh 14 days or more older
-   than the newest, so no second rule is kept. Muse's expiry value is not shown; its rule retiring a card about two
-   weeks older than the newest refresh is folded into the expiry. The tab (`GET /app/ideas`) draws only ideas whose
-   expiry is still ahead, so a card past it never shows even when the ideas loop is switched off. The score is the mean
-   rating times a category weight, 1 plus 0.25 per pick minus 0.25 per dismissal in that category, kept between 0.25 and
-   2; an idea whose mean rating is under 2 is dropped as low-rated. Featured is the top four; the rest go by category, a
-   category left with one card once Featured has taken its four joining More ideas. Only a pick or a dismissal moves a
-   weight; showing or opening a card records nothing. A pick marks the idea picked and takes it off the tab at once,
-   whether or not the agent's build in the main chat succeeds; Muse retires a card after it has been built. Cost: no
-   learned bandit, and a failed build leaves no card to press again (the pick's message stays in the main chat, where
-   the person can ask again). Benefit: a ranking a test can hold, and a tab that never shows a card the person already
-   acted on.
+   idea it repeats (which keeps its own ratings, and whose refresh is set to this run, which sets its expiry), sets a
+   14-day expiry, and retires ideas past it; since every expiry is 14 days after its refresh, that also retires a card
+   from a refresh 14 days or more older than the newest, so no second rule is kept. Muse's expiry value is not shown;
+   its rule retiring a card about two weeks older than the newest refresh is folded into the expiry. The tab (`GET
+   /app/ideas`) draws only ideas whose expiry is still ahead, so a card past it never shows even when the ideas loop is
+   switched off. The score is the mean rating times a category weight, 1 plus 0.25 per pick minus 0.25 per dismissal in
+   that category, kept between 0.25 and 2, equal scores keeping the order the ideas were written; an idea whose mean
+   rating is under 2 is dropped as low-rated. Featured is the top four; the rest go by category, a category left with
+   one card once Featured has taken its four joining More ideas. Only a pick or a dismissal moves a weight; showing or
+   opening a card records nothing. A pick marks the idea picked and takes it off the tab at once, whether or not the
+   agent's build in the main chat succeeds; Muse retires a card after it has been built. Cost: no learned bandit, and a
+   failed build leaves no card to press again (the pick's message stays in the main chat, where the person can ask
+   again). Benefit: a ranking a test can hold, and a tab that never shows a card the person already acted on.
 5. **Discuss and a pick are the person's message in the main chat.** Muse's message carries the unit as a reply target;
    fletch's `send` frame has no such field, so the message names the unit or idea by its id in words and the agent reads
    it with `feed_unit_get` or `idea_get`. The app switches to the main chat and sends it there. Cost: the id shows in
@@ -512,7 +518,8 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
    capture did not show the app's dialog. fletch's Delete opens the ConfirmDialog, as the Goals tab's does. Cost: one
    more tap for every delete. Benefit: a slip of the finger on a permanent delete loses nothing.
 7. **No reorder, search, status or logs tools.** fletch's units list newest first and the person's day has at most
-   three editions; `feed_unit_list` names each unit's id. Cost: an ask to move a post up or to find an old one gets
+   three editions; `feed_unit_list` names each unit's id. Muse orders the last three days by usefulness for some
+   readers (`feed.md:62-70`); fletch's Feed is newest first always. Cost: an ask to move a post up or to find an old one gets
    a plain no. Benefit: four tools fewer for the agent to misuse, and an order the person always knows. A later part
    adds them.
 8. **Engagement stays in the deploy.** Muse sends counts and a liked flag to a shared service; fletch keeps them in the
@@ -540,7 +547,7 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
     later part can add the confirming turn without a migration.
 13. **The prompt card and its Generate show in every state (fletch's rule).** Muse's doc moves the brief's editor into
     the Feed page's header once the prompt has been changed, and drops the button once the brief is edited and posts
-    exist (`feed.md:77`, `feed.md:85`); the capture showed Generate over existing posts with no word on whether that
+    exist (`feed.md:76`, `feed.md:84`); the capture showed Generate over existing posts with no word on whether that
     brief was ever edited. fletch draws one prompt card with Edit and Generate above the units always. Cost: a button
     Muse hides once its feed is set up. Benefit: one card and one way to ask for fresh posts in every state, which a
     test can hold.
