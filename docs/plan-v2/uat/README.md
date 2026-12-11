@@ -32,7 +32,7 @@ linked, never pasted.
    is that corrected clause and its task, with a line in `docs/decisions/log.md`; one fletch holds is a numbered delta
    in the contract and a log line. The level is read from the generated scorecard once it exists; until then the
    packet's verdict paragraph states it against the levels table in `docs/loop/README.md`, and the PR that moves a
-   level updates its row under `docs/plan-v2/SCORECARD.md`'s Current levels.
+   level updates its row under `docs/plan-v2/SCORECARD.md`'s Current levels (a stopgap, `docs/decisions/log.md` of 2026-12-11).
 
 ## What a packet holds
 

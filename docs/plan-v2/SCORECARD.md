@@ -2,14 +2,15 @@
 
 The parity level of each cluster against the levels table in `docs/loop/README.md`, as of 2026-12-11. A cluster's
 own contract (`docs/plan-v2/contracts/`, its `## Scorecard` row) and its UAT packet (`docs/plan-v2/uat/`) hold the
-detail; this table names them. Update a row in the PR that moves its level. A generated scorecard, read from
+detail; this table names them. Update a row in the PR that moves its level. The table is a stopgap that D-0033's
+"no ledgers" allows only until then (`docs/decisions/log.md`, 2026-12-11). A generated scorecard, read from
 `test/evals/` and `docs/plan-v2/evidence/results/`, will replace this table when it exists.
 
 ## Current levels
 
 | cluster | level | held by | level 3 waits on |
 |---|---|---|---|
-| P1 reactions | 2 | tier 2 under the fake and plants #208, #215; packet `uat/P1-reactions.md` (#217) | Kyle's `pnpm evals P1` slot run (T-P1-02, T-P1-13) and draft #228's `gate-change` |
+| P1 reactions | 1 (10 of 11 must-haves) | tier 2 under the fake and plants #208, #215; packet `uat/P1-reactions.md` (#217) | Kyle's `pnpm evals P1` slot run: T-P1-13 (added by #217) has never run on a slot, and T-P1-02 reruns on the corrected lines (levels 2 and 3); draft #228's `gate-change` |
 | P2 loop, tools and deferral | 3 | #221, packet `uat/P2-loop.md` (#229, #238) | nothing |
 | P3 sub-agents and delegation | 3 | plants #247, packet `uat/P3-delegation.md` (#255) | nothing |
 | P4 artifacts and Library | 1 (11 of 13 must-haves) | plants #251, packet `uat/P4-artifacts-library.md` (#258) | Kyle's slot run of T-P4-01 and T-P4-18 (levels 2 and 3) |
@@ -27,11 +28,11 @@ detail; this table names them. Update a row in the PR that moves its level. A ge
 | P16 shopping, bookings, travel and tickets | 3 | plants #270, packet `uat/P16-shopping-bookings.md` (#285) | nothing |
 | P17 goals and tracked items | 1 (6 of 10 must-haves) | tier 2 under the fake and plants #256, packet `uat/P17-goals.md` (#259) | Kyle's `pnpm evals P17` slot run (levels 2 and 3), after draft #263's `gate-change` |
 | P18 channels | 1 (14 of 16 must-haves) | packet `uat/P18-channels.md` (#257) | Kyle's slot run of T-P18-08 and T-P18-16 |
-| P19 contact with businesses | 1 (8 of 10 must-haves) | contract #244 | its tier-2 slot run |
-| P20 the Feed and Ideas | 1 (6 of 11 must-haves) | contract #243 | its tier-2 must-haves |
+| P19 contact with businesses | 1 (8 of 10 must-haves) | contract #244; build and tier-2 tasks #254, #261, #276 | its tier-2 slot run (level 2) and a UAT packet |
+| P20 the Feed and Ideas | 1 (6 of 11 must-haves) | contract #243; build #273 | the Feed and Ideas pages, its tier-2 tasks and their slot run, and a UAT packet |
 
 Twelve clusters are locked. Every slot run named above is on `docs/loop/KYLE.md`. The `gate-change` drafts open
-for Kyle's label: #252 or #267 (one fix: P9's planted file times out on loaded shards), #263 (T-P17-12's grader),
+for Kyle's label: #252 or #267 (one fix: planted-minefield files time out on loaded shards; #252 covers P9's file alone, #267 every planted file through `vitest.config.ts`), #263 (T-P17-12's grader),
 #284 (three P13 graders) and #228 (P1 and P2's 👍 checks); #263 and #284 each add their own line to `KYLE.md`.
 
 ## History (frozen 2026-12-09)

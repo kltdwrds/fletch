@@ -538,4 +538,4 @@ confirmation applies to anything else.
 level 1 | must-have tasks passing: 14 of 16 (T-P18-01 to 07 and 09 to 15, tier 1 under vitest); T-P18-08 and T-P18-16 (tier 2) wait on a slot run | this contract; `fletch-evidence:p18-channels-2026-12-10/trace.json` (S-P18-01, 15 steps, validates); the P18 build PR; level 2 needs `pnpm evals P18` on a preview slot, 3 of 3 each, which needs the slot token (KYLE.md) | 2026-12-10
 
 The level reads 2 once T-P18-08 and T-P18-16 pass 3 of 3 each under `pnpm evals P18` on a preview slot with the real
-model; `docs/plan-v2/SCORECARD.md` is frozen, so P18 appears there only when the generated scorecard reads this file.
+model; `docs/plan-v2/SCORECARD.md`'s Current levels names P18 until the generated scorecard reads this file.
