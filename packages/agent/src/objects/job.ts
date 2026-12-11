@@ -64,6 +64,11 @@ export class Job extends DurableObject<Env> {
         }),
       index: async (owner, id) => (await getAgentByName(env.PERSON, owner)).noteJob(id),
       forget: async (owner, id) => (await getAgentByName(env.PERSON, owner)).forgetJob(id),
+      // An app's refresh (P4 B-P4-20): its `Person` runs the one app's `refresh` action that this job is recorded for.
+      refresh: async (owner, id, run) => {
+        const r = await (await getAgentByName(env.PERSON, owner)).artifactCall(owner, { op: "refresh", job: id, run }, "job");
+        return r.ok ? { ok: true } : { ok: false, code: r.code, reason: r.reason };
+      },
     };
   }
 

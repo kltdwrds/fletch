@@ -8,8 +8,11 @@ import { COLUMNS as DELIVERY_COLUMNS, SCHEMA as DELIVERY } from "../delivery/ser
 import { SCHEMA as FILES } from "../files/store.ts";
 import { SCHEMA as LINKS } from "../files/links.ts";
 import { SCHEMA as FILE_VERSIONS } from "../files/versions.ts";
-import { SCHEMA as ARTIFACTS } from "../artifacts/store.ts";
+import { PURGED_COLUMNS as ARTIFACT_PURGED, SCHEMA as ARTIFACTS } from "../artifacts/store.ts";
 import { SCHEMA as GOALS } from "../goals/store.ts";
+import { BUILDS_SCHEMA as ARTIFACT_BUILDS } from "../artifacts/builds.ts";
+import { CARD_CHATS_SCHEMA as ARTIFACT_CARD_CHATS, PURGE_KEYS_SCHEMA as ARTIFACT_PURGE_KEYS } from "../artifacts/purge.ts";
+import { APP_SCHEMA as ARTIFACT_APPS, APP_VERSION_COLUMNS, SCHEDULES_SCHEMA as ARTIFACT_SCHEDULES } from "../artifacts/apps.ts";
 import { SCHEMA as CARDS } from "../chat/cards.ts";
 import { SCHEMA as CHAT } from "../chat/schema.ts";
 import { SCHEMA as MAILBOX } from "../chat/mailbox.ts";
@@ -97,6 +100,20 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   // The goal record (P17 delta 1, D-0039): the person's goals and tracked items and their entries, two new tables,
   // nothing else touched (`goals/store.ts`).
   schema("person.goals", "p17", GOALS),
+  // An artifact's builds (P4 delta 2): one row per build, run off the turn by the Person alarm (`artifacts/builds.ts`).
+  schema("person.artifact-builds", "p4", ARTIFACT_BUILDS),
+  // An app's own store and its call records, and a version's server side (P4 delta 9, D-0037): two new tables and one
+  // nullable column, so a static page's rows are unchanged.
+  schema("person.artifact-apps", "p4", ARTIFACT_APPS),
+  addColumns("person.artifact-version-app", "p4", "artifact_versions", APP_VERSION_COLUMNS),
+  // An app's refresh schedules (P4 B-P4-20): which P7 job refreshes which app.
+  schema("person.artifact-schedules", "p4", ARTIFACT_SCHEDULES),
+  // A purged artifact's tombstone (P4 delta 8): when the trash let it go, so its address says it was deleted.
+  addColumns("person.artifact-purged", "p4", "artifacts", ARTIFACT_PURGED),
+  // A purge's R2 keys not yet deleted (P4 delta 8): its rows go at once, and each later sweep deletes what is left.
+  schema("person.artifact-purge-keys", "p4", ARTIFACT_PURGE_KEYS),
+  // The chats that raised a share card naming an artifact (P4 B-P4-18): its purge clears their cards to its id.
+  schema("person.artifact-card-chats", "p4", ARTIFACT_CARD_CHATS),
   // Messaging app links and the mail record (P18, D-0040 proposed): five new tables and two triggers, nothing else touched.
   schema("person.channels", "p18", PERSON_CHANNELS),
   schema("person.mail-trust", "p18", MAIL_TRUST),

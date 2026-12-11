@@ -145,3 +145,36 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   and could carry the model's text into a line B-P2-04 keeps the runtime's.
 - 2026-12-10 A bare URL in a reply is now an anchor to itself (P2 delta 5, P2's UAT step 1b), where it was plain text;
   Muse unfurls it into a card, which fletch does not adopt.
+- 2026-12-09 P4 work item 5 is split in two PRs: apps with declared actions and their store first (T-P4-12, T-P4-09),
+  then inspection against a copy and refresh schedules as P7 jobs (T-P4-13, T-P4-20). The store's shape is D-0037.
+  Rejected: one PR for all four (each half needs its own harness).
+- 2026-12-09 Inspection (T-P4-13) and refresh schedules (T-P4-20) land as separate PRs after apps: a refresh schedule
+  needs a job step that calls an app's action, which inspection does not. A refresh job is registered off and turned on
+  from its `jobs_enable` card, as every job the agent registers is (P7).
+- 2026-12-09 An app's refresh schedule (T-P4-20) is a P7 job whose one step, `artifact_refresh`, calls the app's
+  declared `refresh` action on the owner's Person as actor `job`; it runs no model and says nothing in the chat. A body
+  can never name that step: only `artifact_create` registers one, off, and the person turns it on from its
+  `jobs_enable` card. An app with a schedule must declare a writing `refresh` action, or its build saves nothing.
+  Rejected: a model step that rebuilds the page each morning (a build per run, and a new version each day).
+- 2026-12-09 Deleting an artifact (T-P4-16) marks its record `removed_at` and leaves its versions, store, call records
+  and schedule rows keyed to it, so the trash needs no table of its own and a restore clears one column. The delete
+  ends its public links and turns its refresh jobs off; a restore brings the jobs back off, to be turned on from their
+  cards, since a schedule runs only on the person's decision. Rejected: a separate artifact trash table (a copy of
+  rows that already say which artifact they are), and re-enabling the jobs on restore without a card.
+- 2026-12-09 A purged artifact (T-P4-17) keeps a tombstone `artifacts` row (id, owner, slug, kind, times, `purged_at`,
+  name blanked) so its old card and address say "deleted" rather than "not in your Library"; nothing of its content
+  stays. Emptying the Library's trash empties artifacts too, as D-0028 has one trash. The 30-day purge is journaled as
+  the agent's, as a file's cap drop is. A purge clears the artifact's chats before its refresh jobs, and waits for a
+  build's end notice still on its way: a chat or a job it cannot reach leaves the artifact restorable in the trash, with
+  its schedules, and the next empty or sweep tries again. When the chats are cleared and a job then will not go, the
+  restorable artifact's cards there already say it was deleted, and bringing it back does not relabel them; the purge
+  that follows clears them anyway. The tombstone's slug is an unkeyed hash of the id and the old
+  slug, so whoever holds the rows can confirm a guessed name, though no store holds it. A chat whose share cards the
+  purge cleared keeps the same kind of hash of the old slug alone (`chat_meta`), so a share card that lands after the
+  purge is cleared too; a card of the page brought back and noted live again drops it. Rejected: deleting the row (the
+  address could not tell deleted from unknown), and a keyed hash (a per-person key to keep for a one-line row).
+- 2026-12-10 A refresh runs under its job's purpose, so it has a P7 job's reach: a GET or HEAD to any public host with
+  no credential (`publicHostFor`), and never a `cred://` reference or a surrogate. An action the person or the agent
+  calls keeps the narrower reach of every caller, the Vault's public list. The refresh job's card says it may read
+  public web pages. Rejected: a refresh with no network (a tide table could never refresh), and a host list the app
+  declares (whether an app may declare its own reads is Kyle's, `docs/loop/KYLE.md`).

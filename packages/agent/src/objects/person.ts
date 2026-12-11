@@ -16,8 +16,13 @@ import { type AttachmentCall, PersonAttachments } from "../attachments/store.ts"
 import { type AttachmentLinkCall, runAttachmentCall } from "../attachments/links.ts";
 import { attachmentDeps } from "../attachments/wiring.ts";
 import { type AudioCall, PersonAudio, settingsVoiceSet } from "../speech/audio.ts";
-import { type ArtifactActor, type ArtifactCall, PersonArtifacts } from "../artifacts/store.ts";
+import type { ArtifactActor, ArtifactCall } from "../artifacts/calls.ts";
+import type { PersonArtifacts } from "../artifacts/store.ts";
 import { type GoalActor, type GoalCall, PersonGoals } from "../goals/store.ts";
+import { cutOffBuilds, PersonBuilds } from "../artifacts/builds.ts";
+import { personArtifacts } from "../artifacts/wiring.ts";
+import { browserOf } from "../browse/binding.ts";
+import { modelBuilder, snapshotWith } from "../artifacts/builder.ts";
 import { type DocumentCall, documentCall, PersonLinks } from "../files/links.ts";
 import { type Actor as FileActor, type HistoryCall, historyCall, type JournalSink, journaledDelete } from "../files/journaled.ts";
 import { forgetConfirmed } from "../vault/browser-state.ts";
@@ -87,6 +92,9 @@ export class Person extends Agent<Env> {
   /** The person's loops are cron schedules, created once; the SDK dedupes a cron by callback and payload. */
   async onStart(): Promise<void> {
     for (const loop of PERSON_LOOPS) await this.schedule(PERSON_CRONS[loop], "loopTick", loop);
+    // A build this object was running when it was evicted is ended as cut off (P4 delta 2), read from the table alone
+    // so a start builds nothing it does not need.
+    if (cutOffBuilds(this.ctx.storage.sql).length > 0) await this.builds.recover();
   }
 
   async loopTick(loop: PersonLoop): Promise<void> {
@@ -211,7 +219,10 @@ export class Person extends Agent<Env> {
   private linksInstance?: PersonLinks;
   /** The person's signing key and share links (M24.3, `files/links.ts`), made once per instance. */
   private get links(): PersonLinks {
-    this.linksInstance ??= new PersonLinks(this.ctx.storage, this.files, this.env.AGENT_BUCKET, () => Date.now());
+    if (this.linksInstance) return this.linksInstance;
+    this.linksInstance = new PersonLinks(this.ctx.storage, this.files, this.env.AGENT_BUCKET, () => Date.now());
+    // An artifact's share is served from its record (P4 delta 7).
+    this.linksInstance.artifactPages = { page: (a, s) => this.artifacts.sharedPage(a, s), slug: (a) => this.artifacts.slugOf(a) };
     return this.linksInstance;
   }
 
@@ -426,12 +437,21 @@ export class Person extends Agent<Env> {
   async audioCall(requester: string, call: AudioCall) { this.audioInstance ??= new PersonAudio(this.ctx.storage, this.files, this.env.AGENT_BUCKET as never, this.name); return this.audioInstance.call(call, requester); }
   private artifactsInstance?: PersonArtifacts;
   /** The person's artifact record (P4, D-0036): records and versions here, bytes in R2, each change a journal row the history reads back. */
-  private get artifacts(): PersonArtifacts {
-    const ledger = () => this.env.LEDGER.get(this.env.LEDGER.idFromName(this.env.TENANT_ID)) as unknown as { journal(r: JournalRow): Promise<unknown>; journalRows(f: { principal: string; subjectRef: string }): Promise<JournalRow[]> };
-    this.artifactsInstance ??= new PersonArtifacts(this.ctx.storage.sql, this.env.AGENT_BUCKET as never, this.name, () => Date.now(), { write: (row) => ledger().journal(row), rows: (subjectRef) => ledger().journalRows({ principal: this.name, subjectRef }) });
-    return this.artifactsInstance;
+  private get artifacts(): PersonArtifacts { this.artifactsInstance ??= personArtifacts(this.env, this.ctx, this.name, { links: this.links, removeAudio: (id) => this.audioCall(this.name, { op: "remove", id }) }); return this.artifactsInstance; }
+  private buildsInstance?: PersonBuilds;
+  /** The person's builds (P4 delta 2): started by a tool, run here by the alarm (`buildStep`), ended as a message in the asking chat. */
+  private get builds(): PersonBuilds {
+    this.buildsInstance ??= new PersonBuilds({
+      sql: this.ctx.storage.sql, artifacts: this.artifacts, owner: this.name, now: () => Date.now(), snapshot: snapshotWith(browserOf(this.env)),
+      builder: modelBuilder({ ...this.modelDeps(), person: this.name }), arm: async (id, ms = 0) => void (await this.schedule(new Date(Date.now() + ms), "buildStep", id)),
+      notify: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n), phase: async (chatId, line) => (await getAgentByName(this.env.CHAT, chatId)).buildPhase(this.name, line),
+      apps: () => (this.env.LOADER ? null : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy has no Worker Loader, which an app with saved state needs; a static page can be built" }), // an app runs as a Dynamic Worker (delta 9)
+    });
+    return this.buildsInstance;
   }
-  async artifactCall(requester: string, call: ArtifactCall, by: ArtifactActor = "person") { return this.artifacts.call(call, requester, by); }
+  async artifactCall(requester: string, call: ArtifactCall, by: ArtifactActor = "person") { return this.builds.call(call, requester, by); }
+  /** The alarm starts a build and returns: the build runs on, so the loops, deliveries and memory flush are not held behind it. */
+  async buildStep(id: string): Promise<void> { this.builds.launch(id, (p) => this.ctx.waitUntil(p)); }
   private goalsInstance?: PersonGoals;
   /** The person's goals and tracked items (P17, D-0039): two tables here, the chat's `goals` and `tracking` and the Goals tab over them. */
   private get goals(): PersonGoals { this.goalsInstance ??= new PersonGoals(this.ctx.storage.sql, this.name, () => Date.now()); return this.goalsInstance; }
@@ -458,7 +478,7 @@ export class Person extends Agent<Env> {
   /** The owner's shares for the app (F101, B-P11-13): what the chat's share card and the Library read. */
   async shareList(requester: string) { return this.links.list(requester); }
   /** The owner's versions and trash (F103, D-0028 proposed): list, open and restore a version; list, restore and empty the trash. */
-  async fileHistory(requester: string, call: HistoryCall, by: FileActor = "person") { return historyCall({ files: this.files, links: this.links, journal: this.ledgerJournal }, requester, call, by); }
+  async fileHistory(requester: string, call: HistoryCall, by: FileActor = "person") { return historyCall({ files: this.files, links: this.links, journal: this.ledgerJournal, emptyArtifacts: (r) => this.builds.call({ op: "empty" }, r, "person"), trashedArtifacts: (r) => this.builds.call({ op: "list" }, r, "person").then((x) => { const t = (x as { trash?: unknown }).trash; return Array.isArray(t) ? t : []; }) }, requester, call, by); }
   /** The tenant Ledger's journal, which a file's delete and a share's revoke write to (F101). */
   private readonly ledgerJournal: JournalSink = async (row) => (this.env.LEDGER.get(this.env.LEDGER.idFromName(this.env.TENANT_ID)) as unknown as { journal(r: JournalRow): Promise<unknown> }).journal(row);
   async sharedFile(token: string) { return this.links.shared(token); }
@@ -480,7 +500,10 @@ export class Person extends Agent<Env> {
   }
 
   /** A removed job leaves the list; its object says so (M25.6). */
-  async forgetJob(id: string): Promise<void> { new PersonJobIndex(this.ctx.storage).forget(id); }
+  async forgetJob(id: string): Promise<void> {
+    new PersonJobIndex(this.ctx.storage).forget(id);
+    this.artifacts.unschedule(id); // a removed refresh job no longer schedules its app (P4 B-P4-20)
+  }
   async jobIds(requester: string): Promise<string[] | null> { return requester === this.name ? new PersonJobIndex(this.ctx.storage).list() : null; }
 
   /** The saved home zone a job is set in (M25.2); only the person's own chat asks. */

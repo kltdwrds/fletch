@@ -8,56 +8,61 @@
 // member's `Person` also holds their real memory and files over one in-memory R2 (M7.3).
 import { setUsagePref, usagePref } from "../../../packages/agent/src/person/preferences.ts";
 import { Type } from "@earendil-works/pi-ai";
-import { SkillCatalog } from "../../../packages/agent/src/skills/catalog.ts";
-import { seedPlatformDocs } from "../../support/platform-docs.ts";
-import { searchChat } from "../../../packages/agent/src/chat/search.ts";
+import { type Builder, PersonBuilds } from "../../../packages/agent/src/artifacts/builds.ts";
+import { PersonArtifacts } from "../../../packages/agent/src/artifacts/store.ts";
+import { codeRunner } from "../../../packages/agent/src/artifacts/apps.ts";
+import { type AppEgressProps, appCodeFor, appEgress } from "../../../packages/agent/src/code/egress.ts";
+import type { VaultEgress } from "../../../packages/agent/src/connectors/egress.ts";
+import { FakeLoader } from "./fake-loader.ts";
+import { chatTask, chatTasks } from "../../../packages/agent/src/chat/activity.ts";
 import { ChatEngine, type ChatView, type EngineCtx, type EngineHooks } from "../../../packages/agent/src/chat/engine.ts";
+import { searchChat } from "../../../packages/agent/src/chat/search.ts";
 import type { ColleagueRequest } from "../../../packages/agent/src/colleagues/tools.ts";
-import type { ApprovalAdapter, CapabilityAdapter, WorkspaceAdapter } from "../../../packages/agent/src/workspace/adapters.ts";
+import { adminPersonalRead, ownChats } from "../../../packages/agent/src/company/admin.ts";
 import { companyView } from "../../../packages/agent/src/company/authority.ts";
 import { displayNames } from "../../../packages/agent/src/company/members.ts";
-import { PersonFiles } from "../../../packages/agent/src/files/store.ts";
-import { PersonAudio, settingsVoiceSet } from "../../../packages/agent/src/speech/audio.ts";
-import { PersonArtifacts } from "../../../packages/agent/src/artifacts/store.ts";
-import { PersonGoals } from "../../../packages/agent/src/goals/store.ts";
-import { documentCall, PersonLinks, routeShare } from "../../../packages/agent/src/files/links.ts";
+import { type OnboardingApi, onboardingNamespace } from "../../../packages/agent/src/company/onboarding-tools.ts";
+import { type AuditRow, egressFetch } from "../../../packages/agent/src/egress/module.ts";
 import { historyCall, journaledDelete } from "../../../packages/agent/src/files/journaled.ts";
-import { documentsApi } from "../../../packages/agent/src/render/tools.ts";
-import type { RenderResult } from "../../../packages/agent/src/render/render.ts";
+import { documentCall, PersonLinks, routeShare } from "../../../packages/agent/src/files/links.ts";
+import { PersonFiles } from "../../../packages/agent/src/files/store.ts";
 import type { FilesApi } from "../../../packages/agent/src/files/tools.ts";
-import { directTreeApi, treeOf } from "../../../packages/agent/src/tree/rpc.ts";
-import type { PersonTree } from "../../../packages/agent/src/tree/tree.ts";
+import { PersonGoals } from "../../../packages/agent/src/goals/store.ts";
 import { PersonAuthority } from "../../../packages/agent/src/grants/authority.ts";
+import type { CredentialMint } from "../../../packages/agent/src/grants/credential-use.ts";
 import type { JournalRow } from "../../../packages/agent/src/grants/journal.ts";
 import type { Descriptor, Grant } from "../../../packages/agent/src/grants/types.ts";
-import type { AuthorityDirectory } from "../../../packages/agent/src/http/authority-routes.ts";
 import type { AdminDirectory } from "../../../packages/agent/src/http/admin-routes.ts";
+import type { AppDirectory } from "../../../packages/agent/src/http/app-routes.ts";
+import type { AuthorityDirectory } from "../../../packages/agent/src/http/authority-routes.ts";
 import type { LifecycleDirectory } from "../../../packages/agent/src/http/lifecycle-routes.ts";
-import { onboardingNamespace, type OnboardingApi } from "../../../packages/agent/src/company/onboarding-tools.ts";
-import { adminPersonalRead, ownChats } from "../../../packages/agent/src/company/admin.ts";
-import type { CompanyMemoryApi } from "../../../packages/agent/src/memory/company.ts";
 import { type Directory, route } from "../../../packages/agent/src/http/routes.ts";
-import { MemoryService } from "../../../packages/agent/src/memory/service.ts";
-import { legFor } from "../../../packages/agent/src/memory/semantic.ts";
-import { PersonMemory } from "../../../packages/agent/src/memory/store.ts";
-import { Company } from "../../../packages/agent/src/objects/company.ts";
 import { type JobDeps, JobEngine } from "../../../packages/agent/src/jobs/engine.ts";
-import { type AuditRow, egressFetch } from "../../../packages/agent/src/egress/module.ts";
-import { publicHostFor, rulesFor } from "../../../packages/agent/src/vault/hosts.ts";
 import { jobToolSpecs } from "../../../packages/agent/src/jobs/job-tools.ts";
 import { completeForJob } from "../../../packages/agent/src/jobs/model.ts";
 import type { JobsApi } from "../../../packages/agent/src/jobs/tools.ts";
-import { PersonJobIndex } from "../../../packages/agent/src/person/job-index.ts";
+import type { CompanyMemoryApi } from "../../../packages/agent/src/memory/company.ts";
+import { legFor } from "../../../packages/agent/src/memory/semantic.ts";
+import { MemoryService } from "../../../packages/agent/src/memory/service.ts";
+import { PersonMemory } from "../../../packages/agent/src/memory/store.ts";
+import { Company } from "../../../packages/agent/src/objects/company.ts";
 import { Ledger } from "../../../packages/agent/src/objects/ledger.ts";
-import { chatTask, chatTasks } from "../../../packages/agent/src/chat/activity.ts";
 import { PersonChats, runChatsCall } from "../../../packages/agent/src/person/chats.ts";
-import type { AppDirectory } from "../../../packages/agent/src/http/app-routes.ts";
-import type { CredentialMint } from "../../../packages/agent/src/grants/credential-use.ts";
+import { PersonJobIndex } from "../../../packages/agent/src/person/job-index.ts";
 import { receiveRequest } from "../../../packages/agent/src/person/requests.ts";
+import type { RenderResult } from "../../../packages/agent/src/render/render.ts";
+import { documentsApi } from "../../../packages/agent/src/render/tools.ts";
+import { SkillCatalog } from "../../../packages/agent/src/skills/catalog.ts";
+import { PersonAudio, settingsVoiceSet } from "../../../packages/agent/src/speech/audio.ts";
 import type { Namespace, ToolSpec } from "../../../packages/agent/src/tools/registry.ts";
-import { FakeModel, type FakeMode, type FakeStep } from "../../support/fake-model.ts";
-import { harnessNamespace, ObjectHarness } from "../../support/object-harness.ts";
+import { directTreeApi, treeOf } from "../../../packages/agent/src/tree/rpc.ts";
+import type { PersonTree } from "../../../packages/agent/src/tree/tree.ts";
+import { publicHostFor, rulesFor } from "../../../packages/agent/src/vault/hosts.ts";
+import type { ApprovalAdapter, CapabilityAdapter, WorkspaceAdapter } from "../../../packages/agent/src/workspace/adapters.ts";
 import people from "../../fixtures/people.json" with { type: "json" };
+import { type FakeMode, FakeModel, type FakeStep } from "../../support/fake-model.ts";
+import { harnessNamespace, ObjectHarness } from "../../support/object-harness.ts";
+import { seedPlatformDocs } from "../../support/platform-docs.ts";
 import { asBucket, FakeR2 } from "./fake-r2.ts";
 import { type WiredSubAgents, wireSubAgents } from "./subagent-wiring.ts";
 
@@ -132,6 +137,8 @@ export interface WorldOptions {
   artifacts?: boolean;
   /** Each member's goals and tracked items (P17, D-0039) as `objects/person.ts` builds them, offered to their chats as `objects/chat.ts` does. */
   goals?: boolean;
+  /** A Worker Loader for apps (P4 delta 9): each app's actions run on the fake loader with no network, and apps can be built. */
+  apps?: boolean;
   /** Each member's attachments as `objects/person.ts` and `objects/chat.ts` wire them (M24.3): the sender's store shares, the recipient's keeps. */
   attachments?: { share: NonNullable<import("../../../packages/agent/src/colleagues/tools.ts").ColleaguesApi["shareAttachments"]>; attach: (to: string) => NonNullable<import("../../../packages/agent/src/person/requests.ts").RequestDeps["attach"]> };
 }
@@ -159,7 +166,28 @@ export function authorityWorld(o: WorldOptions = {}) {
     get: (i, r) => company().memoryGet(i, r),
     append: (by, i) => company().memoryAppend(by, i),
   };
-  const persons = new Map<string, ObjectHarness<{ authority: PersonAuthority; chats: PersonChats; memory: MemoryService; files: PersonFiles; links: PersonLinks; audio: PersonAudio; artifacts: PersonArtifacts; goals: PersonGoals; tree: PersonTree; jobs: PersonJobIndex; sql: DurableObjectStorage["sql"] }>>();
+  /**
+   * The builder every Person's builds use (P4), the builds armed so far in order with each one's wait, what an app ask is
+   * refused with, and how many of the next build notices the chat is too far to take.
+   */
+  const buildPort: { builder: Builder; armed: string[]; waits: number[]; apps: { code: string; reason: string } | null; unreachable: number; snapshot?: (page: Uint8Array) => Promise<Uint8Array | null> } = { builder: async () => ({ status: "failed", reason: "no builder in this world" }), armed: [], waits: [], apps: { code: "HOST_CODE_UNAVAILABLE", reason: "this world has no Worker Loader" }, unreachable: 0 };
+  const buildNotify = async (chatId: string, n: Parameters<ChatEngine["notify"]>[0]) => {
+    if (buildPort.unreachable > 0) {
+      buildPort.unreachable--;
+      throw new Error("the chat could not be reached");
+    }
+    return chats.harness(chatId).instance.notify(n);
+  };
+  const appLoader = new FakeLoader();
+  /** Every request an app's code got through to the Vault, with the person and purpose it went under. */
+  const appNet: Array<{ url: string; headers: Array<[string, string]>; body?: string; person: string; purpose: string }> = [];
+  // The Vault's own plan over each app request (its public hosts and `publicHostFor`), then a 200 kept in `appNet`.
+  const appVault = {
+    egress: (req: { url: string; method: string; headers: Array<[string, string]>; body?: string }, ctx: { person: string; purpose: string }) =>
+      egressFetch({ fetch: async () => (appNet.push({ url: req.url, headers: req.headers, ...(req.body !== undefined ? { body: req.body } : {}), ...ctx }), new Response("app net ok")), reveal: async () => ({ ok: false, code: "EGRESS_CRED_UNKNOWN", reason: "none" }), audit: () => {}, now: () => clock.now, hosts: rulesFor([]), publicHost: publicHostFor(ctx.purpose) }, req, ctx),
+  } as unknown as VaultEgress;
+  if (o.apps) buildPort.apps = null;
+  const persons = new Map<string, ObjectHarness<{ authority: PersonAuthority; chats: PersonChats; memory: MemoryService; files: PersonFiles; links: PersonLinks; audio: PersonAudio; artifacts: PersonArtifacts; builds: PersonBuilds; goals: PersonGoals; tree: PersonTree; jobs: PersonJobIndex; sql: DurableObjectStorage["sql"] }>>();
   const host = (email: string) => {
     let h = persons.get(email);
     if (!h) {
@@ -174,13 +202,29 @@ export function authorityWorld(o: WorldOptions = {}) {
             const leg = legFor({ index: o.index, ai: aiBinding as never, ledger: ledgerH.instance as never, tenant: TENANT, store: email, sql: () => mem.sql, now: () => clock.now });
             return new MemoryService(mem, companyMemory, leg);
           })(),
+          // Files, signed links and shares (M24.3), the audio record (F71), and the artifact record and its builds (P4), as
+          // `objects/person.ts` builds them: an artifact's share is a row of the links' and its page the record's (P4
+          // delta 7); the builder is the world's (`builds.use`), each armed build kept for the test to step, its end a
+          // notice in the chat.
           ...(() => {
             const files = new PersonFiles(storage, asBucket(r2), email, () => clock.now, (row) => ledgerH.instance.journal(row));
-            // Signed links and shares (M24.3) and the audio record (F71) over the same files and storage, as `objects/person.ts` builds them.
-            return { files, links: new PersonLinks(storage, files, asBucket(r2), () => clock.now), audio: new PersonAudio(storage, files, asBucket(r2) as never, email, () => clock.now) };
+            const links = new PersonLinks(storage, files, asBucket(r2), () => clock.now);
+            const artifacts = new PersonArtifacts(storage.sql, asBucket(r2) as never, email, () => clock.now, { write: (row) => ledgerH.instance.journal(row), rows: (subjectRef) => ledgerH.instance.journalRows({ principal: email, subjectRef }) });
+            artifacts.shares = links;
+            // As `objects/person.ts` wires it: each run's outbound the `AppEgress` entrypoint, here over a Vault that keeps
+            // what reached it and answers each with 200.
+            const appHost = { env: { LOADER: appLoader, TENANT_ID: TENANT, VAULT: { get: () => null, idFromName: () => null as never } }, exports: { AppEgress: ({ props }: { props: AppEgressProps }) => ({ fetch: (req: Request) => appEgress(req, props, { tenant: TENANT, vault: appVault }) }) as unknown as Fetcher } };
+            // As `objects/person.ts` reaches them: a delete turns this person's refresh jobs off and a purge removes them (P4 delta 8).
+            artifacts.jobs = { disable: (id) => jobOf(email, id).instance.disable(email), remove: (id) => jobOf(email, id).instance.remove(email) };
+            artifacts.forget = async (chatId, artifact, ids, slug) => chats.harness(chatId).instance.builds.forget(email, artifact, ids, slug);
+            if (o.apps) artifacts.runner = codeRunner(appCodeFor(appHost, email));
+            links.artifactPages = { page: (a, s) => artifacts.sharedPage(a, s), slug: (a) => artifacts.slugOf(a) };
+            const builds = new PersonBuilds({ sql: storage.sql, artifacts, owner: email, now: () => clock.now, builder: (i) => buildPort.builder(i), arm: async (id, ms = 0) => { buildPort.armed.push(id); buildPort.waits.push(ms); }, notify: buildNotify, snapshot: async (page) => (buildPort.snapshot ? buildPort.snapshot(page) : null), phase: async (chatId, line) => chats.harness(chatId).instance.builds.phase(email, line), apps: () => buildPort.apps });
+            const audio = new PersonAudio(storage, files, asBucket(r2) as never, email, () => clock.now);
+            // As `objects/person.ts` wires it: a delete of an audio piece is P13's removal (P4 delta 12).
+            artifacts.removeAudio = (id) => audio.call({ op: "remove", id }, email);
+            return { files, links, audio, artifacts, builds };
           })(),
-          // The artifact record (P4), as `objects/person.ts` builds it: the journal written and read in the Ledger.
-          artifacts: new PersonArtifacts(storage.sql, asBucket(r2) as never, email, () => clock.now, { write: (row) => ledgerH.instance.journal(row), rows: (subjectRef) => ledgerH.instance.journalRows({ principal: email, subjectRef }) }),
           // The goal record (P17), as `objects/person.ts` builds it.
           goals: new PersonGoals(storage.sql, email, () => clock.now),
           // The working tree (M24.3), as `objects/person.ts` builds it: the Workspace over this object's storage.
@@ -207,10 +251,18 @@ export function authorityWorld(o: WorldOptions = {}) {
     complete: (a) => completeForJob({ ai: aiBinding as unknown as Ai, ledger: ledgerH.instance, tenant: TENANT, now: () => clock.now, wait: async () => {} }, a),
     chat: (chatId) => ({ notify: async (n) => chats.harness(chatId).instance.notify(n), hasNotice: async (id) => chats.harness(chatId).instance.hasNotice(id) }),
     index: async (owner, id) => host(owner).jobs.note(id, clock.now),
-    forget: async (owner, id) => host(owner).jobs.forget(id),
+    forget: async (owner, id) => {
+      host(owner).jobs.forget(id);
+      host(owner).artifacts.unschedule(id);
+    },
     // As `objects/job.ts` builds them: the owner's memory, read as the owner alone (M25.2).
     tools: (owner, jobId) => jobToolSpecs({ owner, jobId, get: jobDeps.get(owner, `job:${jobId}`), memory: host(owner).memory }),
     ...(o.jobSteps ? { steps: o.jobSteps } : {}),
+    // As `objects/job.ts` reaches it: the owner's `Person` runs the app's refresh action for this job (P4 B-P4-20).
+    refresh: async (owner, id, run) => {
+      const r = await host(owner).builds.call({ op: "refresh", job: id, run }, owner, "job");
+      return r.ok ? { ok: true } : { ok: false, code: r.code, reason: r.reason };
+    },
   };
   const jobObjects = new Map<string, ObjectHarness<JobEngine>>();
   const jobOf = (owner: string, id: string) => {
@@ -379,7 +431,7 @@ export function authorityWorld(o: WorldOptions = {}) {
           ...(o.stores ? { memory: (p: string) => host(p).memory, files: filesOf, tree: (p: string) => directTreeApi(host(p).tree) } : {}),
           ...(o.docs ? { skills: docsCatalog } : {}),
           ...(o.speech ? { speech: { AI: o.speech.ai }, audio: (p: string) => host(p).audio } : {}),
-          ...(o.artifacts ? { artifacts: (p: string) => host(p).artifacts } : {}),
+          ...(o.artifacts ? { artifacts: (p: string) => host(p).builds } : {}),
           ...(o.goals ? { goals: (p: string) => host(p).goals } : {}),
           ...(o.render ? { documents: (p: string) => documentsApi(async (call, requester) => documentCall(host(p).files, host(p).links, requester, call, (row) => ledgerH.instance.journal(row)), o.render as never) } : {}),
           authority: (p) => ({
@@ -489,7 +541,7 @@ export function authorityWorld(o: WorldOptions = {}) {
     filePin: async (p, path, pinned) => host(p).files.pin({ path, pinned }, p),
     fileDelete: async (p, path) => journaledDelete({ files: host(p).files, links: host(p).links, journal: (row) => ledgerH.instance.journal(row) }, { path }, p, "person"),
     shares: async (p) => host(p).links.list(p),
-    fileHistory: async (p, call) => historyCall({ files: host(p).files, links: host(p).links, journal: (row) => ledgerH.instance.journal(row) }, p, call, "person") as never,
+    fileHistory: async (p, call) => historyCall({ files: host(p).files, links: host(p).links, journal: (row) => ledgerH.instance.journal(row), emptyArtifacts: (r) => host(p).builds.call({ op: "empty" }, r, "person"), trashedArtifacts: (r) => host(p).builds.call({ op: "list" }, r, "person").then((x) => { const t = (x as { trash?: unknown }).trash; return Array.isArray(t) ? t : []; }) }, p, call, "person") as never,
     // Signed links (M24.3), made and checked by the session's own `Person`, as `index.ts` wires them.
     fileLink: async (p, path, download) => host(p).links.link({ path, download }, p),
     fileLinked: async (p, link) => host(p).links.linked(link, p),
@@ -502,6 +554,7 @@ export function authorityWorld(o: WorldOptions = {}) {
     usagePrefSet: async (p, on) => setUsagePref(host(p).sql, p, p, on),
     // The Goals tab (P17), as `index.ts` wires it: every call made as the person.
     ...(o.goals ? { goals: async (p: string, c: import("../../../packages/agent/src/goals/store.ts").GoalCall) => host(p).goals.call(c, p, "person") } : {}),
+    artifacts: async (p, call) => host(p).builds.call(call, p, "person"),
     voiceSet: async (p, speaker) => settingsVoiceSet(host(p).audio, p, speaker, (row) => ledgerH.instance.journal(row), clock.now) as never,
     // The Connectors, Permissions and Search pages (M23.5): the Vault's listing, the Company's entitled connectors,
     // each person's own grants and memory, decided in the objects that own them.
@@ -524,12 +577,14 @@ export function authorityWorld(o: WorldOptions = {}) {
   const http = async (as: string, method: string, path: string, body?: unknown) => {
     const role = (await company().lookup(as))?.role;
     const res = await route(new Request(`https://${TENANT}.example${path}`, { method, headers: { origin: `https://${TENANT}.example`, ...(body !== undefined ? { "content-type": "application/json" } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }), env as never, { tenant: TENANT, person: as, ...(role ? { role } : {}) }, dir);
-    const text = await res.text();
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const text = new TextDecoder().decode(bytes);
     const html = (res.headers.get("content-type") ?? "").startsWith("text/html");
     // A file served raw (M23.4) is not JSON: its text and headers are the answer.
     const json = (res.headers.get("content-type") ?? "").includes("json");
-    // The headers ride along without being enumerable, so a test comparing a whole answer sees status and body alone.
-    return Object.defineProperty({ status: res.status, body: (html ? { html: text } : json ? JSON.parse(text) : { text }) as Record<string, unknown> }, "headers", { value: res.headers }) as { status: number; body: Record<string, unknown>; readonly headers: Headers };
+    // The headers and the raw bytes (an image is not text) ride along without being enumerable, so a test comparing a
+    // whole answer sees status and body alone.
+    return Object.defineProperties({ status: res.status, body: (html ? { html: text } : json ? JSON.parse(text) : { text }) as Record<string, unknown> }, { headers: { value: res.headers }, bytes: { value: bytes } }) as { status: number; body: Record<string, unknown>; readonly headers: Headers; readonly bytes: Uint8Array };
   };
 
   /** Opens a chat for `p` and sends their message. */
@@ -570,7 +625,7 @@ export function authorityWorld(o: WorldOptions = {}) {
     ["ledger", ledgerH], ["company", companyH], ...[...persons].map(([p, h]) => [`person:${p}`, h] as [string, typeof h]), ...[...jobObjects].map(([k, h]) => [`job:${k}`, h] as [string, typeof h]), ...chats.all(),
     ...[...subagents.values()].flatMap((s) => [...s.facets]),
   ];
-  return { objects, subagents, dir, env, clock, fake, performed, jobOf, fireJob, jobAudit, jobIds: (p: string) => host(p).jobs.list(), calendar, r2, chats, host, personHarness: (p: string) => persons.get(p), filesOf, hooks, company, companyHarness: () => companyH, ledger: () => ledgerH.instance, http, say, grant, request, journal, grantsNow, view, chatsOf, cardsOf, transcriptOf, noticesOf };
+  return { buildPort, appLoader, appNet, objects, subagents, dir, env, clock, fake, performed, jobOf, fireJob, jobAudit, jobIds: (p: string) => host(p).jobs.list(), calendar, r2, chats, host, personHarness: (p: string) => persons.get(p), filesOf, hooks, company, companyHarness: () => companyH, ledger: () => ledgerH.instance, http, say, grant, request, journal, grantsNow, view, chatsOf, cardsOf, transcriptOf, noticesOf };
 }
 
 export type AuthorityWorld = ReturnType<typeof authorityWorld>;

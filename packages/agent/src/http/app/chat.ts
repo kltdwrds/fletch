@@ -102,6 +102,7 @@ export const CHAT_CSS = `
 #log > .m.note, #log > .m.job-line { align-items: center; text-align: center; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
 #log > .m.note .effect { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
 #log > .m.shimmer { flex-direction: row; align-items: center; gap: 8px; }
+#log .qf-linkcard .pv > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 #log .qf-bubble { white-space: pre-line; }
 .bubble-agent-card { display: flex; flex-direction: column; gap: 8px; width: 100%; min-height: 44px; padding: 11px 15px; border-radius: 22px; background: var(--bubble-agent); color: var(--text-primary); }
 .bubble-agent-card h3 { margin: 0; font: 500 16px/22px var(--font-sans); }
@@ -313,6 +314,7 @@ function drawOnce(d, where, key, id) {
 // A link card (M16.2), on the system's Card: words and one link to where the person decides. No button posts anything.
 function linkCard(c, where) {
   if (c.kind === "audio") return audioItem(c, where);
+  if (c.kind === "artifact") return artifactCard(c, where);
   const d = el("div"); d.className = "card link qf-prompt-card"; d.dataset.link = c.id;
   const t = el("h3", c.title);
   const p = el("p", c.text);
@@ -383,6 +385,8 @@ function frame(e) {
       else if (h.kind === "link") linkCard(h.card, log);
       else { const d = add(h.kind === "you" ? "you" : h.kind === "note" || h.kind === "failed" ? "note" : "agent", h.text); if (h.mid) named(d, h); if (h.id) { stored.add(h.id); d.dataset.sid = h.id; } if (h.kind === "agent" && JOB_LINE.test(h.text)) jobButton(); }
     }
+    // The builds still running (P4) stand under what was said, each with its phase.
+    buildRows.clear(); for (const b of f.builds || []) buildLine(b);
     // A send this chat stored is drawn above; on a new socket, one it does not hold never arrived, and is said so.
     // A send still unanswered on the same socket stays drawn, faint, after what the chat holds.
     // A send said not sent stays said, after what the chat holds, until the chat says it took it after all.
@@ -418,6 +422,8 @@ function frame(e) {
   else if (f.type === "message") { endThinking(); add("agent", f.text, true); if (JOB_LINE.test(f.text)) jobButton(); if (f.turn === current) drawn += f.text.length; }
   else if (f.type === "card") { card(f.card, log, chatId); inTab(f.card, chatId); refreshCount(); }
   else if (f.type === "link") linkCard(f.card, log);
+  // A build's phase or end (P4) also changes its task's Activity row: an Activity tab already open reads it again.
+  else if (f.type === "build") { buildLine(f); if (panelNow === "activity") sheetActivity(); }
   else if (f.type === "notice") feedback(add("note", f.text), f.id);
   // The chat's answer to a reaction (M29.4): drawn only now, on the message it names.
   else if (f.type === "reaction") { const d = byMid(f.mid); if (d) setReaction(d, f.by, f.emoji); }

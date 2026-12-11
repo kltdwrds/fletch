@@ -3,6 +3,7 @@
 // agent's own records (`todo`, `db_query`) are the owner's: a colleague's request never reaches them.
 import { chatBrowse } from "../browse/hook.ts";
 import { URLS_KEY } from "../browse/urls.ts";
+import type { ArtifactActor, ArtifactCall } from "../artifacts/calls.ts";
 import { artifactsNamespace } from "../artifacts/tools.ts";
 import { goalNamespaces } from "../goals/tools.ts";
 import { codeNamespace } from "../code/tool.ts";
@@ -10,7 +11,7 @@ import { colleaguesNamespace } from "../colleagues/tools.ts";
 import { connectorNamespaces } from "../connectors/namespaces.ts";
 import { filesNamespace } from "../files/tools.ts";
 import { acceptsImages, type ModelConfig } from "../model/routes.ts";
-import { jobsNamespace } from "../jobs/tools.ts";
+import { defineRefreshJob, jobsNamespace } from "../jobs/tools.ts";
 import { memorySpecs } from "../memory/tools.ts";
 import { documentsNamespace } from "../render/tools.ts";
 import { skillsNamespace } from "../skills/tools.ts";
@@ -22,6 +23,7 @@ import type { Namespace } from "../tools/registry.ts";
 import type { ViewResult } from "../views/select.ts";
 import { dbQueryNamespace } from "../views/tool.ts";
 import { workspaceNamespace } from "../workspace/tools.ts";
+import type { BuildChange } from "./build-lines.ts";
 import type { CardRow } from "./cards.ts";
 import type { GateState, TurnContext } from "./gate.ts";
 import type { EngineHooks } from "./hooks.ts";
@@ -52,6 +54,8 @@ export interface SessionDeps {
   speechWire?: SpeechWire;
   /** The tenant's journal, for a change the person asked for outside a card (`voice_set`, F71). */
   journal?: (row: JournalRow) => Promise<unknown>;
+  /** Holds or ends a build's line in this chat (P4, B-P4-04), as the artifact tools start or stop one; false when its task is stopping. */
+  build?: (c: BuildChange) => boolean;
 }
 
 export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBuffer, context: TurnContext, gateState: GateState): Namespace[] {
@@ -90,9 +94,18 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   const audio = context.counterpart.kind === "own-agent" ? hooks.audio?.(person) : undefined;
   const speechDeps = audio ? { person, chatId: d.chatId, audio, effects, said: () => store.latestTypedText(), now: d.now, ...(d.journal ? { journal: d.journal } : {}) } : undefined;
   namespaces.push(speechNamespace(speechOf(speechEnv, d.speechWire), speechEnv, speechDeps));
-  // Artifacts (P4): the owner's record, so a colleague's turn gets none.
-  const artifacts = ownTurn ? hooks.artifacts?.(person) : undefined;
-  if (artifacts) namespaces.push(artifactsNamespace(artifacts, person));
+  // Artifacts (P4): the owner's record, so a colleague's turn gets none. A share's card noted on a live page's record
+  // drops this chat's purge mark for it, so a page brought back from the trash is named on its cards again (B-P4-18).
+  const own = ownTurn ? hooks.artifacts?.(person) : undefined;
+  const artifacts = own && { call: async (c: ArtifactCall, requester: string, by: ArtifactActor) => {
+    const seq = c.op === "card" ? store.meta(`purge-seq:${c.ref}`) : undefined;
+    const r = await own.call(c, requester, by);
+    if (c.op === "card" && r.ok && store.meta(`purge-seq:${c.ref}`) === seq) store.unmarkPurged(c.ref);
+    return r;
+  } };
+  const jobs = hooks.jobs;
+  const refresh = jobs ? { define: (a: Parameters<typeof defineRefreshJob>[2]) => defineRefreshJob(jobs, { principal: person, chatId: d.chatId, zone: store.meta("timeZone"), now: d.now() }, a), remove: (id: string) => jobs.remove(person, id) } : undefined;
+  if (artifacts) namespaces.push(artifactsNamespace(artifacts, person, d.chatId, d.build, refresh));
   // Goals and tracked items (P17): the owner's record too.
   const goals = ownTurn ? hooks.goals?.(person) : undefined;
   if (goals) namespaces.push(...goalNamespaces(goals, person));

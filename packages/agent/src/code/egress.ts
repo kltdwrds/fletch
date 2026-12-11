@@ -35,10 +35,10 @@ export function refusal(code: string, reason: string): Response {
   return Response.json({ code, reason }, { status: 403, headers: { [REFUSAL_HEADER]: code } });
 }
 
-/** One fetch of the code, through the Vault's egress for the person in props. */
-export async function codeEgress(request: Request, props: Partial<EgressProps> | undefined, deps: CodeEgressDeps): Promise<Response> {
-  if (!props || props.tenant !== deps.tenant) return refusal("EGRESS_TENANT_MISMATCH", "this egress serves its own tenant's code alone");
-  if (typeof props.person !== "string" || !props.person) return refusal("EGRESS_NO_PERSON", "the code's egress names no person");
+type Outgoing = { url: string; method: string; headers: Array<[string, string]>; body?: string };
+
+/** The request as the Vault takes it, or a refusal for a body over `REQUEST_BODY_MAX`. */
+async function outgoing(request: Request): Promise<Outgoing | Response> {
   const method = request.method.toUpperCase();
   let body: string | undefined;
   if (method !== "GET" && method !== "HEAD") {
@@ -49,13 +49,76 @@ export async function codeEgress(request: Request, props: Partial<EgressProps> |
   request.headers.forEach((value, name) => {
     headers.push([name, value]);
   });
-  const r: EgressResult = await deps.vault.egress({ url: request.url, method, headers, ...(body !== undefined ? { body } : {}) }, { person: props.person, purpose: CODE_PURPOSE });
+  return { url: request.url, method, headers, ...(body !== undefined ? { body } : {}) };
+}
+
+async function viaVault(out: Outgoing, person: string, purpose: string, deps: CodeEgressDeps): Promise<Response> {
+  const r: EgressResult = await deps.vault.egress(out, { person, purpose });
   if (!r.ok) {
     deps.log?.({ event: "code.egress.refused", code: r.code, host: r.host ?? null });
     return refusal(r.code, r.reason);
   }
-  return new Response(NULL_BODY.has(r.status) || method === "HEAD" ? null : r.body, { status: r.status, headers: r.headers });
+  return new Response(NULL_BODY.has(r.status) || out.method === "HEAD" ? null : r.body, { status: r.status, headers: r.headers });
 }
+
+/** One fetch of the code, through the Vault's egress for the person in props. */
+export async function codeEgress(request: Request, props: Partial<EgressProps> | undefined, deps: CodeEgressDeps): Promise<Response> {
+  if (!props || props.tenant !== deps.tenant) return refusal("EGRESS_TENANT_MISMATCH", "this egress serves its own tenant's code alone");
+  if (typeof props.person !== "string" || !props.person) return refusal("EGRESS_NO_PERSON", "the code's egress names no person");
+  const out = await outgoing(request);
+  return out instanceof Response ? out : viaVault(out, props.person, CODE_PURPOSE, deps);
+}
+
+/**
+ * An app's code's network (P4 delta 9, D-0037): the purpose the harness ran it under, never one the code names, or
+ * null for a run with no network. The code is model-written and its arguments come from whoever used the page, so it
+ * holds none of the person's credentials: a request that names a `cred://` reference or a surrogate anywhere, whole,
+ * cut or percent-encoded, is refused before it reaches the Vault, which would otherwise resolve it.
+ */
+export interface AppEgressProps extends EgressProps {
+  purpose: string | null;
+}
+const CREDENTIAL_WORDS = /cred:\/\/|qyvs_|cred(?::|%3a)/i;
+
+/**
+ * Whether a request's text names a credential: as written, inside a JSON body, or after any depth of percent-encoding.
+ * A part that does not decode is read with its valid escapes decoded and its lone `%` kept, so one stray `%` never hides
+ * a reference beside it, as the Vault's own `URL` parse would still find it.
+ */
+export function namesCredential(parts: string[]): boolean {
+  for (const part of parts) {
+    let t = part;
+    try {
+      t += `\n${JSON.stringify(JSON.parse(part))}`;
+    } catch {}
+    for (let depth = 0; depth < 5; depth++) {
+      if (CREDENTIAL_WORDS.test(t)) return true;
+      let next: string;
+      try {
+        next = decodeURIComponent(t);
+      } catch {
+        next = t.replace(/%([0-9a-f]{2})/gi, (_, h: string) => String.fromCharCode(Number.parseInt(h, 16)));
+      }
+      if (next === t) break;
+      t = next;
+    }
+  }
+  return false;
+}
+
+export async function appEgress(request: Request, props: Partial<AppEgressProps> | undefined, deps: CodeEgressDeps): Promise<Response> {
+  if (!props || props.tenant !== deps.tenant) return refusal("EGRESS_TENANT_MISMATCH", "this egress serves its own tenant's code alone");
+  if (typeof props.person !== "string" || !props.person) return refusal("EGRESS_NO_PERSON", "the code's egress names no person");
+  if (!props.purpose) return refusal("APP_EGRESS_NONE", "this run of the app's code has no network");
+  const out = await outgoing(request);
+  if (out instanceof Response) return out;
+  if (namesCredential([out.url, ...out.headers.flat(), out.body ?? ""])) {
+    deps.log?.({ event: "app.egress.refused", code: APP_EGRESS_CREDENTIAL });
+    return refusal(APP_EGRESS_CREDENTIAL, "an app's code holds none of the person's credentials, so a request naming one is refused and nothing was sent");
+  }
+  return viaVault(out, props.person, props.purpose, deps);
+}
+export const APP_EGRESS_CREDENTIAL = "APP_EGRESS_CREDENTIAL";
 
 /** The agent script's `Egress` entrypoint: what `ctx.exports.Egress({ props })` names as a Dynamic Worker's outbound. */
 export class Egress extends WorkerEntrypoint<Env, EgressProps> {
@@ -78,10 +141,37 @@ export class Egress extends WorkerEntrypoint<Env, EgressProps> {
 
 export const SOCKET_REFUSED = "EGRESS_SOCKET_REFUSED";
 
+/** The agent script's `AppEgress` entrypoint: an app's Dynamic Worker's outbound (`appCodeFor`). */
+export class AppEgress extends WorkerEntrypoint<Env, AppEgressProps> {
+  async fetch(request: Request): Promise<Response> {
+    const vault = this.env.VAULT.get(this.env.VAULT.idFromName(this.env.TENANT_ID)) as unknown as VaultEgress;
+    return appEgress(request, this.ctx.props, { tenant: this.env.TENANT_ID, vault, log: (e) => logObject({ ...e, tenant: this.env.TENANT_ID }) });
+  }
+
+  connect(_socket: Socket): void {
+    logObject({ event: "app.egress.refused", code: SOCKET_REFUSED, tenant: this.env.TENANT_ID });
+    throw new Error(`${SOCKET_REFUSED}: an app reaches the network over HTTP alone; raw sockets are refused`);
+  }
+}
+
 /** What `codeFor` needs of the Chat object: its env and its own `ctx.exports`. */
 export interface CodeHost {
   env: { LOADER?: LoaderLike; TENANT_ID: string; VAULT: { get(id: DurableObjectId): unknown; idFromName(name: string): DurableObjectId } };
   exports: { Egress(options: { props: EgressProps }): Fetcher };
+}
+
+/**
+ * Code Mode for one person's apps (P4 delta 9), by the network each run may use: the outbound is the `AppEgress`
+ * entrypoint with that purpose in its props, and the run is given no surrogate, so an app's code reaches nothing of the
+ * person's credentials. A deploy without the Worker Loader refuses every run in words.
+ */
+export function appCodeFor(host: Pick<CodeHost, "env"> & { exports: { AppEgress(options: { props: AppEgressProps }): Fetcher } }, person: string): (purpose: string | null) => CodeApi {
+  const tenant = host.env.TENANT_ID;
+  const loader = host.env.LOADER;
+  if (!loader) return () => ({ run: async () => unavailable("code", "an app needs the Worker Loader binding, which this deploy does not have") });
+  const none = async () => ({ ok: false as const, code: APP_EGRESS_CREDENTIAL, reason: "an app's code is given none of the person's credentials" });
+  // The outbound is part of the Worker's id: the same code under another purpose, or Code Mode's, is another Worker.
+  return (purpose) => codeApi({ loader, tenant, person, outbound: host.exports.AppEgress({ props: { tenant, person, purpose } }), surrogate: none, network: `app:${purpose ?? "none"}` });
 }
 
 /**

@@ -7,6 +7,10 @@
 // - A public share link (`/hooks/share/<id>.<sig>`), made only after the person's fresh approval card
 //   (`render/tools.ts`, `share_document`): served without a session until its expiry, then refused
 //   (SHARE_EXPIRED); bound to the content approved, so a file changed since is refused (SHARE_CHANGED).
+// - An artifact's public share (P4 delta 7) is a row in the same table and the same door: its path is
+//   `artifact:<id>`, its content the version last shared, and it lasts until revoked (`UNTIL_REVOKED`). It is signed
+//   over its id and artifact alone, so sharing again moves the one link to the version live then; the page is
+//   served by the artifact record (`artifactPages`), with its script and an opaque origin (`share-routes.ts`).
 // The signing key is 32 random bytes made on first use and kept in this object's SQLite: nothing in
 // the repository or the environment signs a link, and offboarding's purge of the object ends them all.
 import { type BytesResult, type FilesRefusal, type PersonFiles, parseFilePath } from "./store.ts";
@@ -37,6 +41,17 @@ export type ServedResult = Extract<BytesResult, { ok: true }> | FilesRefusal | L
 export interface ShareRow { id: string; path: string; createdAt: number; expiresAt: number; expired: boolean }
 export type ShareListResult = { ok: true; shares: ShareRow[] } | FilesRefusal;
 export type RevokeResult = { ok: true; id: string; path: string } | FilesRefusal | LinkRefusal;
+/** An artifact share's path in `shares`: the artifact's id after this prefix. */
+export const ARTIFACT_SHARE = "artifact:";
+/** An artifact share's expiry: it lasts until it is revoked (B-P4-15). The largest time a Date holds. */
+export const UNTIL_REVOKED = 8_640_000_000_000_000;
+/** Where an artifact share's page comes from: the record's version whose bytes hash to `sha256`, and its slug. */
+export interface ArtifactPages {
+  page(artifact: string, sha256: string): Promise<{ bytes: Uint8Array; slug: string } | null>;
+  slug(artifact: string): string | null;
+}
+/** A shared file, or a shared artifact's page (`artifact: true`), which is served with its script running. */
+export type SharedResult = (Extract<BytesResult, { ok: true }> & { artifact?: true }) | FilesRefusal | LinkRefusal;
 /** A share id as the store makes it: 32 hex characters. */
 export const SHARE_ID = /^[0-9a-f]{32}$/;
 
@@ -59,6 +74,8 @@ export class PersonLinks {
   private readonly bucket: R2Bucket;
   private readonly now: () => number;
   private keyPromise?: Promise<CryptoKey>;
+  /** The artifact record, set by the Person that holds both (P4 delta 7). */
+  artifactPages?: ArtifactPages;
 
   constructor(storage: Pick<DurableObjectStorage, "sql">, files: PersonFiles, bucket: R2Bucket, now: () => number) {
     this.sql = storage.sql;
@@ -166,12 +183,61 @@ export class PersonLinks {
     return { ok: true, id, path: file.path, url: `/hooks/share/${id}.${sig}`, expiresAt };
   }
 
+  /**
+   * The one public link to an artifact (P4 delta 7), pinned to the version whose bytes hash to `sha256`: made the first
+   * time, and moved to that version when shared again, so the same link serves the version last shared. Only the
+   * record's `share` calls this, after the person's ask (the agent's `artifact_share` card, or their own Share).
+   */
+  async shareArtifact(artifact: string, sha256: string, requester: string): Promise<{ ok: true; id: string; url: string; moved: boolean } | FilesRefusal> {
+    if (requester !== this.owner) return { ok: false, code: "FILES_NOT_OWNER", reason: "only the owner shares their artifacts" };
+    const path = `${ARTIFACT_SHARE}${artifact}`;
+    const had = this.sql.exec<{ id: string }>("SELECT id FROM shares WHERE path = ?", path).toArray()[0];
+    const id = had?.id ?? hex(crypto.getRandomValues(new Uint8Array(16)));
+    if (had) this.sql.exec("UPDATE shares SET sha256 = ? WHERE id = ?", sha256, id);
+    else {
+      const put = await this.bucket.put(`${SHARE_POINTER_PREFIX}${id}`, JSON.stringify({ person: this.owner }));
+      if (!put) return { ok: false, code: "FILES_UNAVAILABLE", reason: "the store refused the share's record" };
+      // Another first share of it landed while this one wrote: the page keeps that one link, and this pointer goes.
+      const raced = this.sql.exec<{ id: string }>("SELECT id FROM shares WHERE path = ?", path).toArray()[0];
+      if (raced) {
+        this.sql.exec("UPDATE shares SET sha256 = ? WHERE id = ?", sha256, raced.id);
+        await this.bucket.delete(`${SHARE_POINTER_PREFIX}${id}`).catch(() => undefined);
+        return { ok: true, id: raced.id, url: `/hooks/share/${raced.id}.${await this.sign("artifact-share", raced.id, path)}`, moved: true };
+      }
+      this.sql.exec("INSERT INTO shares (id, path, sha256, created_at, expires_at) VALUES (?, ?, ?, ?, ?)", id, path, sha256, this.now(), UNTIL_REVOKED);
+    }
+    return { ok: true, id, url: `/hooks/share/${id}.${await this.sign("artifact-share", id, path)}`, moved: Boolean(had) };
+  }
+
+  /** The artifact a share id is the link to, or null for a file's share or no share. */
+  artifactOfShare(id: string): string | null {
+    const path = this.sql.exec<{ path: string }>("SELECT path FROM shares WHERE id = ?", id).toArray()[0]?.path;
+    return path?.startsWith(ARTIFACT_SHARE) ? path.slice(ARTIFACT_SHARE.length) : null;
+  }
+
+  /** A share's path as the person and the agent know it: a file's own, or `artifact:<slug>`. */
+  private named(path: string): string {
+    if (!path.startsWith(ARTIFACT_SHARE)) return path;
+    const id = path.slice(ARTIFACT_SHARE.length);
+    return `${ARTIFACT_SHARE}${this.artifactPages?.slug(id) ?? id}`;
+  }
+
+  /** Ends every public link to an artifact (P4 delta 8: a delete ends its shares); the ids it ended. */
+  endArtifactShares(artifact: string): Promise<string[]> {
+    return this.endSharesOf(`${ARTIFACT_SHARE}${artifact}`);
+  }
+
+  /** Whether an artifact has a public link now. */
+  artifactShared(artifact: string): boolean {
+    return this.sql.exec("SELECT 1 FROM shares WHERE path = ?", `${ARTIFACT_SHARE}${artifact}`).toArray().length > 0;
+  }
+
   /** The owner's shares, newest first, each with its file and expiry (F101, B-P11-13); refused to anyone but the owner. */
   async list(requester: string): Promise<ShareListResult> {
     if (requester !== this.owner) return { ok: false, code: "FILES_NOT_OWNER", reason: "only the owner lists their shares" };
     const now = this.now();
     const rows = this.sql.exec<{ id: string; path: string; created_at: number; expires_at: number }>("SELECT id, path, created_at, expires_at FROM shares ORDER BY created_at DESC, id").toArray();
-    return { ok: true, shares: rows.map((r) => ({ id: r.id, path: r.path, createdAt: r.created_at, expiresAt: r.expires_at, expired: r.expires_at <= now })) };
+    return { ok: true, shares: rows.map((r) => ({ id: r.id, path: this.named(r.path), createdAt: r.created_at, expiresAt: r.expires_at, expired: r.expires_at <= now })) };
   }
 
   /**
@@ -186,7 +252,7 @@ export class PersonLinks {
     if (!row) return refuse("SHARE_UNKNOWN", "no share of yours has that id");
     await this.bucket.delete(`${SHARE_POINTER_PREFIX}${id}`);
     this.sql.exec("DELETE FROM shares WHERE id = ?", id);
-    return { ok: true, id, path: row.path };
+    return { ok: true, id, path: this.named(row.path) };
   }
 
   /** Ends every share of one path (F101, delta 7: a delete ends its shares); the ids it ended. */
@@ -200,11 +266,17 @@ export class PersonLinks {
   }
 
   /** A public request for a share, with no session: the token, the row, the expiry, then the content approved. */
-  async shared(token: string): Promise<ServedResult> {
+  async shared(token: string): Promise<SharedResult> {
     const m = /^([0-9a-f]{32})\.([0-9a-f]{64})$/.exec(token);
     if (!m) return refuse("SHARE_INVALID", "this is not a share link");
     const row = this.sql.exec<{ path: string; sha256: string; expires_at: number }>("SELECT path, sha256, expires_at FROM shares WHERE id = ?", m[1] as string).toArray()[0];
     if (!row) return refuse("SHARE_UNKNOWN", "no such share");
+    if (row.path.startsWith(ARTIFACT_SHARE)) {
+      if (!(await this.verify(m[2] as string, "artifact-share", m[1] as string, row.path))) return refuse("SHARE_INVALID", "this share link was changed");
+      const page = await this.artifactPages?.page(row.path.slice(ARTIFACT_SHARE.length), row.sha256);
+      if (!page) return refuse("SHARE_UNKNOWN", "no such share");
+      return { ok: true, path: `${page.slug}.html`, sha256: row.sha256, size: page.bytes.byteLength, bytes: page.bytes, mediaType: "text/html; charset=utf-8", artifact: true };
+    }
     if (!(await this.verify(m[2] as string, "share", m[1] as string, row.path, row.sha256, String(row.expires_at)))) return refuse("SHARE_INVALID", "this share link was changed");
     if (row.expires_at <= this.now()) return refuse("SHARE_EXPIRED", "this share link has expired");
     const file = await this.files.readBytes({ path: row.path }, this.owner);
@@ -249,7 +321,7 @@ export async function documentCall(files: PersonFiles, links: PersonLinks, reque
 }
 
 /** Routes a public share token to the person whose object holds it; that object decides everything else. */
-export async function routeShare(token: string, bucket: R2Bucket, read: (person: string, token: string) => Promise<ServedResult>): Promise<ServedResult> {
+export async function routeShare(token: string, bucket: R2Bucket, read: (person: string, token: string) => Promise<SharedResult>): Promise<SharedResult> {
   const id = shareIdOf(token);
   if (!id) return refuse("SHARE_INVALID", "this is not a share link");
   const pointer = await bucket.get(`${SHARE_POINTER_PREFIX}${id}`);

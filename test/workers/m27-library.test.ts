@@ -82,16 +82,17 @@ describe("[M27.5] the title picker", () => {
 
   it("the kinds are a table of names, and a binary row the name does not place is placed by its type", () => {
     expect(Object.entries(LIB_SECTIONS).map(([k, s]) => [k, s.label, s.kinds])).toEqual([
-      ["all", "All artifacts", ["document", "web"]],
+      ["all", "All artifacts", ["document", "web", "piece"]],
+      ["web", "Web artifacts", ["web"]],
       ["docs", "Documents", ["document"]],
       ["images", "Images", ["image"]],
       ["audio", "Audio", ["audio"]],
       ["files", "System files", null],
     ]);
-    expect([LIB_KINDS.md, LIB_KINDS.pdf, LIB_KINDS.docx, LIB_KINDS.html, LIB_KINDS.svg, LIB_KINDS.json]).toEqual(["document", "document", "document", "web", "image", undefined]);
+    expect([LIB_KINDS.md, LIB_KINDS.pdf, LIB_KINDS.docx, LIB_KINDS.html, LIB_KINDS.svg, LIB_KINDS.json]).toEqual(["document", "document", "document", "document", "image", undefined]);
     expect(LIBRARY_SCRIPT).toContain('(f.mediaType && /^image\\//.test(f.mediaType) ? "image" : "other")');
-    // Web artifacts, Videos and Podcasts have no object here and are not drawn.
-    expect(LIBRARY_MARKUP).not.toMatch(/Web artifacts|Videos|Podcasts/);
+    // Web artifacts lists the artifact records (P4, B-P4-11); Videos and Podcasts have no object here and are not drawn.
+    expect(LIBRARY_MARKUP).not.toMatch(/Videos|Podcasts/);
   });
 
   it("under 1024 px it is the TitlePicker's popover with the current section ticked, closed by the backdrop or Escape", async () => {
@@ -105,6 +106,7 @@ describe("[M27.5] the title picker", () => {
     expect(p.byId("lib-picks").children.map((c) => [c.id, c.className])).toEqual([
       ["lib-group-artifacts", "qf-menu-group"],
       ["lib-pick-all", "qf-menu-item is-current"],
+      ["lib-pick-web", "qf-menu-item"],
       ["lib-pick-docs", "qf-menu-item"],
       ["lib-group-media", "qf-menu-group"],
       ["lib-pick-images", "qf-menu-item"],
@@ -133,7 +135,7 @@ describe("[M27.5] the title picker", () => {
     await p.library();
     expect(p.byId("lib-col").hidden).toBe(false);
     expect(p.byId("lib-sections").children.map((c) => c.id)).toEqual(["lib-search", "lib-picks"]);
-    expect(p.byId("lib-picks").children.map((c) => c.className)).toEqual(["qf-listhead", "qf-listrow", "qf-listrow", "qf-listhead", "qf-listrow", "qf-listrow", "lib-spacer", "qf-listrow"]);
+    expect(p.byId("lib-picks").children.map((c) => c.className)).toEqual(["qf-listhead", "qf-listrow", "qf-listrow", "qf-listrow", "qf-listhead", "qf-listrow", "qf-listrow", "lib-spacer", "qf-listrow"]);
     expect([p.byId("lib-pick-all").attrs["aria-current"], p.byId("lib-pick-files").attrs["aria-current"]]).toEqual(["page", undefined]);
     await p.click("lib-pick-files");
     expect([p.byId("lib-pick-files").attrs["aria-current"], p.byId("lib-pick-all").attrs["aria-current"], p.byId("lib-title").textContent]).toEqual(["page", undefined, "System files"]);

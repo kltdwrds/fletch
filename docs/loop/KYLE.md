@@ -32,7 +32,19 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   DMARC result, where `pass` means the From address itself was authenticated (DMARC alignment vouches only for its
   domain), as read from the raw header: fletch takes an address only from a single From header that is a plain
   address or `name <address>`, so the host must judge that same address. Without it no mail is ever the person's own request, so a verified address never instructs the agent.
-
+- **P4's app public reads** (a guard-rail: what an app's code may reach; #199's review): an app action reaches only
+  the Vault's public host list, and a refresh, run as its job, a GET or HEAD to any public host with no credential
+  (the decision log of 2026-12-10). Muse lets an app declare its own public reads on the create call. Deciding whether an
+  app may name hosts its actions can GET, and whether the person sees them on a card, turns P4's vault-at-egress row
+  from weaker to equal; until then a live-data app refreshes on its schedule but cannot fetch when clicked.
+- **P4's Library Share as a card** (a guard-rail: who can raise an approval card; #197's review): the Library's Share
+  on a page now says to ask in chat. The chat's approval gate (`packages/agent/src/chat/gate.ts`) raises the
+  `files.share` card only for a tool call the agent proposes in a turn; a card raised by the person's click in the
+  Library, with no turn, is a new way into that gate. Not a `gate-change` label: gate-guard does not hold that file.
+  With it, Share works from the Library in one step, as Muse's does.
+- **P4's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015): once the
+  P4 stack (#194 to #204) is merged, `pnpm preview up` then `pnpm evals P4` plays T-P4-01, T-P4-02 and T-P4-18; its
+  results file moves P4's scorecard from 11 to 13 must-haves (T-P4-02 is nice-to-have).
 - **The person's own Chrome as the agent's browser** (D-0038; credential, outside): an extension published under an
   account you name. Muse has it, as the 2026-12-10 survey found; it unblocks P10's own-browser option.
 - **P1's tier-2 run** (credential: the slot token, until tier-2 evals run in CI): `pnpm evals P1` on a slot with the

@@ -9,6 +9,7 @@ import type { Message } from "@earendil-works/pi-ai";
 import { Agent, type Connection, type ConnectionContext, type WSMessage } from "agents";
 import { getAgentByName } from "agents";
 import type { Choice } from "../chat/cards.ts";
+import type { BuildChange } from "../chat/build-lines.ts";
 import { type ChatFrame, ChatEngine, type ClaimResult, type RequestInput } from "../chat/engine.ts";
 import type { StopResult } from "../chat/frames.ts";
 import { displayNames } from "../company/members.ts";
@@ -335,8 +336,18 @@ export class Chat extends Agent<Env> {
   }
 
   /** A job's message for the owner (M5.1), idempotent on its id. */
-  async notify(n: { id: string; source: string; text: string; person: string }): Promise<ReturnType<ChatEngine["notify"]>> {
+  async notify(n: Parameters<ChatEngine["notify"]>[0]): Promise<ReturnType<ChatEngine["notify"]>> {
     return this.engine.notify(n);
+  }
+
+  /** A build's phase, or its stop from another chat, from its owner's Person (P4, B-P4-04). */
+  async buildPhase(person: string, line: BuildChange): Promise<{ ok: boolean }> {
+    return this.engine.builds.phase(person, line);
+  }
+
+  /** A purged artifact's builds, from its owner's Person: their cards and notices keep only its id (P4, B-P4-18). */
+  async forgetBuilds(person: string, artifact: string, builds: string[], slug?: string): Promise<{ ok: boolean }> {
+    return this.engine.builds.forget(person, artifact, builds, slug);
   }
 
   /** Which messaging app this chat carries, from the owner's `Person` alone (P18, B-P18-01). */

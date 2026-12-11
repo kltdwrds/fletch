@@ -23,6 +23,7 @@
 // shows a finished turn as pending.
 import type { Message } from "@earendil-works/pi-ai";
 import type { LinkCard } from "../workspace/surfaces.ts";
+import type { BuildLine } from "./build-lines.ts";
 import type { CardView } from "./cards.ts";
 import { isCommentary } from "./commentary.ts";
 import { failureText } from "./failure-words.ts";
@@ -55,6 +56,8 @@ export type HistoryEntry =
 export interface HistorySnapshot {
   entries: HistoryEntry[];
   running: { turn: string; since: number } | null;
+  /** The builds still running for this chat (P4, B-P4-04), each with its phase. */
+  builds?: BuildLine[];
 }
 
 /** The marker value of a person's turn sent without a page id (and of every turn before M18.1). */

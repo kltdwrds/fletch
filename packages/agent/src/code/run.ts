@@ -74,6 +74,8 @@ export interface RunDeps {
   outbound: Fetcher;
   /** A surrogate for one of the person's credentials (`Vault.surrogate`); a refusal carries its code. */
   surrogate(ref: string): Promise<{ ok: true; token: string } | { ok: false; code: string; reason: string }>;
+  /** Which outbound this is, when not Code Mode's own (an app's, by purpose): part of the Worker's id, never of its script. */
+  network?: string;
 }
 
 /** Code Mode for one person, as `code_execute` calls it. */
@@ -113,8 +115,8 @@ async function sha256Hex(text: string): Promise<string> {
 }
 
 /** The loader id: the tenant, then a hash of the person and everything that shapes the Worker. */
-export async function workerId(tenant: string, person: string, moduleText: string): Promise<string> {
-  const config = JSON.stringify({ v: WRAPPER_VERSION, compatibilityDate: COMPATIBILITY_DATE, limits: LIMITS, main: MAIN_MODULE, person });
+export async function workerId(tenant: string, person: string, moduleText: string, network?: string): Promise<string> {
+  const config = JSON.stringify({ v: WRAPPER_VERSION, compatibilityDate: COMPATIBILITY_DATE, limits: LIMITS, main: MAIN_MODULE, person, ...(network ? { network } : {}) });
   return `${tenant}:${await sha256Hex(`${config}\n${moduleText}`)}`;
 }
 
@@ -141,7 +143,7 @@ export async function runScript(deps: RunDeps, req: RunRequest): Promise<RunResu
   if (inputText.length > INPUT_MAX) return fail("CODE_INPUT_TOO_LARGE", `${inputText.length} characters; the limit is ${INPUT_MAX}`);
 
   const moduleText = wrapScript(script);
-  const id = await workerId(deps.tenant, deps.person, moduleText);
+  const id = await workerId(deps.tenant, deps.person, moduleText, deps.network);
   let loaded = false;
   const stub = deps.loader.get(id, async () => {
     loaded = true;
