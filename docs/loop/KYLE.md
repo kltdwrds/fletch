@@ -52,9 +52,10 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   `files.share` card only for a tool call the agent proposes in a turn; a card raised by the person's click in the
   Library, with no turn, is a new way into that gate. Not a `gate-change` label: gate-guard does not hold that file.
   With it, Share works from the Library in one step, as Muse's does.
-- **P4's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015): once the
-  P4 stack (#194 to #204) is merged, `pnpm preview up` then `pnpm evals P4` plays T-P4-01, T-P4-02 and T-P4-18; its
-  results file moves P4's scorecard from 11 to 13 must-haves (T-P4-02 is nice-to-have).
+- **P4's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015): `pnpm preview
+  up` then `pnpm evals P4` plays T-P4-01, T-P4-02 and T-P4-18 on the merged tree. Its results file moves P4 from 11 to
+  13 must-haves, which is level 2; with the UAT packet (`docs/plan-v2/uat/P4-artifacts-library.md`) and the planted
+  minefields (#251) beside it, that is level 3. Nothing else in P4 waits.
 - **The person's own Chrome as the agent's browser** (D-0038; credential, outside): an extension published under an
   account you name. Muse has it, as the 2026-12-10 survey found; it unblocks P10's own-browser option.
 - **P1's tier-2 run** (credential: the slot token, until tier-2 evals run in CI): `pnpm evals P1` on a slot with the

@@ -203,3 +203,10 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   the entry, and stops showing working only when that turn is the one it follows, so a turn running beside it keeps
   its spinner and reply. Rejected: drawing it only after a reload (the P3 UAT's step 3 showed a Stop that seemed to do
   nothing), and a frame of its own (one kind of stopped entry, one frame).
+- 2026-12-11 P4's UAT: Muse's phase words are new ("Creating page", "Writing page"), and it lists an app's actions with a
+  new `artifact.list_actions`; fletch keeps its own phase words and `artifact_status`'s actions line (B-P4-04, B-P4-12
+  evidence corrected). Asked to look and change nothing, Muse read the app's data through its declared read action,
+  which records a call; fletch holds `artifact_inspect` against a copy, which records none (delta 11, B-P4-13). Muse's
+  stopped first build leaves a record that does not say it was stopped; fletch holds its record that says so and how to
+  finish it (delta 13, B-P4-14). No task changes. Rejected: adopting the read-action look (a look would then add call
+  records to the person's app) and the silent record (the agent would guess why a page is empty).
