@@ -33,7 +33,8 @@ detail; this table names them. Update a row in the PR that moves its level. The 
 
 Twelve clusters are locked. Every slot run named above is on `docs/loop/KYLE.md`. The `gate-change` drafts open
 for Kyle's label: #252 or #267 (one fix: planted-minefield files time out on loaded shards; #252 covers P9's file alone, #267 every planted file through `vitest.config.ts`), #263 (T-P17-12's grader),
-#284 (three P13 graders) and #228 (P1 and P2's 👍 checks); #263 and #284 each add their own line to `KYLE.md`.
+#284 (three P13 graders), #288 (T-P12-12's grader, and P12's card-digit check that read a UUID segment as
+4242, a CI flake) and #228 (P1 and P2's 👍 checks); #263, #284 and #288 each add their own line to `KYLE.md`.
 
 ## History (frozen 2026-12-09)
 
