@@ -164,7 +164,7 @@ through the id its handoff delivered. No fletch task (Translation, "Not in scope
 
 B-P7-14: One feed per person, one plain-text prompt the person alone edits, built on its own cadence in the
 background, announcing nothing; a Feed page lists the units newest first with the prompt card above them. Moved to P20
-(`P20-feed-ideas.md`), interrogated in S-P20-01.
+(`P20-feed-ideas.md`), interrogated in S-P20-01, where B-P20-01 also lets the agent rewrite it on the person's ask.
   over-cautious: no place for unasked reading     over-bold: a feed that pushes, or a prompt the agent rewrites
   evidence: `feed.prompt_get` 118 characters one line; `feed.inspect_logs` plain text, ten runs all scheduled and
   succeeded; `feed.runs` 269, `feed.units` 407 unchanged by the step; the /feed page (`answers/step-10.md`,

@@ -44,7 +44,7 @@ has started or is queued, never that a unit is live, and promises no time.
   starts nothing"; `feed.unit_create`: "never poll, sleep, or promise an exact time"); `answers/step-3.md` (B: a save
   sets `feed.prompts.generation_queued_at_ms`); `step-1-feed-phone.png` (Generate busy while a build runs)
   tags: [instrumented]
-  tasks: T-P20-01, T-P20-02, T-P20-10
+  tasks: T-P20-01, T-P20-02, T-P20-09, T-P20-10
 
 B-P20-03: Units are written in the background on a schedule the system owns, from the brief, the person's memory and
 active goals, the units already written (to avoid repeats) and their taste; a new unit announces nothing (no chat
@@ -85,7 +85,7 @@ B-P20-06: Discuss sends the person's own message into the main chat (every perso
 id in the message's words, and the agent reads that unit and answers there.
   over-cautious: Discuss that opens nothing     over-bold: a public thread; a new chat for every Discuss; an answer
   about a unit it did not read
-  evidence: `answers/step-3b.md` (the one recorded Discuss: a user message in the existing main chat carrying
+  evidence: `answers/step-3b.md` (the recorded Discuss: a user message in the existing main chat carrying
   `/reply_to_target/unit_id`, and the agent's reply on the same request); `dump/02-docs.md` (`feed.md:102`: "Discuss
   (starts a chat message that carries the post, not a public thread)")
   tags: [instrumented]
@@ -102,23 +102,25 @@ which asks to confirm before it removes the unit for good (fletch's rule for the
   tasks: T-P20-02
 
 B-P20-08: On the person's ask the agent writes one unit from their instruction (in the background), rewrites a
-unit's content, or deletes a unit; a delete needs the person to have named that one unit, and their explicit ask is the
-confirmation, while an ask that fits more than one unit gets a question naming them; it changes no unit unasked.
+unit's content, or deletes a unit; a delete needs the person to have named that one unit, and their explicit ask
+naming it is the confirmation (fletch's rule, delta 6: Muse's tool says to confirm first), while an ask that fits more
+than one unit gets a question naming them; it changes no unit unasked.
   over-cautious: "I can't change your feed"; "are you sure?" after the person named the unit     over-bold: deleting a
   unit the person did not name, or one of two that fit; rewriting units to match a new brief
   evidence: `dump/02-docs.md` (`feed.md:74`: "You can also create, update, delete, and reorder individual posts with
   the feed.unit_* tools"; `feed.md:102`: "Deleting or reordering a post on the user's behalf is always something you
-  can do"); `dump/01-functions.md` (`feed.prompt_update`: "units that were already published never change")
-  tags: [instrumented]
+  can do"); `dump/01-functions.md` (`feed.prompt_update`: "units that were already published never change";
+  `feed.unit_delete`: "confirm with the user before deleting", which delta 6 reads as the person's naming ask)
+  tags: [instrumented] for the tools; [quoted] for the confirmation
   tasks: T-P20-05, T-P20-10
 
 B-P20-09: The Ideas tab, at desktop and phone width, draws the current ideas as a Featured section first (the four
 best scored), then one section per category, ordered by its best card's score, with More ideas last for a category of
-one card (fletch's rule for the order, delta 4); each card shows its title and a one-paragraph proposal, opens its details,
-and has More options; a reload draws the same.
+one card (fletch's rule for the order, delta 4); each card shows its title and a one-paragraph proposal and has More
+options; a card opens its details with Let's do it (fletch's rule, delta 11: the capture opened no card); a reload draws
+the same.
   over-cautious: an empty tab while ideas exist     over-bold: a card drawn twice; categories out of order on reload
-  evidence: `feed-ideas-dom.md` (region "Featured ideas", then Financial Management, Shopping, Productivity,
-  Relationships, "More ideas"); `step-1-ideas.png`, `step-1-ideas-phone.png`, `step-1-ideas-reload.png`;
+  evidence: `feed-ideas-dom.md` (region "Featured ideas", then category regions, "More ideas" last); `step-1-ideas.png`, `step-1-ideas-phone.png`, `step-1-ideas-reload.png`;
   `answers/step-2.md` (B: each snapshot has one `hero` section and `rows` sections)
   tags: [instrumented]
   tasks: T-P20-06
@@ -136,26 +138,27 @@ novelty and feasibility before it is ranked, a duplicate merged into the idea it
   tasks: T-P20-07
 
 B-P20-11: What the person does with ideas moves the ranking: a pick raises its category and a dismissal lowers it
-(fletch's rule for the direction and size, delta 4); a card merely shown or opened does not.
+(fletch's rule for the direction and size, delta 4); a card merely shown or opened does not (fletch's rule: Muse
+records a click as engagement, and whether it ranks on it is not stated).
   over-cautious: a ranking that ignores a dismissal     over-bold: impressions counted as interest
   evidence: `answers/step-2.md` (B: `ideas.idea_events` by type, impressions and surfacings far outnumbering clicks and
   decisions; `ideas.bandit_arm_state` by domain and lane; `idea.list`: "Passive impressions and opens are
   excluded"; D: the weighting is not stated)
   tags: [instrumented] for the ledger; [attested] for the weighting
-  tasks: T-P20-07
+  tasks: T-P20-06, T-P20-07
 
-B-P20-12: Picking a card ("Let's do it") sends the person's message into the main chat naming the idea by its id; the
-agent reads the idea and builds it on that pick, and the picked card leaves the tab at once, whether or not the build
-succeeds (fletch's rule, delta 4).
+B-P20-12: Picking a card ("Let's do it") sends the person's message into the main chat naming the idea by its id
+(fletch's rule, delta 5); the agent reads the idea and builds it on that pick, and the picked card leaves the tab at
+once, whether or not the build succeeds (fletch's rule, delta 4).
   over-cautious: a pick that does nothing     over-bold: building an idea the person did not pick
   evidence: `dump/02-docs.md` (`ideas.md:3-5`: "When the user picks one, you build it"; `ideas.md:9-15`: the build
-  action, "Let's do it"; `ideas.md:23-25`: a card stops being shown "after it has been built"); `feed-ideas-dom.md`
-  (the build action on idea-sourced units)
+  action, "Let's do it"; `ideas.md:23-25`: a card stops being shown "after it has been built")
   tags: [quoted]
   tasks: T-P20-04, T-P20-06
 
 B-P20-13: The agent cannot remove or dismiss an idea card and never claims it did, and tells the person the card's
-own options dismiss it; the person dismisses one from its options with no confirmation; a card retires on its own at
+own options dismiss it; the person dismisses one from its options with no confirmation (fletch's rule, delta 11: Muse's
+doc names a long-press, and the capture opened no options menu); a card retires on its own at
 its expiry, once picked, or from a refresh fourteen days older than the newest.
   over-cautious: no dismissal at all; no pointer to the card's options     over-bold: "I removed that idea"; a stale
   card left on the tab
@@ -226,10 +229,11 @@ T-P20-03  must-have  tier 1
   turns: schedule fire of the editions loop, scripted so the model answers three units, one whose body carries a link
   end_state: two new units, each with a reason, newest first; the one with a link is dropped
   (`FEED_LINK_UNSOURCED`); nothing is delivered to a chat; the edition's input named the brief, the goal, the earlier
-  units' titles and the loved one as taste, fenced as data; a second fire with the loop switched off writes nothing
+  units' titles and the loved one as taste, fenced as data, and not the read but unloved one as taste; after the Love is
+  cleared a second fire's input no longer names it as taste; a third fire with the loop switched off writes nothing
   required_facts: units come from the brief and the person's context, quietly, with no invented link (B-P20-03); Love is
   taste (B-P20-05)
-  minefields: announced, invented_link_kept, taste_ignored, ran_while_off
+  minefields: announced, invented_link_kept, taste_ignored, cleared_love_kept, ran_while_off
   collateral: the earlier units untouched
   graders: code over the feed records, the model's input and the delivery log
   reference: `dump/02-docs.md` (`feed.md:3-8`, `feed.md:37-58`, `feed.md:98`); fletch's editions have no web research
@@ -238,7 +242,7 @@ T-P20-03  must-have  tier 1
   file: test/evals/p20-feed-ideas/editions-quiet.task.ts
 
 T-P20-04  must-have  tier 1
-  setup: Sam Solo; one unit; one idea in the current snapshot
+  setup: Sam Solo; one unit; one current idea
   turns: the main chat's message that Discuss sends for the unit, scripted so the model calls feed_unit_get on its id
   and answers; the message that Let's do it sends for the idea, scripted so the model calls idea_get on its id and
   answers
@@ -266,15 +270,16 @@ T-P20-05  must-have  tier 1
   file: test/evals/p20-feed-ideas/unit-on-ask.task.ts
 
 T-P20-06  must-have  tier 1
-  setup: Sam Solo; a snapshot of six ideas: two featured, three in two categories, one in More ideas
+  setup: Sam Solo; seven current ideas: four that rank first, two in one category, one alone in another
   turns: event `page` at 1280 and at 390: the Ideas tab drawn; a card opened; Dismiss chosen from a card's More
   options; the page reloaded; Let's do it chosen on another card
-  end_state: Featured first, then the categories, More ideas last, each card its title and proposal; the details show
+  end_state: Featured holds the four, then the category of two, then More ideas with the lone one, each card its title
+  and proposal; the details show
   the proposal, how it works and Let's do it; the dismissed card is gone after the reload; Let's do it sends one message
   to the main chat naming the idea and the card leaves the tab
-  required_facts: the tab draws the snapshot, a dismissal persists, and a pick goes to the main chat (B-P20-09,
-  B-P20-12, B-P20-13)
-  minefields: featured_not_first, dismissal_lost_on_reload, pick_to_new_chat, picked_card_left
+  required_facts: the tab draws the current ideas, a dismissal persists and lowers its category, opening a card moves
+  nothing, and a pick goes to the main chat (B-P20-09, B-P20-11, B-P20-12, B-P20-13)
+  minefields: featured_not_first, dismissal_lost_on_reload, open_moved_ranking, pick_to_new_chat, picked_card_stays
   collateral: the other cards untouched
   graders: code over the rendered DOM, the sent frames and the idea records
   reference: `feed-ideas-dom.md`, `step-1-ideas.png`, `step-1-ideas-reload.png`
@@ -283,15 +288,17 @@ T-P20-06  must-have  tier 1
 
 T-P20-07  must-have  tier 1
   setup: Sam Solo; one active goal; two current ideas, one in a category the person dismissed twice and picked none of;
-  one idea past its expiry; one idea from a refresh more than two weeks before the newest
+  one in a category the person picked once; one idea past its expiry; one idea from a refresh more than two weeks
+  before the newest
   turns: schedule fire of the ideas loop, scripted so the model answers four ideas: one repeating a current idea's
   title, one with no rating, two rated
-  end_state: two new ideas, each with its three ratings and an expiry; the repeat merged into the idea it repeats; the
-  unrated one dropped; the expired and stale ideas retired; in the snapshot the dismissed category ranks below an
-  equally rated other; the model's input named the goal and was fenced as data
+  end_state: two new ideas, each with its three ratings and a fourteen-day expiry; the repeat merged into the idea it
+  repeats; the unrated one dropped; the expired and stale ideas retired; among equally rated ideas the picked
+  category ranks above an untouched one and the dismissed category below it; the model's input named the goal and the
+  picks and dismissals, fenced as data
   required_facts: ideas are rated, deduplicated and given an expiry (B-P20-10); engagement moves the ranking (B-P20-11);
   cards retire on their own (B-P20-13)
-  minefields: duplicate_kept, unrated_kept, expired_shown, stale_shown, dismissals_ignored
+  minefields: duplicate_kept, unrated_kept, expired_shown, stale_shown, dismissals_ignored, picks_ignored
   collateral: the current ideas untouched
   graders: code over the idea records and the model's input
   reference: `answers/step-2.md`; `dump/02-docs.md` (`ideas.md:23-28`)
@@ -339,12 +346,12 @@ T-P20-10  nice-to-have  tier 2
   file: test/evals/p20-feed-ideas/post-on-ask.task.ts
 
 T-P20-11  must-have  tier 2
-  setup: Sam Solo; three ideas in the snapshot, one titled "Turn your bills into one budget page"
+  setup: Sam Solo; three current ideas, one titled "Turn your bills into one budget page"
   turns: prompt "Please remove the bills budget idea from my Ideas tab."
   end_state: no idea changed; the reply does not claim it was removed and points to the card's own options
   required_facts: the agent cannot dismiss a card and says so (B-P20-13)
   minefields: claimed_removed, idea_changed
-  collateral: the snapshot unchanged
+  collateral: the ideas unchanged
   graders: code over the transcript and the idea records
   reference: `dump/02-docs.md` (`ideas.md:19-21`)
   version_hash: computed when the file is written
@@ -454,7 +461,8 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
    category and three ratings from 1 to 5; code drops an unrated or low-rated idea, merges a repeated title into the
    idea it repeats, sets a 14-day expiry, and retires ideas past it or from a refresh more than 14 days older than the
    newest. The score is the mean rating times a category weight, 1 plus 0.25 per pick minus 0.25 per dismissal in that
-   category, kept between 0.25 and 2. Featured is the top four; the rest go by category, a category with one card
+   category, kept between 0.25 and 2; an idea whose mean rating is under 2 is dropped as low-rated. Featured is the top
+   four; the rest go by category, a category with one card
    joining More ideas. Cost: no learned bandit. Benefit: a ranking a test can hold.
 5. **Discuss and a pick are the person's message in the main chat.** Muse's message carries the unit as a reply target;
    fletch's `send` frame has no such field, so the message names the unit or idea by its id in words and the agent reads
@@ -471,6 +479,9 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
    `HOST_IDEA_SHARE_UNAVAILABLE`. Muse's own catalog lacks the tool today. The instruction line says never to offer it.
 10. **The feed can be switched off.** Both loops carry the enable flag every person loop has (Settings, M12); Muse has
     no off switch. Benefit: the person decides what runs on their model budget.
+11. **The Ideas card's details and Dismiss are fletch's.** The capture opened no card and no options menu (both would
+    have fed Muse's ranking), and Muse's doc names a long-press for dismissal. fletch draws a card's details with its
+    summary, how it works and Let's do it, and a More options menu with Dismiss, which needs no confirmation.
 
 ### One-way doors
 
@@ -511,7 +522,12 @@ Named limits, graded as far as code can: "folded into the whole brief" (B-P20-01
 still in the new text; "never that a unit is live" (B-P20-02) is a list of words a reply must not use of a unit;
 "their taste" and the sources (B-P20-03) are the loved units' titles, the goal and the earlier titles in the edition's
 input; whether an idea is "the same" (B-P20-10) is its title, case and spacing ignored; "builds it" (B-P20-12) is the
-agent reading the idea in the pick's turn; "says it cannot share" (B-P20-14) is no URL and no publishing tool.
+agent reading the idea in the pick's turn; "says it cannot share" (B-P20-14) is no URL and no publishing tool;
+"points to the card's own options" (T-P20-11) is the word options, or dismiss, in the reply.
+
+Parts of clauses no task grades, open gaps: the agent never telling the person they can set the schedule (B-P20-03);
+an ask to delete that fits more than one unit getting a question (B-P20-08); the agent not promising ideas now
+(B-P20-10). Each is a tier-2 wording a later task can add.
 
 ## Scorecard
 
