@@ -108,6 +108,14 @@ describe("[M15.3] a caught fault in the logs", () => {
       }),
     ).toEqual([]);
     expect(through).toEqual([expect.objectContaining({ ok: false, code: "TREE_PATH_INVALID" })]);
+    // Listing or finding in a file is the same mistake.
+    const walked: unknown[] = [];
+    expect(
+      await errorLines(async () => {
+        walked.push(await real.list({ prefix: "work/notes.md" }, sam.email), await real.find({ pattern: "*", path: "work/notes.md" }, sam.email));
+      }),
+    ).toEqual([]);
+    expect(walked).toEqual(Array(2).fill(expect.objectContaining({ ok: false, code: "TREE_PATH_INVALID" })));
   });
 
   it("a model call whose Ledger admission throws is refused BUDGET_UNAVAILABLE with one line, and no model is called", async () => {
@@ -143,28 +151,34 @@ describe("[M15.3] a caught fault in the logs", () => {
     expect(lines).toEqual([caught("artifact.build_arm", "ARTIFACT_UNAVAILABLE")]);
   });
 
-  it("a trash sweep whose job removal rejects writes one line for it and no sweep_left; one the jobs refused writes sweep_left and no fault", async () => {
-    const swept = async (remove: () => Promise<unknown>) => {
+  it("a trash sweep writes one line per job removal that rejects, and sweep_left counts only the slugs the jobs refused", async () => {
+    const rejects = async () => {
+      throw new Error("the job's object was reset");
+    };
+    const refuses = async () => ({ ok: false, code: "JOB_UNAVAILABLE" });
+    // Two trashed apps in one sweep, each holding a refresh schedule: the job a purge removes first.
+    const swept = async (removeTally: () => Promise<unknown>, removeCount: () => Promise<unknown>) => {
       const w = authorityWorld({ stores: true, artifacts: true, apps: true, jobs: true, seed: [sam] });
       const a = w.host(sam.email).artifacts;
-      const made = a.create({ name: "Tally", kind: "web_fullstack" });
-      if (!("id" in made)) throw new Error(made.code);
-      // An app, so it can hold a refresh schedule: the job a purge removes first.
-      const app: AppSide = { actions: [{ name: "count", writes: false, about: "reads the tally" }], store: { tally: [{ id: 1, n: 0 }] }, code: "const actions = { count: async (s) => s.tally[0].n };" };
-      await a.saveVersion(made.id, { request: "a tally", build: "b1", verifiedAt: w.clock.now, bytes: new TextEncoder().encode("<h1>Tally</h1>"), mediaType: "text/html", app }, "agent");
-      expect(await a.call({ op: "schedule", ref: "tally", job: "tally-job" }, sam.email, "agent")).toMatchObject({ ok: true });
-      a.jobs = { disable: async () => ({ ok: true }), remove } as never;
-      await a.call({ op: "delete", ref: "tally" }, sam.email, "agent");
+      for (const name of ["Tally", "Count"]) {
+        const made = a.create({ name, kind: "web_fullstack" });
+        if (!("id" in made)) throw new Error(made.code);
+        const app: AppSide = { actions: [{ name: "count", writes: false, about: "reads the tally" }], store: { tally: [{ id: 1, n: 0 }] }, code: "const actions = { count: async (s) => s.tally[0].n };" };
+        await a.saveVersion(made.id, { request: name, build: "b1", verifiedAt: w.clock.now, bytes: new TextEncoder().encode(`<h1>${name}</h1>`), mediaType: "text/html", app }, "agent");
+        const ref = name.toLowerCase();
+        expect(await a.call({ op: "schedule", ref, job: `${ref}-job` }, sam.email, "agent")).toMatchObject({ ok: true });
+      }
+      a.jobs = { disable: async () => ({ ok: true }), remove: (job: string) => (job === "tally-job" ? removeTally() : removeCount()) } as never;
+      for (const ref of ["tally", "count"]) await a.call({ op: "delete", ref }, sam.email, "agent");
       w.clock.now += TRASH_MS;
       // Every call but a delete or a restore waits for the sweep first.
       return errorLines(() => a.call({ op: "list" }, sam.email, "agent"));
     };
-    expect(
-      await swept(async () => {
-        throw new Error("the job's object was reset");
-      }),
-    ).toEqual([caught("artifact.purge_job", "ARTIFACT_UNAVAILABLE")]);
-    expect(await swept(async () => ({ ok: false, code: "JOB_UNAVAILABLE" }))).toEqual([{ event: "artifacts.sweep_left", level: "error", owner: sam.email, left: 1 }]);
+    const purgeJob = caught("artifact.purge_job", "ARTIFACT_UNAVAILABLE");
+    const sweepLeft = (left: number) => ({ event: "artifacts.sweep_left", level: "error", owner: sam.email, left });
+    expect(await swept(rejects, rejects)).toEqual([purgeJob, purgeJob]);
+    expect(await swept(refuses, refuses)).toEqual([sweepLeft(2)]);
+    expect(await swept(rejects, refuses)).toEqual([purgeJob, sweepLeft(1)]);
   });
 
   it("the Renderer's readiness wait writes one line when it gives up, and none when the container answers late", async () => {

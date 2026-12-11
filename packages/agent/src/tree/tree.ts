@@ -282,6 +282,7 @@ export class PersonTree {
       return (await this.fs.find(abs(dir), pattern, { limit })).map((f) => ({ path: rel(f.path), type: f.type }));
     } catch (err) {
       if (fsCode(err) === "ENOENT") return [];
+      if (PATH_SHAPE.has(fsCode(err) ?? "")) return refuse("TREE_PATH_INVALID", `${dir} is not a folder (${fsCode(err)})`);
       logCaughtFault("tree.find", "TREE_UNAVAILABLE", err);
       return refuse("TREE_UNAVAILABLE", `the tree could not walk ${dir}: ${String(err)}`);
     }
