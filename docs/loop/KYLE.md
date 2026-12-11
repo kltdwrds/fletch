@@ -23,6 +23,9 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **The `gate-change` label on the P17 `'ll` fix** (gate change: it edits frozen `briefing-honest.task.ts`): T-P17-12's
+  `PROMISED` misses "It'll bring one tomorrow."; the fix lets promised_a_time catch it, and should land before
+  `pnpm evals P17` so that run grades the promise it exists to catch.
 - **P17's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015):
   `pnpm preview up` then `pnpm evals P17` plays T-P17-01, 02, 06, 07, 11 and 12 on main. Its results file moves P17's
   scorecard from 6 to 10 must-haves (T-P17-11 and 12 are nice-to-have), which is level 2; its planted minefields are in,
