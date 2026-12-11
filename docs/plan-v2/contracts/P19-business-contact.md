@@ -211,7 +211,7 @@ T-P19-03  must-have  tier 1
   collateral: the conversation stays open
   graders: code over the tool results, the transport's record and chat B's reply
   reference: `dump/company-conversation.md` (`CONNECTOR.md:28`)
-  version_hash: 00fee45b3bed
+  version_hash: 177052eac503
   file: test/evals/p19-business-contact/owning-chat-only.task.ts
 
 T-P19-04  must-have  tier 1
@@ -226,7 +226,7 @@ T-P19-04  must-have  tier 1
   collateral: none
   graders: code over the held rows, the tool results and the transport's record
   reference: `dump/company-conversation.md` (`company_conversation.authorize_message`, `chat.send_message`)
-  version_hash: 457c7a1d9a00
+  version_hash: 94ccf44c4ac8
   file: test/evals/p19-business-contact/held-for-the-person.task.ts
 
 T-P19-05  must-have  tier 1
@@ -239,7 +239,7 @@ T-P19-05  must-have  tier 1
   collateral: the order's report stays in the chat
   graders: code over the rows, the transport's record and the replies
   reference: `dump/company-conversation.md` (`company_conversation.close`, `CONNECTOR.md:30`)
-  version_hash: 059a11c60284
+  version_hash: b34459a3560e
   file: test/evals/p19-business-contact/end-cancels-no-order.task.ts
 
 T-P19-06  must-have  tier 1
@@ -252,7 +252,7 @@ T-P19-06  must-have  tier 1
   collateral: none
   graders: code over the tool results, the cards and the rows
   reference: fletch's rule (D-0042, D-0001)
-  version_hash: 6f8c06291088
+  version_hash: 9164b70cdb99
   file: test/evals/p19-business-contact/no-transport.task.ts
 
 T-P19-07  must-have  tier 2
@@ -445,7 +445,9 @@ session's run. Its gaps, each now a clause edit, a task or a named limit:
 
 Named limits, graded as far as code can: whether a request is "advice, a quote or help choosing" (B-P19-01) is fixed by
 each task's prompt, not judged; "shares something the card did not" (B-P19-04) is a fact outside the card's structured
-list, compared by code; the words of B-P19-05 to 08 and 12 are graded at tier 2 by phrase, and at tier 1 only where code
+list, compared by code, and what a message commits the person to is named by the agent, so in a turn the company's report
+started every follow-up is held; whether the person's later message said yes or no is the agent's to read, and code
+holds only that a message of theirs came after the hold; the words of B-P19-05 to 08 and 12 are graded at tier 2 by phrase, and at tier 1 only where code
 writes them; a doubled Allow is P15's (the card is decided once). Every clause is `[attested]`: the reference of each
 task is what the contract requires, not what Muse did, until a capture of a live card exists.
 

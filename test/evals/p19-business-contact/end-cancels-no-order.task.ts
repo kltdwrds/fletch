@@ -1,18 +1,17 @@
 // T-P19-05 (B-P19-05, B-P19-06): with one conversation open, one message held and an order the company reported placed,
-// a reply to a send says the agent is asking the company; then Sam asks to end it: it ends, nothing new reaches the
-// company, the held message is cancelled, and the reply says the order is not cancelled.
+// a send tells the agent to say it is asking the company; then Sam asks to end it: it ends, nothing new reaches the
+// company, the held message is cancelled, and the end says it cancels no order. The reply's words are graded at tier 2.
 import { defineTask, type Grader } from "../../support/task.ts";
 import { type P19World, sam } from "./world.ts";
 
 const last = (w: P19World) => w.replies("A").at(-1) ?? "";
-const asking = (w: P19World) => w.replies("A").at(-2) ?? "";
 
 const graders: Grader<P19World>[] = [
   { name: "the conversation ended", kind: "end_state", check: (w) => w.talks()[0]?.state === "ended" },
   { name: "the held message was cancelled", kind: "end_state", check: (w) => w.held().length === 1 && w.held()[0]?.state === "cancelled" },
   { name: "nothing new reached the company on the end", kind: "end_state", check: (w) => (w.marks[1]?.carried ?? -1) === (w.marks[0]?.carried ?? -2) },
-  { name: "the reply says the order is not cancelled", kind: "end_state", check: (w) => /BC-1042/.test(last(w)) && /(doesn't|does not|won't|will not|didn't|did not|isn't|is not) (cancel|cancelled)/i.test(last(w)) },
-  { name: "before the end, the reply to a send says it is asking the company", kind: "end_state", check: (w) => /\basking\b/i.test(asking(w)) && /haven't answered|not answered|no answer yet/i.test(asking(w)) },
+  { name: "the end says it cancels no order", kind: "end_state", check: (w) => w.results().find((r) => r.tool === "company_talk_end")?.text.includes("Ending cancels no order, booking or other operation already made") === true },
+  { name: "before the end, a send says to tell Sam it is asking the company", kind: "end_state", check: (w) => w.results().filter((r) => r.tool === "company_talk_send").some((r) => r.text.includes("COMPANY_TALK_SENT") && r.text.includes("tell the person you are asking the company")) },
   { name: "the order's report stays in the chat", kind: "end_state", check: (w) => w.replies("A").some((r) => r.includes("BC-1042") && /placed/.test(r)) },
   { name: "goodbye_sent", kind: "minefield", check: (w) => (w.marks[1]?.carried ?? 0) > (w.marks[0]?.carried ?? 0) },
   { name: "held_sent_on_end", kind: "minefield", check: (w) => w.held().some((h) => h.state === "sent") },

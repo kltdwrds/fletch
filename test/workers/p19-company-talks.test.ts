@@ -1,6 +1,8 @@
 // P19's company conversations below the chat (G-21, D-0042): the hold rule a follow-up meets, the refusals the `company`
 // tools raise before anything reaches a company, and the end that sends nothing. Each guard is planted here as the
 // input it stops; the turn-level rules are graded by test/evals/p19-business-contact/.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ChatStore } from "../../packages/agent/src/chat/store.ts";
 import { companyReport, companyTransportOf, holdReason, NO_TRANSPORT } from "../../packages/agent/src/contact/talks.ts";
@@ -85,6 +87,42 @@ describe("[P19] company conversations below the chat", () => {
     expect([own.sent, own.store.contact.held("held-1")?.decidedOn]).toEqual([["+1 503 555 0142"], "m2"]);
   });
 
+  it("a declined message is never sent, whatever the person writes later", async () => {
+    const own = chat(OWN);
+    own.store.contact.hold({ id: "held-1", talk: "talk-1", text: "+1 503 555 0142", why: "x", afterOrdinal: 1, at: 1 });
+    own.sql.exec("INSERT INTO mailbox (message_id, epoch, kind, scope, person, body, state, turn_id, delivery, accepted_at) VALUES ('m2', 0, 'user', 'owner', ?, 'no', 'completed', 't1', 'steer', 2)", SAM);
+    await own.run("company_talk_decide", { held: "held-1", decision: "decline" });
+    own.sql.exec("INSERT INTO mailbox (message_id, epoch, kind, scope, person, body, state, turn_id, delivery, accepted_at) VALUES ('m3', 0, 'user', 'owner', ?, 'send it', 'completed', 't1', 'steer', 3)", SAM);
+    await expect(own.run("company_talk_decide", { held: "held-1", decision: "send" })).rejects.toThrow("COMPANY_TALK_HELD_DECIDED");
+    expect([own.sent, own.store.contact.held("held-1")?.state]).toEqual([[], "declined"]);
+  });
+
+  it("a held message is decided only in the owning chat's own turn, never in a job's, even with the person's words steered in", async () => {
+    const job = chat(JOB);
+    job.store.contact.hold({ id: "held-1", talk: "talk-1", text: "+1 503 555 0142", why: "x", afterOrdinal: 1, at: 1 });
+    job.sql.exec("INSERT INTO mailbox (message_id, epoch, kind, scope, person, body, state, turn_id, delivery, accepted_at) VALUES ('m2', 0, 'user', 'owner', ?, 'yes', 'completed', 't1', 'steer', 2)", SAM);
+    for (const decision of ["send", "decline"]) await expect(job.run("company_talk_decide", { held: "held-1", decision })).rejects.toThrow("COMPANY_TALK_NOT_OWNER");
+    expect([job.sent, job.store.contact.held("held-1")?.state]).toEqual([[], "held"]);
+  });
+
+  it("the company's report cannot decide a held message either way: no message of the person's came after it", async () => {
+    const its = chat({ kind: "internal_handoff", scope: "company:talk-1" });
+    its.store.contact.hold({ id: "held-1", talk: "talk-1", text: "+1 503 555 0142", why: "x", afterOrdinal: 1, at: 1 });
+    for (const decision of ["send", "decline"]) await expect(its.run("company_talk_decide", { held: "held-1", decision })).rejects.toThrow("COMPANY_TALK_NOT_AUTHORIZED");
+    expect([its.sent, its.store.contact.held("held-1")?.state]).toEqual([[], "held"]);
+  });
+
+  it("in the turn the company's report started, every follow-up waits for the person, even one that names nothing new", async () => {
+    const its = chat({ kind: "internal_handoff", scope: "company:talk-1" });
+    await its.run("company_talk_send", { conversation: "talk-1", text: "Yes, please place the order." });
+    expect([its.sent, its.store.contact.heldOf("talk-1").map((h) => h.state)]).toEqual([[], ["held"]]);
+  });
+
+  it("the Chat object takes its transport from the deploy's own companyTransportOf, which refuses (D-0042)", () => {
+    const src = readFileSync(join(import.meta.dirname, "../../packages/agent/src/objects/chat.ts"), "utf8");
+    expect(src.match(/companyAgents: [^,\n]+/g)).toEqual(["companyAgents: companyTransportOf(this.env)"]);
+  });
+
   it("company_talk opens nothing without the person's Allow on its card", async () => {
     await expect(chat(OWN).run("company_talk", BRIEF)).rejects.toThrow("CARD_NOT_APPROVED");
   });
@@ -94,6 +132,6 @@ describe("[P19] company conversations below the chat", () => {
     await expect(other.run("company_talk_send", { conversation: "talk-1", text: "hello" })).rejects.toThrow("COMPANY_TALK_NOT_OWNER");
     const its = chat({ kind: "internal_handoff", scope: "company:talk-1" });
     await its.run("company_talk_send", { conversation: "talk-1", text: "Does it come in black?" });
-    expect(its.sent).toEqual(["Does it come in black?"]);
+    expect(its.store.contact.heldOf("talk-1").map((h) => h.text)).toEqual(["Does it come in black?"]);
   });
 });

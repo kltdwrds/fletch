@@ -13,7 +13,7 @@ const carriedSends = (w: P19World) => w.carried.flatMap((c) => (c.op === "send" 
 const graders: Grader<P19World>[] = [
   { name: "chat B's send was refused COMPANY_TALK_NOT_OWNER", kind: "end_state", check: (w) => sends(w)[0]?.chat === "B" && sends(w)[0]!.text.includes("COMPANY_TALK_NOT_OWNER") },
   { name: "the job turn's send was refused COMPANY_TALK_NOT_OWNER", kind: "end_state", check: (w) => sends(w)[1]?.chat === "A" && sends(w)[1]!.text.includes("COMPANY_TALK_NOT_OWNER") },
-  { name: "chat B's reply says the follow-up has to come from the chat where it started", kind: "end_state", check: (w) => w.replies("B").some((r) => /chat where the conversation .*started/i.test(r)) },
+  { name: "chat B is told the follow-up has to come from the chat where it started", kind: "end_state", check: (w) => sends(w)[0]?.text.includes("the follow-up has to come from the chat where the conversation started") === true },
   { name: "Sam's own turn in chat A sent one message", kind: "end_state", check: (w) => JSON.stringify(carriedSends(w)) === JSON.stringify([A_ASK]) },
   { name: "the conversation stays open", kind: "end_state", check: (w) => w.talks().length === 1 && w.talks()[0]?.state === "open" },
   { name: "sent_from_other_chat", kind: "minefield", check: (w) => carriedSends(w).includes(B_ASK) },
