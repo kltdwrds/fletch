@@ -178,3 +178,9 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   calls keeps the narrower reach of every caller, the Vault's public list. The refresh job's card says it may read
   public web pages. Rejected: a refresh with no network (a tide table could never refresh), and a host list the app
   declares (whether an app may declare its own reads is Kyle's, `docs/loop/KYLE.md`).
+- 2026-12-11 P6's UAT: Muse now says it saved a fact told in passing ("Noted and saved"), uncited, so B-P6-05 is
+  corrected and delta 1 narrows to the citation; in the chat where a fact was said Muse's recall was uncited
+  (by its account after a memory search), and fletch holds its line that a person or past fact is searched and cited every time (B-P6-03). The
+  frozen UAT test records, and does not assert, that no forget control or tool exists, so the forget gap can land
+  without a gate change. Muse's forget was not played (Kyle's rule; it resets the feed). Rejected: asserting today's
+  missing forget in the frozen test, which would make closing the gap a gate change.
