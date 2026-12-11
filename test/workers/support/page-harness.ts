@@ -319,7 +319,7 @@ export async function page(
   for (let i = 0; i < 50 && !sockets.length; i++) await new Promise((r) => setImmediate(r));
   const log = byId("log");
   return {
-    draw: draw as { goalsDraw(answer: unknown): void; goalsLoad(read: () => Promise<unknown>): Promise<void>; feedDraw(days: unknown[]): void },
+    draw: draw as { goalsDraw(answer: unknown): void; goalsLoad(read: () => Promise<unknown>): Promise<void>; feedDraw(answer: unknown): void },
     ui: draw as unknown as Overlays,
     key: (k: string) => {
       for (const f of keys) f({ key: k });

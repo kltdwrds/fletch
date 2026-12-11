@@ -21,7 +21,7 @@ export interface PageRow {
   /** An anchored regular expression's source; the first group, when there is one, is the page's id. */
   pattern: string;
   /** The `#stage` view it draws. */
-  view: "chat" | "feed" | "goals" | "library" | "settings";
+  view: "chat" | "feed" | "ideas" | "goals" | "library" | "settings";
   /** The id is path segments, decoded one by one (`segmentsOf`); a row of a Library collection. */
   segments?: true;
   /** A path that matches, for the tests and the docs. */
@@ -36,6 +36,7 @@ export const PAGES: readonly PageRow[] = [
   { name: "new", pattern: "^/chats/new$", view: "chat", example: "/chats/new" },
   { name: "chat", pattern: `^/chats/(${UUID})$`, view: "chat", example: "/chats/6f1c2a4e-8b3d-4c5e-9f70-1a2b3c4d5e6f" },
   { name: "feed", pattern: "^/feed$", view: "feed", example: "/feed" },
+  { name: "ideas", pattern: "^/ideas$", view: "ideas", example: "/ideas" },
   { name: "goals", pattern: "^/goals$", view: "goals", example: "/goals" },
   { name: "library", pattern: "^/library$", view: "library", example: "/library" },
   ...Object.entries(COLLECTIONS).map(([c, id]) => ({ name: c, pattern: `^/library/${c}/(.+)$`, view: "library" as const, segments: true as const, example: `/library/${c}/${id}` })),

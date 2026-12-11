@@ -88,6 +88,39 @@ describe("[P20] the feed and ideas record (D-0041)", () => {
     expect(said).not.toMatch(/has started/);
   });
 
+  it("with the editions loop's budget for the day spent, an ask starts nothing and says so, never started (#273's review)", async () => {
+    const { w, f, s } = world();
+    new LoopSettings({ sql: w.host(sam.email).sql }, FEED_LOOPS).set("feed-editions", { budget: 0 });
+    const armed: string[] = [];
+    const arm = async () => void armed.push("x");
+    expect(await f.call({ op: "brief-set", text: "Books." }, sam.email, "person", arm)).toMatchObject({ ok: true, changed: true, building: false, build: "spent", brief: "Books." });
+    expect(await f.call({ op: "generate" }, sam.email, "person", arm)).toMatchObject({ ok: true, build: "spent" });
+    expect([armed, s.buildsStarted(), s.building()]).toEqual([[], 0, false]);
+    const gen = feedNamespaces({ call: (c, r, by) => f.call(c, r, by, arm) }, sam.email)[0]!.tools.find((t) => t.name === "feed_generate")!;
+    const said = JSON.stringify((await gen.execute("c", {} as never)).content);
+    expect(said).toMatch(/budget for today is spent/);
+    expect(said).not.toMatch(/has started/);
+    // A build already running is still said as running: the budget does not hide it.
+    new LoopSettings({ sql: w.host(sam.email).sql }, FEED_LOOPS).set("feed-editions", { budget: 40_000 });
+    expect(await f.call({ op: "generate" }, sam.email, "person", arm)).toMatchObject({ build: "started" });
+    new LoopSettings({ sql: w.host(sam.email).sql }, FEED_LOOPS).set("feed-editions", { budget: 0 });
+    expect(await f.call({ op: "generate" }, sam.email, "person", arm)).toMatchObject({ build: "running" });
+  });
+
+  it("an idea the person picked or dismissed is never written again, and the ideas loop is told its title (#273's review)", async () => {
+    const { w, f, s } = world([{ text: JSON.stringify({ ideas: [idea("budget page", "Money", [5, 5, 5]), idea("Walk Plan", "Health"), idea("Reading log", "Books")] }) }]);
+    const [budget, walk] = s.writeIdeas([idea("Budget page", "Money"), idea("Walk plan", "Health")], 6).written.map((i) => i.id);
+    await s.call({ op: "idea-dismiss", id: budget! }, sam.email, "person");
+    await s.call({ op: "idea-pick", id: walk! }, sam.email, "person");
+    expect(s.ideaContext().decided).toEqual(["Walk plan", "Budget page"]);
+    w.clock.now += DAY;
+    await f.tick("ideas");
+    const input = JSON.stringify(w.fake.requests.at(-1)?.inputs.messages ?? []);
+    expect(/source=\\"ideas-already-picked-or-dismissed\\"\]\\n(.*?)\\n\[END/.exec(input)?.[1]).toBe("Walk plan\\nBudget page");
+    expect(s.currentIdeas().map((i) => i.title)).toEqual(["Reading log"]);
+    expect(s.writeIdeas([idea("WALK  plan", "Health")], 6).dropped.map((d) => d.code)).toEqual(["IDEA_ALREADY_DECIDED"]);
+  });
+
   it("an edition writes the units that check, drops one with a link, delivers nothing and ends the build (B-P20-03)", async () => {
     const { w, f, s } = world([{ text: JSON.stringify({ units: [unit("Quillmere's third novel"), unit("A linked one", "Read it at https://example.com today."), unit("Formula 1 in winter")] }) }]);
     await f.call({ op: "generate" }, sam.email, "person", async () => {});
