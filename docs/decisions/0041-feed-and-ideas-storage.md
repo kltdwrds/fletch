@@ -15,7 +15,7 @@ adds the migration `person.feed` accepts it under D-0034 (no `kyle:` field) and 
 Ruling: a person's feed and ideas live in four tables of the owner's Person Durable Object under one named migration
 `person.feed`: `feed_state` (one row: the brief, whether it is the default, the build marker), `feed_units` (title,
 kicker, category, body, reason, edition day, origin, loved, times), `ideas` (title, summary, how it works,
-category, three ratings and a score, status `current`, `picked`, `dismissed` or `retired`, refresh and expiry times)
+category, three ratings (the score is computed on read), status `current`, `picked`, `dismissed` or `retired`, refresh and expiry times)
 and `idea_events` (a pick or a dismissal, by idea and category); the units are written by the person loop
 `feed-editions` and the ideas by the person loop `ideas`, each with its enable flag and token budget; nothing of
 either leaves the deploy; offboarding's purge removes them all — because P20's contract needs a brief the person and
