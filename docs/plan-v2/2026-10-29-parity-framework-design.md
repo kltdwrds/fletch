@@ -203,6 +203,7 @@ Re-ordering happens at a scorecard review with Kyle, never mid-part.
 | P15 | Safety, approvals, grants and discretion | approval cards, grants matrix, discretion, vault, CAPTCHA policy, rate limits | **yes** |
 | P16 | Shopping, bookings, travel and tickets | checkout, shopping, flights, hotels, tickets | by pick: higher-level behaviour on P12; purchase or flag-only per vertical is Kyle's when picked (O5) |
 | P17 | Goals and tracked items | goals that start with a conversation, tracked commitments, their timelines, the Goals tab (`contracts/P17-goals.md`, from the 2026-12-10 survey's G-05; once P6's goals) | by pick |
+| P19 | Contact with businesses | conversations with a company's own agent, calls to businesses, and when a result pushes (`contracts/P19-business-contact.md`, from the 2026-12-10 survey's G-21 and G-22) | by pick; the transports are Kyle's (D-0042) |
 
 Every `tools.json` namespace maps to one row as *in both / in Muse only / in fletch only (keep) / retired*.
 Behaviour that lives only in the prompt is inventoried from interrogation.
