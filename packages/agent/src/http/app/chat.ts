@@ -424,7 +424,8 @@ function frame(e) {
   else if (f.type === "link") linkCard(f.card, log);
   // A build's phase or end (P4) also changes its task's Activity row: an Activity tab already open reads it again.
   else if (f.type === "build") { buildLine(f); if (panelNow === "activity") sheetActivity(); }
-  else if (f.type === "notice") feedback(add("note", f.text), f.id);
+  // A job's notice ends its run: the job dialog open on that job reads it again, so it never stays on "running" (P7 UAT).
+  else if (f.type === "notice") { feedback(add("note", f.text), f.id); if (jobShown && f.source === "job:" + jobShown.id) jobAgain(jobShown.id); }
   // The chat's answer to a reaction (M29.4): drawn only now, on the message it names.
   else if (f.type === "reaction") { const d = byMid(f.mid); if (d) setReaction(d, f.by, f.emoji); }
   // A turn that ended names the messages it drew live, so their actions show without drawing the thread again.
