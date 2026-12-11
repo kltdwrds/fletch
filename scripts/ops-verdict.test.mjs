@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { ERRORS_GRACE_MS, fileVerdict, GRACE_MS, judge, main, readVerdict, WATCHER_DOWN } from './ops-verdict.mjs';
+
+// The ops watcher's verdict as trunk-watch issues, against a fake gh that keeps its issues (open and closed), comments,
+// authors, reopens and closes, so a sequence of verdicts shows what a person would see: one issue a cause for its whole
+// life, one comment an outage, closed only when a verdict shows the cause is off.
+const REPO = 'kltdwrds/fletch';
+const MAIN = 'a'.repeat(40);
+const OLD = 'b'.repeat(40);
+const BOT = 'github-actions';
+const T0 = Date.parse('2026-12-10T08:00:00Z');
+const at = (ms) => new Date(T0 + ms).toISOString();
+
+function verdict({ now = 0, alerts = [], signedIn = { ok: true, commit: MAIN, same_code_as_staging: true }, ...rest } = {}) {
+  return {
+    ok: !alerts.some((a) => ['staging_down', 'front_door', 'deploy_late'].includes(a.code)),
+    state: alerts.length ? 'red' : 'green',
+    checked_at: at(now),
+    main: { commit: MAIN },
+    staging: { commit: MAIN, healthy: true, front_door: true, serves_main: true },
+    alerts,
+    failures: { last_hour: 3, last_24h: 5, by_kind_24h: { exception: 3 } },
+    tail: { last_event_at: at(now) },
+    signed_in: { checked_at: at(now), failed_step: null, ...signedIn },
+    ...rest,
+  };
+}
+
+function fakeGh({ fail = [] } = {}) {
+  const s = { issues: [], next: 300, calls: [] };
+  s.io = {
+    exec: (_file, args, { input } = {}) => {
+      const what = args.slice(0, 2).join(' ');
+      s.calls.push(what);
+      const [a, b, n] = args;
+      if (fail.includes(what) || fail.includes(`${what} ${n}`)) return { status: 1, stdout: '', stderr: 'boom' };
+      if (a === 'issue' && b === 'list') {
+        const state = args[args.indexOf('--state') + 1];
+        return { status: 0, stdout: JSON.stringify(s.issues.filter((i) => state === 'all' || i.state === 'OPEN')), stderr: '' };
+      }
+      if (a === 'issue' && b === 'create') s.issues.push({ number: s.next++, state: 'OPEN', author: { login: BOT }, title: args[args.indexOf('--title') + 1], body: input, comments: [] });
+      const issue = s.issues.find((i) => String(i.number) === n);
+      if (a === 'issue' && b === 'comment') issue.comments.push({ author: { login: BOT }, body: input });
+      if (a === 'issue' && b === 'close') issue.state = 'CLOSED';
+      if (a === 'issue' && b === 'reopen') issue.state = 'OPEN';
+      return { status: 0, stdout: '', stderr: '' };
+    },
+  };
+  return s;
+}
+
+const run = (gh, status) => fileVerdict({ repo: REPO, status, io: gh.io }).lines;
+const down = (since) => [{ code: 'staging_down', since }];
+
+describe('ops verdict: what is a failure, and when', () => {
+  it('files a red or warn cause only once it has been listed longer than a deploy takes', () => {
+    const since = at(0);
+    assert.deepEqual(judge(verdict({ now: GRACE_MS - 1, alerts: down(since) })).due, []);
+    assert.deepEqual(judge(verdict({ now: GRACE_MS, alerts: down(since) })).due.map((c) => c.code), ['staging_down']);
+    assert.deepEqual(judge(verdict({ now: GRACE_MS, alerts: [{ code: 'tail_silent', since }] })).due.map((c) => c.code), ['tail_silent']);
+  });
+
+  it('files errors only when failures kept coming past the hour one failure stays listed', () => {
+    const errors = [{ code: 'errors', since: at(0) }];
+    assert.deepEqual(judge(verdict({ now: 70 * 60_000, alerts: errors })).due, [], 'one failure lists errors for an hour: a warning, not an issue');
+    assert.deepEqual(judge(verdict({ now: ERRORS_GRACE_MS, alerts: errors })).due.map((c) => c.code), ['errors']);
+  });
+
+  it('never files a deploy in flight, a lagging signed-in copy, or a code that is not an alert of its own', () => {
+    const since = at(0);
+    const late = { now: 3 * GRACE_MS };
+    assert.deepEqual(judge(verdict({ ...late, alerts: [{ code: 'deploying', since }, { code: 'twin_behind', since }, { code: 'constructor', since }, { code: 'toString', since }] })).listed, []);
+    const lagging = verdict({ ...late, alerts: [{ code: 'signed_in', since }], signedIn: { ok: false, commit: OLD, same_code_as_staging: false } });
+    assert.deepEqual(judge(lagging).listed, []);
+    const onStaging = verdict({ ...late, alerts: [{ code: 'signed_in', since }], signedIn: { ok: false, commit: MAIN, same_code_as_staging: true, failed_step: 'sign_in' } });
+    assert.deepEqual(judge(onStaging).due.map((c) => c.code), ['signed_in']);
+  });
+
+  it('quotes only what has the shape of a time, a commit or a count', () => {
+    const odd = verdict({ now: GRACE_MS, alerts: down(at(0)), main: { commit: '**@kyle** [x](y)' }, failures: { last_hour: '@everyone' } });
+    const [c] = judge(odd).due;
+    assert.ok(c.lines.some((l) => l.includes('main unknown')) && c.lines.some((l) => l.includes('? in the last hour')));
+    assert.ok(!c.lines.join('\n').includes('@'));
+  });
+});
+
+describe('ops verdict: one issue a cause for its whole life, closed only when a verdict shows it off', () => {
+  it('opens one issue, stays quiet while the same outage lasts, closes when it clears, and reopens it when it returns', () => {
+    const gh = fakeGh();
+    assert.deepEqual(run(gh, verdict({ now: GRACE_MS, alerts: down(at(0)) })), ['staging_down: created']);
+    const [issue] = gh.issues;
+    assert.match(issue.title, /^ops-watcher fails at "alert staging_down": OPS_STAGING_DOWN$/);
+    assert.ok(issue.body.includes(`main ${MAIN.slice(0, 12)}`) && issue.body.includes('in the last hour'));
+    assert.deepEqual(run(gh, verdict({ now: 2 * GRACE_MS, alerts: down(at(0)) })), ['staging_down: unchanged #300'], 'the same outage is not reported again');
+    assert.deepEqual(run(gh, verdict({ now: 3 * GRACE_MS })), ['closed #300']);
+    assert.equal(issue.state, 'CLOSED');
+    assert.match(issue.comments.at(-1).body, /^Cleared: the ops watcher's verdict at `[^`]+` shows staging_down is off \(state `green`;/);
+
+    assert.deepEqual(run(gh, verdict({ now: 5 * GRACE_MS, alerts: down(at(4 * GRACE_MS)) })), ['staging_down: reopened #300']);
+    assert.deepEqual([gh.issues.length, issue.state], [1, 'OPEN'], 'the same issue, reopened: never a second one');
+    assert.deepEqual(run(gh, verdict({ now: 6 * GRACE_MS, alerts: down(at(4 * GRACE_MS)) })), ['staging_down: unchanged #300']);
+  });
+
+  it('keeps an issue whose cause the verdict cannot judge: hidden by staging_down or github_unreachable, or a signed-in run off staging', () => {
+    const gh = fakeGh();
+    const since = at(0);
+    const failing = { ok: false, commit: MAIN, same_code_as_staging: true };
+    const three = [{ code: 'front_door', since }, { code: 'deploy_late', since }, { code: 'signed_in', since }];
+    assert.deepEqual(run(gh, verdict({ now: GRACE_MS, alerts: three, signedIn: failing })), ['front_door: created', 'deploy_late: created', 'signed_in: created']);
+    // Staging is down: the watcher no longer looks at the front door or the deploy's lag, and lists neither.
+    assert.deepEqual(run(gh, verdict({ now: GRACE_MS + 1, alerts: [...down(at(GRACE_MS)), { code: 'signed_in', since }], signedIn: failing })), ['signed_in: unchanged #302']);
+    // Staging is back with GitHub unreachable (no lag judged), and the signed-in copy lags staging after a deploy.
+    const masked = verdict({ now: GRACE_MS + 2, alerts: [{ code: 'github_unreachable', since: at(GRACE_MS) }], signedIn: { ok: true, commit: OLD, same_code_as_staging: false } });
+    assert.deepEqual(run(gh, masked), ['closed #300'], 'front_door is judged again and is off; deploy_late and signed_in are not judged');
+    assert.deepEqual(gh.issues.map((i) => i.state), ['CLOSED', 'OPEN', 'OPEN']);
+    // Both judged again and off: closed.
+    assert.deepEqual(run(gh, verdict({ now: GRACE_MS + 3 })), ['closed #301', 'closed #302']);
+  });
+
+  it('closes only its own issues: another workflow\'s trunk-watch issue stays open', () => {
+    const gh = fakeGh();
+    gh.issues.push({ number: 9, state: 'OPEN', author: { login: BOT }, title: 'deploy-staging fails', body: '<!-- trunk-watch: deploy-staging | Deploy | PREVIEW_STAGING_NOT_PROVEN -->', comments: [] });
+    assert.deepEqual(run(gh, verdict({ now: GRACE_MS })), []);
+    assert.equal(gh.issues[0].state, 'OPEN');
+  });
+
+  it("a comment by anyone but the issue's author cannot quiet the next outage's report", () => {
+    const gh = fakeGh();
+    run(gh, verdict({ now: GRACE_MS, alerts: down(at(0)) }));
+    const next = at(2 * GRACE_MS);
+    gh.issues[0].comments.push({ author: { login: 'someone' }, body: `<!-- trunk-watch-episode: staging_down:${next} -->` });
+    assert.deepEqual(run(gh, verdict({ now: 3 * GRACE_MS, alerts: down(next) })), ['staging_down: commented #300']);
+  });
+
+  it('one failed issue call does not stop the others, and is counted', () => {
+    const gh = fakeGh({ fail: ['issue create'] });
+    const r = fileVerdict({ repo: REPO, status: verdict({ now: GRACE_MS, alerts: [{ code: 'tail_silent', since: at(0) }, { code: 'errors', since: at(-ERRORS_GRACE_MS) }] }), io: gh.io });
+    assert.equal(r.failed, 2);
+    assert.equal(gh.calls.filter((c) => c === 'issue create').length, 2, 'the second cause is still tried');
+    const closing = fakeGh({ fail: ['issue comment 300'] });
+    for (const n of [300, 301]) closing.issues.push({ number: n, state: 'OPEN', author: { login: BOT }, body: `<!-- trunk-watch: ops-watcher | alert ${n === 300 ? 'errors' : 'tail_silent'} | x -->`, comments: [] });
+    const c = fileVerdict({ repo: REPO, status: verdict({ now: GRACE_MS }), io: closing.io });
+    assert.deepEqual([c.failed, closing.issues.map((i) => i.state)], [1, ['OPEN', 'CLOSED']]);
+  });
+
+  it('a dry run files and closes nothing', () => {
+    const gh = fakeGh();
+    assert.deepEqual(fileVerdict({ repo: REPO, status: verdict({ now: GRACE_MS, alerts: [{ code: 'tail_silent', since: at(0) }] }), io: gh.io, dryRun: true }).lines, ['tail_silent: would file']);
+    assert.deepEqual(gh.calls, []);
+  });
+});
+
+describe('ops verdict: no fresh verdict judges nothing and files watcher_down', () => {
+  const answer = (status, body) => async () => ({ ok: status === 200, status, json: async () => body });
+  const read = (get) => readVerdict('https://ops.example/status', { fetch: get, wait: async () => {} });
+
+  it('reads a fresh verdict, and refuses one that is stale, unknown, not a 200, or shapeless', async () => {
+    assert.ok((await read(answer(200, verdict()))).status);
+    assert.match((await read(answer(200, verdict({ state: 'stale' })))).problem, /stale/);
+    assert.match((await read(answer(200, { ok: false, state: 'unknown', note: 'no check has run yet' }))).problem, /without a verdict|unknown/);
+    assert.match((await read(answer(500, verdict()))).problem, /answered 500/, 'a 500 that carries alerts is still no verdict');
+    assert.match((await read(answer(200, verdict({ checked_at: '<b>now</b>' })))).problem, /no check time/);
+    let tries = 0;
+    const flaky = async (...a) => (++tries < 3 ? Promise.reject(new Error('reset')) : answer(200, verdict())(...a));
+    assert.ok((await read(flaky)).status, 'a blip is asked again');
+  });
+
+  it('with no verdict, files watcher_down once an outage and closes nothing; a fresh verdict closes it', async () => {
+    const gh = fakeGh();
+    run(gh, verdict({ now: GRACE_MS, alerts: down(at(0)) }));
+    const io = gh.io;
+    const env = { GITHUB_REPOSITORY: REPO };
+    const logs = [];
+    const quiet = { env, io, wait: async () => {}, log: (l) => logs.push(l), error: () => {} };
+    assert.equal(await main([], { ...quiet, fetch: answer(200, verdict({ state: 'stale' })) }), 0);
+    assert.equal(await main([], { ...quiet, fetch: answer(503, {}) }), 0);
+    const watcher = gh.issues.find((i) => i.title.includes(WATCHER_DOWN));
+    assert.deepEqual([watcher.state, watcher.comments.length, gh.issues[0].state], ['OPEN', 0, 'OPEN'], 'one report an outage; staging_down is not judged');
+    assert.match(logs.at(-1), /^ops-verdict: no verdict: the watcher did not answer with a verdict \(answered 503\); watcher_down: unchanged #301$/);
+    assert.equal(await main([], { ...quiet, fetch: answer(200, verdict({ now: 3 * GRACE_MS })) }), 0);
+    assert.deepEqual(gh.issues.map((i) => i.state), ['CLOSED', 'CLOSED']);
+  });
+
+  it('exits 1 when an issue call failed, and 2 without a repository', async () => {
+    const quiet = { wait: async () => {}, log: () => {}, error: () => {} };
+    assert.equal(await main([], { ...quiet, env: { GITHUB_REPOSITORY: REPO }, io: fakeGh({ fail: ['issue list'] }).io, fetch: answer(503, {}) }), 1);
+    assert.equal(await main([], { ...quiet, env: {}, io: fakeGh().io, fetch: answer(200, verdict()) }), 2);
+  });
+});
