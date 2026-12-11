@@ -3,7 +3,7 @@
 The parity level of each cluster against the levels table in `docs/loop/README.md`, as of 2026-12-11. A cluster's
 own contract (`docs/plan-v2/contracts/`, its `## Scorecard` row) and its UAT packet (`docs/plan-v2/uat/`) hold the
 detail; this table names them. Update a row in the PR that moves its level. The table is a stopgap that D-0033's
-"no ledgers" allows only until then (`docs/decisions/log.md`, 2026-12-11). A generated scorecard, read from
+"no ledgers" allows only until the generated scorecard exists (`docs/decisions/log.md`, 2026-12-11). A generated scorecard, read from
 `test/evals/` and `docs/plan-v2/evidence/results/`, will replace this table when it exists.
 
 ## Current levels
