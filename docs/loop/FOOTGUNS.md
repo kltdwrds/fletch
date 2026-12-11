@@ -89,3 +89,6 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   on a reply's words before its first link finds an earlier reply with the same opening ("Saved" matched step 1's
   "Saved:") and moves on before the reply it meant: give each scripted reply an opening no earlier one has
   (2026-12-11, #278's review).
+- `pnpm exec biome check --write test/evals/<cluster>/` rewrites every file in the folder, the frozen task and planted
+  files too (it reorders their imports), and a reordered task file then fails its contract's `version_hash` check. Pass
+  Biome only the files you created, or let the pre-commit hook fix the staged ones (2026-12-11, #275).
