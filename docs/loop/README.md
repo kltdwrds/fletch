@@ -23,8 +23,7 @@ whole method. It replaced the plan-v2 ledgers and prompts on 2026-12-09, after a
    lowers the test count, until Kyle labels it `gate-change`.
 6. **Ship on green.** A PR auto-merges when its required checks pass. Staging redeploys on every merge
    (`.github/workflows/deploy-staging.yml`). The thread that shipped the change owns it there: it reads the watcher's
-   verdict until staging serves its merge with no alert standing, and a break it caused is its to fix first
-   (`AGENTS.md`, In an orb).
+   verdict once staging serves its merge, and a break it caused is its to fix first (`AGENTS.md`, In an orb).
 7. **Learn.** A trap goes into `FOOTGUNS.md`. A trap seen twice becomes a check, added by the agent in a PR.
 8. **Record.** The PR is the record: Before and After, the proof, Choices made, and a `Thread:` trailer linking the
    agent thread. Nothing is hand-written into a ledger.

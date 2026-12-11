@@ -2,7 +2,9 @@
 // merges: a later edit to its statements reaches new objects only, and an object that already applied it keeps the old
 // shape. That is how staging lost its builds (2026-12-10): `person.artifact-builds` was released, a later change added a
 // column to its table in place, and the objects that had already made the table refused every create. Two guards: the
-// store staging had still starts a build, and every released migration's statements match their recorded fingerprint.
+// store staging had still starts a build, and every released migration keeps its place in its object's list and runs,
+// on an empty store, the statements recorded for it. The second guard reads statements and their bound values only: a
+// branch a migration takes on stored rows, or a helper it calls, is outside it.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,9 +24,9 @@ const BUILDS_AS_FIRST_RELEASED = `CREATE TABLE artifact_builds (
 
 const RELEASED = join(import.meta.dirname, "../fixtures/db/released-migrations.json");
 
-/** What each migration of each object's list runs, as a short hash of its statements in order. A migration that adds
- *  columns where they are missing is shown a table with none of them, so every column it can add is in its hash whether
- *  or not the fresh store's table already has it. */
+/** What each migration of each object's list runs on an empty store, as a short hash of its statements and their bound
+ *  values in order, keyed in list order. A read of a table's columns is answered with none, so a migration that adds
+ *  columns where they are missing shows every column it can add, whether or not the empty store's table has it. */
 function fingerprints(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [kind, list] of Object.entries(OBJECT_MIGRATIONS)) {
@@ -37,7 +39,7 @@ function fingerprints(): Record<string, string> {
         get: (target, prop) =>
           prop === "exec"
             ? (query: string, ...bindings: unknown[]) => {
-                ran.push(query.replace(/\s+/g, " ").trim());
+                ran.push(query.replace(/\s+/g, " ").trim() + (bindings.length ? ` ${JSON.stringify(bindings)}` : ""));
                 if (query.includes("pragma_table_info")) return { toArray: () => [] };
                 try {
                   return target.exec(query, ...bindings);
@@ -72,9 +74,17 @@ describe("a released migration stays as it was released", () => {
     expect(r).toMatchObject({ ok: true, record: { slug: "night-sky" }, build: { state: "running" } });
   });
 
-  it("every migration runs the statements it was released with, and each new one is recorded", () => {
+  it("every migration keeps its place and its statements, and each new one is recorded after the released ones", () => {
     const released = JSON.parse(readFileSync(RELEASED, "utf8")) as Record<string, string>;
     const now = fingerprints();
+    // In each object's list the recorded migrations come first, in their recorded order: a new one goes at the end.
+    const moved = Object.keys(OBJECT_MIGRATIONS).filter((kind) => {
+      const of = (keys: string[]) => keys.filter((k) => k.startsWith(`${kind}/`));
+      const list = of(Object.keys(now));
+      const recorded = of(Object.keys(released)).filter((k) => k in now);
+      return JSON.stringify(list.slice(0, recorded.length)) !== JSON.stringify(recorded);
+    });
+    expect(moved, `${moved.join(", ")}: a store applies its list in order, so a released migration keeps its place and a new one goes at the end of its object's list`).toEqual([]);
     const edited = Object.keys(released).filter((k) => k in now && now[k] !== released[k]);
     const removed = Object.keys(released).filter((k) => !(k in now));
     const unrecorded = Object.keys(now).filter((k) => !(k in released));

@@ -16,8 +16,9 @@ Done means all of this, attached to your PR:
 5. A Thread: trailer on each commit, linking this thread.
 
 After the merge the change is still yours. CI starts every store empty; staging's are older than your change. Read
-https://fletch-ops.qyvr.dev/status until staging serves your merge commit with no alert standing. If your change
-broke staging, fixing it comes before any other work, in a new PR.
+https://fletch-ops.qyvr.dev/status once staging serves your merge commit (a few minutes; `deploy_late` if not). If
+your change broke staging, fixing it comes before any other work, in a new PR. An alert you did not cause goes in
+an issue, not on your plate.
 
 Rules:
 - Hermetic tests: no credential, no network, no sleeps, no retries. The model is the scripted fake.

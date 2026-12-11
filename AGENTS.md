@@ -136,9 +136,11 @@ conversation that made it. A gap's commits name it (`feat(agent): P7 …`).
   under `pnpm evals`, against a preview slot. Own the store, not the clock: no sleeps and no retries (`scripts/check-test-hygiene.mjs`).
 - **A released migration is frozen.** Every live object applied it once and never runs it again, so an edit to its
   statements reaches new objects only and the old ones keep the old shape. A change to a table is a new migration
-  appended to the object's list (`addColumns` for a column, `packages/agent/src/migrations/`);
-  `test/workers/released-migrations.test.ts` holds each migration to the statements it was released with.
-- **No backwards compatibility until fletch has users.** A removed thing is deleted outright. Delete this rule when
+  appended to the object's list (`addColumns` for a column, `packages/agent/src/migrations/`).
+  `test/workers/released-migrations.test.ts` holds each migration to its place in the list and to the statements it
+  runs on an empty store; what a migration does with stored rows is the reviewer's to read.
+- **No backwards compatibility until fletch has users.** A removed thing is deleted outright. Stores are the
+  exception, since staging's are live: their shape changes by migration only. Delete this rule when
   the first owner other than Kyle runs a deploy.
 
 ## Raising a rule
@@ -158,9 +160,10 @@ between green CI and merge except Kyle's list.
 
 The thread that ships a change owns it on staging (Kyle, 2026-12-10). CI starts every store empty, and staging's
 objects are older than the change, so green CI is not proof there. After the merge, read the watcher's verdict
-(`https://fletch-ops.qyvr.dev/status`, `docs/runbooks/ops-watcher.md`) until staging serves the merge commit with no
-alert standing, and check what the change touches as far as the thread can reach it. A break the change caused is
-that thread's to fix, in a new PR, before any other work.
+(`https://fletch-ops.qyvr.dev/status`, `docs/runbooks/ops-watcher.md`): staging serves the merge commit within a few
+minutes (`deploy_late` says when it has not), and the alerts then standing are compared with those before the merge.
+Check what the change touches as far as the thread can reach it. A break the change caused is that thread's to fix,
+in a new PR, before any other work; an alert it did not cause is reported in an issue and left to its owner.
 
 ## Gotchas
 
