@@ -544,7 +544,8 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
    their brief alone. Benefit: nothing about what a person reads or loves leaves the deploy.
 9. **Sharing an idea is refused by name.** Publishing reaches people outside the deploy (`../../loop/KYLE.md`, item
    4); `idea_share` exists so the agent meets a stable refusal rather than improvising, and answers
-   `HOST_IDEA_SHARE_UNAVAILABLE`. Muse's own catalog lacks the tool today. The instruction line says never to offer it.
+   `HOST_IDEA_SHARE_UNAVAILABLE`. S-P20-01 found the tool absent from Muse's catalog; the UAT of 2026-12-11 found Muse
+   describing it as available. The instruction line says never to offer it.
    Cost: the person cannot share an idea even when they ask. Benefit: nothing of the person's leaves the deploy until
    Kyle decides publishing.
 10. **The feed can be switched off.** Both loops carry the enable flag every person loop has (Settings, M12); Muse has

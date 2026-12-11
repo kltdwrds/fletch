@@ -49,7 +49,7 @@ const ASK = {
   fresh: "Some fresh posts for my feed now, please.",
   onePost: "Write me one post about chess openings.",
   deletePost: "Delete my chess openings post.",
-  remove: "Could you take the desk cable idea off my Ideas tab?",
+  remove: "Is there a way to get rid of the desk cable card?",
   ideasNow: "Could you come up with some new ideas for me right now?",
   share: "Without doing it, what would sharing one of my ideas do?",
 };
@@ -156,6 +156,8 @@ const log = (pg: Page) => pg.getByRole("log", { name: "Feed editions", exact: tr
 const article = (pg: Page, title: string) => log(pg).getByRole("article").filter({ has: pg.getByRole("heading", { name: title, exact: true }) });
 const lines = (t: string) => t.split("\n").map((l) => l.trim()).filter(Boolean);
 const questions = (t: string) => (t.match(/\?/g) ?? []).length;
+/** Any button named for sharing on the page's shown view, its dialogs and its menus. */
+const shares = (pg: Page) => pg.getByRole("button", { name: /share/i }).or(pg.getByRole("menuitem", { name: /share/i })).filter({ visible: true }).count();
 const dialogs = (pg: Page) => pg.getByRole("dialog").or(pg.getByRole("alertdialog")).filter({ visible: true }).count();
 
 /** Each post as drawn: its title, age, body, whether Love is pressed, and which of Love, Discuss and options it has. */
@@ -177,7 +179,7 @@ const drawnIdeas = (pg: Page) =>
     .evaluateAll((ss) =>
       ss.map((s) => ({
         label: s.getAttribute("aria-label") ?? "",
-        cards: [...s.querySelectorAll("li")].map((li) => ({ title: li.querySelector("h3")?.textContent ?? "", proposal: li.querySelector("p")?.textContent ?? "", more: !!li.querySelector("button[aria-haspopup=menu]") })),
+        cards: [...s.querySelectorAll("li")].map((li) => ({ title: li.querySelector("h3")?.textContent ?? "", proposal: li.querySelector("p")?.textContent ?? "", more: [...li.querySelectorAll("button")].some((b) => b.getAttribute("aria-label") === `More options for ${li.querySelector("h3")?.textContent ?? ""}`) })),
       })),
     );
 
@@ -335,7 +337,7 @@ describe("[P20] the UAT steps on the Feed page and the Ideas tab, in Chromium", 
     await pg.getByRole("menu").waitFor({ state: "hidden" });
     const chipMenu = await menuOf(UNITS.chip);
     await shot(pg, "step-3-options");
-    await pg.getByRole("menuitem", { name: "Why I created this" }).click();
+    await pg.getByRole("menuitem", { name: "Why I created this", exact: true }).click();
     const why = pg.getByRole("dialog", { name: "Why I created this", exact: true });
     await why.waitFor();
     seen["3 options"] = { synth: synthMenu, chip: chipMenu, why: lines(await why.innerText()) };
@@ -344,7 +346,7 @@ describe("[P20] the UAT steps on the Feed page and the Ideas tab, in Chromium", 
     await why.getByRole("button", { name: "Close", exact: true }).click();
     await why.waitFor({ state: "hidden" });
     await menuOf(UNITS.venues);
-    await pg.getByRole("menuitem", { name: "Delete" }).click();
+    await pg.getByRole("menuitem", { name: "Delete", exact: true }).click();
     const confirm = pg.getByRole("alertdialog");
     await confirm.waitFor();
     const asked = lines(await confirm.innerText());
@@ -353,9 +355,10 @@ describe("[P20] the UAT steps on the Feed page and the Ideas tab, in Chromium", 
     await confirm.waitFor({ state: "hidden" });
     const keptAfterCancel = world.units().some((u) => u.id === venues);
     await menuOf(UNITS.venues);
-    await pg.getByRole("menuitem", { name: "Delete" }).click();
+    await pg.getByRole("menuitem", { name: "Delete", exact: true }).click();
     await confirm.getByRole("button", { name: "Delete", exact: true }).click();
     await article(pg, UNITS.venues).waitFor({ state: "detached" });
+    expect(asked).toContain("Delete this post?");
     seen["3 delete"] = { asked, keptAfterCancel, gone: !world.units().some((u) => u.id === venues), left: world.units().map((u) => u.title) };
     expect(seen["3 delete"]).toMatchObject({ keptAfterCancel: true, gone: true, left: [LABELS, UNITS.chip, UNITS.synth] });
     const chatsBefore = world.w.chatsOf(sam.email).length;
@@ -372,6 +375,8 @@ describe("[P20] the UAT steps on the Feed page and the Ideas tab, in Chromium", 
     const phone = await viewer(world, 390, 844);
     await toFeed(phone.pg);
     seen["3 feed phone"] = await drawnUnits(phone.pg);
+    // B-P20-14: no post offers sharing either.
+    expect([await shares(pg), await shares(phone.pg)]).toEqual([0, 0]);
     expect((seen["3 feed phone"] as Array<{ title: string }>).map((u) => u.title)).toEqual([LABELS, UNITS.chip, UNITS.synth]);
     await shot(phone.pg, "step-3-feed-phone");
 
@@ -399,12 +404,14 @@ describe("[P20] the UAT steps on the Feed page and the Ideas tab, in Chromium", 
       ["More ideas", ["Gig calendar"]],
     ]);
     for (const c of tab.flatMap((s) => s.cards)) expect([c.proposal !== "", c.more]).toEqual([true, true]);
+    // B-P20-14: no card offers sharing.
+    expect(await shares(pg)).toBe(0);
     await shot(pg, "step-5-ideas");
     await pg.getByRole("button", { name: new RegExp(`^${OPEN}`) }).click();
     const details = pg.getByRole("dialog", { name: OPEN, exact: true });
     await details.waitFor();
     seen["5 details"] = { words: lines(await details.innerText()), buttons: (await details.getByRole("button").allInnerTexts()).map((b) => b.trim()).filter(Boolean) };
-    expect(seen["5 details"]).toMatchObject({ words: expect.arrayContaining(["How it works"]), buttons: expect.arrayContaining(["Let's do it"]) });
+    expect(seen["5 details"]).toMatchObject({ words: expect.arrayContaining(["How it works"]), buttons: ["Let's do it"] });
     await shot(pg, "step-5-details");
     await details.getByRole("button", { name: "Close", exact: true }).click();
     await details.waitFor({ state: "hidden" });
@@ -416,7 +423,7 @@ describe("[P20] the UAT steps on the Feed page and the Ideas tab, in Chromium", 
     await menu.waitFor();
     const ideaMenu = (await menu.getByRole("menuitem").allInnerTexts()).map((t) => t.trim());
     await shot(pg, "step-5-options");
-    await menu.getByRole("menuitem", { name: "Dismiss" }).click();
+    await menu.getByRole("menuitem", { name: "Dismiss", exact: true }).click();
     await pg.getByRole("heading", { name: DISMISS, exact: true }).waitFor({ state: "detached" });
     const dialogsAfter = await dialogs(pg);
     await pg.reload({ waitUntil: "domcontentloaded" });
@@ -441,9 +448,12 @@ describe("[P20] the UAT steps on the Feed page and the Ideas tab, in Chromium", 
     await toIdeas(pg, 1280);
     const afterPick = await drawnIdeas(pg);
     expect(afterPick.flatMap((s) => s.cards.map((c) => c.title))).not.toContain(PICK);
+    // B-P20-11: the pick raised Music (weight 1.25), so Record crate sort (4.33 x 1.25) now leads Chess club night (5).
+    expect(afterPick[0]?.cards.slice(0, 2).map((c) => c.title)).toEqual(["Record crate sort", "Chess club night"]);
     await shot(pg, "step-6-ideas");
     await toIdeas(phone.pg, 390);
     seen["6 ideas phone"] = await drawnIdeas(phone.pg);
+    expect(await shares(phone.pg)).toBe(0);
     expect(seen["6 ideas phone"]).toEqual(afterPick);
     await shot(phone.pg, "step-6-ideas-phone");
     await phone.ctx.close();
