@@ -15,6 +15,11 @@ Done means all of this, attached to your PR:
 4. "Choices made": every choice you took, with its reason and what to do if it is wrong.
 5. A Thread: trailer on each commit, linking this thread.
 
+After the merge the change is still yours. CI starts every store empty; staging's are older than your change. Read
+https://fletch-ops.qyvr.dev/status once staging serves your merge commit (a few minutes; `deploy_late` if not). If
+your change broke staging, fixing it comes before any other work, in a new PR. An alert you did not cause goes in
+an issue, not on your plate.
+
 Rules:
 - Hermetic tests: no credential, no network, no sleeps, no retries. The model is the scripted fake.
 - Plant the guard: every check or refusal you add has a test that fails without it.

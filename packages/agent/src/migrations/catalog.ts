@@ -117,6 +117,10 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   // Messaging app links and the mail record (P18, D-0040 proposed): five new tables and two triggers, nothing else touched.
   schema("person.channels", "p18", PERSON_CHANNELS),
   schema("person.mail-trust", "p18", MAIL_TRUST),
+  // A build's refresh mark (P4 B-P4-20). It was first added by editing `person.artifact-builds` in place, so a store
+  // that had already applied that migration never got it and refused every create; a store made in between has it
+  // already, and this adds nothing there. A released migration is never edited (`test/workers/released-migrations.test.ts`).
+  addColumns("person.artifact-builds-refresh", "p4", "artifact_builds", { refresh: "INTEGER NOT NULL DEFAULT 0" }),
 ];
 
 export const COMPANY_MIGRATIONS: readonly Migration[] = [
