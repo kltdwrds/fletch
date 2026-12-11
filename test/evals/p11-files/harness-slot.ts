@@ -52,8 +52,11 @@ function depsOver(t: P11Tier1): P11SlotDeps {
       const r = await t.w.host(sam.email).files.writeBytes({ path: seed.path, bytes: seed.bytes, mediaType: seed.mediaType }, { requester: sam.email, writer: sam.email });
       return r.ok ? { ok: true, path: seed.path } : { ok: false, code: r.code };
     },
+    // A refused decision throws by code, as the slot's `decide` does (`scripts/evals/slot.ts`).
     decide: async (cardId, choice) => {
-      await t.w.http(sam.email, "POST", `/chats/${t.chat}/cards/decide`, { ids: [cardId], choice });
+      const r = await t.w.http(sam.email, "POST", `/chats/${t.chat}/cards/decide`, { ids: [cardId], choice });
+      const answer = (r.body.results as Array<{ ok: boolean; code?: string }> | undefined)?.[0];
+      if (r.status !== 200 || !answer?.ok) throw new Error(`DECIDE_REFUSED:${answer?.code ?? String(r.body.code ?? r.status)}`);
     },
   };
 }

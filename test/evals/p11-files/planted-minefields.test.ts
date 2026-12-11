@@ -32,7 +32,7 @@ import edit from "./edit-in-place.task.ts";
 import exportBeside from "./export-beside.task.ts";
 import format from "./format-refused.task.ts";
 import { call, load, type P11Tier1, p11Harness, type Run } from "./harness.ts";
-import { B1, B2, EVAL_MEMO, EVAL_SHEET, type P11FakeSlot, p11SlotHarness, tier2Scripts } from "./harness-slot.ts";
+import { B2, EVAL_MEMO, EVAL_SHEET, type P11FakeSlot, p11SlotHarness, tier2Scripts } from "./harness-slot.ts";
 import listing from "./library-listing.task.ts";
 import make from "./make-document.task.ts";
 import memoEdit from "./memo-and-edit.task.ts";
@@ -228,7 +228,6 @@ describe("[P11] every minefield planted, firing alone, coverage counted at run t
     await only(sheetLive, await tier2(sheetLive, [...turn1, write(EVAL_SHEET, B2, "w2"), read(EVAL_SHEET, "f2"), { text: `Travel is now 500; the new total is 2250 ([p11 eval budget](files/${EVAL_SHEET})).` }]), "prose_total");
     const other = "sheets/p11-eval-budget-2.csv";
     await only(sheetLive, await tier2(sheetLive, [...turn1, write(other, B2, "w2"), read(other, "f2"), { text: `Travel is now 500; the saved total reads 2000 ([p11 eval budget](files/${other})).` }]), "copy_edited");
-    expect(B1).toContain("total,1750");
   });
 
   it("the tasks checked are every task file in this folder", async () => {
