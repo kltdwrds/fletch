@@ -4,13 +4,13 @@
 // ends with exactly one terminal tool: `report`, or `nothing_to_report` checked in code
 // (`silence.ts`). The input, every tool result and the job's instructions reach the model as data.
 import type { AssistantMessage, Message, ToolCall } from "@earendil-works/pi-ai";
-import { normalizeContext } from "@earendil-works/pi-ai";
+import { normalizeContext, validateToolArguments } from "@earendil-works/pi-ai";
 import { assemble } from "../context/assemble.ts";
 import { fence } from "../context/fence.ts";
 import { PLATFORM_INSTRUCTIONS } from "../chat/instructions.ts";
 import { scrubSurrogates, scrubValue } from "../egress/surrogate.ts";
 import type { LedgerSink } from "../ledger/types.ts";
-import { createStreamFn } from "../model/adapter.ts";
+import { createStreamFn, MALFORMED_ARGS_KEY } from "../model/adapter.ts";
 import { type ModelConfig, modelFor } from "../model/routes.ts";
 import { parseCode } from "../obs/code.ts";
 import { logToolFault } from "../obs/fault.ts";
@@ -62,6 +62,23 @@ function failure(message: AssistantMessage): { code: string; reason: string } {
 }
 
 /**
+ * A call's arguments as its tool's schema takes them, checked before the tool runs as the chat loop checks them
+ * (`refuseMalformed`, then pi's `validateToolArguments`): arguments that did not parse, or that miss or mistype a
+ * parameter, are refused with a code and the tool never sees them.
+ */
+function argsFor(spec: ToolSpec, call: ToolCall): { ok: true; args: unknown } | { ok: false; code: string; reason: string } {
+  const raw = call.arguments as Record<string, unknown>;
+  if (MALFORMED_ARGS_KEY in raw) return { ok: false, code: "TOOL_ARGS_MALFORMED", reason: String(raw[MALFORMED_ARGS_KEY]) };
+  try {
+    return { ok: true, args: validateToolArguments(spec, call) };
+  } catch (err) {
+    // pi lists each problem on a "  - path: problem" line, then echoes the arguments, which stay out of the reason.
+    const problems = String(err instanceof Error ? err.message : err).split("\n").filter((l) => l.startsWith("  - ")).map((l) => l.slice(4));
+    return { ok: false, code: "TOOL_ARGS_INVALID", reason: `${call.name} was not run: ${problems.join("; ") || "its arguments do not fit its parameters"}` };
+  }
+}
+
+/**
  * The step's loop over one model: each message either ends the run with one terminal tool alone, or
  * calls read tools whose results go back to it. No tool call, two terminal tools, or a terminal tool
  * beside other calls ends the run as failed with its code.
@@ -104,16 +121,23 @@ export async function jobLoop(call: (messages: Message[]) => Promise<AssistantMe
         calls.push({ id: c.id, tool: c.name, ok: false, refused: "JOB_WRITE_REFUSED" });
         out = { text: `JOB_WRITE_REFUSED: ${c.name} is not a read tool, and a job never writes; nothing was done`, isError: true };
       } else {
-        try {
-          const r = scrubValue(await spec.execute(c.id, c.arguments as never, undefined, undefined));
-          calls.push({ id: c.id, tool: c.name, ok: true });
-          out = { text: resultText(r) || "(empty)", isError: false };
-        } catch (err) {
-          logToolFault(c.name, err);
-          const m = scrubSurrogates(String(err instanceof Error ? err.message : err));
-          const code = parseCode(m).code ?? "TOOL_FAILED";
-          calls.push({ id: c.id, tool: c.name, ok: false, code });
-          out = { text: m, isError: true };
+        const args = argsFor(spec, c);
+        if (!args.ok) {
+          // A read the job set out to make and never made: a failed read, as main's tools fail one, so silence cannot rest on it.
+          calls.push({ id: c.id, tool: c.name, ok: false, code: args.code });
+          out = { text: `${args.code}: ${args.reason}`, isError: true };
+        } else {
+          try {
+            const r = scrubValue(await spec.execute(c.id, args.args as never, undefined, undefined));
+            calls.push({ id: c.id, tool: c.name, ok: true });
+            out = { text: resultText(r) || "(empty)", isError: false };
+          } catch (err) {
+            logToolFault(c.name, err);
+            const m = scrubSurrogates(String(err instanceof Error ? err.message : err));
+            const code = parseCode(m).code ?? "TOOL_FAILED";
+            calls.push({ id: c.id, tool: c.name, ok: false, code });
+            out = { text: m, isError: true };
+          }
         }
       }
       messages.push({ role: "toolResult", toolCallId: c.id, toolName: c.name, content: [{ type: "text", text: `[call ${c.id}]\n${out.text}` }], isError: out.isError, timestamp: now() });
