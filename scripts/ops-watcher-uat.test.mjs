@@ -349,6 +349,72 @@ describe('the twin of staging', () => {
     assert.equal(a.secrets.get('UAT_SETUP'), setup);
   });
 
+  // Cloudflare's deployment list can trail an upload by a few seconds, and a version just made can read as missing.
+  // `stale` is how many reads of the list after each upload still show the version from before it; `missing` is
+  // how many reads of a new version answer 404.
+  function lagging(a, { stale = 0, missing = 0 }) {
+    const versions = new Map();
+    const waits = [];
+    const remember = () => versions.set(a.scripts.get('fletch-uat').version, etagOf(a.scripts.get('fletch-uat').modules));
+    remember();
+    let before = null;
+    let left = 0;
+    const absent = new Map();
+    const api = async (call) => {
+      if (call.method === 'PUT' && call.path === '/workers/scripts/fletch-uat') {
+        before = a.scripts.get('fletch-uat').version;
+        left = stale;
+        const done = await a.api(call);
+        remember();
+        return done;
+      }
+      if (call.path === '/workers/scripts/fletch-uat/deployments' && left > 0) {
+        left -= 1;
+        return { deployments: [{ versions: [{ version_id: before, percentage: 100 }] }] };
+      }
+      const id = /^\/workers\/scripts\/fletch-uat\/versions\/(.+)$/.exec(call.path)?.[1];
+      if (id && versions.has(id)) {
+        const seen = absent.get(id) ?? 0;
+        absent.set(id, seen + 1);
+        if (id !== [...versions.keys()][0] && seen < missing) throw gone();
+        return { resources: { script: { etag: versions.get(id) } } };
+      }
+      return a.api(call);
+    };
+    return { api, waits, wait: async (ms) => void waits.push(ms) };
+  }
+  const refreshed = async () => {
+    const a = account();
+    await syncTwin(a.api, { staging: 'staging', watcher: 'fletch-ops' });
+    a.source = 'export default { next: true };';
+    a.staging.bindings.find((b) => b.name === 'DEPLOY_COMMIT').text = 'b'.repeat(40);
+    return a;
+  };
+
+  it('waits for the deployment list to show its upload before it proves the copy', async () => {
+    const a = await refreshed();
+    const slow = lagging(a, { stale: 2 });
+    const again = await syncTwin(slow.api, { staging: 'staging', watcher: 'fletch-ops', wait: slow.wait });
+    assert.deepEqual([again.commit, again.sameCode, a.label(), a.scripts.get('fletch-uat').source], ['b'.repeat(40), true, 'b'.repeat(40), a.source]);
+    // Two stale reads after each of the two uploads, each waited out.
+    assert.equal(slow.waits.length, 4);
+  });
+
+  it('reads a version again when it is not readable yet', async () => {
+    const a = await refreshed();
+    const slow = lagging(a, { missing: 1 });
+    await syncTwin(slow.api, { staging: 'staging', watcher: 'fletch-ops', wait: slow.wait });
+    assert.deepEqual([a.label(), slow.waits.length], ['b'.repeat(40), 2]);
+  });
+
+  it('gives up without a commit when its upload never shows as the serving version', async () => {
+    const a = await refreshed();
+    const stuck = lagging(a, { stale: Number.POSITIVE_INFINITY });
+    await assert.rejects(syncTwin(stuck.api, { staging: 'staging', watcher: 'fletch-ops', wait: stuck.wait }), /did not show as its serving version/);
+    assert.equal(a.label(), UNPROVEN);
+    assert.ok(stuck.waits.length >= 5);
+  });
+
   it('copies several modules when told which is the main one, and leaves an unproven twin without a commit', async () => {
     const a = account();
     const two = (second) => ['--b', 'Content-Disposition: form-data; name="a.js"; filename="a.js"', 'Content-Type: application/javascript+module', '', a.source, '--b', 'Content-Disposition: form-data; name="b.js"; filename="b.js"', 'Content-Type: application/javascript+module', '', second, '--b--', ''].join('\r\n');

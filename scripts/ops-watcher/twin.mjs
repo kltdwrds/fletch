@@ -89,12 +89,20 @@ const mint = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8A
 const NOT_FOUND = 404;
 
 /** The `resources` of the one version a Worker serves. */
-async function served(api, name) {
+async function servingId(api, name) {
   const { deployments } = await api({ method: 'GET', path: `/workers/scripts/${name}/deployments` });
   const serving = deployments?.[0]?.versions ?? [];
   if (serving.length !== 1) throw new Error(`twin: ${name} is not serving exactly one version`);
-  return (await api({ method: 'GET', path: `/workers/scripts/${name}/versions/${serving[0].version_id}` })).resources;
+  return serving[0].version_id;
 }
+
+async function served(api, name) {
+  return (await api({ method: 'GET', path: `/workers/scripts/${name}/versions/${await servingId(api, name)}` })).resources;
+}
+
+// How long the proof waits for an upload to show: Cloudflare's deployment list trails an upload by a few seconds.
+const SHOWN_TRIES = 10;
+const SHOWN_WAIT_MS = 2000;
 
 async function assertNoDomain(api) {
   const domains = await api({ method: 'GET', path: `/workers/domains?service=${TWIN}` });
@@ -105,9 +113,10 @@ async function assertNoDomain(api) {
  * Make the twin, or bring it level with staging. `api({ method, path, body, raw })` calls the Cloudflare API under
  * `/accounts/{id}` and returns `result` (the whole answer with `raw`, which the script content needs, as text); a
  * `body` is JSON or a `FormData`; an HTTP error throws with its `status`. `staging` and `watcher` are Worker
- * names; `mainModule` names the entry module when staging has several. Returns names and commits only.
+ * names; `mainModule` names the entry module when staging has several; `wait(ms)` is the pause between reads of
+ * an upload that has not shown yet (a test passes its own). Returns names and commits only.
  */
-export async function syncTwin(api, { staging, watcher, mainModule }) {
+export async function syncTwin(api, { staging, watcher, mainModule, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   if (new Set([staging, watcher, TWIN]).size !== 3) throw new Error('twin: staging, the watcher and the twin must be three Workers');
   // Code and bindings come from the one version that serves all of staging's traffic.
   const resources = await served(api, staging);
@@ -133,6 +142,8 @@ export async function syncTwin(api, { staging, watcher, mainModule }) {
   // Every refusal comes before the first write, a custom domain on a twin that stands among them.
   const metadata = twinMetadata(resources, main, existing, minted);
   if (existing) await assertNoDomain(api);
+  // The version the twin serves before each upload: the proof reads only a version newer than this one.
+  let shown = existing ? await servingId(api, TWIN) : null;
   if (!existing) {
     const buckets = await api({ method: 'GET', path: '/r2/buckets' });
     if (!buckets.buckets.some((b) => b.name === TWIN_BUCKET)) await api({ method: 'POST', path: '/r2/buckets', body: { name: TWIN_BUCKET } });
@@ -151,8 +162,27 @@ export async function syncTwin(api, { staging, watcher, mainModule }) {
     for (const m of modules) form.append(m.name, new Blob([m.source], { type: m.type }), m.name);
     await api({ method: 'PUT', path: `/workers/scripts/${TWIN}`, body: form });
   };
+  // The list of what the twin serves can trail an upload, and a version just made can read as missing. So the
+  // proof waits for a version other than the one shown before the upload, and holds that one against staging's:
+  // a stale read is never taken for the copy, and never for a mismatch.
   const sameCode = async () => {
-    if ((await served(api, TWIN)).script?.etag !== etag) throw new Error("twin: the twin's code is not the code staging serves");
+    for (let tries = 0; tries < SHOWN_TRIES; tries++) {
+      const id = await servingId(api, TWIN);
+      const version =
+        id === shown
+          ? null
+          : await api({ method: 'GET', path: `/workers/scripts/${TWIN}/versions/${id}` }).catch((e) => {
+              if (e?.status === NOT_FOUND) return null;
+              throw e;
+            });
+      if (version) {
+        shown = id;
+        if (version.resources.script?.etag !== etag) throw new Error("twin: the twin's code is not the code staging serves");
+        return;
+      }
+      await wait(SHOWN_WAIT_MS);
+    }
+    throw new Error("twin: the twin's upload did not show as its serving version");
   };
   // The first upload wears no commit, so a twin that fails a proof below never passes for staging's commit.
   const commit = resources.bindings.find((b) => b.type === 'plain_text' && b.name === 'DEPLOY_COMMIT')?.text ?? null;

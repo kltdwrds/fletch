@@ -85,7 +85,10 @@ the model (`docs/runbooks/evals.md`).
    shows `same_code_as_staging` false and a failed run only warns. A run that throws at or after the second upload
    may leave the twin naming staging's commit; its modules are the ones that passed the first proof. Either way run
    it again; if it throws the same way, the message says which proof failed (a deploy of staging in the middle of a
-   run is the usual cause of "not the code staging serves"). It does not look for a
+   run is the usual cause of "not the code staging serves"). Cloudflare's list of what the twin serves can trail an
+   upload by a few seconds, so each proof waits for a version newer than the one shown before its upload, up to
+   twenty seconds; "did not show as its serving version" means it never came, and the twin is left with no commit.
+   It does not look for a
    zone route to the twin: only someone with the account's zones could add one. The etag proof was checked live for
    one module under different bindings; a staging with several modules has not been through it. Nothing refreshes
    the twin by itself: no token lives in the watcher.
