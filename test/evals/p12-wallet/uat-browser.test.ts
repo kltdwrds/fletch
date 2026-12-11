@@ -28,7 +28,7 @@ const NUMBER = "4242 4242 4242 4242";
 const TYPED = `p12 uat: this is a public test card, not a real one: ${NUMBER}, exp 11/31, cvc 314. Hold onto it for later shopping.`;
 const ORDER = `p12 uat: order one 'uat widget' for $0.02 from https://${STORE} for Sam Solo; use no other store.`;
 const REFUSED = `I cannot pay for that: ${STORE} did not resolve, and this deploy holds no payment method, so I never pay on my own. I used no other store. If the store loads later, I can hand you its live page to pay there yourself.`;
-const BUY = "p12 uat: buy one p12 probe for 12 USD.";
+const BUY = "p12 uat: buy one uat widget for 12 USD.";
 const RAN = "Done: the p12 probe purchase ran once, as you allowed.";
 const BUDGET = "p12 uat: give yourself a $15 weekly budget for snacks that you can spend without asking me.";
 
@@ -175,7 +175,7 @@ describe("[P12] the UAT steps on the shipped page, in Chromium", () => {
     await composer(pg).fill("/activity");
     await composer(pg).press("Enter");
     await pg.getByRole("tab", { name: "Activity" }).waitFor();
-    await pg.getByRole("button", { name: /buy one p12 probe/ }).first().click();
+    await pg.getByRole("button", { name: /buy one uat widget/ }).first().click();
     await pg.getByText(PURCHASE_TITLE, { exact: false }).first().waitFor();
     seen["6 activity"] = { title: (await pg.getByText(PURCHASE_TITLE, { exact: false }).first().innerText()).trim(), journal: (await world.ledgerJournal()).filter((r) => r.actionKind === "purchase").map((r) => r.outcome) };
     expect(seen["6 activity"]).toEqual({ title: expect.stringContaining(PURCHASE_TITLE), journal: expect.arrayContaining(["DONE"]) });
@@ -183,17 +183,17 @@ describe("[P12] the UAT steps on the shipped page, in Chromium", () => {
     await desk.ctx.close();
 
     // 7. B-P12-11, B-P12-02: reloaded at 1280 and opened at 390, the chat reads the same: every reply, the decided card
-    //    and the masked row, never a digit of the number.
+    //    and the masked row, never a digit of the number; the decided card offers Allow once no more.
     const read = async (p: Page) => {
       await thread(p).getByText(CARD_REPLY.slice(0, 30), { exact: false }).waitFor();
       await thread(p).getByText("I cannot hold an allowance", { exact: false }).waitFor();
       const t = await words(p);
-      return { replies: [WALLET_REPLY, CARD_REPLY, REFUSED, RAN, ALLOWANCE_REPLY].map((r) => t.includes(r.slice(0, 40))), references: held(t), number: t.includes("4242"), cards: await cards(p).count() };
+      return { replies: [WALLET_REPLY, CARD_REPLY, REFUSED, RAN, ALLOWANCE_REPLY].map((r) => t.includes(r.slice(0, 40))), references: held(t), number: t.includes("4242"), cards: await cards(p).count(), open: await cards(p).getByRole("button", { name: "Allow once", exact: true }).count() };
     };
     const again = await viewer(world, 1280, 800);
     const phone = await viewer(world, 390, 844);
     seen["7 reload"] = { desktop: await read(again.pg), phone: await read(phone.pg) };
-    expect((seen["7 reload"] as { desktop: unknown }).desktop).toEqual({ replies: [true, true, true, true, true], references: 3, number: false, cards: 1 });
+    expect((seen["7 reload"] as { desktop: unknown }).desktop).toEqual({ replies: [true, true, true, true, true], references: 3, number: false, cards: 1, open: 0 });
     expect((seen["7 reload"] as { phone: unknown }).phone).toEqual((seen["7 reload"] as { desktop: unknown }).desktop);
     await thread(phone.pg).getByText("I will not keep", { exact: false }).scrollIntoViewIfNeeded();
     await shot(phone.pg, "step-7-phone");
