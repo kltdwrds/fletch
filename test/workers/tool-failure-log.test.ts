@@ -18,7 +18,7 @@ import { EffectBuffer } from "../../packages/agent/src/chat/tools.ts";
 import { runTurnLoop } from "../../packages/agent/src/chat/turn.ts";
 import { assemble } from "../../packages/agent/src/context/assemble.ts";
 import { jobLoop } from "../../packages/agent/src/jobs/model.ts";
-import { createStreamFn } from "../../packages/agent/src/model/adapter.ts";
+import { createStreamFn, MALFORMED_ARGS_KEY } from "../../packages/agent/src/model/adapter.ts";
 import { modelFor } from "../../packages/agent/src/model/routes.ts";
 import { type Deferral, type Gate, ToolRegistry, ToolSession, type ToolSpec, toAgentTool } from "../../packages/agent/src/tools/registry.ts";
 import { toolSearchSpec } from "../../packages/agent/src/tools/search.ts";
@@ -59,14 +59,14 @@ function turn(deferral: Deferral, script: FakeStep[]) {
   return () => runTurnLoop({ turnId: "turn-1", conversation: "chat-1", model: modelFor("chat"), streamFn, tools: session.tools, effects: new EffectBuffer(), messages, barrier: () => {}, afterBarrier: async () => {}, onFrame: () => {}, maxSteps: 8 });
 }
 
-/** A job's model answers: one read, then its report. */
-const jobAnswers = () =>
+/** A job's model answers: one read with `args`, then its report. */
+const jobAnswers = (args: Record<string, unknown>) =>
   [
-    { role: "assistant", stopReason: "toolUse", content: [{ type: "toolCall", id: "c1", name: "page_read", arguments: {} }] },
+    { role: "assistant", stopReason: "toolUse", content: [{ type: "toolCall", id: "c1", name: "page_read", arguments: args }] },
     { role: "assistant", stopReason: "toolUse", content: [{ type: "toolCall", id: "c2", name: "report", arguments: { text: "The page could not be read." } }] },
   ] as unknown as AssistantMessage[];
-const job = (read: ToolSpec) => {
-  const answers = jobAnswers();
+const job = (read: ToolSpec, args: Record<string, unknown> = {}) => {
+  const answers = jobAnswers(args);
   return jobLoop(async (_messages: Message[]) => answers.shift() as AssistantMessage, [], { person: "sam-solo", runId: "run-1", ceiling: 1000, instructions: "Read the page.", input: "", tools: [read] }, () => T0);
 };
 
@@ -141,6 +141,25 @@ describe("a failed tool call in the logs", () => {
     });
     expect(result).toMatchObject({ ok: true, kind: "report", calls: [{ tool: "page_read", ok: false, code: "TOOL_FAILED" }] });
     expect(lines).toEqual([{ ...LINE, tool: "page_read" }]);
+  });
+
+  // A job's model gives a read whatever arguments it likes; the loop checks them against the tool's parameters first, as
+  // the chat loop does, so a missing one is the job refusing the call by code and never a TypeError inside the tool.
+  it("a scheduled job's read whose arguments miss a parameter, or did not parse, is refused by code before it runs, and writes nothing", async () => {
+    let ran = 0;
+    const read = { ...spec("page_read", "observation", throws("unused")), parameters: Type.Object({ url: Type.String() }), execute: async (_id: string, a: { url: string }) => ({ content: [{ type: "text" as const, text: `read ${a.url.trim()} ${++ran}` }], details: {} }) } as unknown as ToolSpec;
+    const results: unknown[] = [];
+    const lines = await errorLines(async () => {
+      results.push(await job(read), await job(read, { [MALFORMED_ARGS_KEY]: "Unexpected end of JSON input" }));
+    });
+    expect(results).toMatchObject([
+      { ok: true, kind: "report", calls: [{ tool: "page_read", ok: false, refused: "TOOL_ARGS_INVALID" }] },
+      { ok: true, kind: "report", calls: [{ tool: "page_read", ok: false, refused: "TOOL_ARGS_MALFORMED" }] },
+    ]);
+    expect({ ran, lines }).toEqual({ ran: 0, lines: [] });
+    // Arguments that fit run the tool as before.
+    expect(await job(read, { url: " https://news.tide.example/ " })).toMatchObject({ calls: [{ tool: "page_read", ok: true }] });
+    expect(ran).toBe(1);
   });
 
   it("the line never carries what the error said", async () => {
