@@ -13,8 +13,8 @@ const CONTRACT = "docs/plan-v2/contracts/P20-feed-ideas.md";
 const text = () => readFileSync(join(repoRoot, CONTRACT), "utf8");
 const ids = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`);
 
-/** The tasks whose files wait on a later work item (the contract's Scorecard section): all twelve until work item 1. */
-const UNWRITTEN: string[] = ids("T-P20", 12);
+/** The tasks whose files wait on a later work item (the contract's Scorecard section): the Feed and Ideas pages' (work item 2) and the tier-2 tasks (work item 3). */
+const UNWRITTEN: string[] = ["T-P20-02", "T-P20-06", "T-P20-09", "T-P20-10", "T-P20-11", "T-P20-12"];
 
 const disk: TaskLoader = {
   exists: (file) => existsSync(join(repoRoot, file)),

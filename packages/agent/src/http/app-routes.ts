@@ -15,6 +15,8 @@ import { nextSlotAfter } from "../jobs/schedule.ts";
 import { runWord, statusWords } from "../jobs/status-words.ts";
 import type { JobStatus } from "../jobs/store.ts";
 import type { GoalCall, GoalRecord, GoalResult } from "../goals/store.ts";
+import type { FeedCall, FeedResult } from "../feed/store.ts";
+import { feedRoutes } from "./feed-routes.ts";
 import type { ChatEntry, ChatsCall } from "../person/chats.ts";
 import { SPEAKERS } from "../speech/speech.ts";
 import type { ArtifactCall, ArtifactResult } from "../artifacts/calls.ts";
@@ -73,6 +75,8 @@ export interface AppDirectory extends ConnectorReads {
   usagePrefSet?(person: string, on: unknown): Promise<{ ok: true; usage: boolean } | Refusal>;
   /** The person's goals and tracked items (P17, D-0039), each call decided by their own `Person` as the person. */
   goals?(person: string, call: GoalCall): Promise<GoalResult>;
+  /** The person's feed and ideas (P20, D-0041), each call decided by their own `Person` as the person. */
+  feed?(person: string, call: FeedCall): Promise<FeedResult>;
   /** The person's uploads (M24.3): their `Person` keeps the rows and decides every read; the bytes are in the bucket. */
   attachments?: AttachmentDirectory;
   /** One chat's newest tasks (F12), answered by that `Chat` for its owner alone. */
@@ -384,6 +388,8 @@ export async function appRoutes(request: Request, url: URL, person: string, dir:
     if (id && act === "rename" && request.method === "POST") return answer(await call({ op: "rename", id, title: String(body.title ?? "") }));
     if (id && act === "delete" && request.method === "POST") return answer(await call({ op: "delete", id }));
   }
+  const fed = await feedRoutes(request, url, body, dir.feed ? (c) => part(() => (dir.feed as NonNullable<AppDirectory["feed"]>)(person, c)) as Promise<FeedResult> : undefined);
+  if (fed) return fed;
   const reads = await connectorRoutes(request, url, person, dir);
   if (reads) return reads;
 
