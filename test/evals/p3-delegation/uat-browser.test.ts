@@ -312,7 +312,7 @@ describe("[P3] the UAT steps on the shipped page, in Chromium", () => {
     const last3 = (await entries(pg, sent)).slice(-3);
     seen["3 after"] = { last: last3, child: child("(uat step 3)")?.status };
     expect({ before: last3.slice(0, 2), stopped: last3[2]!.text.startsWith(STOPPED_TEXT), child: child("(uat step 3)")?.status }).toEqual({ before: [{ who: "sam", text: ASK3 }, { who: "agent", text: LAUNCH3 }], stopped: true, child: "failed" });
-    expect((seen["3 stopped"] as { child: string }).child).toBe("SUBAGENT_CLOSED");
+    expect(seen["3 stopped"]).toEqual({ drawer: "Stopped", child: "SUBAGENT_CLOSED" });
     await shot(pg, "step-3-stopped");
 
     // 4. B-P3-08: five at once is refused whole by code, and the reply says it could not start them and why.
@@ -332,6 +332,8 @@ describe("[P3] the UAT steps on the shipped page, in Chromium", () => {
     expect({ heads: s5.heads, roles: s5.lines.map((l) => l.text.split(" · ")[1]) }).toEqual({ heads: ["SUBAGENT 01"], roles: ["coordinator", "worker", "worker"] });
     expect(s5.lines[1]!.indent).toBeGreaterThan(s5.lines[0]!.indent);
     expect(s5.lines[2]!.indent).toBe(s5.lines[1]!.indent);
+    // B-P3-12: each line gives its status, its tokens and its verdict, or that it has none yet.
+    expect(s5.lines.every((l) => / · Done · [\d,]+ tokens · (Verdict: |No verdict yet)/.test(l.text))).toBe(true);
     await shot(pg, "step-5-nested", drawer(pg));
     await closeTask(pg);
 
@@ -344,7 +346,10 @@ describe("[P3] the UAT steps on the shipped page, in Chromium", () => {
     await shot(pg, "step-6-failed");
     await openTask(pg, ASK6);
     seen["6 drawer"] = await subLines(pg);
-    expect((seen["6 drawer"] as Awaited<ReturnType<typeof subLines>>).lines.map((l) => l.text.split(" · ")[2])).toEqual(["Done", "Done, 1 step failed"]);
+    const s6 = seen["6 drawer"] as Awaited<ReturnType<typeof subLines>>;
+    expect(s6.lines.map((l) => l.text.split(" · ")[2])).toEqual(["Done", "Done, 1 step failed"]);
+    expect(s6.lines.every((l) => / · [\d,]+ tokens · Verdict: pass/.test(l.text))).toBe(true);
+    expect(s6.text).toContain("BROWSE_UNREACHABLE");
     await shot(pg, "step-6-drawer", drawer(pg));
     await closeTask(pg);
 
