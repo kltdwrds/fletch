@@ -187,7 +187,7 @@ let reply = null, thinking = null, conn = null, chatId = null, mainId = null, fr
 // The placeholder (F8): \`drafting\` while the view is a chat not yet made, \`draft\` its unsent text while the person is
 // elsewhere in this page session (never sent, never stored), and \`held\` the first send, waiting for the made chat's
 // history to be drawn before it goes.
-let drafting = false, draft = "", held = null;
+let drafting = false, draft = "", held = null, queued = null;
 // Files staged for the next message (M24.3): each uploaded as soon as it is chosen or pasted, and sent by id.
 let staged = [];
 // The turn the page shows working and how much of its reply text it drew (M19.1); watch is its quiet-socket check.
@@ -408,6 +408,8 @@ function frame(e) {
     current = f.running ? f.running.turn : null; drawn = 0; working(!!f.running);
     // The first send from the placeholder goes now that the made chat's history is drawn (F8), under its bubble.
     if (held) { const m = held; held = null; if (dispatch(m)) tookOff(m); }
+    // A Feed Discuss or an Idea's pick (P20 delta 5, feed-ideas.ts) waits for this chat's history, then goes.
+    if (queued) { const m = queued; queued = null; dispatch(m); }
   }
   else if (f.type === "turn_started") {
     // A turn that goes on after a decision (M20.1) has no text: nothing the person typed starts it.
@@ -477,7 +479,7 @@ function open(id) {
   endReply(); closeActions();
   // A message sought in another chat (F3) is not sought once the person has moved on.
   if (seeking && seeking.chat !== id) seeking = null;
-  chatId = id; log.replaceChildren(); reply = thinking = null; lastAt = null; current = null; stopping = null; drawn = 0; pending.clear(); gone.clear(); held = null; working(false);
+  chatId = id; log.replaceChildren(); reply = thinking = null; lastAt = null; current = null; stopping = null; drawn = 0; pending.clear(); gone.clear(); held = null; queued = null; working(false);
   // The address is the router's (F4): opening a chat never writes it, so a chat connected under another view leaves
   // that view's address alone. A fresh open gets the chat from the Person (M17.1).
   currentRow(id);

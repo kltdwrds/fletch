@@ -1,7 +1,7 @@
 // The page's frame (M23.1, drawn on the Fletch system at M27.2): the AppShell of the canvas's `Main`. On a phone
-// (< 768 px) the five-slot TabBar (Chat, Feed, Goals, Library, More; Ideas stays out, M23) under the page, the
+// (< 768 px) the five-slot TabBar (Chat, Feed, Goals, Library, More, whose sheet reaches Ideas: P20) under the page, the
 // chat's floating header and the chats drawer as a 75 % sheet, the agent's panel a bottom sheet; from 768 px the
-// 72 px Rail (Chat, Search, Feed, Goals, Library, then Get the app and the Settings menu) and the agent's profile
+// 72 px Rail (Chat, Search, Feed, Ideas, Goals, Library, then Get the app and the Settings menu) and the agent's profile
 // panel pinned inline at the end edge, with the chats list column between them from 1024 px and, from 768 to 1023
 // px, the header's Chats pill opening the list as an overlay (design review 1, M29.2). The list column and the
 // panel resize on the system's separators, and each viewer's widths stay in the browser. Which device the page is on
@@ -20,8 +20,8 @@ import { TOKENS_CSS } from "./tokens.ts";
 
 /** The routes: the tabs of the bar and the rail, in order. Settings, Connectors and Permissions are Settings' panes. */
 export const TAB_VIEWS = ["chat", "feed", "goals", "library"] as const;
-/** Every view `#stage` can show (M27.2: the settings pages became the Settings dialog's panes). */
-export const APP_VIEWS = [...TAB_VIEWS] as const;
+/** Every view `#stage` can show (M27.2: the settings pages became the Settings dialog's panes); Ideas is the rail's and the More sheet's, not the TabBar's (P20). */
+export const APP_VIEWS = [...TAB_VIEWS, "ideas"] as const;
 
 /** The tabs' labels, one table so the markup and a test read the same words. */
 export const TAB_TEXT: Record<(typeof TAB_VIEWS)[number], string> = { chat: "Chat", feed: "Feed", goals: "Goals", library: "Library" };
@@ -36,6 +36,7 @@ export const SHELL_TEXT = {
   search: "Search",
   settings: "Settings",
   more: "More",
+  ideas: "Ideas",
   report: "Report an issue",
   reportLine: "I'd like to report an issue: ",
   newChat: "New side chat",
@@ -89,7 +90,7 @@ const TAB_GLYPH: Record<(typeof TAB_VIEWS)[number], IconName> = { chat: "chat", 
  * tiles, an artifact's kebab, the Browser's hero, a default's check, a digest row's tiles, Show n more, a menu
  * item's, a Library row's tile): every name a script passes to `icon(…)`, so a name missing here fails the M27.1 test, not the page.
  */
-export const SCRIPT_GLYPHS = ["shield", "chat", "check", "grid", "monitor", "bell", "clock", "chev", "dots", "globe", "sparkle", "pencil", "archive", "trash", "pin", "copy", "download", "restore", "at", "user", "folder", "data", "plug", "chevup", "chevdown", "back", "file", "image", "smile", "reply", "plus", "pulse", "x", "dot", "search", "checksq", "bulb", "eye", "list", "checkcircle", "flag"] as const satisfies readonly IconName[];
+export const SCRIPT_GLYPHS = ["shield", "chat", "check", "grid", "monitor", "bell", "clock", "chev", "dots", "globe", "sparkle", "pencil", "archive", "trash", "pin", "copy", "download", "restore", "at", "user", "folder", "data", "plug", "chevup", "chevdown", "back", "file", "image", "smile", "reply", "plus", "pulse", "x", "dot", "search", "checksq", "bulb", "eye", "list", "checkcircle", "flag", "heart", "heartfill"] as const satisfies readonly IconName[];
 
 /** The shell's own rules: what the canvas's `.app` frame and inline styles say and the bundle does not carry. */
 export const SHELL_CSS = `
@@ -206,6 +207,7 @@ export function shellMarkup(p: { chat: string; views: string; panel: string; set
   ${railBtn("rail-chat", TAB_TEXT.chat, "chat")}
   ${railBtn("rail-search", SHELL_TEXT.search, "search")}
   ${railBtn("rail-feed", TAB_TEXT.feed, "feed")}
+  ${railBtn("rail-ideas", SHELL_TEXT.ideas, "bulb")}
   ${railBtn("rail-goals", TAB_TEXT.goals, "goal")}
   ${railBtn("rail-library", TAB_TEXT.library, "library")}
   <div class="qf-rail-rule"></div>
@@ -244,6 +246,7 @@ ${p.views}
 </nav>
 <div id="overlays" hidden>
   <div id="more-sheet" class="qf-dlg" role="dialog" aria-label="${SHELL_TEXT.more}"><span class="qf-grab qf-only-phone"></span><div class="qf-dlg-body" style="padding:8px 16px 0;gap:0">
+    ${sheetRow("more-ideas", "bulb", SHELL_TEXT.ideas)}
     ${sheetRow("more-search", "search", SHELL_TEXT.search)}
     <div class="qf-sheet-rule"></div>
     ${sheetRow("more-report", "flag", SHELL_TEXT.report)}
@@ -313,12 +316,12 @@ ${OVERLAY_SCRIPT}`;
 
 export const SHELL_SCRIPT = `// One view at a time in #stage: a tab and a rail item say so with aria-current, and a view loads when it is shown.
 const VIEWS = ${JSON.stringify(APP_VIEWS)}, TABS = ${JSON.stringify(TAB_VIEWS)};
-const TITLE = ${JSON.stringify({ ...TAB_TEXT, nowhere: ROUTER_TEXT.notFound })};
+const TITLE = ${JSON.stringify({ ...TAB_TEXT, ideas: SHELL_TEXT.ideas, nowhere: ROUTER_TEXT.notFound })};
 const SHELL = ${JSON.stringify(SHELL_TEXT)};
 const COLS = ${JSON.stringify(COLUMNS)}, WIDTHS_KEY = ${JSON.stringify(WIDTHS_KEY)};
 const INVITE = ${JSON.stringify(INVITE_TEXT)};
 const SETTINGS_ROWS = ${JSON.stringify(SETTINGS_MENU.map((r) => r.id))};
-const LOAD = { feed, goals, library };
+const LOAD = { feed, ideas, goals, library };
 // What used to be a page and is now an overlay: Settings at its addresses (F5), and the panel's tabs.
 const SETTINGS_OF = { settings: "/settings", connectors: "/settings/connectors", permissions: "/settings/permissions" };
 const PANEL_OF = { approvals: "approvals", jobs: "upcoming" };
@@ -342,7 +345,9 @@ const markCurrent = (node, on) => { if (on) node.setAttribute("aria-current", "p
 function paint() {
   const d = device(), chat = shown === "chat", pinned = chat && d !== "phone" && !panelClosed;
   for (const v of TABS) { markCurrent($("to-" + v), v === shown && !isOpen($("more-sheet"))); markCurrent($("rail-" + v), v === shown); }
-  markCurrent($("to-more"), isOpen($("more-sheet")));
+  markCurrent($("rail-ideas"), shown === "ideas");
+  // Ideas is reached from More on a phone, so More is current while it is shown.
+  markCurrent($("to-more"), isOpen($("more-sheet")) || shown === "ideas");
   const drawer = $("drawer");
   if (!isOpen(drawer)) { drawer.className = d === "phone" ? "drawer-sheet" : "qf-listcol qf-listcol--chat"; drawer.hidden = d === "phone" || !chat; }
   $("lib-col").hidden = shown !== "library";
@@ -438,10 +443,12 @@ function openPanel(tab) {
 function closePanel() { if (isOpen($("panel-dialog"))) closeDialog($("panel-dialog")); else { panelClosed = true; paint(); } }
 $("open-agent").onclick = () => openPanel();
 $("close-sheet").onclick = closePanel;
-// The phone's More sheet (Search, Report an issue, Settings) and the rail's Settings menu (its rows above; Keyboard
+// The phone's More sheet (Ideas, Search, Report an issue, Settings) and the rail's Settings menu (its rows above; Keyboard
 // shortcuts and Download apps are disabled stubs until they have objects).
 function report() { toView("chat"); $("t").value = SHELL.reportLine; }
 $("to-more").onclick = () => { if (isOpen($("more-sheet"))) closeDialog($("more-sheet")); else { openDialog($("more-sheet"), { form: "sheet", onClose: paint }); paint(); } };
+$("rail-ideas").onclick = () => toView("ideas");
+$("more-ideas").onclick = () => toView("ideas");
 $("more-search").onclick = () => { closeOverlays(); srchOpen(); };
 $("more-report").onclick = report;
 $("more-settings").onclick = () => show("settings");

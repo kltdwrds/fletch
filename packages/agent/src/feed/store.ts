@@ -45,8 +45,8 @@ export type FeedRefusal = { ok: false; code: FeedCode; reason: string };
 export interface FeedUnit { id: string; title: string; kicker: string; category: string; body: string; reason: string | null; editionDay: string; origin: string; loved: boolean; createdAt: number }
 export interface Idea { id: string; title: string; summary: string; how: string; category: string; ratings: [number, number, number]; score: number; status: string; refreshedAt: number; expiresAt: number }
 export interface IdeasTab { featured: Idea[]; sections: Array<{ category: string; ideas: Idea[] }> }
-/** What a call did to the build: started one, found one running, left the feed as it was, or found the editions loop switched off (delta 10). */
-export type BuildWord = "started" | "running" | "none" | "off";
+/** What a call did to the build: started one, found one running, left the feed as it was, found the editions loop switched off (delta 10), or found its daily budget spent. */
+export type BuildWord = "started" | "running" | "none" | "off" | "spent";
 
 export type FeedCall =
   | { op: "brief" }
@@ -125,10 +125,14 @@ export class PersonFeed implements FeedApi {
     return s !== null && this.now() - s < BUILD_STALE_MS;
   }
 
-  /** Marks one build started, unless one runs (B-P20-02) or the loop is off; the Person runs the editions loop on `started`. */
-  private startBuild(instruction: string | null): BuildWord {
+  /**
+   * Marks one build started, unless the loop is off, one runs (B-P20-02) or the loop's budget for the day is spent (the
+   * run would stop before its call, LOOP_BUDGET_EXHAUSTED); the Person runs the editions loop on `started`.
+   */
+  private startBuild(instruction: string | null, spent: boolean): BuildWord {
     if (!this.canBuild()) return "off";
     if (this.building()) return "running";
+    if (spent) return "spent";
     this.sql.exec("UPDATE feed_state SET building_since = ?, build_instruction = ?, builds = builds + 1 WHERE id = 1", this.now(), instruction);
     return "started";
   }
@@ -211,7 +215,8 @@ export class PersonFeed implements FeedApi {
     return this.sql.exec<IRow>("SELECT * FROM ideas WHERE id = ?", String(id ?? "")).toArray()[0];
   }
 
-  async call(c: FeedCall, requester: string, by: FeedActor): Promise<FeedResult> {
+  /** `spent`: the editions loop's daily budget is used up, as the caller read it from the Ledger (`wiring.ts`). */
+  async call(c: FeedCall, requester: string, by: FeedActor, o: { spent?: boolean } = {}): Promise<FeedResult> {
     if (requester !== this.owner) return refuse("FEED_NOT_OWNER", "a feed and its ideas are their own person's");
     switch (c?.op) {
       case "brief": {
@@ -224,14 +229,14 @@ export class PersonFeed implements FeedApi {
         const s = this.state();
         if (text === s.brief) return { ok: true, brief: s.brief, isDefault: s.is_default === 1, building: this.building(), changed: false, build: "none" };
         this.sql.exec("UPDATE feed_state SET brief = ?, is_default = 0, updated_at = ? WHERE id = 1", text, this.now());
-        const build = this.startBuild(null);
-        return { ok: true, brief: text, isDefault: false, building: build !== "off", changed: true, build };
+        const build = this.startBuild(null, !!o.spent);
+        return { ok: true, brief: text, isDefault: false, building: build === "started" || build === "running", changed: true, build };
       }
       case "generate": {
         const instruction = c.instruction === undefined ? null : str(c.instruction, BODY_MAX);
         if (c.instruction !== undefined && !instruction) return refuse("FEED_INVALID", `an instruction is 1 to ${BODY_MAX} characters`);
         this.state();
-        return { ok: true, build: this.startBuild(instruction) };
+        return { ok: true, build: this.startBuild(instruction, !!o.spent) };
       }
       case "units":
         return { ok: true, units: this.units() };
@@ -332,8 +337,13 @@ export class PersonFeed implements FeedApi {
     return gone;
   }
 
-  /** What the ideas loop reads: the current titles (to avoid repeats) and the person's picks and dismissals by category. */
-  ideaContext(): { current: string[]; engagement: Array<{ category: string; picks: number; dismissals: number }> } {
+  /** The titles of the ideas the person picked or dismissed, newest first: never proposed again. */
+  decidedTitles(limit = Number.MAX_SAFE_INTEGER): string[] {
+    return this.sql.exec<{ title: string }>("SELECT title FROM ideas WHERE status IN ('picked', 'dismissed') ORDER BY updated_at DESC, rowid DESC LIMIT ?", limit).toArray().map((r) => r.title);
+  }
+
+  /** What the ideas loop reads: the current titles and the last ones the person picked or dismissed (to avoid repeats), and their picks and dismissals by category. */
+  ideaContext(): { current: string[]; decided: string[]; engagement: Array<{ category: string; picks: number; dismissals: number }> } {
     const rows = this.sql.exec<{ category: string; kind: string; n: number }>("SELECT category, kind, COUNT(*) AS n FROM idea_events GROUP BY category, kind").toArray();
     const by = new Map<string, { category: string; picks: number; dismissals: number }>();
     for (const r of rows) {
@@ -342,19 +352,20 @@ export class PersonFeed implements FeedApi {
       else e.dismissals += Number(r.n);
       by.set(r.category, e);
     }
-    return { current: this.currentIdeas().map((i) => i.title), engagement: [...by.values()] };
+    return { current: this.currentIdeas().map((i) => i.title), decided: this.decidedTitles(30), engagement: [...by.values()] };
   }
 
   /**
    * Writes the ideas that check (B-P20-10): each needs three ratings from 1 to 5 and a mean of at least 2; a title a
-   * current idea already holds is merged into it (its refresh renewed), never written twice. Every written idea gets
-   * a fourteen-day expiry.
+   * current idea already holds is merged into it (its refresh renewed), never written twice; a title the person already
+   * picked or dismissed is dropped (IDEA_ALREADY_DECIDED). Every written idea gets a fourteen-day expiry.
    */
   writeIdeas(drafts: IdeaDraft[], max: number): { written: Idea[]; merged: string[]; dropped: Dropped[] } {
     const now = this.now();
     const written: Idea[] = [];
     const merged: string[] = [];
     const dropped: Dropped[] = [];
+    const decided = new Set(this.decidedTitles().map(sameTitle));
     for (const d of drafts) {
       const title = str(d.title, TITLE_MAX);
       const summary = str(d.summary, BODY_MAX);
@@ -378,6 +389,10 @@ export class PersonFeed implements FeedApi {
       if (same) {
         this.sql.exec("UPDATE ideas SET refreshed_at = ?, expires_at = ?, updated_at = ? WHERE id = ?", now, now + IDEA_LIFE_MS, now, same.id);
         merged.push(same.id);
+        continue;
+      }
+      if (decided.has(sameTitle(title))) {
+        dropped.push({ code: "IDEA_ALREADY_DECIDED", title: label });
         continue;
       }
       if (written.length >= max) {

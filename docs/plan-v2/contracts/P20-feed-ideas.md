@@ -240,7 +240,7 @@ T-P20-02  must-have  tier 1
   collateral: the other units untouched
   graders: code over the rendered DOM, the sent frames and the feed records
   reference: `feed-ideas-dom.md`, `step-1-feed.png`, `step-3-unit-options.png`, `answers/step-3b.md`
-  version_hash: computed when the file is written
+  version_hash: b9f9e37eced4
   file: test/evals/p20-feed-ideas/feed-page.task.ts
 
 T-P20-03  must-have  tier 1
@@ -316,7 +316,7 @@ T-P20-06  must-have  tier 1
   collateral: the other cards untouched
   graders: code over the rendered DOM, the sent frames and the idea records
   reference: `feed-ideas-dom.md`, `step-1-ideas.png`, `step-1-ideas-reload.png`
-  version_hash: computed when the file is written
+  version_hash: b5b5ed3b9eef
   file: test/evals/p20-feed-ideas/ideas-tab.task.ts
 
 T-P20-07  must-have  tier 1
@@ -503,7 +503,8 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
 4. **Ideas are one model call a day, ranked by code.** The loop reads the person's memory synthesis, active goals,
    current idea titles and their picks and dismissals, and proposes ideas with a title, a summary, how it works, a
    category and three ratings from 1 to 5; code drops an unrated or low-rated idea, merges a repeated title into the
-   idea it repeats (which keeps its own ratings, and whose refresh is set to this run, which sets its expiry), sets a
+   idea it repeats (which keeps its own ratings, and whose refresh is set to this run, which sets its expiry), drops a
+   title the person already picked or dismissed (`IDEA_ALREADY_DECIDED`; the loop is shown the last thirty), sets a
    14-day expiry, and retires ideas past it; since every expiry is 14 days after its refresh, that also retires a card
    from a refresh 14 days or more older than the newest, so no second rule is kept. Muse's expiry value is not shown;
    its rule retiring a card about two weeks older than the newest refresh is folded into the expiry. The tab (`GET
@@ -618,12 +619,14 @@ failure a later task can add.
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 6 of 11 (T-P20-01, T-P20-03, T-P20-04, T-P20-05, T-P20-07, T-P20-08, tier 1) |
-evidence: this contract; `fletch-evidence:p20-feed-ideas/trace.json` (S-P20-01, 7 steps, validates); 22 files through
-`pnpm redact`; fletch keeps the brief, units and ideas in the owner's Person object (D-0041) behind the `feed` and
-`ideas` tools, writes editions and ideas from two person loops that announce nothing, drops a unit with a link and an
-unrated or low-rated idea, ranks ideas by code from picks and dismissals, refuses sharing by name and purges it all at
-offboarding; the Feed and Ideas pages and the tier-2 tasks are not written yet | 2026-12-11
+level 1 | must-have tasks passing: 8 of 11 (T-P20-01 to T-P20-08, tier 1) | evidence: this contract;
+`fletch-evidence:p20-feed-ideas/trace.json` (S-P20-01, 7 steps, validates); 22 files through `pnpm redact`; fletch
+keeps the brief, units and ideas in the owner's Person object (D-0041) behind the `feed` and `ideas` tools, writes
+editions and ideas from two person loops that announce nothing, drops a unit with a link and an unrated, low-rated or
+already decided idea, ranks ideas by code from picks and dismissals, refuses sharing by name and purges it all at
+offboarding; the Feed page and the Ideas tab draw the store at 1280 and 390 px with their controls (T-P20-02,
+T-P20-06 in hermetic Chromium), and a build ask says when the editions are off or their budget spent; the tier-2 tasks
+are not written yet | 2026-12-11
 
 Work items, each closing the tasks it names:
 

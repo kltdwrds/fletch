@@ -29,7 +29,7 @@ export const ROUTER_MARKUP = `<main id="nowhere" hidden><div class="qf-page qf-p
 export const ROUTER_SCRIPT = `// The grammar's rows as the server reads them, each pattern compiled once.
 const PAGES = ${JSON.stringify(PAGES)}.map((p) => Object.assign(p, { re: new RegExp(p.pattern) }));
 const ROUTER = ${JSON.stringify(ROUTER_TEXT)};
-const VIEW_PATH = { feed: "/feed", goals: "/goals", library: "/library" };
+const VIEW_PATH = { feed: "/feed", ideas: "/ideas", goals: "/goals", library: "/library" };
 // A collection's id, its segments decoded one by one (pages.ts' \`segmentsOf\`): an empty, \`.\` or \`..\` segment, a bad
 // escape or a slash inside one is no page.
 function segmentsOf(enc) {
@@ -138,7 +138,9 @@ window.addEventListener("popstate", () => {
 const booted = pageAt(location.pathname);
 drawPage(true);
 // Home becomes the chat the list opened, unless the person has gone elsewhere meanwhile (the placeholder opens none).
-chats(booted && booted.row.name === "chat" ? booted.id : null).then(() => {
+// The boot's list, kept so a send to the main chat made before it answers waits for it (feed-ideas.ts' \`toMain\`).
+const listedAtBoot = chats(booted && booted.row.name === "chat" ? booted.id : null);
+listedAtBoot.then(() => {
   if (location.pathname === "/" && chatId) { drawnAt = chatPath(chatId); hist(() => history.replaceState(history.state, "", chatPath(chatId))); }
   retitle();
 });
