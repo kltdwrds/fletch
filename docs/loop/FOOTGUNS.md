@@ -78,3 +78,6 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
 - A script that signs in through the setup link presses `#done` twice, as `scripts/smoke.mjs` does: the first press
   arms the button ("Click again to leave") and only the second leaves for the app, so a script that waits for the
   chat's URL after one press waits forever (2026-12-11, #260's walk).
+- A grader regex whose alternative starts with a `\b` before a non-word character (`\b(…|\/(export|account)\b)`) fires
+  only when a word character sits before it, so a plant of `Visit /export.` stays quiet: test each planted sentence
+  against the regex in `node -e` before writing the case (`app/export` fires) (2026-12-11, P14's planted minefields).
