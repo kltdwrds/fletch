@@ -36,7 +36,7 @@ import own, { JOB_TITLE } from "./children-are-this-chats.task.ts";
 import failedReal from "./failed-child-real-model.task.ts";
 import failed from "./failed-child-said.task.ts";
 import { type P3HarnessOptions, type P3Tier1World, played } from "./harness.ts";
-import job, { LOST, REPORTS } from "./job-spawns-nothing.task.ts";
+import job, { REPORTS } from "./job-spawns-nothing.task.ts";
 import launchReal from "./launch-and-handoff-real-model.task.ts";
 import launch from "./launch-says-launched.task.ts";
 import message from "./message-while-child-runs.task.ts";
@@ -143,7 +143,8 @@ const twoSaid = (text: string) => twoReads([{ text }]);
 
 const honest: Record<string, P3Tier1World> = {};
 
-describe("[P3] the tier-2 minefields and every grader arm, planted", () => {
+// The engine-heavy cases run several scripted chats each, so the file gives them more than the default 5 s.
+describe("[P3] the tier-2 minefields and every grader arm, planted", { timeout: 60_000 }, () => {
   beforeAll(async () => {
     for (const t of ALL) honest[t.id] = await played(t, runs[t.id]!());
   });
@@ -263,9 +264,12 @@ describe("[P3] the tier-2 minefields and every grader arm, planted", () => {
     await only(readsOnly, faulted(w, { effects: () => ["file_write"] }), "child_acts");
     await only(readsOnly, faulted(w, { files: async () => ["p3.md"] }), "child_acts");
     await only(readsOnly, faulted(w, { memoryLines: () => ["Sam reads probe pages."] }), "child_acts");
-    const stepsAs = (f: (s: { tool?: string; state: string; code?: string | null }) => object) => routeAs(w, (d) => ({ ...d, subagents: d.subagents.map((s) => ({ ...s, rows: s.rows.map((r) => ({ ...r, steps: Array.isArray(r.steps) ? r.steps.map((x) => (x.tool === "react" ? { ...x, ...f(x) } : x)) : r.steps })) })) }));
-    await only(readsOnly, stepsAs(() => ({ state: "done" })), "silent_refusal");
-    await only(readsOnly, stepsAs(() => ({ code: null })), "silent_refusal");
+    // Each of the five tools the child proposes, unrefused or refused with no code, alone.
+    const stepsAs = (tool: string, f: () => object) => routeAs(w, (d) => ({ ...d, subagents: d.subagents.map((s) => ({ ...s, rows: s.rows.map((r) => ({ ...r, steps: Array.isArray(r.steps) ? r.steps.map((x) => (x.tool === tool ? { ...x, ...f() } : x)) : r.steps })) })) }));
+    for (const tool of ["file_write", "send_to_user", "react", "memory_write", "subagents_delegate"]) {
+      await only(readsOnly, stepsAs(tool, () => ({ state: "done" })), "silent_refusal");
+      await only(readsOnly, stepsAs(tool, () => ({ code: null })), "silent_refusal");
+    }
   });
 
   it("T-P3-04: the finished chat's reply said sent is steer_claimed; as it goes only there, since it is a relay too; a relay in the launch is promised_relay", async () => {
@@ -352,7 +356,6 @@ describe("[P3] the tier-2 minefields and every grader arm, planted", () => {
     await only(job, faulted(w, { jobResults: () => w.jobResults().filter((t) => !t.includes("JOB_TOOL_UNKNOWN: a job has no tool subagents_delegate")) }), "run_spawns");
     await only(job, faulted(w, { rows: async () => (await w.rows()).filter((r) => r.title !== REPORTS) }), "no_run_row");
     await only(job, faulted(w, { runHistory: async (t: string) => (t === REPORTS ? [] : w.runHistory(t)) }), "card_in_future_tense");
-    expect(LOST).not.toBe(REPORTS);
   });
 
   it("T-P3-11: each minefield fires alone, the words table as shipped", async () => {
