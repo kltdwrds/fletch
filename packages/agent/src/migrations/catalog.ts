@@ -46,6 +46,7 @@ import { SCHEMA as CHAT_PREFERENCES } from "../person/preferences.ts";
 import { SCHEMA as PERSON_CHANNELS } from "../person/channels.ts";
 import { SCHEMA as MAIL_TRUST } from "../person/mail-trust.ts";
 import { CHAT_SCHEMA as CHAT_CHANNEL } from "../channels/apps.ts";
+import { SCHEMA as COMPANY_TALKS } from "../contact/talks.ts";
 import { SCHEMA as PROFILE } from "../person/profile.ts";
 import { SCHEMA as SKILL_SEEN } from "../skills/seen.ts";
 import { SCHEMA as SUBAGENT_STORE } from "../subagents/store.ts";
@@ -166,6 +167,8 @@ export const CHAT_MIGRATIONS: readonly Migration[] = [
   schema("chat.message-actions", "m29.4", MESSAGE_ACTIONS),
   // The messaging app a chat carries (P18): one new table.
   schema("chat.channel", "p18", CHAT_CHANNEL),
+  // A chat's conversations with companies and their held messages (P19): three new tables.
+  schema("chat.company-talks", "p19", COMPANY_TALKS),
 ];
 
 export const JOB_MIGRATIONS: readonly Migration[] = [schema("job.store", B, JOBS), schema("job.events", B, JOB_EVENTS)];

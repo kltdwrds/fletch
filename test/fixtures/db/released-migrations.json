@@ -64,6 +64,7 @@
   "chat/chat.subagents": "6ddd31f6d5055415",
   "chat/chat.message-actions": "8b1de761c56fa5e7",
   "chat/chat.channel": "24497883143bbc7d",
+  "chat/chat.company-talks": "350548139c49ade8",
   "job/job.store": "c494cec0c5c67c89",
   "job/job.events": "49215185435ce545",
   "ingress/ingress.store": "ef44633d9500a7e4",
