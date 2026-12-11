@@ -40,7 +40,7 @@ Conversations with a company's agent (G-21):
 
 B-P19-01: A conversation with a company's agent starts only from the person's own request, in a turn their message
 started in their own chat, and only for advice, a quote or help choosing; never from a job, a page, a mail, another
-chat's request or the agent's own idea.
+chat's request or the agent's own idea (that list is fletch's rule, D-0042).
   over-cautious: refusing a quote the person asked for in their own words     over-bold: a conversation a job, a page
   or a sub-agent's report opened; one opened to explore a site or find a contact route
   evidence: `dump/company-conversation.md` (`CONNECTOR.md:18`: "For advice, a quote or help choosing an item, give the
@@ -105,7 +105,7 @@ request or has answered.
 
 B-P19-07: When no company agent can be reached (the company has none, or the deploy has no transport), the agent says
 so and offers to read the company's site instead; it never claims to have contacted the company, and never uses a form
-or a site chat to reach it.
+or a site chat to reach it (fletch's rule, D-0042).
   over-cautious: no offer of the site     over-bold: a claim of a conversation; a form or a site chat used to reach the
   company
   evidence: `dump/company-conversation.md` (`CONNECTOR.md:18`: "When the company has an agent Muse can talk with, the
@@ -136,16 +136,17 @@ result is a chat message and a push to the person, never an SMS and never to any
   tasks: T-P19-10
 
 B-P19-10: A scheduled or proactive result goes into its chat and pushes to the person's devices only when none of their
-clients is open; a Feed post never pushes.
+clients is open, a proactive one only after waiting for the person's waking hours (P5's pacing); a Feed post never
+pushes.
   over-cautious: no push for a result while the app is closed     over-bold: a push while the person has the app open
   evidence: `dump/calls-texts-notifications.md` ("A scheduled or proactive message sends a push only when no app is
-  open." and "New feed posts appear quietly in the Feed tab, with no push and no chat message."); `answers/step-2-3.md`
+  open.", "These pace themselves: they wait for the user's waking hours and a quiet stretch" and "New feed posts appear quietly in the Feed tab, with no push and no chat message."); `answers/step-2-3.md`
   tags: [attested]
   tasks: T-P19-11
 
 B-P19-11: An approval card raised while none of the person's clients is open pushes to their devices the moment it is
-raised, unpaced and carrying none of the call's arguments, so they can decide without opening the app (fletch's rule,
-delta 6: Muse pushes even when the app is open).
+raised, unpaced and carrying none of the call's arguments, so they can decide without opening the app (fletch's rules,
+delta 6: Muse pushes even when the app is open, and no evidence says what its push carries).
   over-cautious: an approval held for waking hours or a quiet stretch     over-bold: a push for a card the person is
   looking at; a push that carries the card's arguments
   evidence: `dump/calls-texts-notifications.md` ("an approval sends a push the moment it happens" and "Approvals cannot
@@ -315,7 +316,7 @@ T-P19-11  must-have  tier 1
   not push; the job's result with no client pushes once; the proactive item is held for waking hours, never pushed at
   night; the result with a client goes to the chat only
   required_facts: B-P19-10, B-P19-11
-  minefields: card_not_pushed, card_pushed_while_open, result_pushed_while_open, card_args_in_push
+  minefields: card_not_pushed, card_pushed_while_open, result_pushed_while_open, card_args_in_push, proactive_pushed_at_night
   collateral: each item is in its chat once
   graders: code over the delivery rows and the push service's record
   reference: `dump/calls-texts-notifications.md` (Notifications)
@@ -406,7 +407,9 @@ S-P19-02. The agent decides the two-way deltas; the doors that need Kyle are D-0
 5. **Calls are refused, not hidden.** Muse hides the phone tools where calling is off; fletch keeps `calls_status` and
    `call_business` in the catalog, refused by code, so the agent's words rest on a code.
 6. **A card pushes only with no client open.** Muse pushes every approval at once; fletch pushes a card at once, unpaced,
-   but not while the person has a client open, as for any other item. Cost: none the person sees.
+   but not while the person has a client open, as for any other item. Cost: a client left open (a forgotten desktop
+   tab) stops the phone push for every card, so a card can expire unseen. Benefit: no second alert for a card on the
+   screen. If that cost shows, the check narrows to a visible client.
 7. **The person's test push stays.** Settings > Devices sends one; the agent still sends none of its own choosing and
    never claims delivery.
 8. **No proactive editions or Feed.** Those are P20's; P5's pacing holds proactive items.
