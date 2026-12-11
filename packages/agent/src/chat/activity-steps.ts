@@ -10,6 +10,7 @@ import { unfence } from "../context/fence.ts";
 import { isPurchaseKind } from "../grants/engine.ts";
 import type { JournalRow } from "../grants/journal.ts";
 import { DECISION_WORDS, OUTCOME_WORDS, SUMMARY_WORDS, titleOf, UNKNOWN_OUTCOME } from "../obs/activity-words.ts";
+import { parseCode } from "../obs/code.ts";
 import { isCommentary } from "./commentary.ts";
 import type { TranscriptRow } from "./history.ts";
 
@@ -137,9 +138,6 @@ export const STEP_WORDS: Record<string, { kind: StepKind; title: (a: Args) => st
 /** A tool's name as words, its underscores as spaces: the label its approval card carries (`ChatEngine.approvals`). */
 const spaced = (tool: string) => tool.replaceAll("_", " ");
 const capital = (s: string) => (s ? s[0]?.toUpperCase() + s.slice(1) : s);
-const CODE = /^([A-Z][A-Z0-9_]{1,60}):/;
-/** A failed result's code: its leading `CODE:` token (`tools/registry.ts` throws `CODE: reason`), else `TOOL_FAILED`. */
-export const codeOf = (text: string): string => CODE.exec(text.trimStart())?.[1] ?? "TOOL_FAILED";
 
 const cut = (text: string): { text: string; cut: boolean } => (text.length > BLOCK_CHARS ? { text: text.slice(0, BLOCK_CHARS), cut: true } : { text, cut: false });
 const block = (label: string, text: string, lang: StepBlock["lang"] = "text"): StepBlock => ({ label, lang, ...cut(text) });
@@ -259,7 +257,8 @@ export function stepsOf(rows: readonly TranscriptRow[], journal: readonly Journa
       const base = action ? (isPurchaseKind(kindOf) ? titleOf("purchase") : capital(spaced(call.name))) : words ? words.title(args) : `Called ${spaced(call.name)}`;
       const outcome = joined(rowsOfCall);
       let state: StepState = result ? (result.isError ? "failed" : "done") : "started";
-      let code: string | null = result?.isError ? codeOf(result.text) : null;
+      // A failed result's code is its leading `CODE:` token (`tools/registry.ts` throws `CODE: reason`), else `TOOL_FAILED`.
+      let code: string | null = result?.isError ? (parseCode(result.text).code ?? "TOOL_FAILED") : null;
       if (outcome) ({ state, code } = outcome);
       const title = oneLine(state === "failed" ? `${base} failed (${code})` : state === "refused" ? `${base}: not done (${code})` : base);
       const startedAt = typeof m.timestamp === "number" ? m.timestamp : null;

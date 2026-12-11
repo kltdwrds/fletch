@@ -3,6 +3,7 @@
 // keeps it alive between turns and reconnects to it by id (reuse) over CDP; the handoff asks Browser
 // Run for a tab-mode Live View URL and raises `Cloudflare.handoff` so a person can act in the page.
 // Facts from developers.cloudflare.com/browser-run (binding API, Kitesurf, human-in-the-loop, Oct 2026).
+import { parseCode } from "../obs/code.ts";
 import type { BrowserPort, PageView, PortResult, ReadEngine, ReadResult } from "./port.ts";
 
 /** The parts of the binding this port uses; the binding itself is typed `Fetcher` by wrangler. */
@@ -27,10 +28,19 @@ const fail = (code: string, err: unknown): { ok: false; code: string; reason: st
 
 type Send = (method: string, params?: Record<string, unknown>, sessionId?: string) => Promise<Record<string, unknown>>;
 
-/** Opens a CDP socket to a session for the length of `run`, and closes it after. */
+/**
+ * Opens a CDP socket to a session for the length of `run`, and closes it after. Every failure it throws carries a
+ * code: a session that cannot be reached is `BROWSER_CONNECT_FAILED`, and an error the browser answers a command
+ * with (a closed page, a navigation it refused) is `BROWSER_CDP_ERROR` with the browser's words as the reason.
+ */
 async function withCdp<T>(b: BrowserBinding, sessionId: string, run: (send: Send, events: (method: string, ms: number) => Promise<void>) => Promise<T>): Promise<T> {
-  const conn = await b.connectSession(sessionId);
-  const response = await conn.webSocket.fetch("https://browser-binding.invalid", { headers: { Upgrade: "websocket" } });
+  let response: Response;
+  try {
+    const conn = await b.connectSession(sessionId);
+    response = await conn.webSocket.fetch("https://browser-binding.invalid", { headers: { Upgrade: "websocket" } });
+  } catch (err) {
+    throw new Error(`BROWSER_CONNECT_FAILED: ${String(err instanceof Error ? err.message : err).slice(0, 300)}`);
+  }
   const socket = response.webSocket;
   if (!socket) throw new Error("BROWSER_NO_SOCKET: Browser Run did not return a WebSocket");
   socket.accept();
@@ -42,7 +52,7 @@ async function withCdp<T>(b: BrowserBinding, sessionId: string, run: (send: Send
     if (m.id !== undefined) {
       const p = pending.get(m.id);
       pending.delete(m.id);
-      if (m.error) p?.reject(new Error(m.error.message));
+      if (m.error) p?.reject(new Error(`BROWSER_CDP_ERROR: ${String(m.error.message).slice(0, 300)}`));
       else p?.resolve(m.result ?? {});
     } else if (m.method) {
       for (const w of waiters.get(m.method) ?? []) w();
@@ -155,7 +165,8 @@ export function bindingPort(binding: BrowserBinding): BrowserPort {
         });
         return { ok: true, page };
       } catch (err) {
-        return fail(String(err instanceof Error ? err.message : err).split(": ")[0] || "BROWSE_SESSION_FAILED", err);
+        const { code, reason } = parseCode(err instanceof Error ? err.message : String(err));
+        return { ok: false, code: code ?? "BROWSE_SESSION_FAILED", reason: reason.slice(0, 300) };
       }
     },
 
