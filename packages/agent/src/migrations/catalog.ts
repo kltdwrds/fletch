@@ -9,6 +9,7 @@ import { SCHEMA as FILES } from "../files/store.ts";
 import { SCHEMA as LINKS } from "../files/links.ts";
 import { SCHEMA as FILE_VERSIONS } from "../files/versions.ts";
 import { PURGED_COLUMNS as ARTIFACT_PURGED, SCHEMA as ARTIFACTS } from "../artifacts/store.ts";
+import { SCHEMA as FEED } from "../feed/store.ts";
 import { SCHEMA as GOALS } from "../goals/store.ts";
 import { BUILDS_SCHEMA as ARTIFACT_BUILDS } from "../artifacts/builds.ts";
 import { CARD_CHATS_SCHEMA as ARTIFACT_CARD_CHATS, PURGE_KEYS_SCHEMA as ARTIFACT_PURGE_KEYS } from "../artifacts/purge.ts";
@@ -122,6 +123,9 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   // that had already applied that migration never got it and refused every create; a store made in between has it
   // already, and this adds nothing there. A released migration is never edited (`test/workers/released-migrations.test.ts`).
   addColumns("person.artifact-builds-refresh", "p4", "artifact_builds", { refresh: "INTEGER NOT NULL DEFAULT 0" }),
+  // The feed and ideas record (P20 delta 1, D-0041): the brief, the units, the ideas and the picks and dismissals, four
+  // new tables, nothing else touched (`feed/store.ts`).
+  schema("person.feed", "p20", FEED),
 ];
 
 export const COMPANY_MIGRATIONS: readonly Migration[] = [

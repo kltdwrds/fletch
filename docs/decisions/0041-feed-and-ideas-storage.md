@@ -1,14 +1,17 @@
 ---
 id: D-0041
 title: The person's feed brief, units and ideas are rows in the owner's Person object, written by two person loops
-status: proposed
+status: accepted
 door: one-way
 decided: 2026-12-11
 decider: agent
-confirmation: review
+confirmation: test/workers/p20-feed-store.test.ts
 review-by: 2027-03-11
 revisit-when: an edition needs live research, images or stats, the Ideas tab needs a learned policy, or a unit or idea needs a field the four tables cannot hold without a second migration
 ---
+Accepted 2026-12-11 by the agent under D-0034 (no `kyle:` field), in the PR that adds the migration `person.feed`
+(`packages/agent/src/feed/store.ts`): four new tables with no owner's feed in them yet.
+
 Proposed 2026-12-11 by the Translate stage of P20 (`docs/plan-v2/contracts/P20-feed-ideas.md`, delta 1). The PR that
 adds the migration `person.feed` accepts it under D-0034 (no `kyle:` field) and names its confirming test.
 
