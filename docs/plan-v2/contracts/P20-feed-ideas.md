@@ -491,7 +491,7 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
    one marker, no queue to drain or lose. Rejected: a P7 job (a job reports to a chat; a feed announces nothing; P7
    delta 6).
 3. **An edition is one model call, with no live research.** Muse's pipeline searches the web and social platforms,
-   fetches pages and reads the person's connected services (email, calendar, finance and health apps, `feed.md:43-44`);
+   fetches pages and reads the person's connected services (email, calendar, finance and health apps, `feed.md:41-42`);
    fletch's editions loop reads the brief, the person's memory synthesis, their active goals, the last units' titles and
    the loved ones, and writes up to three units. With no research a link would be invented, so a unit whose body carries
    a URL is dropped (`FEED_LINK_UNSOURCED`, B-P20-03). Taste is the units loved now: Muse's writer reads a taste summary
@@ -516,11 +516,11 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
    dismissal moves a weight; showing or opening a card records nothing. A pick marks the idea picked and takes it off
    the tab at once, whether or not the agent's build in the main chat succeeds; Muse retires a card after it has been
    built, and its background process also retires a card early when the task is already done, cancelled or no longer
-   applies; fletch has no early retirement. Muse finds a repeat by content fingerprint and embedding
-   (`ideas.idea_dedup`); fletch by title alone. Cost: no learned bandit, a reworded repeat shown twice, a done card
-   left until its expiry, and a failed build leaves no card to press again (the pick's message stays in the
-   main chat, where the person can ask again). Benefit: a ranking a test can hold, and a tab that never shows a card the
-   person already acted on.
+   applies; fletch has no early retirement. Muse maps a repeat to its canonical idea by a content fingerprint, and keeps
+   an embedding reference beside it (`ideas.idea_dedup`); fletch matches by title alone. Cost: no learned bandit, a
+   reworded repeat shown twice, a done card left until its expiry, and a failed build leaves no card to press again (the
+   pick's message stays in the main chat, where the person can ask again). Benefit: a ranking a test can hold, and a tab
+   that never shows a card the person already acted on.
 5. **Discuss and a pick are the person's message in the main chat.** Muse's message carries the unit as a reply target;
    fletch's `send` frame has no such field, so the message names the unit or idea by its id in words and the agent reads
    it with `feed_unit_get` or `idea_get`. The app switches to the main chat and sends it there. Cost: the id shows in
