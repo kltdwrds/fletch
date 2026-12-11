@@ -32,3 +32,6 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   draws another chat, so open `/chats/<c1>`.
 - A browser UAT that opens its own chat with `chats.open` reads an empty transcript, because the page at `/` opens the
   person's main chat: take the id from `GET /app/chats`'s `main` (2026-12-11, P17's `uat-browser.test.ts`).
+- A planted test that patches a shared table (`Reflect.set` on a words table or a gate) and restores it in `afterAll`
+  leaves the patch on for the later cases of its `describe`, so each of their plants also fires the patched grader and
+  none fires alone: restore in a `finally` around the one case (2026-12-11, P3's `planted.test.ts`, T-P3-11).
