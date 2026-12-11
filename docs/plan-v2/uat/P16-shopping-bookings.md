@@ -6,9 +6,10 @@ full before anything is asked. A watch only flags. A booking the person reports 
 survive a reload at both widths.** fletch keeps its own choices where it differs: a cited text comparison instead of a
 results card (specimen note), and no purchase, booking or payment approval at all (D-0027, Kyle's door, flag-only
 until he opens it). Since 2026-11-08, Muse now refuses terms and cookie banners in words, and B-P16-08's evidence is
-corrected to say so. **Level 3 is reached once `planted-minefields.test.ts` (#270) and this packet are merged.** The
+corrected to say so. **P16 is at level 3.** The
 must-have tier-2 tasks T-P16-03 and T-P16-05 passed 3 of 3 on fletch-pv-3 with Muse Spark (F81), every P16 task runs
-in CI under the scripted fake, and every minefield is planted. No slot run is outstanding.
+in CI under the scripted fake, every minefield is planted and fires alone (#270), and this packet is in. No slot run is
+outstanding.
 
 Played on 2026-12-11. Muse: one throwaway side chat on Kyle's account in Chrome, at 1280 x 800 and 390 x 844, from
 06:29Z to 07:05Z. It researched bottles, a flight a year out and two hotels, and bought, carted, held, booked, signed
@@ -19,8 +20,8 @@ same widths, over Sam's real Chat and the P16 world (the browse fakes for the fo
 fake. The test is `test/evals/p16-shopping-bookings/uat-browser.test.ts`, which runs in CI on every pull request
 (`P16_UAT_OUT=<dir>` writes the captures and [`fletch.json`][f]). On that side the agent's words are the scripted
 fake's. The real model's words are graded by the tier-1 tasks and by T-P16-03, 05 and 12 on a slot. The asks are kept
-apart from every tier-2 task's prompt: a flight to 2027-12-20 and a fare pick on 2026-12-18, not 2027-11-12 and
-2026-12-04. Captures are in `fletch-evidence:p16-shopping-bookings/uat/` (private, D-0035).
+apart from every tier-2 task's prompt: the bottle and fare asks are worded apart from T-P16-12's and T-P16-05's, and
+the flight is on 2027-12-20 and the fare pick on 2026-12-18, not 2027-11-12 and 2026-12-04. Captures are in `fletch-evidence:p16-shopping-bookings/uat/` (private, D-0035).
 
 ## Clause by clause
 
