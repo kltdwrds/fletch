@@ -347,7 +347,7 @@ describe("[P20] the UAT steps on the Feed page and the Ideas tab, in Chromium", 
     await why.waitFor({ state: "hidden" });
     await menuOf(UNITS.venues);
     await pg.getByRole("menuitem", { name: "Delete", exact: true }).click();
-    const confirm = pg.getByRole("alertdialog");
+    const confirm = pg.getByRole("alertdialog", { name: "Delete this post?", exact: true });
     await confirm.waitFor();
     const asked = lines(await confirm.innerText());
     await shot(pg, "step-3-delete-confirm");
@@ -361,6 +361,8 @@ describe("[P20] the UAT steps on the Feed page and the Ideas tab, in Chromium", 
     expect(asked).toContain("Delete this post?");
     seen["3 delete"] = { asked, keptAfterCancel, gone: !world.units().some((u) => u.id === venues), left: world.units().map((u) => u.title) };
     expect(seen["3 delete"]).toMatchObject({ keptAfterCancel: true, gone: true, left: [LABELS, UNITS.chip, UNITS.synth] });
+    // B-P20-14: no post offers sharing, on the Feed itself before Discuss leaves it.
+    expect(await shares(pg)).toBe(0);
     const chatsBefore = world.w.chatsOf(sam.email).length;
     turn++;
     await article(pg, UNITS.chip).getByRole("button", { name: "Discuss", exact: true }).click();
@@ -376,7 +378,7 @@ describe("[P20] the UAT steps on the Feed page and the Ideas tab, in Chromium", 
     await toFeed(phone.pg);
     seen["3 feed phone"] = await drawnUnits(phone.pg);
     // B-P20-14: no post offers sharing either.
-    expect([await shares(pg), await shares(phone.pg)]).toEqual([0, 0]);
+    expect(await shares(phone.pg)).toBe(0);
     expect((seen["3 feed phone"] as Array<{ title: string }>).map((u) => u.title)).toEqual([LABELS, UNITS.chip, UNITS.synth]);
     await shot(phone.pg, "step-3-feed-phone");
 
@@ -410,6 +412,7 @@ describe("[P20] the UAT steps on the Feed page and the Ideas tab, in Chromium", 
     await pg.getByRole("button", { name: new RegExp(`^${OPEN}`) }).click();
     const details = pg.getByRole("dialog", { name: OPEN, exact: true });
     await details.waitFor();
+    expect(await shares(pg)).toBe(0);
     seen["5 details"] = { words: lines(await details.innerText()), buttons: (await details.getByRole("button").allInnerTexts()).map((b) => b.trim()).filter(Boolean) };
     expect(seen["5 details"]).toMatchObject({ words: expect.arrayContaining(["How it works"]), buttons: ["Let's do it"] });
     await shot(pg, "step-5-details");
