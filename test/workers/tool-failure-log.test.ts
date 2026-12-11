@@ -1,62 +1,137 @@
 // A tool that fails with no stable code is a defect, and it is logged as one. A refusal carries its code
 // (`CODE: reason`, AGENTS.md "Branch on codes") and is the agent's ordinary work; a throw with no code is a fault
 // in the tool or its store, like staging's build table that lacked a column. The model is told and the turn goes
-// on, so nothing else marks it: the span carries a type the watcher cannot count. One error line can be counted.
-// The line names the tool and never repeats the message (M15.3). The watcher turns an error line from staging into a
-// failure row and its `errors` alert (`scripts/ops-watcher.test.mjs`).
+// on, so the log line is the only thing a log reader can count. It names the tool and never repeats the message
+// (M15.3). The watcher turns an error line from staging into a failure row and its `errors` warning
+// (`scripts/ops-watcher.test.mjs`).
+//
+// Each case runs a path a tool call takes in production: the chat turn loop over a session's tools, with the tool
+// there from the start and with its namespace loaded by `tool_search` mid-turn (how `artifact_create` first runs:
+// its namespace is deferred), an approved action from the outbox, and a scheduled job's read.
+import type { AssistantMessage, Message } from "@earendil-works/pi-ai";
+import { Type } from "@earendil-works/pi-ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
-import { traceTool } from "../../packages/agent/src/obs/spans.ts";
+import { EffectBuffer } from "../../packages/agent/src/chat/tools.ts";
+import { runTurnLoop } from "../../packages/agent/src/chat/turn.ts";
+import { assemble } from "../../packages/agent/src/context/assemble.ts";
+import { jobLoop } from "../../packages/agent/src/jobs/model.ts";
+import { createStreamFn } from "../../packages/agent/src/model/adapter.ts";
+import { modelFor } from "../../packages/agent/src/model/routes.ts";
+import { type Deferral, type Gate, ToolRegistry, ToolSession, type ToolSpec, toAgentTool } from "../../packages/agent/src/tools/registry.ts";
+import { toolSearchSpec } from "../../packages/agent/src/tools/search.ts";
+import { FakeModel, type FakeStep } from "../support/fake-model.ts";
 
-/** The error lines written while `tool` runs once, and how the call ended. */
-async function errorsOf(execute: (signal?: AbortSignal) => Promise<unknown>, signal?: AbortSignal): Promise<{ lines: Record<string, unknown>[]; thrown: unknown }> {
+const T0 = Date.UTC(2026, 11, 11, 4, 0, 0);
+/** What staging's store said when the build table lacked its column. */
+const STAGING = "table artifact_builds has no column named refresh: SQLITE_ERROR";
+const LINE = { event: "tool.failed", level: "error", tool: "artifact_create", error: "Error", cause: "SQLITE_ERROR" };
+const allow: Gate = { call: async (_spec, _id, _args, run) => run() };
+
+type Made = { content: { type: "text"; text: string }[]; details: object };
+/** A tool by `name` whose every call ends as `end` says. */
+const spec = (name: string, kind: "observation" | "action", end: (signal?: AbortSignal) => Promise<Made>): ToolSpec =>
+  ({ name, kind, label: name, description: "d", parameters: Type.Object({}), ...(kind === "action" ? { actionKind: "test.make" } : {}), execute: async (_id: string, _args: unknown, signal?: AbortSignal) => end(signal) }) as unknown as ToolSpec;
+const throws = (message: string) => (): Promise<Made> => Promise.reject(new Error(message));
+
+/** The error lines written while `run` runs. */
+async function errorLines(run: () => Promise<unknown>): Promise<Record<string, unknown>[]> {
   const lines: Record<string, unknown>[] = [];
   vi.spyOn(console, "error").mockImplementation((s: string) => void lines.push(JSON.parse(s)));
-  const tool = { name: "artifact_create", label: "Create", description: "", parameters: {}, execute: (_id: string, _args: never, s?: AbortSignal) => execute(s) } as unknown as AgentTool<never>;
-  let thrown: unknown = null;
-  await traceTool(tool, "chat-1")
-    .execute("call-1", {} as never, signal)
-    .catch((err: unknown) => {
-      thrown = err;
-    });
-  return { lines, thrown };
+  await run();
+  return lines;
 }
+
+/** One chat turn of the production loop over a session whose `artifacts` namespace is eager or deferred. */
+function turn(deferral: Deferral, script: FakeStep[]) {
+  const fake = new FakeModel(script);
+  const held: { session?: ToolSession } = {};
+  const core = { name: "core", description: "the tool catalog", deferral: "eager" as const, tools: [toolSearchSpec(() => held.session as ToolSession, () => {}) as unknown as ToolSpec] };
+  const artifacts = { name: "artifacts", description: "pages", deferral, tools: [spec("artifact_create", "observation", throws(STAGING))] };
+  const session = new ToolSession(new ToolRegistry([core, artifacts]), [], allow);
+  held.session = session;
+  const streamFn = createStreamFn({ ai: fake.binding as unknown as Ai, ledger: { record: async () => {} }, wait: async () => {}, now: () => T0 }, { tenant: "solo-sam", person: "sam-solo", runId: "run-1", route: "chat" });
+  const user = { role: "user" as const, content: "Make me a page.", timestamp: T0 };
+  const messages = assemble({ platform: "P", task: "T", standingFiles: [], memory: [], skills: [], envelope: { now: T0, timeZone: "Europe/London", surface: "chat", modelId: "m", owner: "sam-solo" }, tools: session.tools, transcript: [user] });
+  return () => runTurnLoop({ turnId: "turn-1", conversation: "chat-1", model: modelFor("chat"), streamFn, tools: session.tools, effects: new EffectBuffer(), messages, barrier: () => {}, afterBarrier: async () => {}, onFrame: () => {}, maxSteps: 8 });
+}
+
+/** A job's model answers: one read, then its report. */
+const jobAnswers = () =>
+  [
+    { role: "assistant", stopReason: "toolUse", content: [{ type: "toolCall", id: "c1", name: "page_read", arguments: {} }] },
+    { role: "assistant", stopReason: "toolUse", content: [{ type: "toolCall", id: "c2", name: "report", arguments: { text: "The page could not be read." } }] },
+  ] as unknown as AssistantMessage[];
+const job = (read: ToolSpec) => {
+  const answers = jobAnswers();
+  return jobLoop(async (_messages: Message[]) => answers.shift() as AssistantMessage, [], { person: "sam-solo", runId: "run-1", ceiling: 1000, instructions: "Read the page.", input: "", tools: [read] }, () => T0);
+};
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 describe("a failed tool call in the logs", () => {
-  it("a tool that throws with no stable code writes one error line naming the tool, and the model still gets the error", async () => {
-    const fault = new Error("table artifact_builds has no column named refresh: SQLITE_ERROR");
-    const r = await errorsOf(() => Promise.reject(fault));
-    expect(r.thrown).toBe(fault);
-    expect(r.lines).toEqual([{ event: "tool.failed", level: "error", tool: "artifact_create", error: "Error", cause: "SQLITE_ERROR" }]);
+  it("a chat turn whose tool throws with no stable code writes one error line naming the tool, and the turn goes on", async () => {
+    const run = turn("eager", [{ toolCall: { name: "artifact_create", arguments: {} } }, { text: "I could not start the page." }]);
+    let outcome: unknown;
+    const lines = await errorLines(async () => {
+      outcome = await run();
+    });
+    expect(outcome).toMatchObject({ status: "done", steps: 2 });
+    expect(lines).toEqual([LINE]);
+  });
+
+  it("a tool whose namespace tool_search loaded in the same turn is logged the same way", async () => {
+    const run = turn("names", [{ toolCall: { name: "tool_search", arguments: { load: ["artifacts"] } } }, { toolCall: { name: "artifact_create", arguments: {} } }, { text: "I could not start the page." }]);
+    expect(await errorLines(run)).toEqual([LINE]);
+  });
+
+  it("an approved action that throws with no stable code from the outbox is logged, and still comes back refused", async () => {
+    const session = new ToolSession(new ToolRegistry([{ name: "artifacts", description: "pages", deferral: "eager", tools: [spec("artifact_create", "action", throws(STAGING))] }]), []);
+    let done: unknown;
+    const lines = await errorLines(async () => {
+      done = await session.perform("e1", "artifact_create", {}, "g_test");
+    });
+    expect(done).toMatchObject({ ok: false });
+    expect(lines).toEqual([LINE]);
+  });
+
+  it("a scheduled job's read that throws with no stable code is logged, and the run goes on to its report", async () => {
+    let result: unknown;
+    const lines = await errorLines(async () => {
+      result = await job(spec("page_read", "observation", throws(STAGING)));
+    });
+    expect(result).toMatchObject({ ok: true, kind: "report", calls: [{ tool: "page_read", ok: false, code: "TOOL_FAILED" }] });
+    expect(lines).toEqual([{ ...LINE, tool: "page_read" }]);
   });
 
   it("the line never carries what the error said", async () => {
-    const r = await errorsOf(() => Promise.reject(new Error("no file named Henley settlement draft.docx")));
-    expect(r.lines).toEqual([{ event: "tool.failed", level: "error", tool: "artifact_create", error: "Error" }]);
+    const tool = toAgentTool(spec("artifact_create", "observation", throws("no file named Henley settlement draft.docx")), allow);
+    expect(await errorLines(() => tool.execute("t1", {} as never).catch(() => {}))).toEqual([{ event: "tool.failed", level: "error", tool: "artifact_create", error: "Error" }]);
   });
 
-  it("a refusal with its code writes nothing: it is the tool working", async () => {
-    const r = await errorsOf(() => Promise.reject(new Error("ARTIFACT_NAME_TAKEN: an artifact here already has that name")));
-    expect(r.thrown).toBeInstanceOf(Error);
-    expect(r.lines).toEqual([]);
+  it("a refusal with its code writes nothing on any path: it is the tool working", async () => {
+    const refusal = throws("ARTIFACT_NAME_TAKEN: an artifact here already has that name");
+    const session = new ToolSession(new ToolRegistry([{ name: "artifacts", description: "pages", deferral: "eager", tools: [spec("artifact_create", "action", refusal)] }]), []);
+    const lines = await errorLines(async () => {
+      await expect(toAgentTool(spec("artifact_create", "observation", refusal), allow).execute("t1", {} as never)).rejects.toThrow("ARTIFACT_NAME_TAKEN");
+      expect(await session.perform("e1", "artifact_create", {}, "g_test")).toMatchObject({ ok: false, code: "ARTIFACT_NAME_TAKEN" });
+      expect(await job(spec("page_read", "observation", refusal))).toMatchObject({ calls: [{ tool: "page_read", ok: false, code: "ARTIFACT_NAME_TAKEN" }] });
+    });
+    expect(lines).toEqual([]);
   });
 
-  it("a call the person stopped writes nothing", async () => {
+  it("a call that ends because the person stopped it writes nothing", async () => {
     const stop = new AbortController();
-    const r = await errorsOf(() => {
+    const cut = spec("artifact_create", "observation", () => {
       stop.abort();
       return Promise.reject(new Error("the call was cut"));
-    }, stop.signal);
-    expect(r.lines).toEqual([]);
+    });
+    expect(await errorLines(() => toAgentTool(cut, allow).execute("t1", {} as never, stop.signal).catch(() => {}))).toEqual([]);
   });
 
   it("a call that succeeds writes nothing", async () => {
-    const r = await errorsOf(() => Promise.resolve({ content: [{ type: "text", text: "made" }], details: {} }));
-    expect(r.thrown).toBeNull();
-    expect(r.lines).toEqual([]);
+    const made = spec("artifact_create", "observation", () => Promise.resolve({ content: [{ type: "text" as const, text: "made" }], details: {} }));
+    expect(await errorLines(() => toAgentTool(made, allow).execute("t1", {} as never))).toEqual([]);
   });
 });

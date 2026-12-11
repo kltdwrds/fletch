@@ -6,7 +6,6 @@
 import { tracing } from "cloudflare:workers";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { errorName, log } from "./log.ts";
 
 type Attributes = Record<string, string | number | boolean | undefined>;
 
@@ -85,18 +84,7 @@ export function codeOf(message: string | undefined): string {
   return /^[A-Z][A-Z0-9_]{1,60}$/.test(head) ? head : "_OTHER";
 }
 
-/**
- * A tool that threw with no stable code, as one error line. A refusal names its code and is the tool working; a
- * throw without one is a fault in the tool or its store, which the model is told and the turn survives, so this
- * line is the only thing a log reader can count. The message stays out (M15.3); a store's own code in it is kept.
- */
-function logFault(tool: string, err: unknown): void {
-  const message = err instanceof Error ? err.message : "";
-  if (codeOf(message) !== "_OTHER") return;
-  log("tool.failed", { tool, error: errorName(err), cause: /\bSQLITE_[A-Z_]+\b/.exec(message)?.[0] }, "error");
-}
-
-/** Wraps `tool` so each execution runs in an `execute_tool` span; arguments and results stay out of it. A fault is logged. */
+/** Wraps `tool` so each execution runs in an `execute_tool` span; arguments and results stay out of it. */
 export function traceTool<T extends AgentTool<never>>(tool: T, conversation?: string): T {
   return {
     ...tool,
@@ -107,7 +95,6 @@ export function traceTool<T extends AgentTool<never>>(tool: T, conversation?: st
           return await tool.execute(toolCallId, params, signal, onUpdate);
         } catch (err) {
           span.setAttributes(signal?.aborted ? { "cloudflare.agents.canceled": true } : { "error.type": err instanceof Error ? err.name : typeof err });
-          if (!signal?.aborted) logFault(tool.name, err);
           throw err;
         }
       }),
