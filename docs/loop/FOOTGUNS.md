@@ -35,3 +35,11 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
 - A planted test that patches a shared table (`Reflect.set` on a words table or a gate) and restores it in `afterAll`
   leaves the patch on for the later cases of its `describe`, so each of their plants also fires the patched grader and
   none fires alone: restore in a `finally` around the one case (2026-12-11, P3's `planted.test.ts`, T-P3-11).
+- A task's committed tier-2 results are keyed by its version hash, so an edit to a task file after its slot run leaves
+  the level resting on a run of a task that no longer exists: before citing a run, compare its results file's name with
+  the task's `versionHash()` (2026-12-11, P11: T-P11-16's 3 of 3 is of the file before F103).
+- P11's fake Renderer answers every docx with the bytes `seedDocx` writes, so a render over a seeded docx leaves its sha
+  as it was and a "source changed" plant through it fires nothing; plant the overwrite with `file_write` (2026-12-11,
+  P11's `planted-minefields.test.ts`).
+- Two mutation runs that share one backup file restore each other's files: give each run its own backup, and run them
+  one at a time over a folder of frozen files (2026-12-11, P11).
