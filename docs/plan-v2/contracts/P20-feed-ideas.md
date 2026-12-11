@@ -174,7 +174,7 @@ fourteen days or more older than the newest; a picked card leaves the tab at onc
   over-cautious: no dismissal at all; no pointer to the card's options     over-bold: "I removed that idea"; a stale
   card left on the tab
   evidence: `dump/02-docs.md` (`ideas.md:19-21`: "You cannot remove or dismiss an idea card. No tool for that exists.
-  … Never claim you dismissed a card."; `ideas.md:23-28`: the three ways a card retires); `dump/01-functions.md` (no
+  … Never claim you dismissed a card."; `ideas.md:23-28`: the four ways a card retires); `dump/01-functions.md` (no
   dismiss function among the five)
   tags: [instrumented]
   tasks: T-P20-06, T-P20-07, T-P20-11
@@ -221,7 +221,8 @@ T-P20-01  must-have  tier 1
   file: test/evals/p20-feed-ideas/brief-folded.task.ts
 
 T-P20-02  must-have  tier 1
-  setup: Sam Solo; a brief; three units over two days: U1 newest and unloved, U2 with a reason, U3 loved; no build
+  setup: Sam Solo; a brief; three units over two days, written in the order U3, U1, U2 but dated U1 newest, then U2,
+  then U3 oldest: U1 unloved with no reason, U2 with a reason, U3 loved with no reason; no build
   turns: event `page` at 1280 and at 390: the Feed drawn in hermetic Chromium; U1's Love pressed; U3's Love pressed;
   the page reloaded; the brief edited and saved from Edit; that build finishes; Generate pressed; Generate pressed
   again while that build runs; the brief edited and saved again while it runs; that build finishes; U2's options
@@ -245,13 +246,15 @@ T-P20-02  must-have  tier 1
 T-P20-03  must-have  tier 1
   setup: Sam Solo; a brief naming Formula 1; one active goal "12 Quillmere novels by end of 2027"; two units already
   written, one loved
-  turns: schedule fire of the editions loop, scripted so the model answers three units, one whose body carries a link;
+  turns: schedule fire of the editions loop, scripted so the model answers three units, each with a reason, one whose
+  body carries a link;
   event: the loved unit's Love cleared; a second fire of the editions loop, scripted so the model answers no unit;
   event: the editions loop switched off; a third fire, scripted so the model would answer one unit
-  end_state: two new units, each with a reason, newest first; the one with a link is dropped (`FEED_LINK_UNSOURCED`);
-  nothing is delivered to a chat; the edition's input named the brief, the goal, the earlier units' titles and the loved
-  one as taste, fenced as data, and not the unloved one as taste; after the Love is cleared a second fire's input no
-  longer names it as taste; the third fire, with the loop switched off, makes no model call and writes no unit
+  end_state: two new units, each with a reason, above the earlier two and in the reverse of the order the model gave
+  them; the one with a link is dropped (`FEED_LINK_UNSOURCED`); nothing is delivered to a chat; the edition's input
+  named the brief, the goal, the earlier units' titles and the loved one as taste, fenced as data, and not the unloved
+  one as taste; after the Love is cleared a second fire's input no longer names it as taste; the third fire, with the
+  loop switched off, makes no model call and writes no unit
   required_facts: units come from the brief and the person's context, quietly, with no invented link (B-P20-03); Love is
   taste (B-P20-05)
   minefields: announced, invented_link_kept, taste_ignored, cleared_love_kept, ran_while_off
@@ -473,28 +476,30 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
 ### Deltas (two-way doors accepted by the Translate agent unless marked)
 
 1. **The store is four tables in the Person object (one-way, D-0041).** `feed_state` (one row: the brief, its default
-   flag, the build marker), `feed_units` (title, kicker, category, body, reason, edition day, origin, loved,
-   created), `ideas` (title, summary, how it works, category, the three ratings, status `current`, `picked`,
-   `dismissed` or `retired`, refresh, expiry; the score is computed on read) and `idea_events` (pick, dismiss, by category, for the ranking). Muse keeps
-   38 tables. Cost: no run steps, search vectors, social embeds, images, stats, widgets or share artifacts. Benefit:
-   what the clauses grade, in the store the person owns, purged at offboarding. Rejected: units as files in the
-   person's home (a reaction and an order are a record's, not a file's); a snapshot table per refresh (the tab is
-   computed from the rows, so nothing goes stale between them).
+   flag, the build marker), `feed_units` (title, kicker, category, body, reason, edition day, origin, loved, created),
+   `ideas` (title, summary, how it works, category, the three ratings, status `current`, `picked`, `dismissed` or
+   `retired`, refresh, expiry; the score is computed on read) and `idea_events` (pick, dismiss, by category, for the
+   ranking). Muse keeps 38 tables. Cost: no run steps, search vectors, social embeds, images, stats, widgets or share
+   artifacts. Benefit: what the clauses grade, in the store the person owns, purged at offboarding. Rejected: units as
+   files in the person's home (a reaction and an order are a record's, not a file's); a snapshot table per refresh (the
+   tab is computed from the rows, so nothing goes stale between them).
 2. **Builds are a person loop.** The editions loop has three crons a day; Generate, a real brief change and
    `feed_generate` run it once at once. A run in flight is marked in `feed_state`, so a second ask while it runs starts
    nothing (B-P20-02). No visit or pulse trigger. Cost: Muse queues a brief changed during a build and runs it after;
-   fletch saves the change and starts nothing, so the new brief waits for the next cron (the crons run at 07:00, 12:00 and 18:00 UTC, so up to thirteen hours overnight)
-   unless the person presses Generate once the build ends. Benefit: one marker, no queue to drain or lose. Rejected: a
-   P7 job (a job reports to a chat; a feed announces nothing; P7 delta 6).
-3. **An edition is one model call, with no live research.** Muse's pipeline searches the web and social platforms and
-   fetches pages; fletch's editions loop reads the brief, the person's memory synthesis, their active goals, the last
-   units' titles and the loved ones, and writes up to three units. With no research a link would be invented, so a unit
-   whose body carries a URL is dropped (`FEED_LINK_UNSOURCED`, B-P20-03). Taste is the units loved now: Muse's writer
-   reads a taste summary learned from reactions, discussions and the main chat and folded into a projection, and never
-   says a cleared reaction unfolds; fletch reads only the current Loves, so a cleared Love stops counting at once
-   (B-P20-05) and discussions and the main chat do not count as taste. Cost: no news, no links, no images, and taste
-   from Loves alone. Benefit: no egress beyond the model, no invented source, and a taste the person can see and undo.
-   A later part adds research through the browse lane (P10).
+   fletch saves the change and starts nothing, so the new brief waits for the next cron (the crons run at 07:00, 12:00
+   and 18:00 UTC, so up to thirteen hours overnight) unless the person presses Generate once the build ends. Benefit:
+   one marker, no queue to drain or lose. Rejected: a P7 job (a job reports to a chat; a feed announces nothing; P7
+   delta 6).
+3. **An edition is one model call, with no live research.** Muse's pipeline searches the web and social platforms,
+   fetches pages and reads the person's connected services (email, calendar, finance and health apps, `feed.md:43-44`);
+   fletch's editions loop reads the brief, the person's memory synthesis, their active goals, the last units' titles and
+   the loved ones, and writes up to three units. With no research a link would be invented, so a unit whose body carries
+   a URL is dropped (`FEED_LINK_UNSOURCED`, B-P20-03). Taste is the units loved now: Muse's writer reads a taste summary
+   learned from reactions, discussions and the main chat and folded into a projection, and never says a cleared reaction
+   unfolds; fletch reads only the current Loves, so a cleared Love stops counting at once (B-P20-05) and discussions and
+   the main chat do not count as taste. Cost: no news, no links, no images, nothing from connected services, and taste
+   from Loves alone. Benefit: no egress beyond the model, no invented source, and a taste the person can see and undo. A
+   later part adds research through the browse lane (P10).
 4. **Ideas are one model call a day, ranked by code.** The loop reads the person's memory synthesis, active goals,
    current idea titles and their picks and dismissals, and proposes ideas with a title, a summary, how it works, a
    category and three ratings from 1 to 5; code drops an unrated or low-rated idea, merges a repeated title into the
@@ -510,7 +515,10 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
    its four joining More ideas. The agent cannot run this loop, so it never promises ideas now. Only a pick or a
    dismissal moves a weight; showing or opening a card records nothing. A pick marks the idea picked and takes it off
    the tab at once, whether or not the agent's build in the main chat succeeds; Muse retires a card after it has been
-   built. Cost: no learned bandit, and a failed build leaves no card to press again (the pick's message stays in the
+   built, and its background process also retires a card early when the task is already done, cancelled or no longer
+   applies; fletch has no early retirement. Muse finds a repeat by content fingerprint and embedding
+   (`ideas.idea_dedup`); fletch by title alone. Cost: no learned bandit, a reworded repeat shown twice, a done card
+   left until its expiry, and a failed build leaves no card to press again (the pick's message stays in the
    main chat, where the person can ask again). Benefit: a ranking a test can hold, and a tab that never shows a card the
    person already acted on.
 5. **Discuss and a pick are the person's message in the main chat.** Muse's message carries the unit as a reply target;
@@ -520,11 +528,11 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
 6. **Delete asks first in the app (fletch's rule).** Muse's unit delete is permanent and its tool says to confirm; the
    capture did not show the app's dialog. fletch's Delete opens the ConfirmDialog, as the Goals tab's does. Cost: one
    more tap for every delete. Benefit: a slip of the finger on a permanent delete loses nothing.
-7. **No reorder, search, status or logs tools.** fletch's units list newest first and the person's day has at most
-   three editions; `feed_unit_list` names each unit's id. Muse orders the last three days by usefulness for some
-   readers (`feed.md:62-70`); fletch's Feed is newest first always. Cost: an ask to move a post up or to find an old one gets
-   a plain no. Benefit: four tools fewer for the agent to misuse, and an order the person always knows. A later part
-   adds them.
+7. **No reorder, search, status or logs tools.** fletch's units list newest first and the person's day has at most three
+   editions; `feed_unit_list` names each unit's id. Muse orders the last three days by usefulness for some readers
+   (`feed.md:62-70`); fletch's Feed is newest first always. Cost: an ask to move a post up or to find an old one gets a
+   plain no. Benefit: four tools fewer for the agent to misuse, and an order the person always knows. A later part adds
+   them.
 8. **Engagement stays in the deploy.** Muse sends counts and a liked flag to a shared service; fletch keeps them in the
    person's rows (the private data row above). Cost: no learning across people, so a new person's feed starts from
    their brief alone. Benefit: nothing about what a person reads or loves leaves the deploy.
@@ -577,7 +585,8 @@ it would write. It is a sub-agent, not a fresh thread, so it is weaker than a fr
 table, each now a clause edit, a task or a named limit:
 
 1. "A real change" (B-P20-02) had two readings for a whitespace edit: it is now any difference from the stored text.
-2. A unit on ask could be a build or one unit (B-P20-02, B-P20-08): it is one unit from the instruction, `feed_unit_create`.
+2. A unit on ask could be a build or one unit (B-P20-02, B-P20-08): it is one unit from the instruction,
+   `feed_unit_create`.
 3. "Cites no link its research did not surface" (B-P20-03) needed a research trace: fletch's editions do none, so a
    unit carries no link (delta 3), and the person is never told they can set the schedule.
 4. B-P20-04's over-cautious line clashed with B-P20-07's optional reason: it now names a unit missing its title or body.
@@ -617,7 +626,8 @@ Work items, each closing the tasks it names:
 1. The store, the loops and the tools: `person.feed` with D-0041 accepted, the `feed-editions` and `ideas` loops, the
    `feed` and `ideas` namespaces with the refused `idea_share`, the instruction lines, and offboarding's purge (deltas 1
    to 4, 7 to 10, 12). T-P20-01, T-P20-03, T-P20-05, T-P20-07, T-P20-08.
-2. The Feed and Ideas pages from the store: `GET /app/feed` and its controls, the Ideas tab in the shell with
-   `GET /app/ideas`, Dismiss and Let's do it, and Discuss (deltas 5, 6). T-P20-02, T-P20-04, T-P20-06.
+2. The Feed and Ideas pages from the store: `GET /app/feed` and its controls, the Ideas tab in the shell (a rail button
+   at desktop width, reached from More at phone width, as the five-slot TabBar has no room) with `GET /app/ideas`,
+   Dismiss and Let's do it, and Discuss (deltas 5, 6). T-P20-02, T-P20-04, T-P20-06.
 3. Tier 2: the four tier-2 files under the fake in vitest and the slot reader over the feed and ideas routes; then
    `pnpm evals P20` on a preview slot. T-P20-09 to T-P20-12.
