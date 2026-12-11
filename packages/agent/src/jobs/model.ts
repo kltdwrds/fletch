@@ -123,8 +123,8 @@ export async function jobLoop(call: (messages: Message[]) => Promise<AssistantMe
       } else {
         const args = argsFor(spec, c);
         if (!args.ok) {
-          // The job refused the call itself, so it is no dependency of the work and the model can call it again.
-          calls.push({ id: c.id, tool: c.name, ok: false, refused: args.code });
+          // A read the job set out to make and never made: a failed read, as main's tools fail one, so silence cannot rest on it.
+          calls.push({ id: c.id, tool: c.name, ok: false, code: args.code });
           out = { text: `${args.code}: ${args.reason}`, isError: true };
         } else {
           try {

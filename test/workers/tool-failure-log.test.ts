@@ -59,16 +59,34 @@ function turn(deferral: Deferral, script: FakeStep[]) {
   return () => runTurnLoop({ turnId: "turn-1", conversation: "chat-1", model: modelFor("chat"), streamFn, tools: session.tools, effects: new EffectBuffer(), messages, barrier: () => {}, afterBarrier: async () => {}, onFrame: () => {}, maxSteps: 8 });
 }
 
-/** A job's model answers: one read with `args`, then its report. */
-const jobAnswers = (args: Record<string, unknown>) =>
+/** A job's model answers: one read, then its report. */
+const jobAnswers = () =>
   [
-    { role: "assistant", stopReason: "toolUse", content: [{ type: "toolCall", id: "c1", name: "page_read", arguments: args }] },
+    { role: "assistant", stopReason: "toolUse", content: [{ type: "toolCall", id: "c1", name: "page_read", arguments: {} }] },
     { role: "assistant", stopReason: "toolUse", content: [{ type: "toolCall", id: "c2", name: "report", arguments: { text: "The page could not be read." } }] },
   ] as unknown as AssistantMessage[];
-const job = (read: ToolSpec, args: Record<string, unknown> = {}) => {
-  const answers = jobAnswers(args);
+const job = (read: ToolSpec) => {
+  const answers = jobAnswers();
   return jobLoop(async (_messages: Message[]) => answers.shift() as AssistantMessage, [], { person: "sam-solo", runId: "run-1", ceiling: 1000, instructions: "Read the page.", input: "", tools: [read] }, () => T0);
 };
+
+const REPORT = { name: "report", arguments: { text: "The page could not be read." } };
+/** A job whose model reads `page_read` once with `args`, then calls each of `then`: the run, and each tool result the model was handed. */
+async function jobWith(read: ToolSpec, args: Record<string, unknown>, ...then: { name: string; arguments: Record<string, unknown> }[]) {
+  const said: string[] = [];
+  const answers = [{ name: "page_read", arguments: args }, ...then].map((c, i) => ({ role: "assistant", stopReason: "toolUse", content: [{ type: "toolCall", id: `c${i + 1}`, ...c }] }) as unknown as AssistantMessage);
+  const result = await jobLoop(
+    async (messages: Message[]) => {
+      const last = messages.at(-1);
+      if (last?.role === "toolResult") said.push(((last.content[0] as { text: string }).text ?? "").replace(/^\[call \w+\]\n/, ""));
+      return answers.shift() as AssistantMessage;
+    },
+    [],
+    { person: "sam-solo", runId: "run-1", ceiling: 1000, instructions: "Read the page.", input: "", tools: [read], gateObserved: true },
+    () => T0,
+  );
+  return { result, said };
+}
 
 /** `browse_live` opening a page over the production binding and a CDP-level fake browser, run as the chat loop runs a tool. */
 function browseLive(browser: FakeCdpBrowser) {
@@ -144,22 +162,36 @@ describe("a failed tool call in the logs", () => {
   });
 
   // A job's model gives a read whatever arguments it likes; the loop checks them against the tool's parameters first, as
-  // the chat loop does, so a missing one is the job refusing the call by code and never a TypeError inside the tool.
-  it("a scheduled job's read whose arguments miss a parameter, or did not parse, is refused by code before it runs, and writes nothing", async () => {
+  // the chat loop does, so a missing one is a refusal by code and never a TypeError inside the tool.
+  it("a scheduled job's read whose arguments do not fit, or did not parse, is refused by code before it runs, and writes nothing", async () => {
     let ran = 0;
     const read = { ...spec("page_read", "observation", throws("unused")), parameters: Type.Object({ url: Type.String() }), execute: async (_id: string, a: { url: string }) => ({ content: [{ type: "text" as const, text: `read ${a.url.trim()} ${++ran}` }], details: {} }) } as unknown as ToolSpec;
-    const results: unknown[] = [];
+    const runs: Awaited<ReturnType<typeof jobWith>>[] = [];
     const lines = await errorLines(async () => {
-      results.push(await job(read), await job(read, { [MALFORMED_ARGS_KEY]: "Unexpected end of JSON input" }));
+      for (const args of [{}, { url: ["SECRET-MARK"] }, { [MALFORMED_ARGS_KEY]: "Unexpected end of JSON input" }]) runs.push(await jobWith(read, args, REPORT));
     });
-    expect(results).toMatchObject([
-      { ok: true, kind: "report", calls: [{ tool: "page_read", ok: false, refused: "TOOL_ARGS_INVALID" }] },
-      { ok: true, kind: "report", calls: [{ tool: "page_read", ok: false, refused: "TOOL_ARGS_MALFORMED" }] },
+    expect(runs.map((r) => r.said[0])).toEqual([
+      "TOOL_ARGS_INVALID: page_read was not run: url: must have required properties url",
+      "TOOL_ARGS_INVALID: page_read was not run: url: must be string",
+      "TOOL_ARGS_MALFORMED: Unexpected end of JSON input",
     ]);
+    expect(runs.map((r) => r.result)).toMatchObject([{ calls: [{ ok: false, code: "TOOL_ARGS_INVALID" }] }, { calls: [{ ok: false, code: "TOOL_ARGS_INVALID" }] }, { calls: [{ ok: false, code: "TOOL_ARGS_MALFORMED" }] }]);
     expect({ ran, lines }).toEqual({ ran: 0, lines: [] });
-    // Arguments that fit run the tool as before.
-    expect(await job(read, { url: " https://news.tide.example/ " })).toMatchObject({ calls: [{ tool: "page_read", ok: true }] });
-    expect(ran).toBe(1);
+  });
+
+  it("a job's read refused for its arguments is a failed read, so the run cannot certify silence on it", async () => {
+    const read = { ...spec("page_read", "observation", throws("unused")), parameters: Type.Object({ url: Type.String() }) } as unknown as ToolSpec;
+    const silent = { name: "nothing_to_report", arguments: { work: "read the page", material_result: false, evidence: ["gate"], dependencies: [], watermark: "item 8863" } };
+    const run = await jobWith(read, {}, silent, REPORT);
+    expect(run.said[1]).toContain("SILENCE_DEPENDENCY_UNAVAILABLE");
+    expect(run.result).toMatchObject({ ok: true, kind: "report" });
+  });
+
+  it("arguments that fit run the tool with them converted as the chat loop converts them", async () => {
+    const got: unknown[] = [];
+    const read = { ...spec("page_read", "observation", throws("unused")), parameters: Type.Object({ item: Type.Integer() }), execute: async (_id: string, a: { item: unknown }) => (got.push(a.item), { content: [{ type: "text" as const, text: "read" }], details: {} }) } as unknown as ToolSpec;
+    expect((await jobWith(read, { item: "8863" }, REPORT)).result).toMatchObject({ calls: [{ tool: "page_read", ok: true }] });
+    expect(got).toEqual([8863]);
   });
 
   it("the line never carries what the error said", async () => {
