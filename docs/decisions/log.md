@@ -223,3 +223,4 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   page's link is offered, never followed on its say-so, and a social read, once there is one, names what it did not
   cover. No task changes. Rejected: adopting either (a page would steer the agent's next read; a partial read would
   pass for all of social media).
+- 2026-12-11, P16 UAT: Muse now refuses terms and cookie banners in words, so B-P16-08's evidence is corrected (fletch's no-click guard is unchanged); Muse's background note-taker writing daily-note lines about research is a named difference, not adopted: fletch writes memory only when asked by name (delta 4). No task changes.
