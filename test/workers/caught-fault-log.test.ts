@@ -8,10 +8,14 @@
 //
 // Each case runs the module's own exported function with a dependency that throws.
 import { normalizeContext } from "@earendil-works/pi-ai";
+import type { AppSide } from "../../packages/agent/src/artifacts/apps.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { TRASH_MS } from "../../packages/agent/src/files/versions.ts";
+import { type MemoryPage, memoryRoutes } from "../../packages/agent/src/http/memory-routes.ts";
 import { createStreamFn } from "../../packages/agent/src/model/adapter.ts";
 import { modelFor } from "../../packages/agent/src/model/routes.ts";
 import { Person } from "../../packages/agent/src/objects/person.ts";
+import { untilReady } from "../../packages/agent/src/render/render.ts";
 import { SPILL_THRESHOLD, spillResult } from "../../packages/agent/src/tree/spill.ts";
 import { PersonTree, type TreeFs } from "../../packages/agent/src/tree/tree.ts";
 import { FakeModel } from "../support/fake-model.ts";
@@ -45,7 +49,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("a caught fault in the logs", () => {
+describe("[M15.3] a caught fault in the logs", () => {
   it("a spill whose sink rejects is refused SPILL_UNAVAILABLE and writes one line; a chat with no tree writes none", async () => {
     const big = { content: [{ type: "text" as const, text: "x".repeat(SPILL_THRESHOLD + 1) }], details: {} };
     let out: Awaited<ReturnType<typeof spillResult>> | undefined;
@@ -82,6 +86,30 @@ describe("a caught fault in the logs", () => {
     expect(none).toEqual([]);
   });
 
+  // The real Workspace throws EEXIST for a write through a file (`work/notes.md/x.md` with `work/notes.md` a file), and
+  // ENOTDIR or ELOOP for other bad paths: the model's mistake, refused by code and never counted as a fault.
+  it("a write or delete whose path is the wrong shape is refused TREE_PATH_INVALID and writes no line", async () => {
+    const results: unknown[] = [];
+    const lines = await errorLines(async () => {
+      for (const code of ["EEXIST", "ENOTDIR", "ELOOP"]) {
+        const tree = new PersonTree(failingFs(() => fsError(code)), sam.email);
+        results.push(await tree.write({ path: "work/notes.md/x.md", text: "x" }, sam.email), await tree.remove({ path: "work/notes.md/x.md" }, sam.email));
+      }
+    });
+    expect(results).toEqual(Array(6).fill(expect.objectContaining({ ok: false, code: "TREE_PATH_INVALID" })));
+    expect(lines).toEqual([]);
+
+    const real = authorityWorld({ stores: true, seed: [sam] }).host(sam.email).tree;
+    expect(await real.write({ path: "work/notes.md", text: "notes" }, sam.email)).toMatchObject({ ok: true });
+    const through: unknown[] = [];
+    expect(
+      await errorLines(async () => {
+        through.push(await real.write({ path: "work/notes.md/x.md", text: "x" }, sam.email));
+      }),
+    ).toEqual([]);
+    expect(through).toEqual([expect.objectContaining({ ok: false, code: "TREE_PATH_INVALID" })]);
+  });
+
   it("a model call whose Ledger admission throws is refused BUDGET_UNAVAILABLE with one line, and no model is called", async () => {
     const fake = new FakeModel([{ text: "never sent" }]);
     const ledger = {
@@ -113,6 +141,56 @@ describe("a caught fault in the logs", () => {
     });
     expect(r).toMatchObject({ ok: false, code: "ARTIFACT_UNAVAILABLE" });
     expect(lines).toEqual([caught("artifact.build_arm", "ARTIFACT_UNAVAILABLE")]);
+  });
+
+  it("a trash sweep whose job removal rejects writes one line for it and no sweep_left; one the jobs refused writes sweep_left and no fault", async () => {
+    const swept = async (remove: () => Promise<unknown>) => {
+      const w = authorityWorld({ stores: true, artifacts: true, apps: true, jobs: true, seed: [sam] });
+      const a = w.host(sam.email).artifacts;
+      const made = a.create({ name: "Tally", kind: "web_fullstack" });
+      if (!("id" in made)) throw new Error(made.code);
+      // An app, so it can hold a refresh schedule: the job a purge removes first.
+      const app: AppSide = { actions: [{ name: "count", writes: false, about: "reads the tally" }], store: { tally: [{ id: 1, n: 0 }] }, code: "const actions = { count: async (s) => s.tally[0].n };" };
+      await a.saveVersion(made.id, { request: "a tally", build: "b1", verifiedAt: w.clock.now, bytes: new TextEncoder().encode("<h1>Tally</h1>"), mediaType: "text/html", app }, "agent");
+      expect(await a.call({ op: "schedule", ref: "tally", job: "tally-job" }, sam.email, "agent")).toMatchObject({ ok: true });
+      a.jobs = { disable: async () => ({ ok: true }), remove } as never;
+      await a.call({ op: "delete", ref: "tally" }, sam.email, "agent");
+      w.clock.now += TRASH_MS;
+      // Every call but a delete or a restore waits for the sweep first.
+      return errorLines(() => a.call({ op: "list" }, sam.email, "agent"));
+    };
+    expect(
+      await swept(async () => {
+        throw new Error("the job's object was reset");
+      }),
+    ).toEqual([caught("artifact.purge_job", "ARTIFACT_UNAVAILABLE")]);
+    expect(await swept(async () => ({ ok: false, code: "JOB_UNAVAILABLE" }))).toEqual([{ event: "artifacts.sweep_left", level: "error", owner: sam.email, left: 1 }]);
+  });
+
+  it("the Renderer's readiness wait writes one line when it gives up, and none when the container answers late", async () => {
+    const wait = { site: "render.ready", attempts: 3, pause: async () => {}, pauseMs: 0 };
+    let tries = 0;
+    const lines = await errorLines(async () => {
+      expect(await untilReady(async () => Promise.reject(new Error(`connection refused ${++tries}`)), wait)).toBeNull();
+    });
+    expect({ tries, lines }).toEqual({ tries: 3, lines: [caught("render.ready", "RENDER_UNAVAILABLE")] });
+    let late = 0;
+    const none = await errorLines(async () => {
+      expect(await untilReady(async () => (++late < 2 ? Promise.reject(new Error("starting")) : new Response("ok")), wait)).not.toBeNull();
+    });
+    expect(none).toEqual([]);
+  });
+
+  it("the memory page whose Person throws answers MEMORY_UNAVAILABLE with one line; a deploy with no memory page writes none", async () => {
+    const throwing = { view: async () => { throw new Error("the Person object was reset"); } } as unknown as MemoryPage;
+    const get = (page: MemoryPage | undefined) => memoryRoutes(new Request("https://fletch.example/app/memory"), new URL("https://fletch.example/app/memory"), sam.email, {}, page);
+    let res!: Response | null;
+    const lines = await errorLines(async () => {
+      res = await get(throwing);
+    });
+    expect([res?.status, await res?.json()]).toMatchObject([400, { ok: false, code: "MEMORY_UNAVAILABLE" }]);
+    expect(lines).toEqual([caught("memory.page", "MEMORY_UNAVAILABLE")]);
+    expect(await errorLines(() => get(undefined))).toEqual([]);
   });
 
   it("a memory sync whose index throws writes one line where it is caught, and the Person's flush adds none", async () => {

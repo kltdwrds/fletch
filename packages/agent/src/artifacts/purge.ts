@@ -99,7 +99,7 @@ export function sweep(d: PurgeDeps): Promise<void> | null {
   if (!expired.length && !d.sql.exec("SELECT 1 FROM artifact_purge_keys LIMIT 1").toArray().length) return null;
   // A slug left by a rejection already wrote its `fault.caught` line where it was caught: only the others are told here.
   return purge(d, expired, "agent").then(
-    ({ left, caught }) => void (left.length > caught && log("artifacts.sweep_left", { owner: d.owner, left: left.length }, "error")),
+    ({ left, caught }) => void (left.length > caught && log("artifacts.sweep_left", { owner: d.owner, left: left.length - caught }, "error")),
     (err: unknown) => void log("artifacts.sweep_failed", { owner: d.owner, error: String((err as Error)?.name ?? "Error") }, "error"),
   );
 }

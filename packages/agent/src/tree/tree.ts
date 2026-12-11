@@ -89,6 +89,8 @@ const abs = (path: string) => `/${path}`;
 const rel = (path: string) => path.replace(/^\/+/, "");
 const utf8 = new TextEncoder();
 const fsCode = (err: unknown): string | undefined => (err as { code?: string } | null)?.code;
+/** What the filesystem says of a path whose shape is wrong (through a file, a loop, too long): the caller's mistake, not a fault in the store. */
+const PATH_SHAPE = new Set(["EEXIST", "ENOTDIR", "EINVAL", "ELOOP", "ENAMETOOLONG", "ENOTEMPTY"]);
 
 /** Pages of a text as `file_read` on the tree serves them: line and byte bounded, a line past the byte bound cut. */
 export function pageOf(all: string[], from: number, limit = TREE_PAGE_LINES): { lines: TreeLine[]; next: number | null; cut: number[] } {
@@ -205,6 +207,7 @@ export class PersonTree {
       await this.fs.writeFile(abs(path), content);
     } catch (err) {
       if (fsCode(err) === "EISDIR") return refuse("TREE_IS_DIRECTORY", `${path} is a directory`);
+      if (PATH_SHAPE.has(fsCode(err) ?? "")) return refuse("TREE_PATH_INVALID", `${path} goes through a file or is not a path the tree can hold (${fsCode(err)})`);
       logCaughtFault("tree.write", "TREE_UNAVAILABLE", err);
       return refuse("TREE_UNAVAILABLE", `the tree refused the write of ${path}: ${String(err)}`);
     }
@@ -301,6 +304,7 @@ export class PersonTree {
       await this.fs.rm(abs(path), { recursive: true });
     } catch (err) {
       if (fsCode(err) === "ENOENT") return refuse("TREE_NOT_FOUND", `no file at ${path}`);
+      if (PATH_SHAPE.has(fsCode(err) ?? "")) return refuse("TREE_PATH_INVALID", `${path} goes through a file or is not a path the tree can hold (${fsCode(err)})`);
       logCaughtFault("tree.remove", "TREE_UNAVAILABLE", err);
       return refuse("TREE_UNAVAILABLE", `the tree could not delete ${path}: ${String(err)}`);
     }
