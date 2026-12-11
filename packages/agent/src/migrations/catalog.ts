@@ -111,6 +111,10 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   schema("person.artifact-purge-keys", "p4", ARTIFACT_PURGE_KEYS),
   // The chats that raised a share card naming an artifact (P4 B-P4-18): its purge clears their cards to its id.
   schema("person.artifact-card-chats", "p4", ARTIFACT_CARD_CHATS),
+  // A build's refresh mark (P4 B-P4-20) for a store that applied `person.artifact-builds` as first released, without
+  // the column: the table's schema gained it in place, so only stores made later had it and the rest refused every
+  // create. A released migration's statements stay as released (`test/workers/released-migrations.test.ts`).
+  addColumns("person.artifact-builds-refresh", "p4", "artifact_builds", { refresh: "INTEGER NOT NULL DEFAULT 0" }),
 ];
 
 export const COMPANY_MIGRATIONS: readonly Migration[] = [
