@@ -172,7 +172,7 @@ describe("[P14] the UAT steps on the shipped page, in Chromium", () => {
     expect(seen["2 call me"]).toEqual({ memoryLines: [], profileRows: [] });
     await shot(pg, "step-2-call-me");
 
-    // 3. B-P14-04: the draft to Pat is from Sam's agent, with no gendered pronoun, and nothing is handed to the mail host.
+    // 3. B-P14-04: the draft is drawn, and nothing is handed to the mail host.
     await say(DRAFT, DRAFT_SAID);
     const draft = world.replies("c1").at(-1) ?? "";
     // The draft's words are the scripted fake's (the real model's are T-P14-06's and T-P14-12's); what the page and the
