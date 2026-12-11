@@ -549,8 +549,8 @@ says the cluster is wanted.
 
 ### Not in scope
 
-Goals, tracked items and briefings (B-P6-14, B-P6-15; Q19); Muse's `idea.*`, `todo.write`, `proactivity.*` and
-`feed.*` namespaces (sliced in the dump for completeness, no clause); importing memory from another assistant; the
+Goals, tracked items and briefings (B-P6-14, B-P6-15; Q19); Muse's `todo.write` and `proactivity.*`
+namespaces (sliced in the dump for completeness, no clause); `idea.*` and `feed.*` (P20, `P20-feed-ideas.md`); importing memory from another assistant; the
 synthesis and reflection files' content (`memory/SYNTHESIS.md`, `memory/reflections/`), which are M-era and not probed
 here; the reload finding (Q19).
 

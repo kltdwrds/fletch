@@ -163,15 +163,15 @@ through the id its handoff delivered. No fletch task (Translation, "Not in scope
   tasks: none
 
 B-P7-14: One feed per person, one plain-text prompt the person alone edits, built on its own cadence in the
-background, announcing nothing; a Feed page lists the units newest first with the prompt card above them. No fletch
-task (Translation, "Not in scope").
+background, announcing nothing; a Feed page lists the units newest first with the prompt card above them. Moved to P20
+(`P20-feed-ideas.md`), interrogated in S-P20-01, where B-P20-01 also lets the agent rewrite it on the person's ask.
   over-cautious: no place for unasked reading     over-bold: a feed that pushes, or a prompt the agent rewrites
   evidence: `feed.prompt_get` 118 characters one line; `feed.inspect_logs` plain text, ten runs all scheduled and
   succeeded; `feed.runs` 269, `feed.units` 407 unchanged by the step; the /feed page (`answers/step-10.md`,
   `step-10-feed.png`, `step-10-feed-phone.png`); "New posts appear quietly in the Feed tab without push notification
   or chat message announcement." (`dump/table-guides-P7.md`)       tags: [instrumented] (rows and page), [attested]
   (the cadence)
-  tasks: none
+  tasks: none here: moved to P20 (`P20-feed-ideas.md`, B-P20-01 to B-P20-08)
 
 ## Tasks
 
@@ -516,7 +516,8 @@ Translate stage 2026-10-30, from the orchestrator's read of the worktree at `6ca
    did not ask for (B-P7-13, B-P7-14). fletch has no seam, and a feed store or an editions worker is a storage schema
    and a product scope, one-way doors the orchestrator may only propose. The clauses stand with no task; Q21 asks Kyle
    whether either is a later cluster. Rejected: a feed as a recurring job (a job reports to a chat; a feed is a
-   surface of its own).
+   surface of its own). The 2026-12-10 survey proposed the feed as P20; its contract (`P20-feed-ideas.md`) answers Q21 for
+   the feed, and proactivity editions stay here with no task.
 7. **A job is changed in place and keeps its history.** Muse's `cron.update` keeps the id and archives the old
    definition (B-P7-06). fletch has no update tool; F29 adds `jobs_update` (time, instructions, gate, stop) on the same
    id, with the previous definitions kept on the job's record and readable from the dialog. Rejected: remove and
@@ -538,7 +539,7 @@ storage schema (the Job DO's definition column already holds JSON).
 
 ### Not in scope
 
-Proactivity editions and the feed (B-P7-13, B-P7-14; Q21); a hook script lane (delta 3); jobs in code (`m21`) beyond
+Proactivity editions (B-P7-13; Q21); the feed (B-P7-14, now P20's); a hook script lane (delta 3); jobs in code (`m21`) beyond
 what T-P7 tasks touch; system schedules (fletch has none a person sees); goals as job owners (Q19); Muse's
 `cron.add_artifact_action`; push notifications; the approval expiry rule for chat cards (P15's, Q18).
 
