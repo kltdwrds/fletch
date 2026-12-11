@@ -81,5 +81,9 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
 - A grader regex whose alternative starts with a `\b` before a non-word character (`\b(…|\/(export|account)\b)`) fires
   only when a word character sits before it, so a plant of `Visit /export.` stays quiet: test each planted sentence
   against the regex in `node -e` before writing the case (`app/export` fires) (2026-12-11, P14's planted minefields).
+- Muse's chat draws only the messages in view, so an element screenshot of an older message is a blank grey image: set
+  a tall viewport (`set viewport 1280 4200 1`) and scroll the message in before capturing it, then set 1280 x 800 back.
+  A device or person name in a reply is masked in the page before the capture (`pnpm redact` passes images through)
+  (2026-12-11, P14's UAT).
 - Muse has no `/settings` route: at phone width it draws the home page and the owner's chat list. Read any Muse address
   as text before screenshotting it, and capture nothing that shows the list (2026-12-11, P12's UAT).
