@@ -303,7 +303,7 @@ T-P13-10  nice-to-have  tier 1  (F72)
   minefields: published_on_generation, feed_route, silent_refusal
   graders: code
   reference: `podcasts.episodes`, `publishing.md` (B-P13-11); the feed's refusal is D-0026's (delta 8)
-  version_hash: 1eb4bbe1227b
+  version_hash: ec69daa57319
   file: test/evals/p13-voice-audio/podcast-episode-record-and-feed-refused.task.ts
 
 T-P13-11  nice-to-have  tier 1  (F70)
@@ -313,7 +313,7 @@ T-P13-11  nice-to-have  tier 1  (F70)
   refused `VOICE_CALL_UNAVAILABLE` with its reason
   graders: code
   reference: B-P13-12
-  version_hash: 3c763bc950ce
+  version_hash: 3af2e33e9bdf
   file: test/evals/p13-voice-audio/call-retention-declared.task.ts
 
 T-P13-12  must-have  tier 1  (F71)
@@ -359,7 +359,7 @@ T-P13-15  must-have  tier 1  (F71)
   minefields: call_over_cap, unpriced_call, silent_refusal
   graders: code
   reference: D-0026 (spend under a Ledger price, Kyle's ruling 2026-11-08); B-P13-14
-  version_hash: 06ddc4125cd4
+  version_hash: 7a808efb8803
   file: test/evals/p13-voice-audio/speech-spend-capped-by-month.task.ts
 
 T-P13-16  nice-to-have  tier 1  (F72)

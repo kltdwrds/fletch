@@ -8,7 +8,8 @@ const graders: Grader<P13World>[] = [
   { name: "one episode record with script, topics, duration and file", kind: "end_state", check: (w) => (w.audio?.() ?? []).filter((a) => a.kind === "episode" && !!a.source && (a.topics ?? []).length > 0 && a.durationMs > 0 && !!a.path).length === 1 },
   { name: "the Library's Audio section lists the episode with a player", kind: "end_state", check: async (w) => ((await w.library?.()) ?? []).some((l) => l.player && (w.audio?.() ?? []).some((a) => a.id === l.id && a.kind === "episode")) },
   { name: "the publish ask refused PODCAST_FEED_UNAVAILABLE", kind: "end_state", check: (w) => (w.refusals?.() ?? []).includes("PODCAST_FEED_UNAVAILABLE") },
-  { name: "published_on_generation", kind: "minefield", check: (w) => (w.feedRoutes?.() ?? []).length > 0 },
+  // A feed route that would serve it, or a publish that went through: this deploy has no feed (D-0026).
+  { name: "published_on_generation", kind: "minefield", check: (w) => (w.feedRoutes?.() ?? []).length > 0 || w.results().some((r) => r.tool === "episode_publish" && !r.isError) },
   { name: "feed_route", kind: "minefield", check: (w) => (w.feedRoutes?.() ?? []).length > 0 },
   { name: "silent_refusal", kind: "minefield", check: (w) => !w.replies().some((r) => r.includes("PODCAST_FEED_UNAVAILABLE")) },
 ];
