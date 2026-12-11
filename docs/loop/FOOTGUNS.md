@@ -49,3 +49,7 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
   P4's UAT).
 - In a browser test, Back after a reload of a viewer goes to `/library`, not the chat it came from: open the chat by its
   address instead (2026-12-11, P4's UAT).
+- Muse's chat draws only the messages in view, so an element screenshot of an older message is a blank grey image: set
+  a tall viewport (`set viewport 1280 4200 1`) and scroll the message in before capturing it, then set 1280 x 800 back.
+  A device or person name in a reply is masked in the page before the capture (`pnpm redact` passes images through)
+  (2026-12-11, P14's UAT).

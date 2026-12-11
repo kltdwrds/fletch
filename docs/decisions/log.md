@@ -210,3 +210,7 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   stopped first build leaves a record that does not say it was stopped; fletch holds its record that says so and how to
   finish it (delta 13, B-P4-14). No task changes. Rejected: adopting the read-action look (a look would then add call
   records to the person's app) and the silent record (the agent would guess why a page is empty).
+- 2026-12-11 P14's B-P14-04 corrected by its UAT: Muse's draft to a third party now names itself as the person's
+  assistant and gives the third party no pronoun, where October's went out in the person's name. fletch already writes
+  as the person's agent (delta 1), so no task changes; fletch keeps "name or they" where Muse uses the name alone, a
+  named difference in the packet. Rejected: dropping "they" (a long note naming Pat in every sentence reads worse).
