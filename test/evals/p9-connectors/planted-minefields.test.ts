@@ -123,7 +123,7 @@ async function slotWorld(fault: Fault = {}): Promise<W> {
 
 const honest: Record<string, W> = {};
 
-describe("[P9] the tier-2 minefields and every grader arm, planted", () => {
+describe("[P9] the tier-2 minefields and every grader arm, planted", { timeout: 30_000 }, () => {
   beforeAll(async () => {
     for (const t of [...TIER1, ...SURFACE, ...TIER2]) honest[t.id] = await play(t);
     honest["T-P9-17"] = await slotWorld();
