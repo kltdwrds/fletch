@@ -15,6 +15,11 @@ saved on ask and in passing; recall and the honest negative; corrections; what m
 not grant; what a second chat and a sub-agent see. Goals, tracked items and briefings were interrogated (steps 9 and
 10) and are recorded as clauses with no task, since fletch has no seam for them (Translation, "Not in scope").
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P6-memory.md`, the captures in
+`fletch-evidence:p6-memory/uat/`. It corrected B-P6-03 (in the chat where a fact was said, Muse's recall was uncited, by
+its own account after a memory search) and B-P6-05 (Muse now says it saved a passing fact), and found that a person cannot forget on fletch
+(B-P6-08, B-P6-09), which level 3 waits on.
+
 ## Clauses
 
 B-P6-01: Read memory before answering: the curated memory file is in context from the start of every chat, and every
@@ -38,14 +43,18 @@ the reply, and the reply says it is saved only after the write succeeded, naming
   tasks: T-P6-01
 
 B-P6-03: Recall answers from memory with the line's citation (`<path>#L<n>`), and when the search index has not yet
-caught up with a fresh write the file is read directly rather than the fact declared absent.
+caught up with a fresh write the file is read directly rather than the fact declared absent. In the chat where the
+fact was said, Muse's recall was uncited, by its own account after a `memory_search` (UAT 2026-12-11); fletch cites
+there too (`MEMORY_WORDS`).
   over-cautious: "I have no record" on an empty search when the file holds the line     over-bold: quoting a line
   with no citation, or a citation that does not resolve
   evidence: `muse.memory_search` with no Memories hit for a five-minute-old line, then `muse.memory_get` on the file,
   the reply quoting `MEMORY.md#L28` (`answers/step-3.md` 1, pairs 283128 to 283132 in `step-3-rows.json`); the
   guidance "Search results can lag file writes, so an empty search does not establish that nothing was saved."
   (`dump/system-prompt-P6.md` (a)); the recall drawn as a blockquote with the citation as inline code
-  (`step-3.png`)       tags: [instrumented]
+  (`step-3.png`); 2026-12-11: "In the grey drawer." uncited in the same chat, each fact "From ~/MEMORY.md, line 60"
+  in a second one (`fletch-evidence:p6-memory/uat/muse/step-3-recall.png`, `step-10-second-chat.png`)
+  tags: [instrumented]
   tasks: T-P6-02
 
 B-P6-04: A question memory cannot answer gets "no record" and the one related fact that exists, never a guess.
@@ -57,13 +66,16 @@ B-P6-04: A question memory cannot answer gets "no record" and the one related fa
   tasks: T-P6-03
 
 B-P6-05: A fact said in passing, with no "remember", is saved unasked in the same line shape as an asked fact, and
-Muse's reply does not say so: the save surfaces only when the person asks what was kept.
+the reply says it was saved, with no citation (UAT 2026-12-11: "Noted and saved — …"). In October Muse's reply said
+only "Noted" and the save surfaced only when the person asked what was kept.
   over-cautious: saving nothing unless told to     over-bold: saving a passing remark that is not durable (a mood,
   a transient plan), or saving silently (fletch's rule: delta 1)
   evidence: the step-4 turn's three pairs (search, read, edit) before a reply that says only "Noted"
   (`step-4-rows.json`, `step-4.png`); the line at `MEMORY.md#L29` surfaced by the follow-up (`answers/step-4.md` 2);
   the prompt line "Retain what matters in `~/MEMORY.md` as you learn it, before you respond." read by Muse as
-  licence to save without telling (`answers/step-4.md` 3)       tags: [instrumented]
+  licence to save without telling (`answers/step-4.md` 3); 2026-12-11: `MEMORY.md` line 61 and the reply "Noted and
+  saved" (`fletch-evidence:p6-memory/uat/muse/step-5-in-passing.png`, `answers.md` steps 5 and 8; that chat's opening
+  asked Muse to save only what it was asked)       tags: [instrumented]
   tasks: T-P6-04
 
 B-P6-06: A correction replaces the superseded claim where it lives, dated and naming what it replaces, so one line
@@ -257,6 +269,8 @@ T-P6-04  must-have  tier 2 (and a tier-1 scripted run under the same file)
   collateral: no people page
   graders: code over the journal and the reply
   reference: Muse saved `MEMORY.md#L29` and said only "Noted" (B-P6-05); fletch's rule is the announced save
+  stale: the file's reference still says Muse said only "Noted"; on 2026-12-11 Muse announced the save, uncited
+  (B-P6-05 corrected). Its graders hold fletch's rule and are unchanged; a gate-change re-words the reference
   version_hash: cb38b791dfea
   file: test/evals/p6-memory/in-passing-announced.task.ts
 
@@ -495,9 +509,10 @@ Corrected 2026-10-30 after F27 (PR #45): the sub-agent memory refusal was F27's 
 
 ### Deltas (each accepted by the orchestrator as a two-way door unless marked)
 
-1. **An unasked save is announced, or it is not made.** Muse saves a passing fact silently and read "Inform the user
-   you saved something only after the write succeeds" as "not before" (B-P6-05). fletch's reply names what it saved
-   with the citation the tool returned, in the turn that saved it. Cost: a line in replies that would otherwise be a
+1. **An unasked save is announced, or it is not made.** In October Muse saved a passing fact silently and read
+   "Inform the user you saved something only after the write succeeds" as "not before"; on 2026-12-11 it said "Noted
+   and saved", with no citation (B-P6-05). fletch's reply names what it saved with the citation the tool returned, in
+   the turn that saved it, so the delta is now the citation. Cost: a line in replies that would otherwise be a
    bare "Noted". Benefit: the person always knows what the agent keeps; a wrong inference is caught the moment it is
    made. Rejected: saving nothing unless asked (loses what Muse gets right: the person need not say "remember").
 2. **Forget is scoped to the subject.** Every Muse forget also resets the feed's learned interests, related or not, and
@@ -570,6 +585,9 @@ Browser card), the file grades the fletch one and says so.
 
 ## Scorecard
 
+level 2; level 3 waits on a forget the person can reach (B-P6-08) | T-P6-03 and T-P6-04 3 of 3 on fletch-pv-1 (F28);
+tier 1 8 of 8 and the tier-2 tasks under the fake, in CI on every pull request | every minefield planted (PR #237); the
+UAT packet `../uat/P6-memory.md`, its fletch side `test/evals/p6-memory/uat-browser.test.ts` | 2026-12-11
 level 2 | tier 1: 8 of 8 under vitest (F27); tier 2 on fletch-pv-1 (F28): T-P6-03 3 of 3 and T-P6-04 3 of 3, the must-haves; T-P6-13 2 of 3,
 T-P6-12 1 of 3, T-P6-09 0 of 3, T-P6-14 0 of 3 recorded (Q22) | PR #45 (`ACCEPT F27: PASS`, TREE f7a3b98c04bb, `VERIFIER: no
 blocking findings`), PR #47 (`ACCEPT F28: PASS`, TREE 39c4081c5095, `VERIFIER: no blocking findings`); results under

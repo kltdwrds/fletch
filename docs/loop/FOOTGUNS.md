@@ -18,3 +18,9 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
 - Green CI is fresh stores only: a change that leans on a shape older rows or older tables lack passes every test and
   breaks the object that already exists. The thread that ships reads staging after its merge (AGENTS.md, In an orb).
   The one form seen so far, an edit to a released migration, is a check (2026-12-10, staging's builds after #201).
+- Opening a deleted Muse chat's address lands on Kyle's main chat, so a send that follows goes there: check that the
+  address is the throwaway chat's before every send in a UAT, and stop the run if it is not (2026-12-11, P6's UAT).
+- `pnpm verify` and a push (its pre-push `pnpm check`) at once run a 3 GB orb out of memory: the push is killed and the
+  suite's browser tests time out. Run one at a time (2026-12-11, P6's UAT).
+- `pnpm redact` blanks every value of a `.json` file, so a UAT's `fletch.json` stored through it says nothing: scan a
+  text copy and store the file whole; it holds the hermetic fixtures alone (2026-12-11, P6's UAT).
