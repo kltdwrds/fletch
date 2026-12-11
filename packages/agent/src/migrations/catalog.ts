@@ -43,6 +43,9 @@ import { COLUMNS as CHAT_COLUMNS, SCHEMA as PERSON_CHATS } from "../person/chats
 import { SCHEMA as JOB_INDEX } from "../person/job-index.ts";
 import { SCHEMA as MAIL } from "../person/mail.ts";
 import { SCHEMA as CHAT_PREFERENCES } from "../person/preferences.ts";
+import { SCHEMA as PERSON_CHANNELS } from "../person/channels.ts";
+import { SCHEMA as MAIL_TRUST } from "../person/mail-trust.ts";
+import { CHAT_SCHEMA as CHAT_CHANNEL } from "../channels/apps.ts";
 import { SCHEMA as PROFILE } from "../person/profile.ts";
 import { SCHEMA as SKILL_SEEN } from "../skills/seen.ts";
 import { SCHEMA as SUBAGENT_STORE } from "../subagents/store.ts";
@@ -111,6 +114,9 @@ export const PERSON_MIGRATIONS: readonly Migration[] = [
   schema("person.artifact-purge-keys", "p4", ARTIFACT_PURGE_KEYS),
   // The chats that raised a share card naming an artifact (P4 B-P4-18): its purge clears their cards to its id.
   schema("person.artifact-card-chats", "p4", ARTIFACT_CARD_CHATS),
+  // Messaging app links and the mail record (P18, D-0040 proposed): five new tables and two triggers, nothing else touched.
+  schema("person.channels", "p18", PERSON_CHANNELS),
+  schema("person.mail-trust", "p18", MAIL_TRUST),
 ];
 
 export const COMPANY_MIGRATIONS: readonly Migration[] = [
@@ -154,6 +160,8 @@ export const CHAT_MIGRATIONS: readonly Migration[] = [
   addColumns("chat.cards-detail", "m18.2", "cards", { detail: "TEXT" }),
   schema("chat.subagents", B, SUBAGENT_STORE),
   schema("chat.message-actions", "m29.4", MESSAGE_ACTIONS),
+  // The messaging app a chat carries (P18): one new table.
+  schema("chat.channel", "p18", CHAT_CHANNEL),
 ];
 
 export const JOB_MIGRATIONS: readonly Migration[] = [schema("job.store", B, JOBS), schema("job.events", B, JOB_EVENTS)];

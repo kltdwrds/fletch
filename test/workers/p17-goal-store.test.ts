@@ -39,7 +39,7 @@ function tools(g: ReturnType<typeof world>["g"]) {
 
 describe("[P17] the goal record (D-0039)", () => {
   it("is two tables the person migration adds, and a goal is recorded with its fields and a first entry", async () => {
-    expect(PERSON_MIGRATIONS.find((m) => m.name === "person.goals")).toMatchObject({ release: "p17" });
+    expect(PERSON_MIGRATIONS.find((m) => m.name === "person.goals")).toMatchObject({ name: "person.goals", release: "p17" });
     const { w, g } = world();
     const r = record(await g.call({ op: "create", kind: "goal", input: QUILLMERE }, sam.email, "agent"));
     expect(r).toMatchObject({ kind: "goal", title: QUILLMERE.title, currentState: "0 of 12 read.", category: "interests", goalKind: "outcome", status: "active", completedAt: null });

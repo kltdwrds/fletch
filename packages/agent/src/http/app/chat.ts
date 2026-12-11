@@ -31,6 +31,7 @@ export const NOT_SENT_TEXT: Record<string, string> = {
   ATTACHMENT_NOT_FOUND: "Not sent: an attachment on it is not one of yours any more. Attach it again.",
   ATTACHMENT_ALREADY_SENT: "Not sent: an attachment on it already went with another message. Attach it again.",
   QUOTE_NOT_FOUND: "Not sent: the message it replies to is not in this chat any more. Send it without the quote.",
+  CHANNEL_CHAT_APP_ONLY: "Not sent: this chat carries a messaging app you linked, so only what you send from that app reaches your agent here.",
   OTHER: "Not sent: your agent did not take this message. Send it again; if it keeps happening, tell an admin.",
 };
 

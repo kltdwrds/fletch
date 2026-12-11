@@ -17,6 +17,7 @@ import { dayRollup } from "./obs/dashboard.ts";
 import { appAttachments } from "./attachments/wiring.ts";
 import { routeShare } from "./files/links.ts";
 import { sweepTenant } from "./migrations/sweep.ts";
+import { channelProviderOf } from "./channels/apps.ts";
 
 export { Chat, Company, Ingress, Job, Ledger, Person, Vault } from "./objects/index.ts";
 /** Sub-agents are facets of their `Chat`, loaded from this export (M7.2); no binding names it. */
@@ -94,6 +95,23 @@ function directory(env: Env): Directory {
     delivery: {
       pushKey: () => env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID)).pushKey(),
       call: async (person, call) => (await getAgentByName(env.PERSON, person)).deliveryCall(person, call),
+    },
+    channels: {
+      channels: async (person, call) => (await getAgentByName(env.PERSON, person)).channelsCall(person, call),
+      owners: async (person, call) => (await getAgentByName(env.PERSON, person)).mailTrustCall(person, call),
+    },
+    channelHook: {
+      provider: () => channelProviderOf(env),
+      // One agent for one person (VISION.md): the deploy's owner is the one person a link can belong to.
+      personFor: async () => {
+        try {
+          return (JSON.parse(hostOf(env).memberSeed) as Array<{ email: string; role: string }>).find((m) => m.role === "owner")?.email ?? null;
+        } catch {
+          return null;
+        }
+      },
+      linked: async (person, app, secret, account) => (await getAgentByName(env.PERSON, person)).channelLinked(app, secret, account),
+      inbound: async (person, m) => (await getAgentByName(env.PERSON, person)).channelInbound(m),
     },
     admin: {
       journal: (by, person) => company().adminJournal(by, person),

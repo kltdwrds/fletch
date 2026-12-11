@@ -23,6 +23,15 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **P18's tier-2 run** (credential: the slot token): `pnpm evals P18` on a slot runs T-P18-08 and T-P18-16, three
+  trials each; P18's level 2 waits on it, and its tier 1 is in.
+- **A messaging provider for P18** (D-0040; credential, contract, outside): a provider and an account in your name
+  that carries WhatsApp, and a `channels` `HostFeature` in `@qyvr/host`. Until then every deploy refuses linking with
+  `HOST_CHANNELS_UNAVAILABLE` and Settings › Messaging channels says no app can be linked here.
+- **Platform mail's sender verdict for P18** (D-0040; contract): the host's inbound mail carrying its SPF, DKIM and
+  DMARC result, where `pass` means the From address itself was authenticated (DMARC alignment vouches only for its
+  domain), as read from the raw header: fletch takes an address only from a single From header that is a plain
+  address or `name <address>`, so the host must judge that same address. Without it no mail is ever the person's own request, so a verified address never instructs the agent.
 - **P4's app public reads** (a guard-rail: what an app's code may reach; #199's review): an app action reaches only
   the Vault's public host list, and a refresh, run as its job, a GET or HEAD to any public host with no credential
   (the decision log of 2026-12-10). Muse lets an app declare its own public reads on the create call. Deciding whether an

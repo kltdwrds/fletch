@@ -17,11 +17,10 @@ import { type AttachmentLinkCall, runAttachmentCall } from "../attachments/links
 import { attachmentDeps } from "../attachments/wiring.ts";
 import { type AudioCall, PersonAudio, settingsVoiceSet } from "../speech/audio.ts";
 import type { ArtifactActor, ArtifactCall } from "../artifacts/calls.ts";
-import { PersonArtifacts } from "../artifacts/store.ts";
+import type { PersonArtifacts } from "../artifacts/store.ts";
 import { type GoalActor, type GoalCall, PersonGoals } from "../goals/store.ts";
 import { cutOffBuilds, PersonBuilds } from "../artifacts/builds.ts";
-import { codeRunner } from "../artifacts/apps.ts";
-import { appCodeFor } from "../code/egress.ts";
+import { personArtifacts } from "../artifacts/wiring.ts";
 import { browserOf } from "../browse/binding.ts";
 import { modelBuilder, snapshotWith } from "../artifacts/builder.ts";
 import { type DocumentCall, documentCall, PersonLinks } from "../files/links.ts";
@@ -42,12 +41,14 @@ import { restorePersonal } from "../lifecycle/bundle.ts";
 import { completeConversion, conversionBundle, ConversionState, finishOffboarding, type OffboardingDeps, purgeWork, startOffboarding } from "../lifecycle/offboarding.ts";
 import type { MemoryWriteInput, WriteContext } from "../memory/tools.ts";
 import { PersonJobIndex } from "../person/job-index.ts";
-import { jobName } from "./job.ts";
 import { forgetProducers } from "../person/forget-producers.ts";
 import { type ChatsCall, type OpenResult, PersonChats, runChatsCall } from "../person/chats.ts";
 import { asNotify, type DeliveryCall, type DeliveryInput, PersonDelivery, runCall } from "../delivery/service.ts";
 import { personDeliveryDeps, skillDraftOffer } from "../delivery/person-deps.ts";
-import { type InboundMail, type OutboundMail, PersonMail } from "../person/mail.ts";
+import { type InboundMail, type MailTrustCall, type OutboundMail, PersonMail, runMailTrustCall } from "../person/mail.ts";
+import { type ChannelsCall, PersonChannels, runChannelsCall } from "../person/channels.ts";
+import { type ChannelInbound, channelProviderOf } from "../channels/apps.ts";
+import { personChannelDeps, sendReply } from "../channels/person-deps.ts";
 import { memberName, type Profile, PersonProfile } from "../person/profile.ts";
 import { setUsagePref, usagePref } from "../person/preferences.ts";
 import { log } from "../obs/log.ts";
@@ -234,6 +235,7 @@ export class Person extends Agent<Env> {
       ownsChat: (chatId) => this.chats.owns(chatId),
       notify: async (chatId, n) => asNotify(await this.delivery.deliver({ ...n, kind: "requested", category: "mail", chat: chatId })),
       mailOut: { send: async (input) => { const mail = hostOf(this.env).mail; return available(mail) ? mail.out.send(input) : mail; } },
+      admit: async (chatId, m) => (await getAgentByName(this.env.CHAT, chatId)).admit(this.name, m),
       holdCode: (code, source) => this.env.VAULT.get(this.env.VAULT.idFromName(this.env.TENANT_ID)).captureOneTimeCode({ person: this.name, code, source }),
       attachments: (m) => this.attachments.fromMail(m),
     });
@@ -415,6 +417,18 @@ export class Person extends Agent<Env> {
     return available(mail) ? this.mail.send(by, m) : mail;
   }
 
+  private channelsInstance?: PersonChannels;
+  /** The person's messaging app links (P18): each carries one side chat; what the agent says there goes out through the app. */
+  private get channels(): PersonChannels { this.channelsInstance ??= new PersonChannels(this.ctx.storage, personChannelDeps(this.env, this.name, () => this.chats)); return this.channelsInstance; }
+  async channelsCall(requester: string, call: ChannelsCall) { return runChannelsCall(this.channels, channelProviderOf(this.env), this.name, requester, call); }
+  /** From the provider's verified webhook: a link finished in the app, or a message from it. */
+  async channelLinked(app: ChannelInbound["app"], secret: string, account: string) { return this.channels.finish(app, secret, account); }
+  async channelInbound(m: ChannelInbound) { return this.channels.receive(m); }
+  /** A chat's reply to forward: only the chat a linked app carries has anywhere to send it (B-P18-04). */
+  async channelReply(chatId: string, text: string) { return sendReply(channelProviderOf(this.env), this.channels.replyTarget(chatId), text); }
+  /** The mail record and the person's own addresses (P18, B-P18-09, B-P18-12), for the person alone. */
+  async mailTrustCall(requester: string, call: MailTrustCall) { const m = hostOf(this.env).mail; return runMailTrustCall(this.mail, available(m) ? null : m, this.name, requester, call); }
+
   private attachmentsInstance?: PersonAttachments;
   /** The person's attachments (M24.3, `attachments/store.ts`): uploads, mail's files and colleagues' requests' files, decided here. */
   private get attachments(): PersonAttachments { this.attachmentsInstance ??= new PersonAttachments(this.ctx.storage, attachmentDeps(this.env, this.ctx.storage, this.name)); return this.attachmentsInstance; }
@@ -423,21 +437,7 @@ export class Person extends Agent<Env> {
   async audioCall(requester: string, call: AudioCall) { this.audioInstance ??= new PersonAudio(this.ctx.storage, this.files, this.env.AGENT_BUCKET as never, this.name); return this.audioInstance.call(call, requester); }
   private artifactsInstance?: PersonArtifacts;
   /** The person's artifact record (P4, D-0036): records and versions here, bytes in R2, each change a journal row the history reads back. */
-  private get artifacts(): PersonArtifacts {
-    const ledger = () => this.env.LEDGER.get(this.env.LEDGER.idFromName(this.env.TENANT_ID)) as unknown as { journal(r: JournalRow): Promise<unknown>; journalRows(f: { principal: string; subjectRef: string }): Promise<JournalRow[]> };
-    if (this.artifactsInstance) return this.artifactsInstance;
-    this.artifactsInstance = new PersonArtifacts(this.ctx.storage.sql, this.env.AGENT_BUCKET as never, this.name, () => Date.now(), { write: (row) => ledger().journal(row), rows: (subjectRef) => ledger().journalRows({ principal: this.name, subjectRef }) });
-    this.artifactsInstance.shares = this.links;
-    // An app's actions run as Code Mode's Dynamic Workers, an app's own egress with no credential their only network (delta 9).
-    if (this.env.LOADER) this.artifactsInstance.runner = codeRunner(appCodeFor({ env: this.env, exports: this.ctx.exports as never }, this.name));
-    // An audio piece is deleted by P13's removal, to the person's `trash/` with no expiry (delta 12).
-    this.artifactsInstance.removeAudio = (id) => this.audioCall(this.name, { op: "remove", id });
-    // A delete turns the app's refresh jobs off and a purge removes them (delta 8): each is the `Job` object named for this person.
-    const job = (id: string) => this.env.JOB.get(this.env.JOB.idFromName(jobName(this.name, id))) as unknown as { disable(by: string): Promise<unknown>; remove(by: string): Promise<unknown> };
-    this.artifactsInstance.jobs = { disable: (id) => job(id).disable(this.name), remove: (id) => job(id).remove(this.name) };
-    this.artifactsInstance.forget = async (chatId, artifact, builds, slug) => (await getAgentByName(this.env.CHAT, chatId)).forgetBuilds(this.name, artifact, builds, slug); // a purge clears its cards (B-P4-18)
-    return this.artifactsInstance;
-  }
+  private get artifacts(): PersonArtifacts { this.artifactsInstance ??= personArtifacts(this.env, this.ctx, this.name, { links: this.links, removeAudio: (id) => this.audioCall(this.name, { op: "remove", id }) }); return this.artifactsInstance; }
   private buildsInstance?: PersonBuilds;
   /** The person's builds (P4 delta 2): started by a tool, run here by the alarm (`buildStep`), ended as a message in the asking chat. */
   private get builds(): PersonBuilds {
