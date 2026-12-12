@@ -7,7 +7,7 @@
 // agent's base config (packages/agent/wrangler.jsonc) sets both vars, so a deploy that keeps them runs chat on Muse
 // Spark. With neither var, every route goes to Workers AI over the binding with no gateway option at all. Setting
 // the `AI_GATEWAY_ID` var routes every call through that AI Gateway, and `CHAT_PROVIDER = "meta"` with it moves the
-// chat route to Muse Spark 1.3 Contributor on Meta's own Model API, reached as the gateway's custom provider `meta`
+// chat route to Muse Spark 1.3 (Standard mode) on Meta's own Model API, reached as the gateway's custom provider `meta`
 // with the key stored on the gateway. There is no fallback model: a Spark failure is the turn's, by name. Vars that
 // name something this deploy cannot reach fail every model call with `MODEL_CONFIG_INVALID`, never a quiet call to
 // Workers AI instead.
@@ -16,13 +16,13 @@ import type { Model } from "@earendil-works/pi-ai";
 /** GLM 5.3 Flash on Workers AI: every route's own model, and chat's when `CHAT_PROVIDER=workers-ai`. */
 export const GLM_WORKERS_AI = "@cf/zai-org/glm-5.3-flash";
 /**
- * Muse Spark 1.3 Contributor on Meta's Model API (dev.meta.ai, 2026-10-30): the model Muse runs, at
- * Contributor prices, in exchange for Meta training on what is sent. The chat route's default (the base
- * config's vars, D-0020): Kyle chose it on 2026-10-31 knowing that; a deploy that must keep chat content on
- * Cloudflare sets `CHAT_PROVIDER=workers-ai`. Meta redacts the reasoning text for API keys, so a turn on it
- * shows no thinking.
+ * Muse Spark 1.3 in Standard mode on Meta's Model API (dev.meta.ai/docs/muse-spark, read 2026-12-12): the model
+ * Muse runs, at standard prices, and Meta does not train on what is sent. The chat route's default (the base
+ * config's vars, D-0020); it replaced the Contributor variant, which Meta removes on 2026-12-16 (D-0044). A deploy
+ * that must keep chat content on Cloudflare sets `CHAT_PROVIDER=workers-ai`. Meta redacts the reasoning text for API
+ * keys, so a turn on it shows no thinking.
  */
-export const MUSE_SPARK_CONTRIBUTOR = "muse-spark-1.3-contributor";
+export const MUSE_SPARK = "muse-spark-1.3";
 
 /** Where the chat route runs: Workers AI over the binding, or Meta through the gateway's stored key. */
 export type ChatProvider = "workers-ai" | "meta";
@@ -68,7 +68,7 @@ export function modelConfig(env: ModelVars): ModelConfig {
   const asked = named.slice(0, 40);
   const fault = (reason: string, model: string): ModelConfig => ({ gatewayId, chatProvider: "workers-ai", fault: { code: "MODEL_CONFIG_INVALID", reason, provider: asked, model } });
   if (named !== "meta") return fault(`CHAT_PROVIDER is "${asked}"; it takes workers-ai or meta`, "unknown");
-  if (!gatewayId) return fault("CHAT_PROVIDER=meta is reached only through an AI Gateway, and AI_GATEWAY_ID is not set", MUSE_SPARK_CONTRIBUTOR);
+  if (!gatewayId) return fault("CHAT_PROVIDER=meta is reached only through an AI Gateway, and AI_GATEWAY_ID is not set", MUSE_SPARK);
   return { gatewayId, chatProvider: "meta" };
 }
 
@@ -94,7 +94,7 @@ export const SPEECH_MODELS = [TRANSCRIBE_MODEL, SPEAK_MODEL] as const;
 
 /** The model `route` calls under `config`: Muse Spark for chat on Meta, else the route's own. */
 export function routeModel(route: ChatRoute, config: ModelConfig = NO_VARS_MODELS): string {
-  return route === "chat" && config.chatProvider === "meta" ? MUSE_SPARK_CONTRIBUTOR : ROUTES[route];
+  return route === "chat" && config.chatProvider === "meta" ? MUSE_SPARK : ROUTES[route];
 }
 
 /**
@@ -106,7 +106,7 @@ export const EMBEDDING_DIMENSIONS = 768;
 export const EMBEDDING_POOLING = "cls";
 
 /** The provider that serves a model: Meta for Muse Spark, reached through the configured gateway; Workers AI for any other id. */
-export const providerOf = (model: string): ChatProvider => (model === MUSE_SPARK_CONTRIBUTOR ? "meta" : "workers-ai");
+export const providerOf = (model: string): ChatProvider => (model === MUSE_SPARK ? "meta" : "workers-ai");
 /** pi's provider name for a model's host, as its messages carry it. */
 export const piProvider = (model: string): string => (providerOf(model) === "workers-ai" ? "cloudflare-workers-ai" : providerOf(model));
 
@@ -119,7 +119,7 @@ export const piProvider = (model: string): string => (providerOf(model) === "wor
  */
 export const MODEL_TIERS = {
   economy: [GLM_WORKERS_AI, ...SPEECH_MODELS],
-  standard: [...new Set<string>([...Object.values(ROUTES), MUSE_SPARK_CONTRIBUTOR, ...SPEECH_MODELS])],
+  standard: [...new Set<string>([...Object.values(ROUTES), MUSE_SPARK, ...SPEECH_MODELS])],
 } as const satisfies Record<string, readonly string[]>;
 export type ModelTier = keyof typeof MODEL_TIERS;
 export const DEFAULT_TIER: ModelTier = "standard";
@@ -129,15 +129,15 @@ export const isModelTier = (t: unknown): t is ModelTier => typeof t === "string"
 export const BINDING_API = "workers-ai-binding";
 
 /**
- * GLM 5.3 Flash's window is its model page's (fetched 2026-10-12); Muse Spark 1.3 Contributor's is
- * Meta's model page (dev.meta.ai, fetched 2026-10-30); others take a conservative default.
+ * GLM 5.3 Flash's window is its model page's (fetched 2026-10-12); Muse Spark 1.3's is
+ * Meta's model page (dev.meta.ai/docs/muse-spark, read 2026-12-12); others take a conservative default.
  */
-const CONTEXT_WINDOW: Record<string, number> = { [GLM_WORKERS_AI]: 1_048_576, [MUSE_SPARK_CONTRIBUTOR]: 1_048_576 };
+const CONTEXT_WINDOW: Record<string, number> = { [GLM_WORKERS_AI]: 1_048_576, [MUSE_SPARK]: 1_048_576 };
 /**
  * Reasoning effort per route (M18.3), sent as `reasoning_effort` to Workers AI and to Meta alike. GLM
  * 5.3 Flash takes `low`, `high` or `max`, defaults to `max` and cannot turn reasoning off (its model page,
- * fetched 2026-10-15); Muse Spark takes `none` to `xhigh` (`max` only on the standard tier; dev.meta.ai,
- * 2026-10-30), so the chat route's `low` is on both. A route absent here sends none and keeps the model's default until its cost is measured.
+ * fetched 2026-10-15); Muse Spark 1.3 takes `minimal` to `max` in Standard mode (dev.meta.ai/docs/muse-spark,
+ * read 2026-12-12), so the chat route's `low` is on both. A route absent here sends none and keeps the model's default until its cost is measured.
  */
 export type ReasoningEffort = "low" | "high" | "max";
 export const REASONING_EFFORT: Partial<Record<Route, ReasoningEffort>> = { chat: "low" };
@@ -160,13 +160,13 @@ const MAX_TOKENS: Partial<Record<Route, number>> = { verifier: 2_048, caption: 1
 
 /**
  * What each model takes as input (M24.3): GLM 5.3 Flash takes images by Workers AI's model page
- * ("Vision: Yes", read 2026-10-16); Muse Spark 1.3 Contributor takes `image_url` parts in user messages
+ * ("Vision: Yes", read 2026-10-16); Muse Spark 1.3 takes `image_url` parts in user messages
  * by Meta's Chat Completions reference (dev.meta.ai, 2026-10-30). A model absent here takes text alone, so an
  * image never reaches one unasked.
  */
 const MODEL_INPUT: Record<string, ReadonlyArray<"text" | "image">> = {
   [GLM_WORKERS_AI]: ["text", "image"],
-  [MUSE_SPARK_CONTRIBUTOR]: ["text", "image"],
+  [MUSE_SPARK]: ["text", "image"],
 };
 const inputOf = (model: string): Array<"text" | "image"> => [...(MODEL_INPUT[model] ?? ["text"])];
 /** Whether a route's model takes image input under `config`: an image goes to the model only then. */
