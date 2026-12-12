@@ -23,6 +23,11 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **Muse Spark in Standard mode before 2026-12-16** (money; D-0044, proposed): Meta removes `muse-spark-1.3-contributor`
+  on Tue 2026-12-16 at 08:00 PT, and with no fallback model (D-0020) chat on the base config, staging's included,
+  and every real-model slot run then fail. The draft PR that names D-0044 moves the meta chat route to `muse-spark-1.3`
+  at standard prices, about 20 to 40 times the chat cost per turn. Merge it (setting D-0044 accepted) before then, or
+  set `CHAT_PROVIDER=workers-ai` instead; the default daily budgets are unchanged and may now bind.
 - **P20's tier-2 run** (credential: the slot token): `pnpm evals P20` on a slot runs T-P20-09 to 12. Its results
   file moves P20 from 8 to 11 must-haves (T-P20-10 is nice-to-have), which is level 2; its planted minefields and its
   UAT packet (`docs/plan-v2/uat/P20-feed-ideas.md`) are in, so it is also level 3. It waits on a reachable slot

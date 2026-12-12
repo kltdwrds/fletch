@@ -12,7 +12,7 @@ import { ChatEngine, type EngineCtx } from "../../packages/agent/src/chat/engine
 import { admitPolicy, costMicros, isPriced } from "../../packages/agent/src/ledger/budget.ts";
 import type { ModelCallRow } from "../../packages/agent/src/ledger/types.ts";
 import { createStreamFn, embed } from "../../packages/agent/src/model/adapter.ts";
-import { acceptsImages, CALL_BOUNDS, type ChatRoute, DEFAULT_TIER, GLM_WORKERS_AI, MODEL_TIERS, MUSE_SPARK_CONTRIBUTOR, modelConfig, modelFor, NO_VARS_MODELS, ROUTES, routeModel } from "../../packages/agent/src/model/routes.ts";
+import { acceptsImages, CALL_BOUNDS, type ChatRoute, DEFAULT_TIER, GLM_WORKERS_AI, MODEL_TIERS, MUSE_SPARK, modelConfig, modelFor, NO_VARS_MODELS, ROUTES, routeModel } from "../../packages/agent/src/model/routes.ts";
 import { providerName, requestBody } from "../../packages/agent/src/model/transport.ts";
 import { Ledger } from "../../packages/agent/src/objects/ledger.ts";
 import { FakeModel, type FakeStep } from "../support/fake-model.ts";
@@ -51,11 +51,11 @@ const embedOn = async (vars: Record<string, string>) => {
 };
 
 describe("[F1] the base config's models: Muse Spark for chat through the gateway qyvr", () => {
-  it("the agent's config names the gateway qyvr and the chat provider meta, so chat is Muse Spark 1.3 Contributor and nothing falls back", () => {
+  it("the agent's config names the gateway qyvr and the chat provider meta, so chat is Muse Spark 1.3 and nothing falls back", () => {
     expect(BASE_VARS).toMatchObject({ AI_GATEWAY_ID: "qyvr", CHAT_PROVIDER: "meta" });
     const config = modelConfig(DEPLOY_VARS);
     expect(config).toEqual({ gatewayId: "qyvr", chatProvider: "meta" });
-    expect(routeModel("chat", config)).toBe(MUSE_SPARK_CONTRIBUTOR);
+    expect(routeModel("chat", config)).toBe(MUSE_SPARK);
     for (const route of ["compaction", "job", "subagent", "verifier", "caption"] as const) expect(routeModel(route, config), route).toBe(GLM_WORKERS_AI);
   });
 
@@ -63,9 +63,9 @@ describe("[F1] the base config's models: Muse Spark for chat through the gateway
     const { fake, result, calls } = await turn(DEPLOY_VARS);
     expect(result).toMatchObject({ status: "done" });
     expect(fake.requests).toHaveLength(1);
-    expect(fake.requests[0]?.model).toBe(MUSE_SPARK_CONTRIBUTOR);
+    expect(fake.requests[0]?.model).toBe(MUSE_SPARK);
     expect(fake.requests[0]?.passthrough).toMatchObject({ gatewayId: "qyvr", provider: "custom-meta", endpoint: "chat/completions" });
-    expect((await calls()).map((r) => [r.model, r.provider, r.status])).toEqual([[MUSE_SPARK_CONTRIBUTOR, "meta", "ok"]]);
+    expect((await calls()).map((r) => [r.model, r.provider, r.status])).toEqual([[MUSE_SPARK, "meta", "ok"]]);
   });
 
   it("CHAT_PROVIDER=workers-ai over the shipped vars is the alternative: chat on GLM over the binding, still through the gateway", async () => {
@@ -92,7 +92,7 @@ describe("[F1] the base config's models: Muse Spark for chat through the gateway
   it("Meta's documented stream, usage null on every delta and the totals on a last chunk with no choices, writes those totals to the Ledger row", async () => {
     // The shape of Meta's Chat Completions stream with `stream_options.include_usage` as its reference documents it
     // (dev.meta.ai, read 2026-10-30): planted from the documentation, not a recording of a live call.
-    const head = { id: "chatcmpl-doc", object: "chat.completion.chunk", created: 1_761_800_000, model: MUSE_SPARK_CONTRIBUTOR };
+    const head = { id: "chatcmpl-doc", object: "chat.completion.chunk", created: 1_761_800_000, model: MUSE_SPARK };
     const chunks = [
       { ...head, choices: [{ index: 0, delta: { role: "assistant", content: "" }, finish_reason: null }], usage: null },
       { ...head, choices: [{ index: 0, delta: { content: "Hello" }, finish_reason: null }], usage: null },
@@ -116,7 +116,7 @@ describe("[F1] the base config's models: Muse Spark for chat through the gateway
     // The documented shape is the answer to a request that asked for usage in the stream.
     expect(bodies[0]?.stream_options).toEqual({ include_usage: true });
     const rows = await calls();
-    expect(rows.map((r) => [r.provider, r.model, r.status, r.inputTokens, r.outputTokens])).toEqual([["meta", MUSE_SPARK_CONTRIBUTOR, "ok", 1_234, 56]]);
+    expect(rows.map((r) => [r.provider, r.model, r.status, r.inputTokens, r.outputTokens])).toEqual([["meta", MUSE_SPARK, "ok", 1_234, 56]]);
   });
 });
 
@@ -162,30 +162,32 @@ describe("[F1] a deploy that configures a gateway", () => {
     expect(embedded.fake.embeddingRequests[0]?.options.gateway).toEqual({ id: "my-gateway", collectLog: false });
   });
 
-  it("CHAT_PROVIDER=meta puts chat on Muse Spark 1.3 Contributor as the gateway's custom provider: no key on the request, priced, in the default tier, taking images", async () => {
+  it("CHAT_PROVIDER=meta puts chat on Muse Spark 1.3 as the gateway's custom provider: no key on the request, priced, in the default tier, taking images", async () => {
     const config = modelConfig(META_VARS);
     expect(config).toEqual({ gatewayId: "my-gateway", chatProvider: "meta" });
     const { fake, result, calls } = await turn(META_VARS, [{ text: "Hello.", usage: { prompt: 1_000, completion: 20, cached: 100 } }]);
     expect(result).toMatchObject({ status: "done" });
     const sent = fake.requests[0];
-    expect(sent?.model).toBe(MUSE_SPARK_CONTRIBUTOR);
+    expect(sent?.model).toBe(MUSE_SPARK);
     // The custom provider's path: `custom-<slug>/<path>`, the path appended to the base URL https://api.meta.ai/v1,
     // with no provider key of its own (the gateway's stored key serves it) and the gateway's log collection off.
     expect(sent?.passthrough).toMatchObject({ gatewayId: "my-gateway", provider: "custom-meta", endpoint: "chat/completions" });
     expect(sent?.passthrough?.headers).not.toHaveProperty("authorization");
     expect(sent?.passthrough?.headers["cf-aig-collect-log"]).toBe("false");
     // The deploy's tenant keys Meta's prompt cache, so its chats reach the backend that holds their shared prefix.
-    expect(sent?.inputs).toEqual({ model: MUSE_SPARK_CONTRIBUTOR, messages: expect.any(Array), tools: expect.any(Array), stream: true, stream_options: { include_usage: true }, reasoning_effort: "low", prompt_cache_key: "fletch:base", prompt_cache_retention: "24h" });
+    expect(sent?.inputs).toEqual({ model: MUSE_SPARK, messages: expect.any(Array), tools: expect.any(Array), stream: true, stream_options: { include_usage: true }, reasoning_effort: "low", prompt_cache_key: "fletch:base", prompt_cache_retention: "24h" });
     expect(modelFor("chat", config)).toMatchObject({ provider: "meta", baseUrl: "binding:AI/gateway/meta", input: ["text", "image"] });
-    expect(providerName(MUSE_SPARK_CONTRIBUTOR)).toBe("meta");
+    expect(providerName(MUSE_SPARK)).toBe("meta");
     expect(acceptsImages("chat", config)).toBe(true);
-    expect(MODEL_TIERS.standard).toContain(MUSE_SPARK_CONTRIBUTOR);
-    expect(admitPolicy({ modelTier: DEFAULT_TIER, disabled: [] }, { person: sam.email, runId: "r", model: MUSE_SPARK_CONTRIBUTOR })).toEqual({ ok: true });
+    expect(MODEL_TIERS.standard).toContain(MUSE_SPARK);
+    expect(admitPolicy({ modelTier: DEFAULT_TIER, disabled: [] }, { person: sam.email, runId: "r", model: MUSE_SPARK })).toEqual({ ok: true });
     // The Ledger's row names Meta and is priced from Meta's own prices, never the unpriced fallback.
     const rows = await calls();
-    expect(rows.map((r) => [r.model, r.provider, r.status])).toEqual([[MUSE_SPARK_CONTRIBUTOR, "meta", "ok"]]);
-    expect(isPriced(MUSE_SPARK_CONTRIBUTOR)).toBe(true);
-    expect(rows[0]?.costMicros).toBe(costMicros(MUSE_SPARK_CONTRIBUTOR, { input: 1_000, output: 20, cached: 100 }).micros);
+    expect(rows.map((r) => [r.model, r.provider, r.status])).toEqual([[MUSE_SPARK, "meta", "ok"]]);
+    expect(isPriced(MUSE_SPARK)).toBe(true);
+    expect(rows[0]?.costMicros).toBe(costMicros(MUSE_SPARK, { input: 1_000, output: 20, cached: 100 }).micros);
+    // At Meta's Standard-mode rates (D-0044): 900 uncached at $1.25, 100 cached at $0.15 and 20 out at $4.25 a million.
+    expect(rows[0]?.costMicros).toBe(1_225);
     // Every other route stays on Workers AI.
     expect(routeModel("subagent", config)).toBe(GLM_WORKERS_AI);
     expect(routeModel("job", config)).toBe(GLM_WORKERS_AI);
@@ -193,9 +195,9 @@ describe("[F1] a deploy that configures a gateway", () => {
 
   it("Meta's request is Chat Completions with the flat reasoning_effort, usage in the stream and the tenant's prompt-cache key, and nothing else", () => {
     const cache = { prompt_cache_key: "fletch:t1", prompt_cache_retention: "24h" };
-    expect(requestBody("chat", MUSE_SPARK_CONTRIBUTOR, { messages: [], tools: [], tenant: "t1" })).toEqual({ model: MUSE_SPARK_CONTRIBUTOR, messages: [], stream: true, stream_options: { include_usage: true }, reasoning_effort: "low", ...cache });
+    expect(requestBody("chat", MUSE_SPARK, { messages: [], tools: [], tenant: "t1" })).toEqual({ model: MUSE_SPARK, messages: [], stream: true, stream_options: { include_usage: true }, reasoning_effort: "low", ...cache });
     const tools = [{ type: "function" as const, function: { name: "t", description: "d", parameters: {} } }];
-    expect(requestBody("chat", MUSE_SPARK_CONTRIBUTOR, { messages: [], tools, tenant: "t1" })).toEqual({ model: MUSE_SPARK_CONTRIBUTOR, messages: [], tools, stream: true, stream_options: { include_usage: true }, reasoning_effort: "low", ...cache });
+    expect(requestBody("chat", MUSE_SPARK, { messages: [], tools, tenant: "t1" })).toEqual({ model: MUSE_SPARK, messages: [], tools, stream: true, stream_options: { include_usage: true }, reasoning_effort: "low", ...cache });
     // Workers AI's body is the same without the model, the stream options and the cache fields.
     expect(requestBody("chat", GLM_WORKERS_AI, { messages: [], tools: [], tenant: "t1" })).toEqual({ messages: [], stream: true, reasoning_effort: "low" });
   });
@@ -208,15 +210,15 @@ describe("[F1] a deploy that configures a gateway", () => {
 
   it("a Muse answer whose model is named by a dated id is priced as the model asked for, not the unpriced fallback", async () => {
     const usage = { prompt: 2_000, completion: 50 };
-    const { result, calls } = await turn(META_VARS, [{ text: "Hello.", usage, servedAs: "muse-spark-1.3-contributor-2026" }]);
+    const { result, calls } = await turn(META_VARS, [{ text: "Hello.", usage, servedAs: "muse-spark-1.3-2026" }]);
     expect(result).toMatchObject({ status: "done" });
     const rows = await calls();
-    expect(rows.map((r) => [r.model, r.provider])).toEqual([["muse-spark-1.3-contributor-2026", "meta"]]);
-    expect(rows[0]?.costMicros).toBe(costMicros(MUSE_SPARK_CONTRIBUTOR, { input: 2_000, output: 50, cached: 0 }).micros);
+    expect(rows.map((r) => [r.model, r.provider])).toEqual([["muse-spark-1.3-2026", "meta"]]);
+    expect(rows[0]?.costMicros).toBe(costMicros(MUSE_SPARK, { input: 2_000, output: 50, cached: 0 }).micros);
   });
 
   it("the fake names a served id from every step shape that streams a whole answer, held and paused ones included", async () => {
-    const served = "muse-spark-1.3-contributor-2026";
+    const served = "muse-spark-1.3-2026";
     const steps: FakeStep[] = [
       { toolCall: { name: "t", arguments: {} }, servedAs: served },
       { rawToolCall: { name: "t", arguments: "{}" }, servedAs: served },
@@ -225,7 +227,7 @@ describe("[F1] a deploy that configures a gateway", () => {
       { checkpoint: "c", step: { text: "paused", servedAs: served } },
     ];
     const fake = new FakeModel(steps);
-    const ask = () => fake.binding.run(MUSE_SPARK_CONTRIBUTOR, { messages: [], stream: true }, { returnRawResponse: true });
+    const ask = () => fake.binding.run(MUSE_SPARK, { messages: [], stream: true }, { returnRawResponse: true });
     const body = (res: Response) => res.text();
     for (let i = 0; i < 3; i++) expect(await body(await ask())).toContain(`"model":"${served}"`);
     const held = ask();
@@ -246,7 +248,7 @@ describe("[F1] model vars this deploy cannot serve are refused by name (D-0001)"
     expect((result as { detail: string }).detail).toContain("AI_GATEWAY_ID");
     expect(fake.requests).toHaveLength(0);
     // The row names what the vars asked for, Muse on Meta, not the Workers AI model the faulted config falls back to.
-    expect((await calls()).map((r) => [r.status, r.code, r.startedAt, r.model, r.provider])).toEqual([["refused", "MODEL_CONFIG_INVALID", null, MUSE_SPARK_CONTRIBUTOR, "meta"]]);
+    expect((await calls()).map((r) => [r.status, r.code, r.startedAt, r.model, r.provider])).toEqual([["refused", "MODEL_CONFIG_INVALID", null, MUSE_SPARK, "meta"]]);
   });
 
   it("a CHAT_PROVIDER this deploy does not know fails with MODEL_CONFIG_INVALID naming the var and the value, even with a gateway", async () => {
@@ -265,7 +267,7 @@ describe("[F1] model vars this deploy cannot serve are refused by name (D-0001)"
     const message = await (await chat(modelFor("chat", skipped), normalizeContext({ messages: [{ role: "user", content: "hi", timestamp: T0 }] }), {})).result();
     expect(message.errorMessage).toMatch(/^MODEL_CONFIG_INVALID: Meta is reached only through an AI Gateway/);
     expect(fake.requests).toHaveLength(0);
-    expect(rows.map((r) => [r.status, r.code, r.model, r.provider, r.startedAt])).toEqual([["refused", "MODEL_CONFIG_INVALID", MUSE_SPARK_CONTRIBUTOR, "meta", null]]);
+    expect(rows.map((r) => [r.status, r.code, r.model, r.provider, r.startedAt])).toEqual([["refused", "MODEL_CONFIG_INVALID", MUSE_SPARK, "meta", null]]);
   });
 
   it("the fault holds every route, embeddings included: none falls back to Workers AI", async () => {
