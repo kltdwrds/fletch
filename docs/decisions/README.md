@@ -96,4 +96,5 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0041](0041-feed-and-ideas-storage.md) | The person's feed brief, units and ideas are rows in the owner's Person object, written by two person loops | accepted | one-way | 2026-12-11 | 2027-03-11 |
 | [D-0042](0042-contact-with-businesses.md) | The agent talks with a company's own agent and calls a business only through a provider Kyle names; until then every deploy refuses both by name, and the rules are built on fletch's side | proposed | one-way | 2026-12-11 | 2027-03-11 |
 | [D-0043](0043-the-owners-memory-page-forgets.md) | The owner forgets a remembered line on their own signed-in memory page, by plan then confirm; the chat still has no forget | accepted | two-way | 2026-12-11 | 2027-03-11 |
+| [D-0044](0044-muse-spark-standard-mode.md) | The meta chat route runs Muse Spark 1.3 in Standard mode, at standard prices, because Meta removes the Contributor variant on 2026-12-16 | proposed | two-way | 2026-12-12 |  |
 <!-- index:end -->

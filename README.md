@@ -82,7 +82,7 @@ with `SELF_HOST_OWNER_CHANGE`. A deploy name keeps its first owner for its life;
 
 ### Models
 
-By default the chat route runs on Meta's Muse Spark 1.3 Contributor through the AI Gateway `qyvr`, which holds the
+By default the chat route runs on Meta's Muse Spark 1.3 (Standard mode, which Meta does not train on) through the AI Gateway `qyvr`, which holds the
 Meta key (bring your own key), and every other model call goes to Workers AI over the Worker's `AI` binding through
 the same gateway: the usage counts against your Meta key and your account's Workers AI allowance. Two vars in
 `packages/agent/wrangler.jsonc` set this:
@@ -90,7 +90,7 @@ the same gateway: the usage counts against your Meta key and your account's Work
 | Var | Meaning | Default |
 |---|---|---|
 | `AI_GATEWAY_ID` | An AI Gateway in your account. When set, every Workers AI call goes through it with its log collection off, and the chat route may use a gateway provider. Another account creates its own gateway and names it here. | `qyvr` |
-| `CHAT_PROVIDER` | `meta` or `workers-ai`. `meta` sends the chat route to Muse Spark 1.3 Contributor through the gateway's custom provider `meta` (base URL `https://api.meta.ai/v1`), with the Meta key stored on the gateway; it requires `AI_GATEWAY_ID`. The Contributor tier sends each chat's content to Meta, which may train on it. `workers-ai` puts chat on GLM 5.3 Flash on Workers AI instead, keeping chat content on Cloudflare. | `meta` |
+| `CHAT_PROVIDER` | `meta` or `workers-ai`. `meta` sends the chat route to Muse Spark 1.3 through the gateway's custom provider `meta` (base URL `https://api.meta.ai/v1`), with the Meta key stored on the gateway; it requires `AI_GATEWAY_ID`. Meta sees each chat's content and bills it at Muse Spark's standard prices (D-0044). `workers-ai` puts chat on GLM 5.3 Flash on Workers AI instead, keeping chat content on Cloudflare. | `meta` |
 
 There is no fallback model: a failed Muse Spark call is reported by name, never re-sent to Workers AI. A value the
 agent cannot serve (`meta` without a gateway, or any other provider) fails every model call with
