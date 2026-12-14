@@ -39,13 +39,16 @@ under `packages/` does not need it.
    - **1**: this checkout is broken. A step failed; or the run passed its 5-minute limit after the walk began (the
      steps so far are already printed, the step in flight is printed as `FAIL ... still running`, and a last
      `smoke: stopped:` line says how far it got); or, before any step, a `smoke: broken:` line with wrangler's last
-     output: the Worker does not build, throws as it starts, answers `/health` with an error ten times in a row, or
-     the agent config or the page list does not load.
-   - **2**: this machine could not run the check, so nothing was proven: no answer at all from `/health` in 120 s,
-     wrangler or Chromium did not start, `--out` was not empty, or the 5-minute limit came while booting.
+     output: the Worker does not build, wrangler refuses its config, it throws as it starts, it answers `/health` with
+     an error ten times in a row, or the agent config, the page list or the Settings panes do not load.
+   - **2**: this machine could not run the check, so nothing was proven: no ok answer from `/health` in 120 s with
+     none of the above (timeouts between error answers start the count again), wrangler or Chromium did not start,
+     `--out` was not empty, or the 5-minute limit came while booting.
    - **128 plus the signal**: it was stopped.
 
-   A line for a step or a run that passed its limit ends with the machine's load (`machine load 9.2 on 4 CPU(s)`).
+   A line for a limit passed names the machine's load (`machine load 9.2 on 4 CPU(s)`): a step past its 60 s, a
+   Playwright wait that timed out, a view or pane not shown in 10 s, a page whose network did not settle, the boot
+   limit and the run limit.
    When the load is above the CPU count it adds that the machine is busy: another agent's tests beside the smoke can
    make a sound page late, so rerun on a quieter machine before reading that failure as the product.
 
@@ -54,7 +57,8 @@ under `packages/` does not need it.
 
    On each of those exits it stops the Worker (SIGTERM, then SIGKILL to wrangler and its workerd after 5 s, said as
    `the Worker ignored SIGTERM and was killed`) and removes its config and state. A second Ctrl-C skips the 5 s wait:
-   the Worker is killed at once, and the last line says so.
+   the Worker is killed at once, and the last line says so. Every verdict and stop line goes to stdout, the usage
+   line too; stderr carries only what Node itself prints.
    Only a SIGKILL of the smoke itself leaves them; then remove `packages/agent/wrangler.smoke-*.jsonc` and the
    `fletch-smoke-*` folder in the system temp folder.
 2. Paste the last line (`smoke: all N steps passed; ...`) into the PR body. Nothing checks it: it is on trust, like
@@ -78,6 +82,9 @@ do not touch each other: each has its own config file, port, state, wrangler hom
 - **A page passes on what it shows, not on how it looks.** A page passes when its view or pane is shown with the right
   title, the network settles, and nothing failed: no page error, console error, failed app request, or 401 once
   signed in. The captures are for a person to judge.
+- **The tests never start a Worker or a browser.** `scripts/smoke.test.mjs` points `FLETCH_SMOKE_WRANGLER` at a fake
+  wrangler and `FLETCH_SMOKE_PLAYWRIGHT` at a stand-in for playwright-core that draws nothing, so they prove the exit
+  codes, the stop and the cleanup on any machine, CI's code job included. Only a real run proves the walk.
 - **It reaches no account** because of how it runs, not because of the environment you run it in. The Worker gets no
   `CLOUDFLARE_*` or `CF_*` variable and a wrangler home of its own, so no `wrangler login` session is in reach either,
   and a config asking for a remote resource is refused before boot: `remote: true` anywhere, or a binding wrangler dev

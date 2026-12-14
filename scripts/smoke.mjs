@@ -17,7 +17,8 @@
 // The deploy is fresh: the Library and the chats are only ever seen empty, and nothing here proves the model.
 // It prints each step's line as the step ends and exits 0 when all pass; 1 when this checkout is broken: a step failed
 // (with a capture of the page), the run passed its time limit once the walk had begun (a product too slow or stuck to
-// walk), or the Worker does not build, throws as it starts or answers /health unhealthy; 2 when this machine could not
+// walk), or the Worker does not build, has its config refused, throws as it starts or answers /health unhealthy ten
+// times in a row; 2 when this machine could not
 // run it (no answer from wrangler, no browser, a refused --out, or the limit during boot); 128 + the signal when
 // stopped. A line for a limit passed names the machine's load, so a busy machine is not read as the product. Each of
 // those exits stops the Worker (SIGTERM, then SIGKILL to wrangler and its workerd after 5 s) and removes its files;
@@ -27,8 +28,8 @@
 //                                     empty: nothing is ever deleted there. --keep leaves the Worker's state directory.
 //
 // The browser is playwright-core's Chromium (AGENTS.md, gotcha 5): `pnpm exec playwright-core install --with-deps
-// chromium`. FLETCH_SMOKE_WRANGLER names another wrangler binary, and FLETCH_SMOKE_DEADLINE_MS and FLETCH_SMOKE_BOOT_MS
-// shorten the limits; the tests point them at a fake wrangler.
+// chromium`. For the tests only: FLETCH_SMOKE_WRANGLER names another wrangler binary, FLETCH_SMOKE_PLAYWRIGHT a
+// stand-in for playwright-core, and FLETCH_SMOKE_DEADLINE_MS and FLETCH_SMOKE_BOOT_MS shorten the limits.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -145,7 +146,7 @@ export function remoteBindings(value, at = '') {
   });
 }
 
-/** `p`, or a rejection naming `what` after `ms` (its `late` is true). */
+/** `p`, or a rejection naming `what` after `ms` (its `late` is true, as for Playwright's own TimeoutError). */
 function within(ms, p, what) {
   let timer;
   return Promise.race([p, new Promise((_, reject) => (timer = setTimeout(() => reject(Object.assign(new Error(`${what} did not finish in ${ms / 1000} s`), { late: true })), ms)))]).finally(() => clearTimeout(timer));
@@ -222,7 +223,7 @@ export function stepRunner({ print = (l) => console.log(l), shot = async () => {
         live = null;
         await Promise.race([p.catch(() => {}), sleep(settleMs)]);
         await shot(`FAIL ${name}`);
-        s = { name, ok: false, detail: `${e.message.split('\n')[0].slice(0, 300)}${where()}${e.late ? `; ${machineLoad()}` : ''}` };
+        s = { name, ok: false, detail: `${e.message.split('\n')[0].slice(0, 300)}${where()}${e.late || e.name === 'TimeoutError' ? `; ${machineLoad()}` : ''}` };
       }
       live = null;
       r.current = null;
@@ -363,16 +364,23 @@ async function bootLocal({ runId, keep }) {
   const origin = `http://localhost:${port}`;
   const until = Date.now() + BOOT_MS;
   const tail = () => `; its last output:\n${words(log).split('\n').slice(-15).join('\n')}`;
-  // The checkout's own faults, read from wrangler's words: a build error (wrangler stays up, waiting for a fix) and an
-  // exception the Worker throws as workerd loads it. Anything else that keeps the Worker from answering is the machine's.
-  const fault = () => /Build failed with \d+ error/.exec(words(log)) ? 'the Worker does not build' : /Uncaught \w*/.test(words(log)) ? 'the Worker throws as it starts' : null;
+  // The checkout's own faults, read from wrangler's words: a build error (wrangler stays up, waiting for a fix), a config
+  // wrangler refuses, and an exception the Worker throws as workerd loads it. Anything else that keeps the Worker from
+  // answering is the machine's.
+  const fault = () => {
+    const w = words(log);
+    if (/Build failed with \d+ error/.test(w)) return 'the Worker does not build';
+    if (/\[ERROR\] Processing \S+ configuration/.test(w)) return "wrangler refuses this checkout's agent config";
+    if (/Uncaught \w*/.test(w)) return 'the Worker throws as it starts';
+    return null;
+  };
+  // Only answers that are not ok, in a row, say the Worker is unhealthy: a timeout between them is the machine's symptom,
+  // so it starts the count again, and a boot that ends on timeouts could not run.
   let unhealthy = 0;
-  let answered = null;
   while (Date.now() < until && !failedToStart && child.exitCode === null && !halted) {
     if (fault()) break;
     const status = await fetch(`${origin}/health`, { signal: AbortSignal.timeout(5000) }).then((r) => r.status, () => null);
     if (status !== null && status >= 200 && status < 300) return { origin, setup };
-    if (status !== null) answered = status;
     unhealthy = status === null ? 0 : unhealthy + 1;
     if (unhealthy >= UNHEALTHY_ANSWERS) throw broken(`the Worker is up and answers /health with ${status} (${unhealthy} times in a row)${tail()}`);
     await sleep(1000);
@@ -381,8 +389,7 @@ async function bootLocal({ runId, keep }) {
   // wrangler exited: its last words may still be in its pipes, and they say whose fault it was.
   for (const end = Date.now() + 2000; child.exitCode !== null && !closed && Date.now() < end; ) await sleep(50);
   if (fault()) throw broken(`${fault()}${tail()}`);
-  if (answered !== null && child.exitCode === null && !failedToStart) throw broken(`the Worker answered /health with ${answered}, never ok, in ${BOOT_MS / 1000} s${tail()}`);
-  const why = failedToStart ? `wrangler did not start (${failedToStart.message})` : child.exitCode !== null ? `wrangler dev exited ${child.exitCode}` : `wrangler dev did not answer /health in ${BOOT_MS / 1000} s`;
+  const why = failedToStart ? `wrangler did not start (${failedToStart.message})` : child.exitCode !== null ? `wrangler dev exited ${child.exitCode}` : `wrangler dev did not answer /health ok in ${BOOT_MS / 1000} s; ${machineLoad()}`;
   throw new Error(`${why}${tail()}`);
 }
 
@@ -431,7 +438,13 @@ async function walk({ origin, out, setup }) {
     if (!cond) throw new Error(what);
   };
   /** Waits for `selector` to be shown, else fails the step with `what` rather than the locator's timeout. */
-  const shown = (selector, what) => pg.locator(selector).waitFor({ state: 'visible', timeout: 10_000 }).catch(() => must(false, `${what} is not shown after 10 s`));
+  const shown = (selector, what) =>
+    pg
+      .locator(selector)
+      .waitFor({ state: 'visible', timeout: 10_000 })
+      .catch(() => {
+        throw Object.assign(new Error(`${what} is not shown after 10 s`), { late: true });
+      });
   const evaluate = (js, what) => within(FETCH_MS + 5000, pg.evaluate(js), what);
   const json = (p) => evaluate(`fetch(${JSON.stringify(p)}, { signal: AbortSignal.timeout(${FETCH_MS}) }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) }))`, `GET ${p}`);
   const state = () => evaluate('document.body.dataset.state', 'reading the sign-in state');
@@ -439,7 +452,7 @@ async function walk({ origin, out, setup }) {
   // waits for `load`: wait for the commit, then for the network to settle, which must happen.
   const open = async (p) => {
     await pg.goto(`${origin}${p}`, { waitUntil: 'commit' });
-    await pg.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => run.note(`${p}: the network did not settle in 15 s`));
+    await pg.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => run.note(`${p}: the network did not settle in 15 s; ${machineLoad()}`));
   };
 
   try {
@@ -479,7 +492,12 @@ async function walk({ origin, out, setup }) {
       must(bad.length === 0, bad.join('; '));
       return `${READS.length + 1} reads`;
     });
-    const plan = walkPlan(PAGES, chatId, settingsPanes(settings));
+    let plan;
+    try {
+      plan = walkPlan(PAGES, chatId, settingsPanes(settings));
+    } catch (e) {
+      throw broken(`this checkout's page list or Settings panes do not make a walk (${e.message.split('\n')[0]})`);
+    }
     // A resize with Settings open moves the app's history back, which would cancel the next navigation: each width
     // starts from a blank page.
     const resize = async (width) => {
@@ -589,7 +607,7 @@ let halted = null;
 function halt(code, say) {
   if (halted) {
     cleanup();
-    console.log(say('the Worker was killed at once (a second stop)'));
+    console.log(say(worker ? 'the Worker was killed at once (a second stop)' : stoppedWords.none));
     flush().finally(() => process.exit(code));
     return;
   }
@@ -607,7 +625,7 @@ function halt(code, say) {
 async function main(argv) {
   const o = parseArgs(argv);
   if (!o) {
-    console.error('usage: pnpm smoke [--out dir] [--keep]');
+    console.log('usage: pnpm smoke [--out dir] [--keep]');
     return 2;
   }
   // Every way out stops the Worker and removes its files: a normal exit, the time limit, or a signal, from the start.
@@ -635,7 +653,8 @@ async function main(argv) {
       const failed = walk.steps.filter((s) => !s.ok).length + (walk.current ? 1 : 0);
       console.log(`smoke: stopped: ${at} after ${walk.steps.length} step(s), ${failed} failed; captures in ${path.relative(process.cwd(), out) || '.'}`);
     }
-    halt(walk ? 1 : 2, (w) => `smoke: ${walk ? 'stopped' : 'could not run'}: ${at}; ${w} and its files removed`);
+    const load = machineLoad();
+    halt(walk ? 1 : 2, (w) => `smoke: ${walk ? 'stopped' : 'could not run'}: ${at} (${load}); ${w} and its files removed`);
   }, DEADLINE_MS);
   // The run's own verdict, printed only after the Worker is stopped and only if no stop has begun.
   let verdict;

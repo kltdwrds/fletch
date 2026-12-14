@@ -163,10 +163,14 @@ describe('smoke: a step', () => {
     assert.match(r.steps[0].detail, /did not finish in 0.05 s; machine load \d+\.\d on \d+ CPU\(s\)/);
     assert.equal(machineLoad(1.5, 4), 'machine load 1.5 on 4 CPU(s)');
     assert.match(machineLoad(9.2, 4), /^machine load 9.2 on 4 CPU\(s\); the machine is busy/);
+    await r.step('a Playwright wait timed out', async () => {
+      throw Object.assign(new Error('locator.click: Timeout 15000ms exceeded'), { name: 'TimeoutError' });
+    });
+    assert.match(r.steps[1].detail, /Timeout 15000ms exceeded; machine load /);
     await r.step('failed, not late', async () => {
       throw new Error('sent to sign-in');
     });
-    assert.doesNotMatch(r.steps[1].detail, /machine load/);
+    assert.doesNotMatch(r.steps[2].detail, /machine load/);
   });
 
   it('trouble noted between steps fails a line of its own, named for the step before it, never the next step', async () => {
@@ -241,6 +245,10 @@ if (mode === 'crash') {
   console.error('✘ [ERROR] Uncaught Error: boom\\n    at src/index.ts:3:9');
   process.exit(1);
 }
+if (mode === 'badconfig') {
+  console.error('✘ [ERROR] Processing wrangler.smoke.jsonc configuration:\\n\\n    - The field "kv_namespaces" should be an array');
+  process.exit(1);
+}
 if (mode === 'deaf') process.on('SIGTERM', () => {});
 const port = Number(process.argv[process.argv.indexOf('--port') + 1]);
 if (mode === 'health') {
@@ -249,6 +257,9 @@ if (mode === 'health') {
 }
 // Up, and unhealthy: every /health answers 500.
 if (mode === 'unhealthy') createServer((req, res) => ((res.statusCode = 500), res.end('{"ok":false}'))).listen(port, '127.0.0.1');
+// One 503, then no answer at all: a machine too busy to serve, which is not the checkout's fault.
+let asked = 0;
+if (mode === 'once503') createServer((req, res) => asked++ === 0 && ((res.statusCode = 503), res.end())).listen(port, '127.0.0.1');
 setInterval(() => {}, 1000);
 `,
 );
@@ -261,9 +272,14 @@ const PLAYWRIGHT = path.join(work, 'fake-playwright.mjs');
 writeFileSync(
   PLAYWRIGHT,
   `const nothing = (fixed = {}) => new Proxy(fixed, { get: (t, k) => (k in t ? t[k] : k === 'then' ? undefined : async () => undefined) });
-const locator = () => nothing({ waitFor: (o = {}) => new Promise((_, no) => setTimeout(() => no(new Error('not shown')), o.timeout ?? 15000)), first: () => locator() });
+// FAKE_FAST: every wait fails at once, so a whole walk takes a second or two.
+const wait = (o = {}) => new Promise((_, no) => setTimeout(() => no(new Error('not shown')), process.env.FAKE_FAST ? 0 : (o.timeout ?? 15000)));
+const locator = () => nothing({ waitFor: wait, first: () => locator() });
 let at = 'about:blank';
-const page = nothing({ url: () => at, goto: async (u) => void (at = u), on: () => {}, locator, getByText: locator, setDefaultTimeout: () => {}, setDefaultNavigationTimeout: () => {} });
+const handlers = {};
+const page = nothing({ url: () => at, goto: async (u) => void (at = u), on: (ev, cb) => (handlers[ev] ??= []).push(cb), locator, getByText: locator, setDefaultTimeout: () => {}, setDefaultNavigationTimeout: () => {} });
+// Closing the browser raises a page error, after the last step: only the walk's final reckoning can report it.
+const close = async () => (handlers.pageerror ?? []).forEach((cb) => cb(new Error('late, as the browser closed')));
 const ctx = nothing({ newPage: async () => page, newCDPSession: async () => nothing() });
 // FAKE_LAUNCH names a file the launch writes and then takes 1.5 s, so a test can stop the run while Chromium starts.
 const launching = async () => {
@@ -271,7 +287,7 @@ const launching = async () => {
   (await import('node:fs')).writeFileSync(process.env.FAKE_LAUNCH, '');
   await new Promise((r) => setTimeout(r, 1500));
 };
-export const chromium = { launch: async () => (await launching(), nothing({ newContext: async () => ctx, process: () => null })) };
+export const chromium = { launch: async () => (await launching(), nothing({ newContext: async () => ctx, process: () => null, close })) };
 `,
 );
 
@@ -279,10 +295,12 @@ function run(args, mode, extra = {}) {
   const log = mkdtempSync(path.join(work, 'log-'));
   const env = { ...process.env, ...extra, FLETCH_SMOKE_WRANGLER: FAKE, FAKE_LOG: log, FAKE_MODE: mode, CF_API_TOKEN: 'planted', CLOUDFLARE_API_TOKEN: 'planted' };
   const child = spawn(process.execPath, ['--conditions=development', path.join(ROOT, 'scripts/smoke.mjs'), ...args], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  // The verdict and every stop line are on stdout, so out() is stdout alone: a line moved to stderr fails its test.
   let out = '';
+  let err = '';
   child.stdout.on('data', (d) => (out += d));
-  child.stderr.on('data', (d) => (out += d));
-  const done = new Promise((resolve) => child.on('close', (code, signal) => resolve({ code, signal, out: () => out })));
+  child.stderr.on('data', (d) => (err += d));
+  const done = new Promise((resolve) => child.on('close', (code, signal) => resolve({ code, signal, out: () => out, err: () => err })));
   const fakes = () =>
     readdirSync(log)
       .filter((f) => f.endsWith('.json'))
@@ -350,9 +368,10 @@ describe('smoke: every way out stops the Worker and removes its files', () => {
   for (const [mode, says] of [
     ['buildfail', /^smoke: broken: the Worker does not build; its last output:\n.*Build failed with 1 error/m],
     ['crash', /^smoke: broken: the Worker throws as it starts; its last output:\n.*Uncaught Error: boom/m],
+    ['badconfig', /^smoke: broken: wrangler refuses this checkout's agent config; its last output:\n.*Processing wrangler.smoke.jsonc configuration/m],
     ['unhealthy', /^smoke: broken: the Worker is up and answers \/health with 500 \(10 times in a row\)/m],
   ]) {
-    it(`a checkout whose Worker ${{ buildfail: 'does not build', crash: 'throws as it starts', unhealthy: 'answers /health unhealthy' }[mode]} exits 1: the product is broken, not the machine`, { timeout: 30_000 }, async () => {
+    it(`a checkout whose Worker ${{ buildfail: 'does not build', crash: 'throws as it starts', badconfig: 'has its config refused', unhealthy: 'answers /health unhealthy' }[mode]} exits 1: the product is broken, not the machine`, { timeout: 30_000 }, async () => {
       const r = run(['--out', path.join(work, `out-${mode}`)], mode);
       const { code, out } = await r.done;
       assert.equal(code, 1, out());
@@ -364,10 +383,27 @@ describe('smoke: every way out stops the Worker and removes its files', () => {
     });
   }
 
+  it('one unhealthy answer and then timeouts to the boot limit exits 2: the machine, not the checkout', LIFE, async () => {
+    const r = run(['--out', path.join(work, 'out-once503')], 'once503', { FLETCH_SMOKE_BOOT_MS: '4000' });
+    const { code, out } = await r.done;
+    assert.equal(code, 2, out());
+    assert.match(out(), /^smoke: could not start: wrangler dev did not answer \/health ok in 4 s; machine load /m);
+    assert.doesNotMatch(out(), /broken/);
+  });
+
+  it('a walk ends on its own verdict on stdout, and trouble after its last step fails a line of its own', { timeout: 30_000 }, async () => {
+    const r = run(['--out', path.join(work, 'out-fast')], 'health', { ...STAND_IN, FAKE_FAST: '1' });
+    const { code, out, err } = await r.done;
+    assert.equal(code, 1, out());
+    assert.match(out(), /^FAIL between steps, after "sign in again with the passkey": page error: late, as the browser closed/m);
+    assert.match(lastLine(out()), /^smoke: \d+ of \d+ step\(s\) failed; captures in /);
+    assert.doesNotMatch(err(), /^(smoke:|PASS|FAIL)/m, 'no verdict or step line goes to stderr');
+  });
+
   it('a wrangler that cannot be spawned exits 2, never hangs', LIFE, async () => {
     const child = spawn(process.execPath, ['--conditions=development', path.join(ROOT, 'scripts/smoke.mjs'), '--out', path.join(work, 'out-nobin')], { cwd: ROOT, env: { ...process.env, FLETCH_SMOKE_WRANGLER: path.join(work, 'no-such-wrangler') }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
-    for (const s of [child.stdout, child.stderr]) s.on('data', (d) => (out += d));
+    child.stdout.on('data', (d) => (out += d));
     const code = await new Promise((resolve) => child.on('close', resolve));
     assert.equal(code, 2, out);
     assert.match(out, /wrangler did not start/);
@@ -460,7 +496,7 @@ describe('smoke: every way out stops the Worker and removes its files', () => {
     assert.match(out(), /^FAIL signed out: \/ sends to sign-in, \/me is 401: landed on \/ /m, 'a step line is printed as it ends');
     assert.match(out(), /^FAIL .*: still running when the run passed its 20.5 s limit; machine load /m);
     assert.match(out(), /^smoke: stopped: the run passed its 20.5 s limit after \d+ step\(s\), \d+ failed/m);
-    assert.equal(lastLine(out()), 'smoke: stopped: the run passed its 20.5 s limit; the Worker ignored SIGTERM and was killed and its files removed');
+    assert.match(lastLine(out()), /^smoke: stopped: the run passed its 20.5 s limit \(machine load \S+ on \d+ CPU\(s\)[^)]*\); the Worker ignored SIGTERM and was killed and its files removed$/);
     assert.doesNotMatch(out(), VERDICT);
     const [fake] = r.fakes();
     await until(() => !alive(fake.pid), 3000);
@@ -471,11 +507,11 @@ describe('smoke: every way out stops the Worker and removes its files', () => {
     const boot = run(['--out', path.join(work, 'out-boot')], 'serve', { FLETCH_SMOKE_BOOT_MS: '1500' });
     const b = await boot.done;
     assert.equal(b.code, 2, b.out());
-    assert.match(b.out(), /could not start: wrangler dev did not answer \/health in 1.5 s/);
+    assert.match(b.out(), /could not start: wrangler dev did not answer \/health ok in 1.5 s; machine load /);
     const late = run(['--out', path.join(work, 'out-late')], 'serve', { FLETCH_SMOKE_DEADLINE_MS: '1500' });
     const l = await late.done;
     assert.equal(l.code, 2, l.out());
-    assert.match(lastLine(l.out()), /^smoke: could not run: the run passed its 1.5 s limit; the Worker is stopped/);
+    assert.match(lastLine(l.out()), /^smoke: could not run: the run passed its 1.5 s limit \(machine load \S+ on \d+ CPU\(s\)[^)]*\); the Worker is stopped/);
     for (const r of [boot, late]) {
       const [fake] = r.fakes();
       await until(() => !alive(fake.pid), 5000);
