@@ -23,6 +23,11 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **Chat on Muse Ember 1.1, set on your word** (money; D-0044, `decider: orchestrator`): on your 2026-12-14 ruling
+  ("another contributor if available otherwise something cheap but useable") the orchestrator moved the meta chat
+  route from `muse-spark-1.3-contributor`, which Meta removes on 2026-12-16, to `muse-ember-1.1`, about 1.3 times
+  Contributor's cost per call. Meta pitches Ember for tool loops and Spark for an agent's main loop, so watch your
+  first chats on staging and the next slot runs. Confirm or reverse.
 - **P20's tier-2 run** (credential: the slot token): `pnpm evals P20` on a slot runs T-P20-09 to 12. Its results
   file moves P20 from 8 to 11 must-haves (T-P20-10 is nice-to-have), which is level 2; its planted minefields and its
   UAT packet (`docs/plan-v2/uat/P20-feed-ideas.md`) are in, so it is also level 3. It waits on a reachable slot

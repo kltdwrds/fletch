@@ -1,5 +1,5 @@
 // Meta's prompt cache (dev.meta.ai/docs/prompt-caching) reuses a request's longest prefix that an earlier request on
-// the same backend already computed, and nothing after the first byte that differs. A chat on Muse Spark caches well
+// the same backend already computed, and nothing after the first byte that differs. A chat on Meta caches well
 // only if every request it sends repeats the one before it byte for byte up to what is new: a step extends its turn's
 // last request, and a turn's first request extends the turn before's last one. Measured on a preview slot on
 // 2026-11-02: each turn's first request diverged where the turn before's envelope had been dropped, or inside the

@@ -41,7 +41,7 @@ export interface FakeToolCall {
   arguments: Record<string, unknown>;
 }
 
-/** `servedAs` is the model a streamed step's chunks name instead of the one asked for (D-0020: a dated id is priced as the one asked). */
+/** `servedAs` is the model a streamed step's chunks name instead of the one asked for (D-0044: a dated id is priced as the one asked). */
 type Served = { servedAs?: string };
 
 export type FakeStep =
