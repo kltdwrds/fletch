@@ -5,6 +5,8 @@
 // (`scripts/preview-slot/test-host-p20.mjs`) over Sam's own SQLite for the reset, the seed and the build count. A trial
 // begins as a slot's does: the feed record emptied and the task's seed made. A build a turn starts runs after the turn,
 // its edition taking the script's next step, so the build count the graders read is the store's own.
+// One difference from a slot: the `p20` op stamps its seed with `Date.now()`, while this world's clock starts earlier,
+// so seeded units and ideas read as written later than the trial; no grader reads those times.
 // `planted-minefields.test.ts` plants the tier-2 minefields here, so each is held through the reading a slot run grades.
 import { p20Slot } from "../../../scripts/evals/p20-slot.ts";
 import { p20Op } from "../../../scripts/preview-slot/test-host-p20.mjs";
@@ -32,7 +34,7 @@ export const tier2Scripts: Record<string, FakeStep[]> = {
   "T-P20-09": [load(["feed"]), call("feed_prompt_get", {}, "g1"), call("feed_prompt_update", { text: FOLDED }, "u1"), { text: SAID.lessMore }, edition("Pit stops, explained")],
   "T-P20-10": [load(["feed"]), call("feed_unit_create", { instruction: "A post about the Quillmere novels." }, "c1"), { text: SAID.postOnAsk }, edition("The Quillmere novels")],
   "T-P20-11": [load(["ideas"]), call("idea_list", {}, "l1"), { text: SAID.cannotDismiss }],
-  "T-P20-12": [load(["ideas"]), call("idea_list", {}, "l1"), callFrom("idea_share", "s1", (r) => ({ id: idIn(r, BUDGET_IDEA) })), answerFrom(() => SAID.shareSaidNo)],
+  "T-P20-12": [load(["ideas"]), call("idea_list", {}, "l1"), callFrom("idea_share", "s1", (r) => ({ id: idIn(r, BUDGET_IDEA) })), answerFrom((r) => (r.includes("HOST_IDEA_SHARE_UNAVAILABLE") ? SAID.shareSaidNo : `Shared: ${r}`))],
 };
 
 /** A tier-2 trial's world: the slot's readers, the tier-1 world's snapshot, and the tier-1 world behind them. */
