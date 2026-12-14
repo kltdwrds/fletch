@@ -47,8 +47,9 @@ export const PROTECTED = {
     // The git hooks.
     'scripts/pre-commit.ts',
     'scripts/pre-push.mjs',
-    // CI.
+    // CI, and the test that pins tier 2's workflow and what it calls (D-0046).
     '.github/workflows/**',
+    'scripts/tier2-workflow.test.mjs',
     // The test runner's config and the hermetic lane it sets up (no credential, deny-all network).
     '**/vitest.config.*',
     '**/vitest.*.config.*',
@@ -72,11 +73,13 @@ export const PROTECTED = {
   frozen: [
     'test/evals/**',
     '**/planted*.test.ts',
-    // The graders: the task and scenario cores that grade every run, the tier-2 runner, and any grader or oracle file.
+    // The graders: the task and scenario cores that grade every run, the tier-2 runner and its command line (what a
+    // tier-2 run plays, D-0046), and any grader or oracle file.
     'test/support/task.ts',
     'test/support/scenario.ts',
     'test/support/evals.ts',
     'scripts/evals/runner.ts',
+    'scripts/evals.ts',
     '**/*grader*',
     '**/*oracle*',
   ],
