@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { failuresOf, isHeartbeat, LAG_RED_SECONDS, mainFromRefs, ROUTES_RECHECK_SECONDS, readFrontDoor, readHealth, TAIL_SILENT_SECONDS, TWIN_BEHIND_SECONDS, verdict } from './ops-watcher/logic.mjs';
+import { failuresOf, isHeartbeat, LAG_RED_SECONDS, mainFromRefs, ROUTES_RECHECK_SECONDS, readFrontDoor, readHealth, retiresOf, TAIL_SILENT_SECONDS, TWIN_BEHIND_SECONDS, verdict } from './ops-watcher/logic.mjs';
 import { check, checkIfStale, recordTail, status } from './ops-watcher/watch.mjs';
 
 const A = 'a'.repeat(40);
@@ -25,6 +25,12 @@ describe('fletch-ops watcher rules', () => {
     for (const bad of [[], {}, { chat: 5 }, { 'Bad Route': 'm' }, { chat: 'has space' }, 'x']) {
       assert.equal(readHealth(200, JSON.stringify({ ok: true, deploy: A, models: bad })).models, null, JSON.stringify(bad));
     }
+    // A catalog hit's retirement date: the property's day, 'unknown' in another shape, null without one.
+    const hit = (value) => ({ name: 'm', properties: [{ property_id: 'other', value: '1999-01-01' }, { property_id: 'planned_deprecation_date', value }] });
+    assert.deepEqual(
+      [hit('2026-11-20'), hit('2026-11-20T00:00:00Z'), hit(20261120), hit('Nov 20'), { name: 'm' }, { name: 'm', properties: { planned_deprecation_date: '2026-11-20' } }].map(retiresOf),
+      ['2026-11-20', '2026-11-20', 'unknown', 'unknown', null, null],
+    );
     // At most 20 routes, so one check makes at most 20 catalog searches.
     const routes = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`r${i}`, `@cf/m/${i}`]));
     assert.deepEqual(readHealth(200, JSON.stringify({ ok: true, deploy: A, models: routes(20) })).models, routes(20));
@@ -505,11 +511,13 @@ describe('fletch-ops watcher over its database', () => {
     w.models = { chat: 'muse-ember-1.1', job: '@cf/zai-org/glm-5.3-flash', verifier: '@cf/zai-org/glm-5.3-flash', embedding: '@cf/baai/bge-base-en-v1.5' };
     w.catalog = ['@cf/baai/bge-base-en-v1.5', '@cf/zai-org/glm-5.3', '@cf/zai-org/glm-5.3-flash-next'];
     w.searched = [];
+    // A model's planned_deprecation_date, as the catalog's hit carries it.
+    w.retires = {};
     w.env.AI = {
       models: async ({ search }) => {
         w.searched.push(search);
         if (w.catalogDown) throw new Error('catalog down');
-        return w.catalog.filter((n) => n.includes(search)).map((name) => ({ name }));
+        return w.catalog.filter((n) => n.includes(search)).map((name) => (w.retires[name] ? { name, properties: [{ property_id: 'planned_deprecation_date', value: w.retires[name] }] } : { name }));
       },
     };
     return w;
@@ -530,10 +538,10 @@ describe('fletch-ops watcher over its database', () => {
       same_code_as_staging: true,
       last_failed_at: null,
       models: {
-        chat: { model: 'muse-ember-1.1', listed: null },
-        job: { model: '@cf/zai-org/glm-5.3-flash', listed: false },
-        verifier: { model: '@cf/zai-org/glm-5.3-flash', listed: false },
-        embedding: { model: '@cf/baai/bge-base-en-v1.5', listed: true },
+        chat: { model: 'muse-ember-1.1', listed: null, retires: null },
+        job: { model: '@cf/zai-org/glm-5.3-flash', listed: false, retires: null },
+        verifier: { model: '@cf/zai-org/glm-5.3-flash', listed: false, retires: null },
+        embedding: { model: '@cf/baai/bge-base-en-v1.5', listed: true, retires: null },
       },
     });
     // The next checks on the same commit read the stored result, until the recheck is due.
@@ -548,6 +556,41 @@ describe('fletch-ops watcher over its database', () => {
     const fixed = await check(w.env, 'cron', w.at(T + ROUTES_RECHECK_SECONDS + 300));
     assert.equal(fixed.alerts.some((a) => a.code === 'route_model'), false);
     assert.equal((await status(w.env, { now: T + ROUTES_RECHECK_SECONDS + 300 })).routes.ok, true);
+  });
+
+  it('counts a model past its retirement date as gone even when the catalog lists it, and warns of a date ahead', async () => {
+    // T is 1970-01-12 13:46 UTC.
+    const flash = '@cf/zai-org/glm-5.3-flash';
+    const past = routeWorld();
+    past.catalog.push(flash);
+    past.retires[flash] = '1970-01-12';
+    assert.deepEqual(routeAlerts(await check(past.env, 'cron', past.at(T))), [['route_model', 'red']]);
+    const p = (await status(past.env, { now: T })).routes;
+    assert.deepEqual([p.ok, p.models.job, p.models.embedding], [false, { model: flash, listed: false, retires: '1970-01-12' }, { model: '@cf/baai/bge-base-en-v1.5', listed: true, retires: null }]);
+
+    // A date ahead: listed, fine, and a warning that the date is coming.
+    const ahead = routeWorld();
+    ahead.catalog.push(flash);
+    ahead.retires[flash] = '1970-01-13';
+    const v = await check(ahead.env, 'cron', ahead.at(T));
+    assert.deepEqual(v.alerts.map((a) => [a.code, a.level]), [['route_retiring', 'warn']]);
+    const a = (await status(ahead.env, { now: T })).routes;
+    assert.deepEqual([a.ok, a.models.job, a.models.verifier.retires], [true, { model: flash, listed: true, retires: '1970-01-13' }, '1970-01-13']);
+    // The day comes while every lookup fails: the stored date alone turns it red, on the watcher's own clock.
+    ahead.catalogDown = true;
+    // 1970-01-13 00:00 UTC, ten hours after the last good lookup, inside its twelve.
+    const midnight = 12 * 86400;
+    assert.deepEqual(routeAlerts(await check(ahead.env, 'cron', ahead.at(midnight - 60))), []);
+    const after = await check(ahead.env, 'cron', ahead.at(midnight + 60));
+    assert.deepEqual([routeAlerts(after), after.alerts.some((x) => x.code === 'route_retiring')], [[['route_model', 'red']], false]);
+    assert.equal((await status(ahead.env, { now: midnight + 60 })).routes.models.job.listed, false);
+
+    // A date in a shape it cannot read is still a warning, never fine and quiet.
+    const odd = routeWorld();
+    odd.catalog.push(flash);
+    odd.retires[flash] = 'soon';
+    assert.deepEqual((await check(odd.env, 'cron', odd.at(T))).alerts.map((x) => x.code), ['route_retiring']);
+    assert.equal((await status(odd.env, { now: T })).routes.models.job.retires, 'unknown');
   });
 
   it('reads lookups that keep failing as not checked, a warning, and never as fine; a gone model stays red', async () => {
@@ -633,7 +676,7 @@ describe('fletch-ops watcher over its database', () => {
     meta.models = { chat: 'muse-ember-1.1', job: 'constructor' };
     assert.deepEqual((await check(meta.env, 'cron', meta.at(T))).alerts, []);
     const m = (await status(meta.env, { now: T })).routes;
-    assert.deepEqual([m.ok, m.checked, m.models.job, meta.searched], [null, true, { model: 'constructor', listed: null }, []]);
+    assert.deepEqual([m.ok, m.checked, m.models.job, meta.searched], [null, true, { model: 'constructor', listed: null, retires: null }, []]);
     // One route alone on a retired model is enough.
     const one = routeWorld();
     one.models = { ...one.models, job: '@cf/zai-org/glm-5.3', verifier: '@cf/zai-org/glm-5.3-flash' };

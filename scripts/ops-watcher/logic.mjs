@@ -15,20 +15,48 @@ export const ROUTES_RECHECK_SECONDS = 6 * 60 * 60;
 /** A lookup older than this is no check: twice the recheck, so lookups that keep failing show within half a day. */
 export const ROUTES_STALE_SECONDS = 2 * ROUTES_RECHECK_SECONDS;
 
+const DAY = /^\d{4}-\d\d-\d\d$/;
+
+/**
+ * A catalog hit's planned retirement: its `planned_deprecation_date` property as YYYY-MM-DD, 'unknown' when it has one
+ * in another shape, or null without one. Workers AI publishes the date ahead of time and keeps it on a retired model,
+ * which the catalog may still list.
+ */
+export function retiresOf(hit) {
+  const p = Array.isArray(hit?.properties) ? hit.properties.find((x) => x?.property_id === 'planned_deprecation_date') : undefined;
+  if (!p) return null;
+  const day = typeof p.value === 'string' ? p.value.slice(0, 10) : '';
+  return DAY.test(day) ? day : 'unknown';
+}
+
 /**
  * What a stored route lookup (`{ commit, at, models, failed_at }`, watch.mjs) says about the commit staging serves at
- * `now`. `missing`, the routes whose model a lookup of that commit did not list; `checked`, a lookup of that commit
- * younger than ROUTES_STALE_SECONDS. `ok` is false when a route is missing (a retired model does not come back, so
- * however old that lookup is), true only when checked with nothing missing and at least one model judged, and null
- * when nothing was judged.
+ * `now`. `models` is each route's `{ model, listed, retires }` as of `now`: a model whose retirement date is today or
+ * earlier (UTC) is not listed, whatever the catalog said. `missing`, the routes whose model a lookup of that commit did
+ * not list; `retiring`, those whose listed model has a retirement date ahead (or one in no known shape); `checked`, a
+ * lookup of that commit younger than ROUTES_STALE_SECONDS. `ok` is false when a route is missing (a retired model does
+ * not come back, so however old that lookup is), true only when checked with nothing missing and at least one model
+ * judged, and null when nothing was judged.
  */
 export function routesJudged(r, staging, now) {
-  const models = r && typeof r.models === 'object' && r.models !== null && !Array.isArray(r.models) ? r.models : null;
+  const stored = r && typeof r.models === 'object' && r.models !== null && !Array.isArray(r.models) ? r.models : null;
+  const today = new Date(now * 1000).toISOString().slice(0, 10);
+  const models = stored
+    ? Object.fromEntries(
+        Object.entries(stored).map(([route, m]) => {
+          const retires = typeof m?.retires === 'string' ? m.retires : null;
+          const listed = m?.listed === true && retires !== null && DAY.test(retires) && retires <= today ? false : typeof m?.listed === 'boolean' ? m.listed : null;
+          return [route, { model: m?.model ?? null, listed, retires }];
+        }),
+      )
+    : null;
   const same = !!models && typeof staging === 'string' && r.commit === staging && Number.isFinite(r.at);
   const checked = same && now - r.at <= ROUTES_STALE_SECONDS;
-  const missing = same ? Object.entries(models).filter(([, m]) => m?.listed === false).map(([route]) => route) : [];
-  const ok = missing.length > 0 ? false : checked && Object.values(models).some((m) => m?.listed === true) ? true : null;
-  return { checked, missing, ok };
+  const routes = same ? Object.entries(models) : [];
+  const missing = routes.filter(([, m]) => m.listed === false).map(([route]) => route);
+  const retiring = routes.filter(([, m]) => m.listed === true && m.retires !== null).map(([route]) => route);
+  const ok = missing.length > 0 ? false : checked && Object.values(models).some((m) => m.listed === true) ? true : null;
+  return { checked, missing, retiring, ok, models };
 }
 
 /** The model each route calls, from `/health`'s `models` (packages/agent/src/http/serve.ts), or null without one in that shape. */
@@ -75,7 +103,8 @@ export function readFrontDoor(root, login) {
  * judged the same way: red on staging's commit, a warning on other code.
  * `routes` is the last lookup of the route models in Workers AI's catalog as routesJudged reads it, or null with no
  * `AI` binding: red when a route's model is missing on a lookup of staging's commit, and a warning when no recent
- * lookup of it judged the routes (staging moved on, lookups keep failing, or `/health` names no models).
+ * lookup of it judged the routes (staging moved on, lookups keep failing, or `/health` names no models);
+ * `route_retiring` warns while a route's model on staging's commit has a retirement date ahead.
  * Alerts are codes a reader can act on; `ok` is true when none of them is red.
  */
 export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable, signedIn = null, reply = null, routes = null }) {
@@ -97,6 +126,8 @@ export function verdict({ now, main, behindSince, health, frontDoor, errorsLastH
   // A route whose model Workers AI no longer lists fails every call on that route (watch.mjs, routeModels). Staging
   // down says nothing about its routes, and staging_down covers it.
   if (routes && health.ok && (routes.ok === false || !routes.checked)) alerts.push({ code: 'route_model', level: routes.ok === false ? 'red' : 'warn' });
+  // A route's model has a retirement date ahead: the notice before route_model goes red on that day.
+  if (routes && health.ok && routes.retiring.length > 0) alerts.push({ code: 'route_retiring', level: 'warn' });
   const red = alerts.some((a) => a.level === 'red');
   const state = red ? 'red' : alerts.some((a) => a.code === 'deploying') ? 'deploying' : 'green';
   return { ok: !red, state, alerts };

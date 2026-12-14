@@ -9,8 +9,9 @@
 //
 // What is filed: a red alert (`staging_down`, `front_door`, `deploy_late`, `signed_in` when the signed-in run failed
 // on the commit staging serves, and `route_model` when a route's model is gone from Workers AI's catalog on it) and a
-// warn alert (`errors`, `tail_silent`, `github_unreachable`, and `route_model` when no lookup of staging's commit in
-// the last twelve hours judged the routes), each once it has been
+// warn alert (`errors`, `tail_silent`, `github_unreachable`, `route_model` when no lookup of staging's commit in the
+// last twelve hours judged the routes, and `route_retiring` when a route's model has a retirement date ahead), each
+// once it has been
 // listed for its grace; and `watcher_down`, its own cause, when the watcher gives no fresh verdict. Never filed:
 // `deploying` (a deploy in flight) and `twin_behind` (the signed-in copy lags staging after every deploy until it is
 // refreshed: information, not a failure).
@@ -40,7 +41,7 @@ export const ERRORS_GRACE_MS = 75 * 60_000;
  * The alerts that are failures, and their level as the watcher judges them (scripts/ops-watcher/logic.mjs);
  * `route_model` is red only for a lookup that judged staging's commit (levelOf).
  */
-export const FILED = { staging_down: 'red', front_door: 'red', deploy_late: 'red', signed_in: 'red', route_model: 'red', errors: 'warn', tail_silent: 'warn', github_unreachable: 'warn' };
+export const FILED = { staging_down: 'red', front_door: 'red', deploy_late: 'red', signed_in: 'red', route_model: 'red', route_retiring: 'warn', errors: 'warn', tail_silent: 'warn', github_unreachable: 'warn' };
 /** This script's own cause: the watcher gave no fresh verdict. */
 export const WATCHER_DOWN = 'watcher_down';
 /** How many times, and how far apart, the watcher is asked before it counts as down. */
@@ -51,6 +52,8 @@ const JUDGED = new Set(['green', 'deploying', 'red']);
 const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/;
 const SHA = /^[0-9a-f]{7,40}$/;
 const ROUTE = /^[a-z][a-z0-9_]{0,31}$/;
+const MODEL = /^[@\w][\w.@/-]{0,99}$/;
+const RETIRES = /^(?:\d{4}-\d\d-\d\d|unknown)$/;
 const step = (code) => `alert ${code}`;
 const codeOf = (code) => `OPS_${code.toUpperCase()}`;
 const short = (sha) => (typeof sha === 'string' && SHA.test(sha) ? sha.slice(0, 12) : 'unknown');
@@ -70,7 +73,7 @@ export function unknowns(status) {
   if (status?.signed_in?.same_code_as_staging !== true) out.add('signed_in');
   // A watcher without the route lookup, or a staging that is down, says nothing about the routes. A lookup that is
   // not of staging's code is judged: the watcher lists it as a warning (not checked).
-  if (on.has('staging_down') || !status?.routes || typeof status.routes !== 'object') out.add('route_model');
+  if (on.has('staging_down') || !status?.routes || typeof status.routes !== 'object') out.add('route_model').add('route_retiring');
   return out;
 }
 
@@ -82,13 +85,17 @@ const levelOf = (code, s) => (code === 'route_model' ? (s.routes?.ok === false ?
  * calls `checked` (of staging's code, recent) is worded as a result, and only `ok` true as fine.
  */
 function routesFact(r) {
+  const retiring = (v) => {
+    const soon = Object.entries(v.models ?? {}).filter(([route, m]) => ROUTE.test(route) && m?.listed === true && MODEL.test(m.model ?? '') && RETIRES.test(m.retires ?? ''));
+    return soon.length ? `; retiring: ${soon.map(([route, m]) => `${route} (${m.model}) on ${m.retires}`).join(', ')}` : '';
+  };
   const on = `at ${when(r.checked_at)} on ${short(r.commit)}`;
   if (r.ok === false) {
     const gone = Object.entries(r.models ?? {}).filter(([route, m]) => ROUTE.test(route) && m?.listed === false).map(([route]) => route);
-    return `route models looked up ${on}: gone from Workers AI's catalog for ${gone.length ? gone.join(', ') : 'a route'}`;
+    return `route models looked up ${on}: retired or gone from Workers AI's catalog for ${gone.length ? gone.join(', ') : 'a route'}${retiring(r)}`;
   }
   if (r.checked !== true) return `route models not checked on staging's code: last lookup ${on}, last failed try at ${when(r.last_failed_at)}`;
-  if (r.ok === true) return `route models looked up ${on}: every Workers AI model listed`;
+  if (r.ok === true) return `route models looked up ${on}: every Workers AI model listed${retiring(r)}`;
   return `route models looked up ${on}: no route calls a Workers AI model, nothing judged`;
 }
 

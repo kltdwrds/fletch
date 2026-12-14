@@ -1,6 +1,6 @@
 // The watcher's two jobs over its D1 database: run one check and write what it found, and read the verdict back.
 // Everything that touches the network comes in through `env` or `deps`, so node --test drives it against SQLite.
-import { failuresOf, isHeartbeat, mainFromRefs, ROUTES_RECHECK_SECONDS, readFrontDoor, readHealth, routesJudged, verdict } from './logic.mjs';
+import { failuresOf, isHeartbeat, mainFromRefs, ROUTES_RECHECK_SECONDS, readFrontDoor, readHealth, retiresOf, routesJudged, verdict } from './logic.mjs';
 import { KEEP_COMMITS, MAX_ATTEMPTS, MAX_PER_DAY, PENDING_SECONDS, replyOn } from './reply.mjs';
 import { signedInRun } from './uat.mjs';
 
@@ -215,12 +215,13 @@ async function signedInCheck(env, now, health, writes, deps, trigger) {
  * Whether each route's model is still served, at no cost: every Workers AI model staging's `/health` names
  * (`models`) is looked up in Workers AI's model catalog through the watcher's `AI` binding (`models()`, a catalog
  * read that runs no model), once per commit staging serves and again after ROUTES_RECHECK_SECONDS. A model the
- * catalog no longer lists is one Cloudflare retired, which fails every call on its route. A model on another
+ * catalog no longer lists, or whose `planned_deprecation_date` has come, is one Cloudflare retired, which fails every
+ * call on its route; a date ahead is recorded (`retires`) and warned about (routesJudged). A model on another
  * provider (Muse Ember on Meta) is not judged here: `model_reply` proves chat. A lookup that fails keeps the last
  * result and records when it failed (`failed_at`), and is tried again on the next check; a result not of staging's
  * commit, or older than ROUTES_STALE_SECONDS, is no check (routesJudged). The result,
- * `{ commit, at, models: { route: { model, listed } }, failed_at }`, is one state row. Returns routesJudged's
- * `{ checked, missing, ok }` for the verdict, or null with no `AI` binding.
+ * `{ commit, at, models: { route: { model, listed, retires } }, failed_at }`, is one state row. Returns routesJudged's
+ * reading for the verdict, or null with no `AI` binding.
  */
 async function routeModels(env, now, health, writes) {
   if (!env.AI) return null;
@@ -244,9 +245,10 @@ async function routeModels(env, now, health, writes) {
           timer = setTimeout(() => no(new Error('the catalog gave no answer in 10 s')), ROUTES_LOOKUP_MS);
         });
         const found = await Promise.race([asked, late]).finally(() => clearTimeout(timer));
-        listed.set(model, found.some((m) => m?.name === model));
+        const hit = found.find((m) => m?.name === model);
+        listed.set(model, { listed: !!hit, retires: hit ? retiresOf(hit) : null });
       }
-      const models = Object.fromEntries(Object.entries(health.models).map(([route, model]) => [route, { model, listed: listed.get(model) ?? null }]));
+      const models = Object.fromEntries(Object.entries(health.models).map(([route, model]) => [route, { model, ...(listed.get(model) ?? { listed: null, retires: null }) }]));
       stored = { commit: health.deploy, at: now, models, failed_at: stored?.failed_at ?? null };
     } catch (e) {
       say('routes.lookup_failed', { error: String(e).slice(0, 200) });
@@ -293,8 +295,9 @@ export async function recordTail(env, items, deps = {}) {
 /**
  * The route lookup as `/status` shows it, judged by routesJudged: `ok` false when a lookup of staging's commit found a
  * route's model gone, true only for a lookup of it younger than ROUTES_STALE_SECONDS (`checked`) that listed every
- * Workers AI model, and null otherwise. Each route's `listed` is true, false (retired), or null (another provider, not
- * judged). `last_failed_at` is the last lookup that failed.
+ * Workers AI model, and null otherwise. Each route's `listed` is true, false (retired, by the catalog or by its
+ * retirement date), or null (another provider, not judged), and `retires` its planned retirement date or null.
+ * `last_failed_at` is the last lookup that failed.
  */
 function routesView(raw, staging, now) {
   let r = null;
@@ -303,10 +306,10 @@ function routesView(raw, staging, now) {
   } catch {
     r = null;
   }
-  const { checked, ok } = routesJudged(r, staging, now);
+  const { checked, ok, models } = routesJudged(r, staging, now);
   const at = (t) => (Number.isFinite(t) ? iso(t) : null);
   const commit = typeof r?.commit === 'string' ? r.commit : null;
-  return { ok, checked, checked_at: at(r?.at), commit, same_code_as_staging: !!commit && commit === staging, last_failed_at: at(r?.failed_at), models: r?.models && typeof r.models === 'object' ? r.models : null };
+  return { ok, checked, checked_at: at(r?.at), commit, same_code_as_staging: !!commit && commit === staging, last_failed_at: at(r?.failed_at), models };
 }
 
 /** The verdict as `/status` publishes it: counts, commits and times, and nothing a failure said. */

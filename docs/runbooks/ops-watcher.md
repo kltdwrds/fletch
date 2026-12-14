@@ -27,7 +27,8 @@ the model (`docs/runbooks/evals.md`); `model_reply` (step 9), once switched on, 
   saw, when staging first served it, and the seconds between.
 - An alert is listed: `staging_down`, `front_door`, `signed_in` and `deploy_late` (main's head not live 20 minutes
   after the watcher saw it) turn `ok` false, as do `model_reply` on staging's commit while that check is on and
-  `route_model` on staging's commit (step 10); `errors`, `tail_silent`, `twin_behind` and `github_unreachable` warn.
+  `route_model` on staging's commit (step 10); `errors`, `tail_silent`, `twin_behind`, `github_unreachable` and
+  `route_retiring` warn.
   `signed_in` is red only when the twin serves the commit staging serves. On another commit, or when the twin
   cannot say which commit it serves (it is gone, or a refresh stopped before its proof), the failure says nothing
   certain about staging and only warns; the clock behind `twin_behind` runs meanwhile.
@@ -60,7 +61,9 @@ outage, closed when a verdict shows the cause is off, and reopened if it returns
   `unknown`). It is reported once per outage and closed by the next fresh verdict.
 - **Filed too:** `route_model`, red when a lookup of staging's commit found a route's model gone, and a warning when
   no lookup of staging's commit in the last twelve hours judged the routes (staging moved on and the lookup fails, the
-  lookups keep failing, or `/health` names no models). Left as it is while `staging_down` is listed.
+  lookups keep failing, or `/health` names no models). `route_retiring`, a warning, while a route's model on staging's
+  commit has a retirement date ahead; the issue names the route, the model and the date. Both are left as they are
+  while `staging_down` is listed.
 - **Never filed:** `deploying` and `twin_behind`.
 - **Left as it is, neither filed nor closed,** while the verdict cannot judge it: `front_door` and `deploy_late` while
   `staging_down` is listed, `deploy_late` while `github_unreachable` is, and `signed_in` whenever the signed-in run is
@@ -176,10 +179,14 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
 10. `route_model`: whether each route's model is still served, at no cost. Staging's `/health` names the model every
     route calls under its vars (`models`, from `packages/agent/src/model/routes.ts`). The watcher looks each Workers AI
     model there up in Workers AI's model catalog through its `AI` binding (`models()`, a catalog read that runs no
-    model), once for each commit staging serves and again every six hours. A model the catalog no longer lists is one
-    Cloudflare retired, which fails every call on its route: `route_model` is red on staging's commit and a warning on
-    an older one. `/status` shows `routes`: each route's model and `listed` (true, false when gone, null for a model on
-    another provider, such as chat on Meta, which `model_reply` proves instead), the commit and when (`checked_at`).
+    model), once for each commit staging serves and again every six hours. A model the catalog no longer lists, or one
+    whose `planned_deprecation_date` (a property Workers AI publishes ahead of time and keeps on a retired model, which
+    the catalog may still list) is today or earlier in UTC, is one Cloudflare retired, which fails every call on its
+    route: `route_model` is red. The date is judged on the watcher's clock, so the day it comes turns red even while
+    lookups fail. A date ahead raises `route_retiring`, a warning: move the route before that day. `/status` shows
+    `routes`: each route's model, `listed` (true, false when gone or past its date, null for a model on another
+    provider, such as chat on Meta, which `model_reply` proves instead) and `retires` (the date, `unknown` when the
+    catalog gives one in another shape, or null), the commit and when (`checked_at`).
     A lookup that fails keeps the last result, is tried again at the next check, and shows as `last_failed_at`.
     `checked` is true only for a lookup of staging's commit from the last twelve hours; without one `ok` is null and
     `route_model` warns, so lookups that keep failing, or a staging whose `/health` has no `models`, show within half a
