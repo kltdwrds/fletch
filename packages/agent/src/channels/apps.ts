@@ -164,10 +164,9 @@ export function chatChannelCalls(chat: Pick<SocketChat, "history"> & { owner(): 
         defer(sent.then(
           (r) => resolve(r.status === "refused" ? { ok: false, code: r.code } : { ok: true }),
           (e: unknown) => {
-            // A throw after the message was kept is its turn's, already answered; before it, nothing was kept.
-            if (kept) return;
-            log("channel.admit_failed", { error: String((e as Error)?.name ?? "Error").slice(0, 60) }, "error");
-            resolve({ ok: false, code: "CHANNEL_ADMIT_FAILED" });
+            // A throw after the message was kept is its turn's, already answered ok; before it, nothing was kept.
+            log("channel.admit_failed", { error: String((e as Error)?.name ?? "Error").slice(0, 60), kept }, "error");
+            if (!kept) resolve({ ok: false, code: "CHANNEL_ADMIT_FAILED" });
           },
         ));
       });

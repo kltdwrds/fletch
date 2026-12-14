@@ -15,8 +15,8 @@ const settle = async () => {
 };
 const ns = (get: () => unknown) => ({ idFromName: (n: string) => ({ name: n }), get });
 
-function whatsappChat(vault: { holdTyped?: () => Promise<unknown> }) {
-  const fake = new FakeModel([{ text: "Noted." }], { kind: "scripted" });
+function whatsappChat(vault: { holdTyped?: () => Promise<unknown> }, o: { held?: boolean } = {}) {
+  const fake = new FakeModel([o.held ? { hold: "reply", step: { text: "Noted." } } : { text: "Noted." }], { kind: "scripted" });
   const replies: string[] = [];
   const owner = {
     __unsafe_ensureInitialized: async () => {},
@@ -50,11 +50,15 @@ describe("[P18] an app's message is admitted only once the chat has kept it", ()
     expect(fake.requests).toEqual([]);
   });
 
-  it("a message the chat keeps is answered ok before its turn ends, and its reply still goes out", async () => {
-    const { h, replies } = whatsappChat({});
+  it("a message the chat keeps is answered ok while its turn still runs, and its reply still goes out", async () => {
+    const { h, replies, fake } = whatsappChat({}, { held: true });
     await h.instance.claim(sam.email);
     await h.instance.bindChannel(sam.email, "whatsapp");
     expect(await h.instance.admit(sam.email, { id: "whatsapp:n2", text: "[whatsapp] what's on tomorrow?" })).toEqual({ ok: true });
+    // The model is still held: the answer came before the turn's end.
+    await fake.reached("reply");
+    expect(replies).toEqual([]);
+    fake.release("reply");
     await settle();
     expect(replies).toEqual(["Noted."]);
     // The same id again is the one message, never a second turn.
