@@ -41,7 +41,10 @@ checks that its commit is on main.
 - **By dispatch:** `gh workflow run tier2 --ref main -f mode=smoke` (or `mode=nightly`).
 - **Red:** a failed step opens or updates one `trunk-watch` issue, quoting that step's own log, redacted.
 - **No slot free** (20 minutes for the smoke, 30 for a cluster): the job ends green and says so, with no issue.
-- **Cap used:** a smoke past the day's fourth, or a second nightly, ends green with a notice and plays nothing.
+- **Cap used:** a smoke past the day's fourth, or a second nightly, ends green with a notice and plays nothing. A run
+  counts on the UTC day it first played.
+- **Re-run:** "Re-run jobs" on a tier2 run plays nothing, since a re-run would spend outside the cap; dispatch a new run
+  instead, which the cap counts.
 - **The smoke's results file** is the run's `tier2-smoke-results` artifact.
 - **Results:** each nightly cluster's changed results files are the run's `tier2-results-<cluster>` artifact; commit
   them as for a dispatch above (`gh run download <run id> -p 'tier2-results-*'`).

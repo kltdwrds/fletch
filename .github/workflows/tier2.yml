@@ -8,11 +8,14 @@ name: tier2
 #   MAX_NIGHTLY_TASKS tier-2 tasks, one job and one slot per cluster, one at a time. Each cluster's changed results go
 #   up as an artifact for an orb to commit, as evals.yml's do; a red cluster opens or updates its own trunk-watch issue.
 # Off until Kyle turns it on: nothing past the ready job runs without the repository secret
-# FLETCH_TIER2_CLOUDFLARE_API_TOKEN, a copy of the slot token only Kyle holds (agents hold no Cloudflare token), set
-# for this workflow alone; evals.yml's token does not turn it on. Deleting it turns it off. Every run plays only a
-# commit that is on main.
-# Spend, enforced here: per UTC day at most MAX_SMOKES_PER_DAY smokes (1 task x 3 trials each) and one nightly of at
-# most MAX_NIGHTLY_TASKS tasks x 3 trials, D-0015's per-run cap (D-0046). Raising either is a change to this gated file.
+# FLETCH_TIER2_CLOUDFLARE_API_TOKEN, a copy of the slot token for this workflow alone; evals.yml's token does not turn
+# it on. Deleting it turns it off. Agents are given no Cloudflare token, but evals.yml hands the slot token to a
+# same-repository PR's own code, so the switch tells Kyle from an agent only while no agent lifts that token out of a
+# PR run on purpose (D-0046). Every run plays only a commit that is on main.
+# Spend, enforced here: per UTC day, by when a job started, at most MAX_SMOKES_PER_DAY smokes (1 task x 3 trials
+# each) and one nightly of at most MAX_NIGHTLY_TASKS tasks x 3 trials, D-0015's per-run cap (D-0046). A re-run spends
+# nothing: only a run's first attempt plays, so a red run is retried by a new dispatch, which counts. Raising either
+# cap is a change to this gated file.
 # Slots: the pool's two branch slots are shared with branch sessions and evals.yml. A job that finds none free waits a
 # minute between tries, then ends green saying so; busy is not a failure.
 on:
@@ -66,8 +69,11 @@ jobs:
           TOKEN_SET: ${{ secrets.FLETCH_TIER2_CLOUDFLARE_API_TOKEN != '' }}
           ACCOUNT_SET: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
           SUBDOMAIN_SET: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN != '' }}
+          ATTEMPT: ${{ github.run_attempt }}
         run: |
-          if [ "$TOKEN_SET" != true ]; then
+          if [ "$ATTEMPT" != 1 ]; then
+            msg="Tier 2 plays only a run's first attempt, and this is attempt $ATTEMPT: a re-run would spend outside the daily cap (D-0046). Dispatch a new run instead."
+          elif [ "$TOKEN_SET" != true ]; then
             msg="Tier 2 on main is off: the secret FLETCH_TIER2_CLOUDFLARE_API_TOKEN is not set (Kyle's switch, D-0046), so nothing ran."
           elif [ "$ACCOUNT_SET$SUBDOMAIN_SET" != truetrue ]; then
             msg="Tier 2 on main is on, but the repository's account or subdomain secret is not set (D-0015), so nothing ran."
@@ -79,7 +85,9 @@ jobs:
           echo "::notice title=tier2 off::$msg"
           echo "$msg" >> "$GITHUB_STEP_SUMMARY"
       # Today's spend so far, from this workflow's own runs: a smoke or a nightly past its cap for the UTC day starts
-      # nothing. A read that fails stops the run, so an unknown count never spends.
+      # nothing. A run counts on the UTC day its first smoke (or nightly) job started, over every attempt and every
+      # page, so a run made before midnight that started after it counts too. A read that fails stops the run, so an
+      # unknown count never spends.
       - id: budget
         if: steps.check.outputs.ok == 'true'
         env:
@@ -89,13 +97,15 @@ jobs:
           KIND: ${{ (github.event_name == 'workflow_run' || inputs.mode == 'smoke') && 'smoke' || 'nightly' }}
         run: |
           set -euo pipefail
-          day=$(date -u +%F)
+          now=${NOW:-$(date -u +%s)}
+          day=$(date -u -d "@$now" +%F)
+          since=$(date -u -d "@$(( now - 86400 ))" +%F)
           if [ "$KIND" = smoke ]; then cap=$MAX_SMOKES_PER_DAY; want='.name == "smoke"'; else cap=1; want='(.name | startswith("nightly ("))'; fi
-          ids=$(gh api "repos/$REPO/actions/workflows/tier2.yml/runs?created=>=$day&per_page=100" --jq ".workflow_runs[] | select(.id != $RUN_ID) | .id")
+          ids=$(gh api --paginate "repos/$REPO/actions/workflows/tier2.yml/runs?created=>=$since&per_page=100" --jq ".workflow_runs[] | select(.id != $RUN_ID) | .id")
           used=0
           for id in $ids; do
-            n=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" --jq "[.jobs[] | select($want and .conclusion != \"skipped\")] | length")
-            if [ "$n" -gt 0 ]; then used=$((used + 1)); fi
+            first=$(gh api --paginate "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100" --jq "[.jobs[] | select($want and .conclusion != \"skipped\" and .started_at != null) | .started_at] | min // empty" | sort | sed -n 1p)
+            if [ "${first:0:10}" = "$day" ]; then used=$((used + 1)); fi
           done
           if [ "$used" -ge "$cap" ]; then
             echo "ok=false" >> "$GITHUB_OUTPUT"
@@ -127,7 +137,7 @@ jobs:
   smoke:
     needs: ready
     if: >-
-      needs.ready.outputs.ok == 'true' && (github.event_name == 'workflow_run' ||
+      needs.ready.outputs.ok == 'true' && github.run_attempt == '1' && (github.event_name == 'workflow_run' ||
       (github.event_name == 'workflow_dispatch' && inputs.mode == 'smoke'))
     runs-on: ubuntu-latest
     # Above the steps' own limits together (install 10, lease and deploy 45, the smoke 20, the free 10), so a hung step
@@ -272,7 +282,7 @@ jobs:
   clusters:
     needs: ready
     if: >-
-      needs.ready.outputs.ok == 'true' && (github.event_name == 'schedule' ||
+      needs.ready.outputs.ok == 'true' && github.run_attempt == '1' && (github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && inputs.mode == 'nightly'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -302,7 +312,7 @@ jobs:
 
   nightly:
     needs: [ready, clusters]
-    if: needs.ready.outputs.ok == 'true' && needs.clusters.result == 'success'
+    if: needs.ready.outputs.ok == 'true' && github.run_attempt == '1' && needs.clusters.result == 'success'
     runs-on: ubuntu-latest
     # Above the steps' own limits together (install 10, Chromium 10, lease and deploy 45, the cluster 90, the free 10),
     # so a hung step fails on its own limit and the quote still runs.

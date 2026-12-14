@@ -56,34 +56,94 @@ function runStep(id, env, cwd = root, bin = {}) {
 
 describe('[F19] tier2 on main (D-0046)', () => {
   it("is off unless tier 2's own token is set, whatever else is", () => {
-    const all = { TOKEN_SET: 'true', ACCOUNT_SET: 'true', SUBDOMAIN_SET: 'true' };
+    const all = { TOKEN_SET: 'true', ACCOUNT_SET: 'true', SUBDOMAIN_SET: 'true', ATTEMPT: '1' };
     assert.equal(runStep('check', all).outputs.ok, 'true');
-    for (const off of [{ TOKEN_SET: 'false' }, { TOKEN_SET: '' }, { ACCOUNT_SET: 'false' }, { SUBDOMAIN_SET: 'false' }]) {
+    for (const off of [{ TOKEN_SET: 'false' }, { TOKEN_SET: '' }, { ACCOUNT_SET: 'false' }, { SUBDOMAIN_SET: 'false' }, { ATTEMPT: '2' }, { ATTEMPT: '' }]) {
       assert.equal(runStep('check', { ...all, ...off }).outputs.ok, 'false', JSON.stringify(off));
     }
     // The switch is read from tier 2's own secret, never a literal, a variable or evals.yml's token.
     const check = wf.split('- id: check')[1].split('- id:')[0];
     assert.match(check, /^ {10}TOKEN_SET: \$\{\{ secrets\.FLETCH_TIER2_CLOUDFLARE_API_TOKEN != '' \}\}$/m);
+    assert.match(check, /^ {10}ATTEMPT: \$\{\{ github\.run_attempt \}\}$/m, 'a re-run is refused in the first job');
     assert.ok(!/vars\.|FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN/.test(wf), 'nothing else turns it on');
     for (const out of ['ok', 'sha']) assert.match(wf, new RegExp(`^ {6}${out}: \\$\\{\\{ steps\\.on-main\\.outputs\\.${out} \\}\\}$`, 'm'), out);
   });
 
-  it('starts nothing once the day has used its smokes or its nightly, and nothing when it cannot count', () => {
-    // A gh over a day of runs: `runs` lists run ids, `jobs` each run's jobs with their conclusions.
-    const gh = (runs, jobs, fail = false) => `#!/bin/sh\n${fail ? 'exit 1\n' : ''}case "$2" in\n  */workflows/tier2.yml/runs*) printf '%s\\n' ${runs.map((x) => `'${x}'`).join(' ')} ;;\n${Object.entries(jobs).map(([id, n]) => `  */runs/${id}/jobs*) echo ${n} ;;`).join('\n')}\nesac\n`;
-    const run = (kind, runs, jobs, fail) => runStep('budget', { KIND: kind, REPO: 'o/r', RUN_ID: '99', GH_TOKEN: 'x' }, root, { gh: gh(runs, jobs, fail) });
-    // The stand-in answers the counts the --jq filters would give: smoke jobs not skipped, per run.
-    assert.equal(run('smoke', [1, 2, 3], { 1: 1, 2: 0, 3: 1 }).outputs.ok, 'true', 'two smokes so far');
-    assert.equal(run('smoke', [1, 2, 3, 4], { 1: 1, 2: 1, 3: 1, 4: 1 }).outputs.ok, 'false', 'four smokes used');
-    assert.equal(run('nightly', [], {}).outputs.ok, 'true');
-    assert.equal(run('nightly', [5], { 5: 3 }).outputs.ok, 'false', 'one nightly a day');
-    const failed = run('smoke', [], {}, true);
-    assert.deepEqual([failed.code, failed.outputs.ok], [1, undefined], 'a count that fails spends nothing');
+  it('starts nothing once the day has used its smokes or its nightly, counting by when each run first played, over every attempt and page', () => {
+    // A gh over the last two days of runs: `starts[id]` are the lines the jobs --jq gives for that run, one per page
+    // (the earliest start of its matching jobs on that page), as --paginate prints them.
+    const dir = mkdtempSync(path.join(tmpdir(), 'tier2-gh-'));
+    const log = path.join(dir, 'log');
+    const gh = (starts, fail = false) =>
+      `#!/bin/sh\necho "$*" >> "${log}"\n${fail ? 'exit 1\n' : ''}case "$3" in\n  */workflows/tier2.yml/runs*) printf '%s\\n' ${Object.keys(starts).join(' ')} ;;\n${Object.entries(starts)
+        .map(([id, lines]) => `  */runs/${id}/jobs*) ${lines.length ? `printf '%s\\n' ${lines.join(' ')}` : 'true'} ;;`)
+        .join('\n')}\nesac\n`;
+    const NOW = String(Date.parse('2026-12-14T12:00:00Z') / 1000);
+    const run = (kind, starts, fail) => runStep('budget', { KIND: kind, REPO: 'o/r', RUN_ID: '99', GH_TOKEN: 'x', NOW }, root, { gh: gh(starts, fail) });
+    const today = (h) => `2026-12-14T${h}:00:00Z`;
+    const yesterday = '2026-12-13T23:59:00Z';
+    try {
+      assert.equal(run('smoke', { 1: [today('01')], 2: [], 3: [today('02')] }).outputs.ok, 'true', 'two smokes so far');
+      assert.equal(run('smoke', { 1: [today('01')], 2: [today('02')], 3: [today('03')], 4: [today('04')] }).outputs.ok, 'false', 'four smokes used');
+      // A run made yesterday that first played today counts today; one that played yesterday does not.
+      const three = { 1: [today('01')], 2: [today('02')], 3: [today('03')] };
+      assert.equal(run('smoke', { ...three, 4: [yesterday] }).outputs.ok, 'true', 'played yesterday');
+      assert.equal(run('smoke', { ...three, 4: [today('00')] }).outputs.ok, 'false', 'made yesterday, played today');
+      // Over pages, the run's earliest start decides its day.
+      assert.equal(run('smoke', { ...three, 4: [today('05'), yesterday] }).outputs.ok, 'true', 'first played yesterday');
+      assert.equal(run('nightly', {}).outputs.ok, 'true');
+      assert.equal(run('nightly', { 5: [today('06')] }).outputs.ok, 'false', 'one nightly a day');
+      const failed = run('smoke', {}, true);
+      assert.deepEqual([failed.code, failed.outputs.ok], [1, undefined], 'a count that fails spends nothing');
+      // The queries the stand-in cannot judge, pinned: two days of runs on every page, every attempt's jobs on every page.
+      rmSync(log, { force: true });
+      run('smoke', { 7: [] });
+      const asked = readFileSync(log, 'utf8').trim().split('\n');
+      assert.equal(asked[0], 'api --paginate repos/o/r/actions/workflows/tier2.yml/runs?created=>=2026-12-13&per_page=100 --jq .workflow_runs[] | select(.id != 99) | .id');
+      assert.equal(asked[1], 'api --paginate repos/o/r/actions/runs/7/jobs?filter=all&per_page=100 --jq [.jobs[] | select(.name == "smoke" and .conclusion != "skipped" and .started_at != null) | .started_at] | min // empty');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
     assert.deepEqual([Number(wfEnv.MAX_SMOKES_PER_DAY), Number(wfEnv.MAX_NIGHTLY_TASKS)], [4, 12]);
     const budget = wf.split('- id: budget')[1].split('- uses:')[0];
     assert.match(budget, /cap=\$MAX_SMOKES_PER_DAY; want='\.name == "smoke"'; else cap=1; want='\(\.name \| startswith\("nightly \("\)\)'/);
-    assert.match(budget, /select\(\$want and \.conclusion != \\"skipped\\"\)/);
     assert.match(wf, /- id: on-main\n {8}if: steps\.budget\.outputs\.ok == 'true'/);
+  });
+
+  it('plays only a first attempt, one smoke and one nightly at a time, never cancelling a running one', () => {
+    const flat = (j) => wf.split(new RegExp(`\\n {2}${j}:\\n`))[1].split(/\n {2}[a-z-]+:\n/)[0].replace(/\s+/g, ' ');
+    /** A job's own `if:`, one line or a folded block, as one line. */
+    const ifOf = (j) => {
+      const lines = wf.split(new RegExp(`\\n {2}${j}:\\n`))[1].split('\n');
+      const at = lines.findIndex((l) => /^ {4}if: /.test(l));
+      const head = lines[at].replace(/^ {4}if: /, '');
+      if (head !== '>-') return head;
+      const body = [];
+      for (const l of lines.slice(at + 1)) {
+        if (!/^ {6}/.test(l)) break;
+        body.push(l.trim());
+      }
+      return body.join(' ');
+    };
+    assert.equal(ifOf('smoke'), "needs.ready.outputs.ok == 'true' && github.run_attempt == '1' && (github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'smoke'))");
+    assert.equal(ifOf('clusters'), "needs.ready.outputs.ok == 'true' && github.run_attempt == '1' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'nightly'))");
+    assert.equal(ifOf('nightly'), "needs.ready.outputs.ok == 'true' && github.run_attempt == '1' && needs.clusters.result == 'success'");
+    assert.match(wf, /^concurrency:\n {2}group: tier2-\$\{\{ \(github\.event_name == 'workflow_run' \|\| inputs\.mode == 'smoke'\) && 'smoke' \|\| 'nightly' \}\}\n {2}cancel-in-progress: false\n/m, 'one group per kind across runs is what keeps two runs from both reading "under the cap"');
+    assert.match(flat('nightly'), / max-parallel: 1 /);
+  });
+
+  it('keeps the slot token and account out of every job but the two that play, and out of every log', () => {
+    const jobs = wf.split(/\n(?= {2}[a-z-]+:\n)/).slice(1);
+    const named = (re) => jobs.filter((j) => re.test(j)).map((j) => /^ {2}([a-z-]+):/.exec(j)[1]).sort();
+    assert.deepEqual(named(/secrets\.CLOUDFLARE_ACCOUNT_ID \}\}/), ['nightly', 'smoke']);
+    assert.deepEqual(named(/issues: write/), ['nightly-report', 'smoke-report']);
+    assert.deepEqual(named(/^ {6}actions: read$/m), ['ready']);
+    for (const j of ['smoke', 'nightly']) {
+      const body = jobs.find((x) => x.startsWith(`  ${j}:`));
+      assert.match(body, /--redact-env CLOUDFLARE_API_TOKEN --redact-env CLOUDFLARE_ACCOUNT_ID --redact-env FLETCH_PREVIEW_SUBDOMAIN/, `${j} redacts its quote`);
+      assert.match(body, /grep -v '\/login\?setup=' "\$RUNNER_TEMP\/up\.out"/, `${j} keeps the setup link out of its log`);
+      assert.doesNotMatch(body, /ref: \$\{\{ github\.sha \}\}/, `${j} plays the commit ready checked`);
+    }
   });
 
   it('every job that reads a slot secret waits for the switch', () => {

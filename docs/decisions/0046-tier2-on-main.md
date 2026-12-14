@@ -25,10 +25,13 @@ This record adds main and leaves D-0015's ruling, secrets and spend cap as they 
 
 - **Kyle's switch:** nothing past the first job runs without the repository secret
   `FLETCH_TIER2_CLOUDFLARE_API_TOKEN`, a copy of the slot token (D-0008) for this workflow alone. Every agent acts on
-  GitHub as Kyle's login, so a variable or label could not tell him apart; a Cloudflare token can, since agents hold
-  none (AGENTS.md, In an orb). Anyone with write access could set the secret to some other value, but without a valid
-  slot token nothing deploys and no model is called. `evals.yml`'s token does not turn this on. Deleting the secret
-  turns it off.
+  GitHub as Kyle's login, so a variable or label could not tell him apart. A Cloudflare token tells him apart only
+  partly: agents are given none (AGENTS.md, In an orb), but `evals.yml` hands the same slot token, as
+  `FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN`, to a same-repository PR's own code once Kyle sets it (D-0015). An agent with
+  write access could print it from its own PR's run and set it here. So the switch tells Kyle from an agent only while
+  no agent lifts the slot token out of a PR run on purpose; closing that path would mean taking the token from
+  `evals.yml`'s PR runs, which D-0015 chose to give it. Setting the secret to anything but a valid slot token deploys
+  nothing and calls no model. `evals.yml`'s token does not turn this on. Deleting the secret turns it off.
 - **Only this repository's own deploy of main:** a `workflow_run` counts only when the run succeeded, its event was
   `push`, its branch `main` and its head repository this one.
 - **Only main's commits:** every run, a dispatch or the schedule included, first checks that the commit it will play
@@ -38,9 +41,14 @@ This record adds main and leaves D-0015's ruling, secrets and spend cap as they 
 
 The workflow enforces a ceiling per UTC day: at most `MAX_SMOKES_PER_DAY` (4) smokes of 1 task x 3 trials, and one
 nightly of at most `MAX_NIGHTLY_TASKS` (12) tier-2 tasks x 3 trials, which is D-0015's per-run cap. So a day spends at
-most 16 tasks, 48 trials. Its first job counts that day's smoke and nightly jobs from the workflow's own runs before
-anything else starts, and stops the run when the cap is used or the count cannot be read. A dispatch counts against
-the same caps. The nightly plays clusters in turn, starting one further each day, as many as fit in 12 tasks, so a
+most 16 tasks, 48 trials. Its first job counts that day's smokes and nightlies from the workflow's own runs before
+anything else starts, and stops the run when the cap is used or the count cannot be read. It reads every page of the
+last two days' runs and every attempt's jobs, and puts each run on the UTC day its first smoke or nightly job started,
+so a run made before midnight that plays after it counts on the day it played. A dispatch counts against the same
+caps. A re-run spends nothing: only a run's first attempt plays (`github.run_attempt`), so "Re-run jobs" on any run,
+of any age, stops at the first job; a red run is retried by a new dispatch, which the cap counts. One smoke and one
+nightly run at a time across runs (one concurrency group per kind, never cancelling a running one), so two runs
+cannot both read "under the cap". The nightly plays clusters in turn, starting one further each day, as many as fit in 12 tasks, so a
 task added under `test/evals/` lengthens the cycle, not the night. Raising either number is a change to the gated
 workflow. D-0015's monthly alerts and its 25 USD stop by hand cover this workflow too: disable `tier2` with `evals`.
 
