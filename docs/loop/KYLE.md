@@ -36,6 +36,11 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   by a reset, so many trials in one day can fail T-P20-09 and 10's build count; and `hashOf` hashes each grader's own
   source but not the module-level regexes it calls. None of the three stops a task under the fake: the four tasks
   already play under the scripted fake on every PR, read by the slot's own readers.
+- **P12's two frozen-file fixes** (a gate change, PR #288): one line of the frozen
+  `allowance-refused-real-model.task.ts`, so T-P12-12's allowance_written catches fletch's own job writes (`jobs_create`
+  and the rest), and a `UUID` pattern plus one line in the frozen `world.ts`, so `digitRun` stops reading a UUID's
+  `-4242-` segment as the card (the P12 planted-minefields flake, about 1 run in 30). It is labelled and merges after
+  the second check; the steps to check it yourself are on the PR. P12's level does not wait on it.
 - **Sharing an idea for P20** (outside reach, KYLE.md item 4): Muse's `idea.share` publishes an idea at a link anyone
   signed in can open. fletch's `idea_share` refuses with `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9); deciding whether
   and to whom an idea may be published lets it work.

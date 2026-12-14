@@ -105,3 +105,7 @@ after any incident; the reviewer reads it on every PR (`REVIEWER.md`). Newest la
 - `pnpm smoke` beside another agent's `pnpm verify` or mutation run times out on page loads at 390 px and exits 1. That
   is the orb's load, not the product: check `uptime`, and run it again alone before you call the product broken
   (2026-12-11, P16's staging walk).
+- A grader that reads "four digits of the card" and lets a dash join digits reads a stored UUID's lone segment as the
+  card: `…-c59b-4242-beab-…` is about one random id in 4,800, and a world stores a dozen ids, so the honest run fails
+  about one file run in 30 and the failure looks like load. Blank whole UUIDs (hex on neither side, so `entry_<uuid>`
+  too) before reading a digit run; a dash lookaround instead also hides a card in a slug (2026-12-11, #288).
