@@ -20,6 +20,11 @@ export default defineConfig({
     exclude: ["**/node_modules/**"],
     setupFiles: ["test/support/hermetic.setup.ts", "test/support/host.setup.ts"],
     environment: "node",
+    // The planted-minefield files play a cluster's whole task set in one hook or case: about 4.5 s idle for P3's
+    // beforeAll and 3 s for T-P9-01, and three times that under the release's one-job run. Vitest's 10 s and 5 s
+    // defaults failed the release on main twice; these keep a margin without hiding a hang for long.
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
     // The Agents SDK imports `cloudflare:*` modules; inlining it lets the aliases above apply.
     server: { deps: { inline: ["agents", "@cloudflare/computer"] } },
   },
