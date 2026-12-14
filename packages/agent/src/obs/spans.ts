@@ -6,6 +6,7 @@
 import { tracing } from "cloudflare:workers";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
+import { parseCode } from "./code.ts";
 
 type Attributes = Record<string, string | number | boolean | undefined>;
 
@@ -70,18 +71,12 @@ export function traceChat(model: { id: string; provider: string }, who: ChatSpan
         });
         if (m.stopReason === "aborted") span.setAttribute("cloudflare.agents.canceled", true);
         // The adapter's error message starts with its stable code; the detail after it is never recorded.
-        else if (m.stopReason === "error") span.setAttribute("error.type", codeOf(m.errorMessage));
+        else if (m.stopReason === "error") span.setAttribute("error.type", parseCode(m.errorMessage).code ?? "_OTHER");
       } else span.setAttribute("error.type", "_OTHER");
       span.end();
     };
     start().result().then(settle, () => settle(null));
   });
-}
-
-/** The stable code at the head of an adapter error message (`CODE: detail`); `_OTHER` when there is none. */
-export function codeOf(message: string | undefined): string {
-  const head = (message ?? "").split(":")[0] ?? "";
-  return /^[A-Z][A-Z0-9_]{1,60}$/.test(head) ? head : "_OTHER";
 }
 
 /** Wraps `tool` so each execution runs in an `execute_tool` span; arguments and results stay out of it. */

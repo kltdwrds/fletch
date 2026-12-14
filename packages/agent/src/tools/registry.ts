@@ -14,6 +14,8 @@ import { refuseMalformed } from "../chat/tools.ts";
 import { EgressRefusedError, type HostRefusal } from "../connectors/egress.ts";
 import { scrubSurrogates, scrubValue } from "../egress/surrogate.ts";
 import type { Descriptor } from "../grants/types.ts";
+import { parseCode } from "../obs/code.ts";
+import { logToolFault } from "../obs/fault.ts";
 import { DOCS_PREFIX, DOCS_READ_ONLY, reachesDocs, reachesPlatformSkills, SKILLS_PLATFORM_PREFIX, SKILLS_READ_ONLY } from "../skills/platform-docs.ts";
 import { type SpillSink, spillResult } from "../tree/spill.ts";
 
@@ -53,6 +55,11 @@ export interface ToolSpec<P extends TSchema = TSchema> {
    * (B-P10-09, F93). The crossing it stops: a page's say-so writing into the person's Vault.
    */
   asksAfterExternal?: true;
+  /**
+   * A gated call's own refusal before anything is decided or asked: a call its tool can see will fail (an app's share,
+   * P4 delta 7) is refused by its code with its reason and raises no card. It only ever refuses, never lets a call run.
+   */
+  precheck?: (args: Record<string, unknown>) => Promise<{ code: string; reason: string } | null>;
   /** A decision the agent never makes: every call is journaled as refused with this code (M16.3), and `execute` only shows where the person decides. */
   refuses?: string;
 }
@@ -217,6 +224,8 @@ export function toAgentTool(spec: ToolSpec, gate: Gate = NO_GATE, spill?: SpillS
     try {
       return scrubValue(await call(id, args, signal, onUpdate));
     } catch (err) {
+      // A call the person's Stop cut ends however its tool ends it: that is not a fault.
+      if (!signal?.aborted) logToolFault(spec.name, err);
       throw new Error(scrubSurrogates(String(err instanceof Error ? err.message : err)));
     }
   };
@@ -285,10 +294,13 @@ export class ToolSession {
       const text = scrubSurrogates(r?.content?.map((c) => (c.type === "text" ? c.text : "")).join("") ?? "");
       return { ok: true, ...(text ? { text } : {}) };
     } catch (err) {
-      // The thrown message is "CODE: reason"; the code is stable and the reason says what happened.
+      logToolFault(tool, err);
+      // A refusal's message is "CODE: reason"; the code is stable and the reason says what happened. A throw with
+      // no code is ACTION_FAILED and its whole message is the reason: the code is journaled as the outcome, and the
+      // journal takes a code and nothing else (`checkJournalRow`).
       const message = scrubSurrogates(String(err instanceof Error ? err.message : err));
-      const code = message.split(": ")[0] || "ACTION_FAILED";
-      const reason = message.slice(code.length + 2).trim();
+      const { code: head, reason } = parseCode(message);
+      const code = head ?? "ACTION_FAILED";
       const hostRefusal = err instanceof EgressRefusedError ? err.hostRefusal : null;
       return { ok: false, code, ...(reason ? { reason: reason.slice(0, 500) } : {}), ...(hostRefusal ? { hostRefusal } : {}) };
     }

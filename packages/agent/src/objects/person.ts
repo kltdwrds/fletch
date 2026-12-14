@@ -16,12 +16,20 @@ import { type AttachmentCall, PersonAttachments } from "../attachments/store.ts"
 import { type AttachmentLinkCall, runAttachmentCall } from "../attachments/links.ts";
 import { attachmentDeps } from "../attachments/wiring.ts";
 import { type AudioCall, PersonAudio, settingsVoiceSet } from "../speech/audio.ts";
-import { type ArtifactActor, type ArtifactCall, PersonArtifacts } from "../artifacts/store.ts";
+import type { ArtifactActor, ArtifactCall } from "../artifacts/calls.ts";
+import type { PersonArtifacts } from "../artifacts/store.ts";
+import { type GoalActor, type GoalCall, PersonGoals } from "../goals/store.ts";
+import { FEED_CRONS, FEED_LOOPS, type FeedActor, type FeedCall, type FeedLoop, type PersonFeedWiring, personFeed } from "../feed/wiring.ts";
+import { cutOffBuilds, PersonBuilds } from "../artifacts/builds.ts";
+import { personArtifacts } from "../artifacts/wiring.ts";
+import { browserOf } from "../browse/binding.ts";
+import { modelBuilder, snapshotWith } from "../artifacts/builder.ts";
 import { type DocumentCall, documentCall, PersonLinks } from "../files/links.ts";
 import { type Actor as FileActor, type HistoryCall, historyCall, type JournalSink, journaledDelete } from "../files/journaled.ts";
 import { forgetConfirmed } from "../vault/browser-state.ts";
 import { runTreeCall, type TreeCall, treeOf } from "../tree/rpc.ts";
 import type { EntityInput } from "../memory/entities.ts";
+import type { ForgetInput } from "../memory/forget.ts";
 import { MemoryService } from "../memory/service.ts";
 import { PersonMemory } from "../memory/store.ts";
 import { legFor, type SemanticLeg } from "../memory/semantic.ts";
@@ -39,7 +47,10 @@ import { forgetProducers } from "../person/forget-producers.ts";
 import { type ChatsCall, type OpenResult, PersonChats, runChatsCall } from "../person/chats.ts";
 import { asNotify, type DeliveryCall, type DeliveryInput, PersonDelivery, runCall } from "../delivery/service.ts";
 import { personDeliveryDeps, skillDraftOffer } from "../delivery/person-deps.ts";
-import { type InboundMail, type OutboundMail, PersonMail } from "../person/mail.ts";
+import { type InboundMail, type MailTrustCall, type OutboundMail, PersonMail, runMailTrustCall } from "../person/mail.ts";
+import { type ChannelsCall, PersonChannels, runChannelsCall } from "../person/channels.ts";
+import { type ChannelInbound, channelProviderOf } from "../channels/apps.ts";
+import { personChannelDeps, sendReply } from "../channels/person-deps.ts";
 import { memberName, type Profile, PersonProfile } from "../person/profile.ts";
 import { setUsagePref, usagePref } from "../person/preferences.ts";
 import { log } from "../obs/log.ts";
@@ -83,6 +94,10 @@ export class Person extends Agent<Env> {
   /** The person's loops are cron schedules, created once; the SDK dedupes a cron by callback and payload. */
   async onStart(): Promise<void> {
     for (const loop of PERSON_LOOPS) await this.schedule(PERSON_CRONS[loop], "loopTick", loop);
+    for (const loop of FEED_LOOPS) await this.schedule(FEED_CRONS[loop], "feedTick", loop);
+    // A build this object was running when it was evicted is ended as cut off (P4 delta 2), read from the table alone
+    // so a start builds nothing it does not need.
+    if (cutOffBuilds(this.ctx.storage.sql).length > 0) await this.builds.recover();
   }
 
   async loopTick(loop: PersonLoop): Promise<void> {
@@ -104,25 +119,19 @@ export class Person extends Agent<Env> {
   }
 
   /** Everything for the person arrives through here (M14.1): job notices, mail, the loops' offers. */
-  async deliver(input: DeliveryInput) {
-    return this.delivery.deliver(input);
-  }
+  async deliver(input: DeliveryInput) { return this.delivery.deliver(input); }
 
   /** The person's own subscriptions, feedback and preferences, from the app's routes. */
-  async deliveryCall(by: string, call: DeliveryCall) {
-    return runCall(this.delivery, by, call);
-  }
+  async deliveryCall(by: string, call: DeliveryCall) { return runCall(this.delivery, by, call); }
 
   /** Counts of the person's delivery items in a range (M15.3): numbers only, for the dashboards and the rollup. */
-  async deliveryCounts(from: number, to: number) {
-    return this.delivery.counts(from, to);
-  }
+  async deliveryCounts(from: number, to: number) { return this.delivery.counts(from, to); }
 
   async deliveryActivity(): Promise<void> { this.delivery.activity(); }
   async deliveryFlush(): Promise<void> { await this.delivery.flush(); }
 
   private get loopState(): LoopSettings {
-    this.loopStateInstance ??= new LoopSettings(this.ctx.storage, PERSON_LOOPS);
+    this.loopStateInstance ??= new LoopSettings(this.ctx.storage, [...PERSON_LOOPS, ...FEED_LOOPS]);
     return this.loopStateInstance;
   }
 
@@ -207,7 +216,10 @@ export class Person extends Agent<Env> {
   private linksInstance?: PersonLinks;
   /** The person's signing key and share links (M24.3, `files/links.ts`), made once per instance. */
   private get links(): PersonLinks {
-    this.linksInstance ??= new PersonLinks(this.ctx.storage, this.files, this.env.AGENT_BUCKET, () => Date.now());
+    if (this.linksInstance) return this.linksInstance;
+    this.linksInstance = new PersonLinks(this.ctx.storage, this.files, this.env.AGENT_BUCKET, () => Date.now());
+    // An artifact's share is served from its record (P4 delta 7).
+    this.linksInstance.artifactPages = { page: (a, s) => this.artifacts.sharedPage(a, s), slug: (a) => this.artifacts.slugOf(a) };
     return this.linksInstance;
   }
 
@@ -220,6 +232,7 @@ export class Person extends Agent<Env> {
       ownsChat: (chatId) => this.chats.owns(chatId),
       notify: async (chatId, n) => asNotify(await this.delivery.deliver({ ...n, kind: "requested", category: "mail", chat: chatId })),
       mailOut: { send: async (input) => { const mail = hostOf(this.env).mail; return available(mail) ? mail.out.send(input) : mail; } },
+      admit: async (chatId, m) => (await getAgentByName(this.env.CHAT, chatId)).admit(this.name, m),
       holdCode: (code, source) => this.env.VAULT.get(this.env.VAULT.idFromName(this.env.TENANT_ID)).captureOneTimeCode({ person: this.name, code, source }),
       attachments: (m) => this.attachments.fromMail(m),
     });
@@ -265,7 +278,7 @@ export class Person extends Agent<Env> {
       mem: this.personMemory,
       bucket: this.env.AGENT_BUCKET,
       files: { dump: () => this.files.dump(), purgeAll: () => this.files.purgeAll() },
-      work: { purge: () => purgeWork(treeOf(this.ctx.storage, this.name), this.attachments, this.links, this.artifacts) },
+      work: { purge: () => purgeWork(treeOf(this.ctx.storage, this.name), this.attachments, this.links, this.artifacts, this.goals, this.feed.store) },
       company: { propose: (p, i) => company.promotionPropose(p, i), offboardingPolicy: (p) => company.offboardingPolicy(p), mayDepart: (p) => company.mayDepart(p), depart: (p) => company.depart(p) },
       // The host's provisioning (M11.2): a standalone tenant for the departing person, where the host offers one.
       converter: hostOf(this.env).provisioning,
@@ -401,6 +414,18 @@ export class Person extends Agent<Env> {
     return available(mail) ? this.mail.send(by, m) : mail;
   }
 
+  private channelsInstance?: PersonChannels;
+  /** The person's messaging app links (P18): each carries one side chat; what the agent says there goes out through the app. */
+  private get channels(): PersonChannels { this.channelsInstance ??= new PersonChannels(this.ctx.storage, personChannelDeps(this.env, this.name, () => this.chats)); return this.channelsInstance; }
+  async channelsCall(requester: string, call: ChannelsCall) { return runChannelsCall(this.channels, channelProviderOf(this.env), this.name, requester, call); }
+  /** From the provider's verified webhook: a link finished in the app, or a message from it. */
+  async channelLinked(app: ChannelInbound["app"], secret: string, account: string) { return this.channels.finish(app, secret, account); }
+  async channelInbound(m: ChannelInbound) { return this.channels.receive(m); }
+  /** A chat's reply to forward: only the chat a linked app carries has anywhere to send it (B-P18-04). */
+  async channelReply(chatId: string, text: string) { return sendReply(channelProviderOf(this.env), this.channels.replyTarget(chatId), text); }
+  /** The mail record and the person's own addresses (P18, B-P18-09, B-P18-12), for the person alone. */
+  async mailTrustCall(requester: string, call: MailTrustCall) { const m = hostOf(this.env).mail; return runMailTrustCall(this.mail, available(m) ? null : m, this.name, requester, call); }
+
   private attachmentsInstance?: PersonAttachments;
   /** The person's attachments (M24.3, `attachments/store.ts`): uploads, mail's files and colleagues' requests' files, decided here. */
   private get attachments(): PersonAttachments { this.attachmentsInstance ??= new PersonAttachments(this.ctx.storage, attachmentDeps(this.env, this.ctx.storage, this.name)); return this.attachmentsInstance; }
@@ -409,12 +434,29 @@ export class Person extends Agent<Env> {
   async audioCall(requester: string, call: AudioCall) { this.audioInstance ??= new PersonAudio(this.ctx.storage, this.files, this.env.AGENT_BUCKET as never, this.name); return this.audioInstance.call(call, requester); }
   private artifactsInstance?: PersonArtifacts;
   /** The person's artifact record (P4, D-0036): records and versions here, bytes in R2, each change a journal row the history reads back. */
-  private get artifacts(): PersonArtifacts {
-    const ledger = () => this.env.LEDGER.get(this.env.LEDGER.idFromName(this.env.TENANT_ID)) as unknown as { journal(r: JournalRow): Promise<unknown>; journalRows(f: { principal: string; subjectRef: string }): Promise<JournalRow[]> };
-    this.artifactsInstance ??= new PersonArtifacts(this.ctx.storage.sql, this.env.AGENT_BUCKET as never, this.name, () => Date.now(), { write: (row) => ledger().journal(row), rows: (subjectRef) => ledger().journalRows({ principal: this.name, subjectRef }) });
-    return this.artifactsInstance;
+  private get artifacts(): PersonArtifacts { this.artifactsInstance ??= personArtifacts(this.env, this.ctx, this.name, { links: this.links, removeAudio: (id) => this.audioCall(this.name, { op: "remove", id }) }); return this.artifactsInstance; }
+  private buildsInstance?: PersonBuilds;
+  /** The person's builds (P4 delta 2): started by a tool, run here by the alarm (`buildStep`), ended as a message in the asking chat. */
+  private get builds(): PersonBuilds {
+    this.buildsInstance ??= new PersonBuilds({
+      sql: this.ctx.storage.sql, artifacts: this.artifacts, owner: this.name, now: () => Date.now(), snapshot: snapshotWith(browserOf(this.env)),
+      builder: modelBuilder({ ...this.modelDeps(), person: this.name }), arm: async (id, ms = 0) => void (await this.schedule(new Date(Date.now() + ms), "buildStep", id)),
+      notify: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n), phase: async (chatId, line) => (await getAgentByName(this.env.CHAT, chatId)).buildPhase(this.name, line),
+      apps: () => (this.env.LOADER ? null : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy has no Worker Loader, which an app with saved state needs; a static page can be built" }), // an app runs as a Dynamic Worker (delta 9)
+    });
+    return this.buildsInstance;
   }
-  async artifactCall(requester: string, call: ArtifactCall, by: ArtifactActor = "person") { return this.artifacts.call(call, requester, by); }
+  async artifactCall(requester: string, call: ArtifactCall, by: ArtifactActor = "person") { return this.builds.call(call, requester, by); }
+  /** The alarm starts a build and returns: the build runs on, so the loops, deliveries and memory flush are not held behind it. */
+  async buildStep(id: string): Promise<void> { this.builds.launch(id, (p) => this.ctx.waitUntil(p)); }
+  private goalsInstance?: PersonGoals;
+  /** The person's goals and tracked items (P17, D-0039): two tables here, the chat's `goals` and `tracking` and the Goals tab over them. */
+  private get goals(): PersonGoals { this.goalsInstance ??= new PersonGoals(this.ctx.storage.sql, this.name, () => Date.now()); return this.goalsInstance; }
+  async goalCall(requester: string, call: GoalCall, by: GoalActor = "person") { return this.goals.call(call, requester, by); }
+  private feedInstance?: PersonFeedWiring; // The feed, its ideas and their two loops (P20, D-0041; `feed/wiring.ts`).
+  private get feed(): PersonFeedWiring { this.feedInstance ??= personFeed({ sql: this.ctx.storage.sql, owner: this.name, state: this.loopState, model: this.modelDeps(), memory: this.personMemory, goals: this.goals }); return this.feedInstance; }
+  async feedCall(requester: string, call: FeedCall, by: FeedActor = "person") { return this.feed.call(call, requester, by, () => this.schedule(0, "feedTick", "feed-editions")); }
+  async feedTick(loop: FeedLoop): Promise<void> { await this.feed.tick(loop); }
   /** The usage display the composer's /usage on|off sets (G-02), for the person alone. */
   async usagePref(requester: string) { return usagePref(this.ctx.storage.sql, this.name, requester); }
   async setUsagePref(requester: string, on: unknown) { return setUsagePref(this.ctx.storage.sql, this.name, requester, on); }
@@ -437,7 +479,7 @@ export class Person extends Agent<Env> {
   /** The owner's shares for the app (F101, B-P11-13): what the chat's share card and the Library read. */
   async shareList(requester: string) { return this.links.list(requester); }
   /** The owner's versions and trash (F103, D-0028 proposed): list, open and restore a version; list, restore and empty the trash. */
-  async fileHistory(requester: string, call: HistoryCall, by: FileActor = "person") { return historyCall({ files: this.files, links: this.links, journal: this.ledgerJournal }, requester, call, by); }
+  async fileHistory(requester: string, call: HistoryCall, by: FileActor = "person") { return historyCall({ files: this.files, links: this.links, journal: this.ledgerJournal, emptyArtifacts: (r) => this.builds.call({ op: "empty" }, r, "person"), trashedArtifacts: (r) => this.builds.call({ op: "list" }, r, "person").then((x) => { const t = (x as { trash?: unknown }).trash; return Array.isArray(t) ? t : []; }) }, requester, call, by); }
   /** The tenant Ledger's journal, which a file's delete and a share's revoke write to (F101). */
   private readonly ledgerJournal: JournalSink = async (row) => (this.env.LEDGER.get(this.env.LEDGER.idFromName(this.env.TENANT_ID)) as unknown as { journal(r: JournalRow): Promise<unknown> }).journal(row);
   async sharedFile(token: string) { return this.links.shared(token); }
@@ -459,7 +501,10 @@ export class Person extends Agent<Env> {
   }
 
   /** A removed job leaves the list; its object says so (M25.6). */
-  async forgetJob(id: string): Promise<void> { new PersonJobIndex(this.ctx.storage).forget(id); }
+  async forgetJob(id: string): Promise<void> {
+    new PersonJobIndex(this.ctx.storage).forget(id);
+    this.artifacts.unschedule(id); // a removed refresh job no longer schedules its app (P4 B-P4-20)
+  }
   async jobIds(requester: string): Promise<string[] | null> { return requester === this.name ? new PersonJobIndex(this.ctx.storage).list() : null; }
 
   /** The saved home zone a job is set in (M25.2); only the person's own chat asks. */
@@ -528,9 +573,8 @@ export class Person extends Agent<Env> {
     return this.memory.upsertEntity(input, writer);
   }
 
-  async forgetPlan(input: { claimIds?: string[]; query?: string; sites?: string[] }, requester: string) {
-    return this.memory.forgetPlan(input, requester, forgetProducers({ env: this.env, storage: this.ctx.storage, person: this.name }));
-  }
+  async forgetPlan(input: ForgetInput, requester: string) { return this.memory.forgetPlan(input, requester, forgetProducers({ env: this.env, storage: this.ctx.storage, person: this.name })); }
+  async memoryView(requester: string) { return this.memory.memoryView(requester); }
   async forgetConfirm(planId: string, requester: string) {
     // The plan's sites take their saved browser logins with them (M24.3); a Vault that did not answer is said.
     const r = await forgetConfirmed(this.memory, () => this.env.VAULT.get(this.env.VAULT.idFromName(this.env.TENANT_ID)), this.name, planId, requester);
@@ -538,15 +582,14 @@ export class Person extends Agent<Env> {
     return r;
   }
 
-  /**
-   * The render timer: buffered daily lines go to R2, and queued chunks to the index (M12.2). A failed
-   * sync leaves them queued and keyword-searchable; it is reported, and the next write retries it.
-   */
+  /** The render timer: daily lines to R2, queued chunks to the index (M12.2); a failed sync stays queued and keyword-searchable, is reported, and the next write retries it. */
   async flushMemory(): Promise<void> {
     await this.memory.renderPending();
     const synced = await this.memory.syncVectors();
-    if (!synced.ok) log("memory.index.sync", { code: synced.code }, "error");
-    else if (this.semantic?.pending()) await this.schedule(RENDER_DELAY_S, "flushMemory");
+    if (!synced.ok) {
+      // An `*_UNAVAILABLE` code wrote its one `fault.caught` line where it was caught (`logCaughtFault`); any other is logged here.
+      if (!synced.code.endsWith("_UNAVAILABLE")) log("memory.index.sync", { code: synced.code }, "error");
+    } else if (this.semantic?.pending()) await this.schedule(RENDER_DELAY_S, "flushMemory");
   }
 
   private async armRender(): Promise<void> {

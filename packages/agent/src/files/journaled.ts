@@ -19,7 +19,7 @@ export type JournaledDelete = { ok: true; path: string; sharesEnded: number; jou
 export type JournaledRevoke = Extract<RevokeResult, { ok: true }> & { journaled: boolean } | Exclude<RevokeResult, { ok: true }>;
 
 /** One content-free row for a file action of the owner's: identifiers and codes only. */
-export function fileRow(o: { owner: string; by: Actor; actionKind: "files.delete" | "files.unshare"; subjectRef: string; at: number }): JournalRow {
+export function fileRow(o: { owner: string; by: Actor; actionKind: "files.delete" | "files.unshare" | "artifacts.revoke"; subjectRef: string; at: number }): JournalRow {
   return {
     id: `${o.actionKind}.${crypto.randomUUID()}`,
     at: o.at,
@@ -61,11 +61,13 @@ export async function journaledDelete(d: { files: PersonFiles; links: PersonLink
   return { ok: true, path: r.path, sharesEnded: ended.length, journaled, ...(r.trashed ? { trashed: true } : {}) };
 }
 
-/** Revokes one share by id, then journals `files.unshare`. */
+/** Revokes one share by id, then journals `files.unshare`, or `artifacts.revoke` on the artifact for an artifact's share (P4 delta 3). */
 export async function journaledRevoke(d: { links: PersonLinks; journal?: JournalSink }, id: string, requester: string, by: Actor): Promise<JournaledRevoke> {
+  const artifact = d.links.artifactOfShare(id);
   const r = await d.links.revoke(id, requester);
   if (!r.ok) return r;
-  const journaled = await writeJournal(d.journal, fileRow({ owner: requester, by, actionKind: "files.unshare", subjectRef: `personal;connector:files;resource:file:${r.path}`, at: d.links.at() }));
+  const row = artifact ? fileRow({ owner: requester, by, actionKind: "artifacts.revoke", subjectRef: `personal;resource:artifact:${artifact}`, at: d.links.at() }) : fileRow({ owner: requester, by, actionKind: "files.unshare", subjectRef: `personal;connector:files;resource:file:${r.path}`, at: d.links.at() });
+  const journaled = await writeJournal(d.journal, row);
   return { ...r, journaled };
 }
 
@@ -102,7 +104,7 @@ export type HistoryCall =
   | { op: "empty" };
 
 /** Runs one history call for `requester`, every refusal the store's own code. A version opens as text only when it is text. */
-export async function historyCall(d: { files: PersonFiles; links: PersonLinks; journal?: JournalSink }, requester: string, call: HistoryCall, by: Actor) {
+export async function historyCall(d: { files: PersonFiles; links: PersonLinks; journal?: JournalSink; emptyArtifacts?: (requester: string) => Promise<{ ok: boolean; code?: string; reason?: string }>; trashedArtifacts?: (requester: string) => Promise<unknown[]> }, requester: string, call: HistoryCall, by: Actor) {
   const h = d.files.history;
   switch (call?.op) {
     case "versions": {
@@ -119,12 +121,22 @@ export async function historyCall(d: { files: PersonFiles; links: PersonLinks; j
     }
     case "restore":
       return journaledRestore(d, { path: String(call.path ?? ""), n: Number(call.n) }, requester, by);
-    case "trash":
-      return h.trash(requester);
+    case "trash": {
+      // One trash (D-0028): it shows the artifacts an empty would purge beside the files (P4 delta 8).
+      const r = await h.trash(requester);
+      return r.ok && d.trashedArtifacts ? { ...r, artifacts: await d.trashedArtifacts(requester) } : r;
+    }
     case "untrash":
       return journaledUntrash(d, { path: String(call.path ?? ""), ...(call.id ? { id: String(call.id) } : {}) }, requester, by);
-    case "empty":
-      return h.empty(requester);
+    case "empty": {
+      // One trash (D-0028): emptying it also purges the artifacts in it (P4 delta 8).
+      const r = await h.empty(requester);
+      if (!r.ok) return r;
+      // An artifact the empty could not purge stays in the trash, and the person is told, not shown an emptied trash.
+      const a = await d.emptyArtifacts?.(requester);
+      if (a && !a.ok) return { ok: false as const, code: "ARTIFACT_UNAVAILABLE" as const, reason: `the files in the trash were emptied, but not every artifact: ${a.reason ?? a.code}` };
+      return r;
+    }
     default:
       return { ok: false as const, code: "FILES_PATH_INVALID" as const, reason: "no such history call" };
   }

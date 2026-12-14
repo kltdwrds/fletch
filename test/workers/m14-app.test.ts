@@ -295,8 +295,10 @@ describe("[M14.2] app pages", () => {
       appRoutes(new Request(`${ORIGIN}${path}`, { method, headers: { origin }, ...(body ? { body: JSON.stringify(body) } : {}) }), new URL(`${ORIGIN}${path}`), as, dir as AppDirectory).then(async (r) => ({ status: r?.status, body: await r?.json() }));
     const lib = await call(ada.email, "GET", "/app/library");
     expect(lib.body).toMatchObject({ ok: true, files: { ok: true, files: [expect.objectContaining({ path: "notes/plan.md" })] } });
-    // Memory and skills left the Library (M23.4): the route carries the person's files and nothing else.
-    expect(Object.keys(lib.body as object).sort()).toEqual(["files", "ok"]);
+    // Memory and skills left the Library (M23.4): the route carries the person's files, and with no artifact record on
+    // this deploy, its refusal by name (P4), never an empty list.
+    expect(Object.keys(lib.body as object).sort()).toEqual(["artifacts", "files", "ok"]);
+    expect(lib.body).toMatchObject({ artifacts: { ok: false, code: "ARTIFACTS_UNAVAILABLE" } });
     // A store that cannot be read is said with its code, never an empty list.
     dir.files = async () => {
       throw new Error("files store unavailable");

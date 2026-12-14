@@ -88,6 +88,17 @@ const mint = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8A
 
 const NOT_FOUND = 404;
 
+const missing = (e) => {
+  if (e?.status === NOT_FOUND) return null;
+  throw e;
+};
+
+// Cloudflare's own error code for a version that was just made and cannot be read yet. It need not come as a 404,
+// and wrangler waits on this same code after its own uploads.
+const VERSION_NOT_READY = 100146;
+
+const notReadable = (e) => (e?.codes?.includes(VERSION_NOT_READY) ? null : missing(e));
+
 /** The `resources` of the one version a Worker serves. */
 async function served(api, name) {
   const { deployments } = await api({ method: 'GET', path: `/workers/scripts/${name}/deployments` });
@@ -95,6 +106,11 @@ async function served(api, name) {
   if (serving.length !== 1) throw new Error(`twin: ${name} is not serving exactly one version`);
   return (await api({ method: 'GET', path: `/workers/scripts/${name}/versions/${serving[0].version_id}` })).resources;
 }
+
+// How long the proof waits for an upload to show: Cloudflare's deployment list trails an upload by a few seconds.
+// Ten reads, two seconds apart.
+const SHOWN_TRIES = 10;
+const SHOWN_WAIT_MS = 2000;
 
 async function assertNoDomain(api) {
   const domains = await api({ method: 'GET', path: `/workers/domains?service=${TWIN}` });
@@ -104,10 +120,12 @@ async function assertNoDomain(api) {
 /**
  * Make the twin, or bring it level with staging. `api({ method, path, body, raw })` calls the Cloudflare API under
  * `/accounts/{id}` and returns `result` (the whole answer with `raw`, which the script content needs, as text); a
- * `body` is JSON or a `FormData`; an HTTP error throws with its `status`. `staging` and `watcher` are Worker
- * names; `mainModule` names the entry module when staging has several. Returns names and commits only.
+ * `body` is JSON or a `FormData`; an HTTP error throws with its `status` and, where the caller has them, Cloudflare's
+ * error `codes` as numbers. `staging` and `watcher` are Worker names; `mainModule` names the entry module when
+ * staging has several; `wait(ms)` is the pause between reads of an upload that has not shown yet (a test passes its
+ * own). Returns names and commits only.
  */
-export async function syncTwin(api, { staging, watcher, mainModule }) {
+export async function syncTwin(api, { staging, watcher, mainModule, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   if (new Set([staging, watcher, TWIN]).size !== 3) throw new Error('twin: staging, the watcher and the twin must be three Workers');
   // Code and bindings come from the one version that serves all of staging's traffic.
   const resources = await served(api, staging);
@@ -118,10 +136,7 @@ export async function syncTwin(api, { staging, watcher, mainModule }) {
   if (!modules.some((m) => m.name === main)) throw new Error('twin: staging has several modules; name the main one');
 
   // Only a plain "no such Worker" means a first make: anything else must not mint new keys over a twin that stands.
-  const settings = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/settings` }).catch((e) => {
-    if (e?.status === NOT_FOUND) return null;
-    throw e;
-  });
+  const settings = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/settings` }).catch(missing);
   let existing = null;
   if (settings) {
     const listed = (await api({ method: 'GET', path: '/workers/scripts' })).find((s) => s.id === TWIN);
@@ -145,31 +160,54 @@ export async function syncTwin(api, { staging, watcher, mainModule }) {
     await api({ method: 'PUT', path: `/workers/scripts/${watcher}/secrets`, body: { name: 'UAT_SETUP', text: minted.SETUP_TOKEN, type: 'secret_text' } });
     await api({ method: 'PUT', path: `/workers/scripts/${watcher}/secrets`, body: { name: 'UAT_PASSKEY', text: pkcs8, type: 'secret_text' } });
   }
+  // Each upload gives its version a tag of its own, so a proof can tell that version from any other.
   const upload = async (meta) => {
+    const tag = crypto.randomUUID();
     const form = new FormData();
-    form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+    form.append('metadata', new Blob([JSON.stringify({ ...meta, annotations: { 'workers/tag': tag } })], { type: 'application/json' }));
     for (const m of modules) form.append(m.name, new Blob([m.source], { type: m.type }), m.name);
     await api({ method: 'PUT', path: `/workers/scripts/${TWIN}`, body: form });
+    return tag;
   };
-  const sameCode = async () => {
-    if ((await served(api, TWIN)).script?.etag !== etag) throw new Error("twin: the twin's code is not the code staging serves");
+  // The list of what the twin serves can trail an upload: it may still name what it named before, or nothing for
+  // a twin just made, and a version just made can read as missing. So the proof waits for the version that wears
+  // its upload's tag, and holds that one against staging's: no other version is taken for the copy, or for a
+  // mismatch. `which` names the upload in the message, because only the second leaves a commit.
+  const sameCode = async (which, tag) => {
+    const others = new Set();
+    for (let tries = 0; tries < SHOWN_TRIES; tries++) {
+      if (tries) await wait(SHOWN_WAIT_MS);
+      const list = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/deployments` }).catch(missing);
+      const ids = (list?.deployments?.[0]?.versions ?? []).map((v) => v.version_id);
+      let mine = null;
+      for (const id of ids.filter((id) => !others.has(id))) {
+        const version = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/versions/${id}` }).catch(notReadable);
+        if (version?.annotations?.['workers/tag'] === tag) mine = version;
+        else if (version) others.add(id);
+      }
+      if (!mine) continue;
+      if (ids.length !== 1) throw new Error(`twin: ${TWIN} is not serving exactly one version`);
+      if (mine.resources.script?.etag !== etag) throw new Error(`twin: after its ${which} upload the twin's code is not the code staging serves`);
+      return;
+    }
+    throw new Error(`twin: the twin's ${which} upload did not show as its serving version`);
   };
   // The first upload wears no commit, so a twin that fails a proof below never passes for staging's commit.
   const commit = resources.bindings.find((b) => b.type === 'plain_text' && b.name === 'DEPLOY_COMMIT')?.text ?? null;
   const unlabelled = metadata.bindings.map((b) => (b.name === 'DEPLOY_COMMIT' ? { ...b, text: UNPROVEN } : b));
-  await upload({ ...metadata, bindings: unlabelled });
+  const first = await upload({ ...metadata, bindings: unlabelled });
   await api({ method: 'POST', path: `/workers/scripts/${TWIN}/subdomain`, body: { enabled: false, previews_enabled: false } });
 
   // Proof, read back: no public address, and the same code as the version staging serves.
   const address = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/subdomain` });
   if (address.enabled !== false || address.previews_enabled !== false) throw new Error('twin: the twin still has a workers.dev address');
   await assertNoDomain(api);
-  await sameCode();
+  await sameCode('first', first);
   if (commit) {
     // Proven: the same modules again, now with the commit, the secrets kept and nothing left to migrate.
     const { migrations: _done, ...rest } = metadata;
-    await upload({ ...rest, bindings: metadata.bindings.filter((b) => b.type !== 'secret_text'), keep_bindings: ['secret_text'] });
-    await sameCode();
+    const second = await upload({ ...rest, bindings: metadata.bindings.filter((b) => b.type !== 'secret_text'), keep_bindings: ['secret_text'] });
+    await sameCode('second', second);
   }
   return { twin: TWIN, first: !existing, commit, modules: modules.map((m) => m.name), migration: metadata.migrations?.new_tag ?? null, sameCode: true };
 }

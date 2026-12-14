@@ -29,7 +29,7 @@ export const ROUTER_MARKUP = `<main id="nowhere" hidden><div class="qf-page qf-p
 export const ROUTER_SCRIPT = `// The grammar's rows as the server reads them, each pattern compiled once.
 const PAGES = ${JSON.stringify(PAGES)}.map((p) => Object.assign(p, { re: new RegExp(p.pattern) }));
 const ROUTER = ${JSON.stringify(ROUTER_TEXT)};
-const VIEW_PATH = { feed: "/feed", goals: "/goals", library: "/library" };
+const VIEW_PATH = { feed: "/feed", ideas: "/ideas", goals: "/goals", library: "/library" };
 // A collection's id, its segments decoded one by one (pages.ts' \`segmentsOf\`): an empty, \`.\` or \`..\` segment, a bad
 // escape or a slash inside one is no page.
 function segmentsOf(enc) {
@@ -96,12 +96,13 @@ function drawPage(boot, at) {
   }
   drawnAt = at; setDrawnAt = null;
   if (!p) { show("nowhere"); $("nowhere-path").textContent = ROUTER.missing.replace("{path}", path); retitle(); return; }
-  if (p.row.name === "files" && boot && !(history.state && history.state.page === "file")) {
+  if ((p.row.name === "files" || p.row.name === "artifacts") && boot && !(history.state && history.state.page === "file")) {
     // A fresh tab at a file: the list is rebuilt beneath it, so the viewer's Back lands on the Library, not outside.
     history.replaceState(null, "", "/library"); history.pushState({ page: "file" }, "", at);
   }
   show(p.row.view);
   if (p.row.name === "files") libShow(p.id);
+  else if (p.row.name === "artifacts") artShow(p.id);
   else if (p.row.name === "library") closeViewer();
   // Home is the open chat, or (reached from the placeholder, F8) the chat a fresh open draws, opened here.
   if (p.row.name === "home") {
@@ -137,7 +138,9 @@ window.addEventListener("popstate", () => {
 const booted = pageAt(location.pathname);
 drawPage(true);
 // Home becomes the chat the list opened, unless the person has gone elsewhere meanwhile (the placeholder opens none).
-chats(booted && booted.row.name === "chat" ? booted.id : null).then(() => {
+// The boot's list, kept so a send to the main chat made before it answers waits for it (feed-ideas.ts' \`toMain\`).
+const listedAtBoot = chats(booted && booted.row.name === "chat" ? booted.id : null);
+listedAtBoot.then(() => {
   if (location.pathname === "/" && chatId) { drawnAt = chatPath(chatId); hist(() => history.replaceState(history.state, "", chatPath(chatId))); }
   retitle();
 });

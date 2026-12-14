@@ -1,7 +1,8 @@
 // The chat's own halves of the Approvals ports (split from engine.ts at F15, which stood at the 600-line cap): a
 // turn's tally of what its cards became, kept in the chat's meta, the context a turn runs under, the reply a
 // colleague's request gets when its card is decided, carried back to the chat that asked, and the words code says
-// for a performed action (F59).
+// for a performed action (F59), and the push a raised card sends the person's devices (P19).
+import { log } from "../obs/log.ts";
 import type { ApprovalPorts, Tally } from "./approvals.ts";
 import type { ChatFrame } from "./frames.ts";
 import { ownTask, type TurnContext } from "./gate.ts";
@@ -47,3 +48,32 @@ export const sayAnnounce =
     });
     broadcast({ type: "message", turn: turnId, id, text });
   };
+
+/**
+ * A raised card handed to the person's delivery outbox (P19, B-P19-11), which pushes it when no client of theirs is
+ * open. A push that fails, thrown or refused, is logged: the card itself waits in the chat either way.
+ */
+export const pushCard =
+  (hooks: EngineHooks, chatId: () => string, defer: (p: Promise<unknown>) => void): ApprovalPorts["raised"] =>
+  (c) => {
+    const push = hooks.cardRaised;
+    if (!push) return;
+    const failed = (reason: string) => log("approval.push_failed", { chat: chatId(), card: c.card, reason: reason.slice(0, 200) }, "error");
+    defer(
+      push(c.principal, { card: c.card, chat: chatId(), label: c.label }).then(
+        (r) => {
+          const out = r as { ok?: boolean; code?: string } | null;
+          if (out && out.ok === false) failed(out.code ?? "refused");
+        },
+        (e: unknown) => failed(String(e)),
+      ),
+    );
+  };
+
+/** The chat's own Approvals ports: the words for a performed action, the turn's tally, a colleague's reply and the card's push. */
+export const chatPorts = (store: ChatStore, hooks: EngineHooks, chatId: () => string, broadcast: (frame: ChatFrame) => void, now: () => number, defer: (p: Promise<unknown>) => void) => ({
+  say: sayAnnounce(store, broadcast, now),
+  tally: (turnId: string, add: Partial<Tally>) => addTally(store, turnId, add),
+  reply: replyToColleague(store, hooks, chatId),
+  raised: pushCard(hooks, chatId, defer),
+});

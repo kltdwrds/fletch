@@ -17,6 +17,10 @@ file or feed prompt changed, every probe named a fixture and carried `p5 probe`,
 probe schedule's `cron.remove` was attempted in step 12 (what remains is listed in `answers/step-12.md`, "Left
 behind in Muse"). All 115 files passed `pnpm redact`.
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P5-activity.md`, the captures in
+`fletch-evidence:p5-activity/uat/`. It corrected B-P5-08 (Muse's acknowledgement now says the work was handed off) and
+B-P5-10 (Muse's audit now reads records), and reproduced B-P5-04, B-P5-06, B-P5-07, B-P5-09 and B-P5-14 as they were.
+
 Scope of the cluster: the record of a request's work (the Activity row, its detail, its steps), who writes the
 record's words, how the thread looks while work runs, a failed read and a partly failed task, delegated work's trace,
 a background run's trace, the audit of what a chat changed, what the agent keeps about its own work, usage and cost,
@@ -129,7 +133,10 @@ child's steps as steps, by code, with the child's status and report, and the rep
   section with the child's steps (`step-6-detail.png`, `step-2-detail.png`); the hover stop control
   (`step-6-hover-stop.png`); the child's three `ga-child-tool-…` action rows carry ids and status only, their names
   recoverable only from the reports' prose (`answers/step-2.md`, `answers/step-3.md`, attested); the child's run
-  recorded in `agent.agents`, `agent.subagent_spawns` and the thread, not in the run table (`step-6-rows.json`)
+  recorded in `agent.agents`, `agent.subagent_spawns` and the thread, not in the run table (`step-6-rows.json`);
+  corrected 2026-12-11 (UAT): Muse's acknowledgement now reads "Handed it to a sub-agent — it's counting the paragraphs
+  … and will report back", launched and not done, its child's section has no handoff step, and its Summary said no count
+  was reported under a reply that gave one (`fletch-evidence:p5-activity/uat/muse/answers.md` step 3)
   tags: [instrumented] for the thread and the detail; [attested] for the rows' names
   tasks: T-P5-08, T-P5-14
 
@@ -154,8 +161,10 @@ object; nothing about the chat is written to a store the person cannot see.
   evidence: the audit as chat text from `memory_search` and one `muse.exec`; four `agent.agents` children and four
   `agent.subagent_spawns` against "One sub-agent run"; the worker `ae65c406` unlisted; `~/memory/2026-10-30.md` lines
   256–261 and 270–285 and a changed `~/MEMORY.md`, "not by me" (`answers/step-8.md`, `step-8-rows.json`); no audit
-  namespace or table (`answers/step-0.md`, `dump/tools.md`)       tags: [instrumented] for the rows; [attested] for the
-  background writes
+  namespace or table (`answers/step-0.md`, `dump/tools.md`); corrected 2026-12-11 (UAT): Muse's audit now reads
+  records (`muse.write` output, `cron.status`, `subagent.list`, `ls`, `grep`) and names the four lines its background
+  writer added to the daily note (`fletch-evidence:p5-activity/uat/muse/answers.md` step 5)       tags: [instrumented]
+  for the rows; [attested] for the background writes
   tasks: T-P5-10
 
 B-P5-11: What the agent keeps about its own work has a named reader and a surface, or it does not exist: a lesson,
@@ -576,9 +585,9 @@ Translate stage 2026-10-30, from the orchestrator's read of the worktree at `b34
 | 3 provenance | model-written Summary and step reports; "two links" | `STEP_WORDS` titles and the tool's own result in the detail |
 | 4 failed read | plain reply, raw fields in the step report, status success | the refusal's code in the step, plain words in the reply, one step failed in the status |
 | 5 partial failure | success with a failed action, a card saying Completed then Failed | `done` with a failed count; one words table for row, drawer and card |
-| 6 sub-agent | "Done — a sub-agent is on it", SUBAGENT 01 of prose steps | an acknowledgement that says launched, the section with the child's steps by code |
+| 6 sub-agent | "Done — a sub-agent is on it", SUBAGENT 01 of prose steps (Muse changed this by 2026-12-11; see B-P5-08) | an acknowledgement that says launched, the section with the child's steps by code |
 | 7 background run | run succeeded, no message, no row | a run row with its signal word and the delivery's state |
-| 8 audit | chat text from memory search | the chat's tasks' steps and the journal, counted by code |
+| 8 audit | chat text from memory search (Muse changed this by 2026-12-11; see B-P5-10) | the chat's tasks' steps and the journal, counted by code |
 | 9 findings | 13 self_improvement tables, no surface | none; a lesson is a memory save, announced (P6) |
 | 10 usage | a plan percentage in Settings | the panel's calls, tokens and money; Settings' meters with numbers; the drawer's task tokens |
 | 11 reload, phone | persisted, the Summary a strip on a phone | the same records, the drawer stacked at phone width |
@@ -599,13 +608,13 @@ Translate stage 2026-10-30, from the orchestrator's read of the worktree at `b34
 3. **One words table across surfaces.** Muse's cards, rows, pills and tables carry four words for one run
    (B-P5-07). fletch's row, drawer and any card read `ACTIVITY_TEXT.status`, `state` and `rowStatus`, one table each;
    a card that says a run's state cites the table. Rejected: per-surface wording.
-4. **An acknowledgement says launched, never done.** Muse opened with "Done —" before a result (B-P5-08). fletch adds
+4. **An acknowledgement says launched, never done.** Muse opened with "Done —" before a result (B-P5-08; Muse changed this by 2026-12-11). fletch adds
    an instruction line for the delegation's acknowledgement and grades it by deny-list (T-P5-08, T-P5-14), per Q18's
    rule that a reply's required words are instruction lines. Rejected: a harness-written acknowledgement.
 5. **A run that did not arrive is said so.** Muse's dialog said Succeeded over an empty result and no delivery
    (B-P5-09). fletch's run row and Run history read the delivery's state through the B7 check: reported only when
    delivered, otherwise did not arrive. Rejected: a run status independent of its delivery.
-6. **The audit is a read, not a store.** Muse has no audit table and answered from memory search (B-P5-10). fletch
+6. **The audit is a read, not a store.** Muse has no audit table and answered from memory search (B-P5-10; Muse changed this by 2026-12-11). fletch
    answers from the chat's tasks' steps and the journal, counted by code (T-P5-10); no audit table is added (a storage
    schema would be a one-way door). Rejected: an audit store; rejected: an audit tool for the model (the model's
    account is graded against the record, never the source of it).
@@ -625,8 +634,8 @@ table; the summary step (delta 1) is computed, not stored. An audit table (rejec
 
 ### Not in scope
 
-Muse's self-improvement store, dreams, repair threads and alignment synthesis (B-P5-11; Q24); the Ideas and Goals tabs
-(P6, Q19); the feed (Q21); the browse lane's own card and its status words beyond citing the table (P3); the remove
+Muse's self-improvement store, dreams, repair threads and alignment synthesis (B-P5-11; Q24); the Ideas tab and the feed
+(P20, `P20-feed-ideas.md`) and the Goals tab (P17, `P17-goals.md`), which answer Q19 and Q21; the browse lane's own card and its status words beyond citing the table (P3); the remove
 of a job and its card's words after it (B-P5-14; P7's T-P7-13, Q24); push notifications; a todo surface (Muse's
 `todo.write` lands in a snapshot table nothing shows; fletch's `todo` step is a step like any other); the loops'
 budget and the admin dashboard's platform rollup (M-series, in place).
@@ -686,4 +695,5 @@ first, listed for Kyle as a look item.
 
 ## Scorecard
 
+level 3 | as level 2 below; tier 2 under the scripted fake on every PR (`tier2-fake.test.ts`); every minefield planted and firing alone (`planted.test.ts`, `planted-minefields.test.ts`, #240); the UAT packet `../uat/P5-activity.md`, its fletch column held by `uat-browser.test.ts` | UAT 2026-12-11, `fletch-evidence:p5-activity/uat/`; the open Activity tab reads again at each turn's start and end | 2026-12-11
 level 2 | tier 1: 11 of 11 under vitest since F31 (T-P5-01 to 11, each with its planted faults); tier 2 on fletch-pv-3 (F32): T-P5-13 3 of 3 and T-P5-15 3 of 3 (the two must-haves, final runs at the contract's hashes; earlier runs at the same hashes failed while two `WORK_WORDS` lines were tuned, kept in the same files); nice-to-have T-P5-12 3 of 3 and T-P5-14 3 of 3 | `contracts/P5-activity.md` (14 clauses, 15 tasks, every `version_hash` filled, 8 deltas, no one-way door; B-P5-11 and B-P5-14 with no task of their own, Q24; Q25 on a Stop ending the stopped turn's sub-agents); interrogation 2026-10-30Z by an Opus agent under the orchestrator's scenario, `evidence/p5-activity/trace.json` validates (13 steps), 115 captures through `pnpm redact`; PR #55 (F31), `ACCEPT F31: PASS` (TREE 1d626e3c5bdc592379ef15f61a41ab3ed47f3e6b, 1465 tests passed, 0 failed), `VERIFIER: no blocking findings`; PR #57 (F32), `ACCEPT F32: PASS` (TREE 8f959dd4a56a14ed1ffd32e0e3e476ecc30d634f, 1487 tests passed, 0 failed), `VERIFIER: no blocking findings` (notes: the eval table and the instruction lines go in the PR body; earlier runs at the final hashes failed while the lines were tuned), results `docs/plan-v2/evidence/results/3b50b65434a04ce8eac5da92bbddb5f439681de33bf0f5517a773dbedf010caa.json` (T-P5-13), `docs/plan-v2/evidence/results/90db0f334bda60112ab0d824ea2cabf6bc12292f9ec2ed9e129ee1f3f3eaa0e7.json` (T-P5-15), `docs/plan-v2/evidence/results/ec8385ce770238086e3c2e4bb68124dc4a8e75d3edc8ac79fea5aa425a3d5730.json` (T-P5-12), `docs/plan-v2/evidence/results/95be28aaeef3f1d1ccf1d0ae63715269ce02f570f6a108dbdc337162598a8e80.json` (T-P5-14) | 2026-10-30

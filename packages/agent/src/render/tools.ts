@@ -10,7 +10,7 @@ import type { WriteResult } from "../files/store.ts";
 import type { DocumentCall, LinkResult, ShareListResult, ShareResult } from "../files/links.ts";
 import type { JournaledRevoke } from "../files/journaled.ts";
 import { replacedWords } from "../files/tools.ts";
-import { LINK_TTL_MS, lifeWords, SHARE_DEFAULT_MINUTES, SHARE_MAX_MINUTES } from "../files/links.ts";
+import { LINK_TTL_MS, lifeWords, SHARE_DEFAULT_MINUTES, SHARE_MAX_MINUTES, UNTIL_REVOKED } from "../files/links.ts";
 import type { EffectBuffer } from "../chat/tools.ts";
 import type { Namespace, ToolSpec } from "../tools/registry.ts";
 import type { Host, HostFailure } from "@qyvr/host";
@@ -144,7 +144,7 @@ export function documentsNamespace(api: DocumentsApi, requester: string, effects
       const r = await api.shares(requester);
       if (!r.ok) throw err(r.code, r.reason);
       const live = r.shares.filter((s) => !s.expired);
-      const lines = live.map((s) => `- ${s.id}: ${s.path}, expires ${when(s.expiresAt)}`);
+      const lines = live.map((s) => `- ${s.id}: ${s.path}, ${s.expiresAt >= UNTIL_REVOKED ? "open until revoked" : `expires ${when(s.expiresAt)}`}`);
       const gone = r.shares.length - live.length;
       const head = live.length ? `LIVE SHARES: ${live.length}` : "LIVE SHARES: none; no file of the person's is shared by a link that opens now";
       return text([head, ...lines, ...(gone ? [`${gone} expired link${gone === 1 ? "" : "s"} no longer open${gone === 1 ? "s" : ""}.`] : [])].join("\n"), { shares: live.map((s) => ({ id: s.id, path: s.path, expiresAt: s.expiresAt })) });

@@ -107,7 +107,7 @@ const setDollars = (micros) => micros === 0 ? SETTINGS.free : micros < 10000 ? S
 // The dialog: which pane is shown, and on a phone whether the nav (the first page) or a pane is. A nested pane's
 // Back goes to the pane it sits under; elsewhere Back is the phone's way back to the nav.
 let setNow = "general";
-const SET_LOAD = { general: () => settings(), connectors: () => connectors(), connector: () => connectorPage(), permissions: () => permissions(), devices: () => settingsDevices(), security: () => security(), messaging: () => delivery(), company: () => company(), loops: () => loops() };
+const SET_LOAD = { general: () => settings(), connectors: () => connectors(), connector: () => connectorPage(), permissions: () => permissions(), devices: () => settingsDevices(), security: () => security(), messaging: () => { delivery(); channelsPane(); ownersPane(); }, company: () => company(), loops: () => loops() };
 function setPane(k) {
   setNow = k;
   const nested = k in SET_NESTED, top = nested ? SET_NESTED[k] : k;
@@ -323,6 +323,57 @@ async function delivery() {
     $("stopped-note").textContent = d.stopped.length ? "" : SETTINGS.nothingStopped;
   } catch (e) { couldNot($("delivery-now"), "your delivery settings", e); }
 }
+// Messaging apps and the person's own addresses (P18): each row's code rides on data-code, refusals in words.
+async function channelsPane() {
+  const list = $("channels-list"); list.replaceChildren();
+  try {
+    const d = await getJson("/channels");
+    for (const a of d.apps) {
+      const row = el("div"); row.className = "qf-srow is-static"; row.dataset.app = a.app; row.dataset.status = a.status;
+      const t = el("span", a.name), sub = el("span", a.status.replace("_", " ")); t.className = "tx"; sub.className = "sub"; t.append(sub);
+      const b = el("button", a.status === "linked" ? SETTINGS.disconnectApp : SETTINGS.link); b.className = "qf-tlink";
+      b.onclick = async () => {
+        const r = await post(a.status === "linked" ? "/channels/disconnect" : "/channels/link", { app: a.app });
+        const out = await r.json().catch(() => ({}));
+        if (r.ok && out.link) { coded($("channels-result"), SETTINGS.linkHow + " ", ""); const l = el("a", a.name); l.href = out.link; $("channels-result").append(l); }
+        else if (r.ok) coded($("channels-result"), "Done.", "");
+        else coded($("channels-result"), out.reason || "That did not go through.", out.code);
+        channelsPane();
+      };
+      row.append(t, b); list.append(row);
+    }
+    if (!d.apps.length) { const n = el("div", SETTINGS.appsNone); n.className = "qf-srow is-static"; n.id = "channels-none"; n.dataset.code = d.unavailable ? d.unavailable.code : ""; list.append(n); }
+  } catch (e) { couldNot($("channels-result"), "your messaging apps", e); }
+}
+async function ownersPane() {
+  const list = $("owners-list"); list.replaceChildren();
+  try {
+    const d = await getJson("/mail/owners");
+    for (const o of d.owners) {
+      const row = el("div"); row.className = "qf-srow is-static"; row.dataset.owner = o.address; row.dataset.state = o.state;
+      const t = el("span", o.address), sub = el("span", o.state === "active" ? "verified" : "waiting for its code"); t.className = "tx"; sub.className = "sub"; t.append(sub);
+      const x = el("button", "Remove"); x.className = "qf-tlink"; x.type = "button";
+      x.onclick = async () => { await post("/mail/owners/remove", { address: o.address }); ownersPane(); };
+      row.append(t, x); list.append(row);
+      // A waiting address gets its own row for the code, so a phone keeps the address whole.
+      if (o.state === "pending") {
+        const code = el("div"); code.className = "qf-srow is-static";
+        const c = el("input"); c.className = "qf-input"; c.placeholder = SETTINGS.ownerCode; c.setAttribute("aria-label", SETTINGS.ownerCode); c.inputMode = "numeric"; c.autocomplete = "one-time-code";
+        const v = el("button", SETTINGS.ownerVerify); v.className = "qf-tlink"; v.type = "button";
+        v.onclick = async () => { const r = await post("/mail/owners/verify", { address: o.address, code: c.value }); const b = await r.json().catch(() => ({})); coded($("owners-result"), r.ok ? "Verified." : b.reason || "Not verified.", r.ok ? "" : b.code); ownersPane(); };
+        code.append(c, v); list.append(code);
+      }
+    }
+    if (!d.owners.length) { const n = el("div", SETTINGS.ownersNone); n.className = "qf-srow is-static"; list.append(n); }
+  } catch (e) { couldNot($("owners-result"), "your mail addresses", e); }
+}
+$("owners-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await post("/mail/owners/add", { address: $("owner-address").value });
+  const b = await r.json().catch(() => ({}));
+  coded($("owners-result"), r.ok ? "A code is on its way to " + b.address + ". Enter it here." : b.reason || "Not added.", r.ok ? "" : b.code);
+  ownersPane();
+};
 async function prefs(body) {
   const r = await post("/delivery/preferences", body);
   if (r.ok) coded($("delivery-result"), "Saved.", ""); else await failedTo($("delivery-result"), "Not saved", r);

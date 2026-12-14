@@ -14,10 +14,16 @@ import { JOB_ID } from "../jobs/body.ts";
 import { nextSlotAfter } from "../jobs/schedule.ts";
 import { runWord, statusWords } from "../jobs/status-words.ts";
 import type { JobStatus } from "../jobs/store.ts";
+import type { GoalCall, GoalRecord, GoalResult } from "../goals/store.ts";
+import type { FeedCall, FeedResult } from "../feed/store.ts";
+import { feedRoutes } from "./feed-routes.ts";
 import type { ChatEntry, ChatsCall } from "../person/chats.ts";
 import { SPEAKERS } from "../speech/speech.ts";
+import type { ArtifactCall, ArtifactResult } from "../artifacts/calls.ts";
+import { artifactRoutes } from "./artifact-routes.ts";
 import { type AttachmentDirectory, attachmentRoutes } from "./attachment-routes.ts";
 import { type ConnectorReads, connectorRoutes } from "./connector-routes.ts";
+import { type MemoryPage, memoryRoutes } from "./memory-routes.ts";
 import { servedResponse } from "./share-routes.ts";
 
 type Refusal = { ok: false; code: string; reason?: string };
@@ -57,6 +63,8 @@ export interface AppDirectory extends ConnectorReads {
   loops(person: string): Promise<unknown>;
   /** The person's audio pieces (F72): their `Person`'s `audio_items` rows, which the Library's Audio section lists. */
   audio?(person: string): Promise<{ ok: true; items: unknown[] } | Refusal>;
+  /** The person's artifacts (P4), the viewer's reads answered by their own `Person` for them alone. */
+  artifacts?(person: string, call: ArtifactCall): Promise<ArtifactResult>;
   /** The person's voice (F72): read for Settings > Voice, and set there with writer `settings` and a journal row. */
   voice?(person: string): Promise<{ ok: true; speaker: string; set: boolean } | Refusal>;
   voiceSet?(person: string, speaker: string): Promise<{ ok: true; speaker: string } | Refusal>;
@@ -65,6 +73,10 @@ export interface AppDirectory extends ConnectorReads {
   /** The usage display /usage on|off sets (G-02), the person's own preference in their `Person`. */
   usagePref?(person: string): Promise<{ ok: true; usage: boolean } | Refusal>;
   usagePrefSet?(person: string, on: unknown): Promise<{ ok: true; usage: boolean } | Refusal>;
+  /** The person's goals and tracked items (P17, D-0039), each call decided by their own `Person` as the person. */
+  goals?(person: string, call: GoalCall): Promise<GoalResult>;
+  /** The person's feed and ideas (P20, D-0041), each call decided by their own `Person` as the person. */
+  feed?(person: string, call: FeedCall): Promise<FeedResult>;
   /** The person's uploads (M24.3): their `Person` keeps the rows and decides every read; the bytes are in the bucket. */
   attachments?: AttachmentDirectory;
   /** One chat's newest tasks (F12), answered by that `Chat` for its owner alone. */
@@ -73,6 +85,8 @@ export interface AppDirectory extends ConnectorReads {
   chatTask(person: string, chatId: string, turnId: string): Promise<TaskResult>;
   /** Stops a running task (F31): its turn, or the delegation still out once its turn ended. */
   chatTaskStop(person: string, chatId: string, turnId: string): Promise<{ ok: boolean; code?: string }>;
+  /** The owner's memory page and its forget (D-0043), each call made by their own `Person` as the person. */
+  memoryPage?: MemoryPage;
   /** One home file read for its owner: its lines and when it last changed. */
   homeFile(person: string, path: "IDENTITY.md" | "SOUL.md" | "MEMORY.md"): Promise<unknown>;
   now(): number;
@@ -82,6 +96,10 @@ export interface AppDirectory extends ConnectorReads {
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
 const failed = (r: unknown) => (r as { ok?: boolean }).ok === false;
 const statusOf = (code: string) => (/NOT_OWNER|NOT_YOURS/.test(code) ? 403 : /NOT_FOUND|UNKNOWN/.test(code) ? 404 : /MAIN_REFUSED|EXISTS|IN_PROGRESS/.test(code) ? 409 : 400);
+/** A goal route's record id and what it does to it (P17): read with none, or status, rename or delete. */
+const GOAL_PATH = /^\/app\/goals\/((?:goal|tracked)_[0-9a-f-]{36})(?:\/(status|rename|delete))?$/;
+/** A goal or tracked item as the Goals tab draws a row: its title, its current state under it, and what it is. */
+const goalItem = (r: GoalRecord) => ({ id: r.id, title: r.title, sub: r.currentState, kind: r.kind, done: r.status === "completed", completedAt: r.completedAt });
 const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Decided cards the Approvals page keeps showing, the latest first. */
 export const DECIDED_SHOWN = 20;
@@ -169,8 +187,12 @@ export async function appRoutes(request: Request, url: URL, person: string, dir:
   // An upload is multipart, so it is answered before the JSON body is read (M24.3).
   const attached = await attachmentRoutes(request, url, person, dir.attachments);
   if (attached) return attached;
+  const artifact = await artifactRoutes(request, url, person, dir.artifacts ? (p, c) => (dir.artifacts as NonNullable<AppDirectory["artifacts"]>)(p, c) : undefined);
+  if (artifact) return artifact;
   const body = write ? (((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>) : {};
   const answer = (r: unknown, status = 200) => (failed(r) ? json(r, statusOf((r as Refusal).code)) : json(r, status));
+  const memory = await memoryRoutes(request, url, person, body, dir.memoryPage);
+  if (memory) return memory;
 
   if (url.pathname === "/app/chats" && request.method === "GET") {
     // The Person says which chats are the person's; each Chat says, for its owner, when it last had something to
@@ -231,8 +253,11 @@ export async function appRoutes(request: Request, url: URL, person: string, dir:
 
   if (url.pathname === "/app/library" && request.method === "GET") {
     // The person's own files alone (M23.4): memory is the sheet's Profile and skills are the workshop's.
-    // Their audio pieces beside them (F72): the Audio section lists the records, never a loose file.
-    return json({ ok: true, files: await part(() => dir.files(person)), ...(dir.audio ? { audio: await part(() => (dir.audio as NonNullable<AppDirectory["audio"]>)(person)) } : {}) });
+    // Their audio pieces beside them (F72): the Audio section lists the records, never a loose file. Their artifact
+    // records (P4, B-P4-11): the record's own listing, pages, apps and audio pieces alike.
+    // A deploy that keeps no artifact record says so, so the page never shows its absence as an empty Library.
+    const artifacts = { artifacts: dir.artifacts ? await part(() => (dir.artifacts as NonNullable<AppDirectory["artifacts"]>)(person, { op: "list" })) : { ok: false, code: "ARTIFACTS_UNAVAILABLE", reason: "this deploy keeps no artifact record" } };
+    return json({ ok: true, files: await part(() => dir.files(person)), ...(dir.audio ? { audio: await part(() => (dir.audio as NonNullable<AppDirectory["audio"]>)(person)) } : {}), ...artifacts });
   }
   // The usage display (G-02): read when the page loads, set by the composer's /usage on|off.
   if (url.pathname === "/app/usage" && (request.method === "GET" || request.method === "POST")) {
@@ -343,6 +368,28 @@ export async function appRoutes(request: Request, url: URL, person: string, dir:
   }
 
   if (url.pathname === "/app/loops" && request.method === "GET") return answer(await dir.loops(person));
+  // The Goals tab (P17, B-P17-11): both active lists and Completed goals in one read, a record's details, and the
+  // person's own tick, rename and delete. A tick is the person's (delta 9): no reason is asked, and the store records it.
+  if (url.pathname === "/app/goals" || GOAL_PATH.test(url.pathname)) {
+    const goals = dir.goals;
+    if (!goals) return json({ ok: false, code: "GOALS_UNAVAILABLE", reason: "this deploy keeps no goals" }, 400);
+    const call = (c: GoalCall) => part(() => goals(person, c));
+    if (url.pathname === "/app/goals" && request.method === "GET") {
+      const lists = await Promise.all([call({ op: "list", kind: "tracked" }), call({ op: "list", kind: "goal" }), call({ op: "list", kind: "tracked", status: "completed" }), call({ op: "list", kind: "goal", status: "completed" })]);
+      const bad = lists.find(failed);
+      if (bad) return answer(bad);
+      const [tracking, active, doneT, doneG] = lists.map((r) => (r as { records: GoalRecord[] }).records.map(goalItem));
+      const completed = [...(doneT ?? []), ...(doneG ?? [])].sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+      return json({ ok: true, tracking, goals: active, completed });
+    }
+    const [, id, act] = GOAL_PATH.exec(url.pathname) ?? [];
+    if (id && !act && request.method === "GET") return answer(await call({ op: "get", id }));
+    if (id && act === "status" && request.method === "POST") return answer(await call({ op: "status", id, status: body.status as never }));
+    if (id && act === "rename" && request.method === "POST") return answer(await call({ op: "rename", id, title: String(body.title ?? "") }));
+    if (id && act === "delete" && request.method === "POST") return answer(await call({ op: "delete", id }));
+  }
+  const fed = await feedRoutes(request, url, body, dir.feed ? (c) => part(() => (dir.feed as NonNullable<AppDirectory["feed"]>)(person, c)) as Promise<FeedResult> : undefined);
+  if (fed) return fed;
   const reads = await connectorRoutes(request, url, person, dir);
   if (reads) return reads;
 

@@ -20,9 +20,10 @@ export function isPurchaseKind(kind: string): boolean {
 
 /**
  * Kinds that run only under the person's fresh approval card, every time: a public share link (M24.3), a host the agent
- * proposed for a credential (M25.1), a disconnect asked in chat and a mailed code used once (F36, P9 deltas 6 and 8).
+ * proposed for a credential (M25.1), a disconnect asked in chat and a mailed code used once (F36, P9 deltas 6 and 8),
+ * and a messaging app's link ended in chat (P18, B-P18-06).
  */
-export const FRESH_CARD_KINDS: readonly string[] = ["files.share", "credentials.host", "credentials.revoke", "credentials.otp"];
+export const FRESH_CARD_KINDS: readonly string[] = ["files.share", "credentials.host", "credentials.revoke", "credentials.otp", "channels.disconnect"];
 export function needsFreshCard(kind: string): boolean {
   return FRESH_CARD_KINDS.includes(kind);
 }

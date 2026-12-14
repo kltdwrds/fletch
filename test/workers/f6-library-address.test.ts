@@ -1,8 +1,8 @@
 // F6: the Library's file address (D-0009's grammar, its collection rule). A file is `/library/files/<path>`, each
 // segment encoded alone and decoded one by one; the page booted there draws the viewer on that file, opening one from
 // the list pushes its address, the viewer's Back is the browser's back, and Copy link copies the address. `?file=` is
-// gone. `/library/<collection>/<id…>` is a page only for a registered collection: `files` here, `artifacts` the
-// artifact plan's row to add (D-0010). The page is the shipped script under the page harness over the authority
+// gone. `/library/<collection>/<id…>` is a page only for a registered collection: `files` and `artifacts`
+// (D-0010, P4's viewer). The page is the shipped script under the page harness over the authority
 // world's real routes and each member's real `PersonFiles`, as Sam or Pat of solo-sam; the model is the scripted fake.
 import { describe, expect, it } from "vitest";
 import { passkeyIdentity, SESSION_COOKIE } from "@qyvr/host-cloudflare";
@@ -221,7 +221,7 @@ describe("[F6] the grammar's collection rule", () => {
 
   it("the page draws the not-found page at those paths and names them", async () => {
     const w = world();
-    for (const at of ["/library/files/%2e%2e/x", "/library/files/a%2Fb.md", "/library/files/%E0%A4%A", "/library/other/x", "/library/artifacts/x"]) {
+    for (const at of ["/library/files/%2e%2e/x", "/library/files/a%2Fb.md", "/library/files/%E0%A4%A", "/library/other/x", "/library/artifacts/a%2Fb"]) {
       const p = await pageAt(w, ada.email, at);
       expect([at, p.byId("app").dataset.view, p.byId("nowhere").hidden, p.viewing()]).toEqual([at, "nowhere", false, null]);
       // The browser resolves the escaped dots before the page reads the address.
@@ -229,15 +229,14 @@ describe("[F6] the grammar's collection rule", () => {
     }
   });
 
-  it("/library/artifacts/x is the not-found page with 404 until the artifact plan registers its collection (D-0010's row)", async () => {
-    // `files` is the one registered collection; `artifacts` is the artifact plan's row in `COLLECTIONS` to add.
-    expect(Object.keys(COLLECTIONS)).toEqual(["files"]);
-    expect(PAGES.filter((r) => r.pattern.startsWith("^/library/")).map((r) => r.name)).toEqual(["files"]);
+  it("/library/artifacts/<slug> is a page of the Library once P4 registers its collection (D-0010's row)", async () => {
+    expect(Object.keys(COLLECTIONS)).toEqual(["files", "artifacts"]);
+    expect(PAGES.filter((r) => r.pattern.startsWith("^/library/")).map((r) => r.name)).toEqual(["files", "artifacts"]);
     const { sessions, get } = await signedIn();
     for (const cookie of [sessions.sam, sessions.pat]) {
       const r = await get("/library/artifacts/x", cookie);
-      expect([r.status, r.headers.get("location")]).toEqual([404, null]);
+      expect([r.status, r.headers.get("location")]).toEqual([200, null]);
     }
-    expect(pageOf("/library/artifacts/x")).toBeNull();
+    expect(pageOf("/library/artifacts/how-tides-work")).toMatchObject({ row: { name: "artifacts", view: "library" }, id: "how-tides-work" });
   });
 });

@@ -109,7 +109,7 @@ describe("[M1.1] model adapter", () => {
   });
 
   it("a dropped stream surfaces as a failed turn, never as success", async () => {
-    // A drop after the first token is the turn's: nothing is re-sent, to this model or another (D-0020).
+    // A drop after the first token is the turn's: nothing is re-sent, to this model or another (D-0044).
     const dropped: FakeStep = { drop: { text: "Your Tuesday is completely free and", afterBytes: 150 } };
     const { chat, ledgerRows } = setup([dropped, dropped]);
     const socket = chat.connect();

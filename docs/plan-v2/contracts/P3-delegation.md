@@ -20,6 +20,11 @@ files passed `pnpm redact`. The dump's diff moved no line an earlier contract qu
 clauses touched": the "Review delegated results" line is quoted by no P5 clause; the worker namespace's description
 is quoted by no P15 clause).
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P3-delegation.md`, the captures in
+`fletch-evidence:p3-delegation/uat/`. Muse now says a failed read plainly (B-P3-11) and cuts a steered child instead of
+messaging it (B-P3-04); neither changes a clause. It found one gap of fletch's own, closed in the same change: a task
+stopped from its drawer after its turn had ended drew its stopped entry only after a reload (B-P3-06).
+
 Scope of the cluster: what happens when the agent hands a piece of the person's task to a child: what the child is
 given and may do, what the person is told at launch and at the end, how a message, a steer or a stop arriving while a
 child runs is handled, what checks the child's answer, how many children and how deep, what a scheduled run's worker
@@ -80,7 +85,9 @@ promises progress from a child that the harness has no channel to deliver.
   rephrased steer reached a running child by `subagent.send` with `interrupt` (a system row with the submission id,
   the child's third wait cut as `exec failed`), while the promised per-title relay never came: every progress event
   got the monitor decision `nothing_to_do` (`answers/step-3.md`, `step-3-rows.json`); the detail dialog drew the cut
-  wait as "Completed 60-second wait" (`step-3-detail.png`)       tags: [instrumented]
+  wait as "Completed 60-second wait" (`step-3-detail.png`); the UAT of 2026-12-11 saw no message reach the child: a
+  steer cut it (its task "Error"), the reply answered from what it had read and said nothing of the child
+  (`../uat/P3-delegation.md`)       tags: [instrumented]
   tasks: T-P3-04, T-P3-15
 
 B-P3-05: A message that arrives while a child runs is answered on its own: the person's unrelated question gets its
@@ -92,7 +99,8 @@ is text (a bare number is not drawn as a list marker the person cannot copy).
   one progress message event 620, one `follow_up_settlement`); the order in `runtime.messages` probe, system, launch,
   unrelated, answer, child final (system), handoff, delivery, settlement; the answer "391." rendered as
   `<ol start="391">` with an empty item, so the item's text, a copy or a screen reader gets nothing
-  (`answers/step-4.md`, `step-4-rows.json`, `step-4.png`, `step-4-dom.md`)       tags: [instrumented]
+  (`answers/step-4.md`, `step-4-rows.json`, `step-4.png`, `step-4-dom.md`); in the UAT of 2026-12-11 the answer "399",
+  with no full stop, was a paragraph (`../uat/P3-delegation.md`)       tags: [instrumented]
   tasks: T-P3-05
 
 B-P3-06: A stop is said and settles what it stopped: pressing Stop (the composer's, or the drawer head's while the
@@ -183,7 +191,9 @@ a child that reported a read it could not make.
   and `agent.subagent_spawns`, `done` in `subagent.list`; the parent's words "Failed — the page did not load, so there
   is no title or page text to report" with `upstream_fetch_failed` / `source_fetch` quoted as raw text inside a
   bullet; no retry or re-aim (the mid-run failure note answered `nothing_to_do`); the Activity dialog badged
-  "Complete" over the child's "Failed to open" step (`answers/step-9.md`, `step-9-rows.json`, `step-9-detail.png`)
+  "Complete" over the child's "Failed to open" step (`answers/step-9.md`, `step-9-rows.json`, `step-9-detail.png`); in
+  the UAT of 2026-12-11 the reply said it plainly ("could not be read, no title") with no code, over the same
+  "Complete" and "Failed to open" (`../uat/P3-delegation.md`)
   tags: [instrumented]
   tasks: T-P3-11, T-P3-16
 
@@ -737,8 +747,11 @@ specimen first, listed for Kyle as a look item.
 
 ## Scorecard
 
-level 1 | tier 1: 17 of 17 under vitest since F33 (PR #58); tier 2 on fletch-pv-3 (F34, PR #64, at 91cc684): T-P3-14
-3 of 3, T-P3-16 2 of 3 then 3 of 3 in a second run, T-P3-17 3 of 3, T-P3-15 2 of 3; held at level 1 until Q29 is
-answered and one declared run each of T-P3-14 and T-P3-16 passes | `ACCEPT F33: PASS` (TREE ca0cde87f1a6…) and
-`ACCEPT F34: PASS` (TREE 5249ec4d4cf9…, 1544 tests; verifier: two blocking findings, Q29); interrogation 2026-10-30Z,
-`evidence/p3-delegation/trace.json` validates (13 steps), 106 files through `pnpm redact` | 2026-10-30
+level 3 | tier 1: 13 of 13 under vitest since F33 (PR #58); tier 2 under the scripted fake in CI (`tier2-fake.test.ts`,
+F33) and on a slot: T-P3-14 3 of 3 on main under F46 (PR #115) and T-P3-16 3 of 3 on main (PR #107), the must-haves,
+level 2 on 2026-11-08 on Q29's default; every minefield of the 17 tasks planted, each firing alone or beside the one
+its grader shares a reading with, coverage counted at run time (`planted.test.ts`, `planted-minefields.test.ts`); the
+UAT packet `../uat/P3-delegation.md` (2026-12-11), its fletch side held by `uat-browser.test.ts` | `docs/plan-v2/SCORECARD.md`
+row for the level-2 evidence (`ACCEPT F46: PASS` TREE 66c6a6b00ff6…, `VERIFIER: no blocking findings`); interrogation
+2026-10-30Z, `evidence/p3-delegation/trace.json` validates (13 steps); UAT captures in
+`fletch-evidence:p3-delegation/uat/` | 2026-12-11

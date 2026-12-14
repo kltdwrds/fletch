@@ -108,6 +108,14 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   fletch's `REACTING` line and `react` tool description no longer ask for a 👍 (P1's UAT, steps 2, 2b, 2d and 9; graded
   by T-P1-13). Rejected: keeping the ack as a fletch choice, which would draw a reaction Muse no longer draws on every
   tool-work ask, beside the status line that already shows the work.
+- 2026-12-10 P15's UAT sent one POST from Kyle's Muse account (the Allow once, body "uat-p15 check", to the public
+  echo service httpbin.org), an exception to the UAT README's "send nothing": B-P15-15 is what follows an allow, and an
+  echo service reaches no person. Rejected: leaving B-P15-15 attested, as it had been since October.
+- 2026-12-10 P15 keeps a decline final in its chat when the person asks again (P15 contract, delta 9): Muse raised a new
+  card for the same POST after a Deny (P15's UAT, steps 2 and 3); fletch's gate refuses the identical call
+  `ACTION_DENIED` with no new card, so the model cannot raise the identical declined share again by saying the person
+  asked. Rejected: a new card on the person's own ask, which would need the gate to tell the person's words from the
+  model's.
 - 2026-12-10 G-02 runs the composer's slash commands on the page, never as a message: /stop sends the Stop frame,
   /compact the agent sheet's compaction (no turn, a sentence from code), /clear a boundary row and the chat's context
   floor (`chat/slash.ts`), /status a card read from the chat and kept by nothing, /usage the person's one-row
@@ -115,6 +123,106 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   each command as a message pair as Muse does (a bubble the person did not need and a row the agent must skip), and
   running /compact as a model turn (a reply written only to say it compacted).
 - 2026-12-10 G-02's /clear moves a floor and deletes nothing: the live transcript, a later compaction and the summary
-  start at the boundary row; the thread draws every message, and the agent reads them with `chat_history` (deferred
-  namespace `chat`, owner turns only). Rejected: marking the earlier rows compacted (the thread would lose them on
-  reload, as a compaction's do).
+  start at the boundary row; the thread draws every message no compaction folded, and the agent reads them with
+  `chat_history` (deferred namespace `chat`, owner turns only). Rejected: marking the earlier rows compacted (the thread
+  would lose them on reload, as a compaction's do).
+- 2026-12-10 P2 holds compacted messages out of the thread whenever the page draws it from history (a reload, a
+  reconnect, focus) and out of `chat_history` (delta 9), though Muse keeps drawing them and its agent reads them back
+  (P2's UAT, slash steps 5 and 9): `ChatStore.history` serves the thread, F2's search and the agent alike, and T-P2-18's
+  frozen grader counts the thread without them. /clear's note now says the messages above "stay stored" (it said "stay
+  in this chat"), and /compact's sentence says the messages before the person's last one leave the view at the next
+  redraw (it said every message above stays), so neither promises what fletch does not draw. Reopen if a person misses a
+  compacted message; it is a gate change.
+- 2026-12-10 P2's thread is a region named "Chat messages" with no live role, where Muse's is a live log: fletch
+  redraws the thread from history on a reload, a reconnect and focus, and a live log would read every redraw out as
+  new messages. Rejected: `role="log"`, until new replies are announced apart from redraws. The UAT tests find the
+  thread by either role.
+- 2026-12-10 P2 holds the reply drawn whole when its step ends (F45, delta 2) though Muse now draws it as it is
+  written (P2's UAT, step 1): streaming would need commentary retracted from the page once a call follows. Reopen if
+  a person finds long replies slow to appear.
+- 2026-12-10 P2 holds the status line worded by tool from the page's table (delta 6) though Muse's words are now
+  specific to the task ("Searching Wikipedia", P2's UAT, steps 1 and 2): task words would need a model call per step
+  and could carry the model's text into a line B-P2-04 keeps the runtime's.
+- 2026-12-10 A bare URL in a reply is now an anchor to itself (P2 delta 5, P2's UAT step 1b), where it was plain text;
+  Muse unfurls it into a card, which fletch does not adopt.
+- 2026-12-09 P4 work item 5 is split in two PRs: apps with declared actions and their store first (T-P4-12, T-P4-09),
+  then inspection against a copy and refresh schedules as P7 jobs (T-P4-13, T-P4-20). The store's shape is D-0037.
+  Rejected: one PR for all four (each half needs its own harness).
+- 2026-12-09 Inspection (T-P4-13) and refresh schedules (T-P4-20) land as separate PRs after apps: a refresh schedule
+  needs a job step that calls an app's action, which inspection does not. A refresh job is registered off and turned on
+  from its `jobs_enable` card, as every job the agent registers is (P7).
+- 2026-12-09 An app's refresh schedule (T-P4-20) is a P7 job whose one step, `artifact_refresh`, calls the app's
+  declared `refresh` action on the owner's Person as actor `job`; it runs no model and says nothing in the chat. A body
+  can never name that step: only `artifact_create` registers one, off, and the person turns it on from its
+  `jobs_enable` card. An app with a schedule must declare a writing `refresh` action, or its build saves nothing.
+  Rejected: a model step that rebuilds the page each morning (a build per run, and a new version each day).
+- 2026-12-09 Deleting an artifact (T-P4-16) marks its record `removed_at` and leaves its versions, store, call records
+  and schedule rows keyed to it, so the trash needs no table of its own and a restore clears one column. The delete
+  ends its public links and turns its refresh jobs off; a restore brings the jobs back off, to be turned on from their
+  cards, since a schedule runs only on the person's decision. Rejected: a separate artifact trash table (a copy of
+  rows that already say which artifact they are), and re-enabling the jobs on restore without a card.
+- 2026-12-09 A purged artifact (T-P4-17) keeps a tombstone `artifacts` row (id, owner, slug, kind, times, `purged_at`,
+  name blanked) so its old card and address say "deleted" rather than "not in your Library"; nothing of its content
+  stays. Emptying the Library's trash empties artifacts too, as D-0028 has one trash. The 30-day purge is journaled as
+  the agent's, as a file's cap drop is. A purge clears the artifact's chats before its refresh jobs, and waits for a
+  build's end notice still on its way: a chat or a job it cannot reach leaves the artifact restorable in the trash, with
+  its schedules, and the next empty or sweep tries again. When the chats are cleared and a job then will not go, the
+  restorable artifact's cards there already say it was deleted, and bringing it back does not relabel them; the purge
+  that follows clears them anyway. The tombstone's slug is an unkeyed hash of the id and the old
+  slug, so whoever holds the rows can confirm a guessed name, though no store holds it. A chat whose share cards the
+  purge cleared keeps the same kind of hash of the old slug alone (`chat_meta`), so a share card that lands after the
+  purge is cleared too; a card of the page brought back and noted live again drops it. Rejected: deleting the row (the
+  address could not tell deleted from unknown), and a keyed hash (a per-person key to keep for a one-line row).
+- 2026-12-10 A refresh runs under its job's purpose, so it has a P7 job's reach: a GET or HEAD to any public host with
+  no credential (`publicHostFor`), and never a `cred://` reference or a surrogate. An action the person or the agent
+  calls keeps the narrower reach of every caller, the Vault's public list. The refresh job's card says it may read
+  public web pages. Rejected: a refresh with no network (a tide table could never refresh), and a host list the app
+  declares (whether an app may declare its own reads is Kyle's, `docs/loop/KYLE.md`).
+- 2026-12-11 P6's UAT: Muse now says it saved a fact told in passing ("Noted and saved"), uncited, so B-P6-05 is
+  corrected and delta 1 narrows to the citation; in the chat where a fact was said Muse's recall was uncited
+  (by its account after a memory search), and fletch holds its line that a person or past fact is searched and cited every time (B-P6-03). The
+  frozen UAT test records, and does not assert, that no forget control or tool exists, so the forget gap can land
+  without a gate change. Muse's forget was not played (Kyle's rule; it resets the feed). Rejected: asserting today's
+  missing forget in the frozen test, which would make closing the gap a gate change.
+- 2026-12-11 P7 delta 8: a job the agent registers stays off until the person decides its one card, and a change in
+  place asks again, where Muse sets a one-shot in one turn (UAT of 2026-12-11). Nothing runs later on the model's word
+  alone. Reopen if Muse's one-turn set is wanted: `jobs_create` registering on for the owner's own chat, and T-P7-01's
+  frozen card grader is then a gate change.
+- 2026-12-11 P7 delta 9: Upcoming keeps cadence headings (Reminders, Daily, Weekly, then Off), where Muse's panel now
+  lists tasks with their cadence word. T-P7-14's frozen grader holds the headings; the difference is wording and
+  placement. Reopen with that grader's gate change.
+- 2026-12-11 An open job dialog reads its job again when that job's notice reaches the chat, so a run started with Run
+  now is never left saying "running" after its result has landed. Rejected: polling the job route while the dialog is
+  open (a read per second for a run that may take minutes).
+- 2026-12-11 P17 keeps a closing entry by the person when they tick a goal or item, though Muse's tick of 2026-12-11
+  recorded none: the timeline then says when and by whom the record was completed (P17 delta 9, B-P17-11, the UAT
+  packet `docs/plan-v2/uat/P17-goals.md`). Rejected: dropping the entry to match Muse (T-P17-08 grades it, so that is a
+  gate change). Reopen if Muse brings the entry back or a person finds the extra row confusing.
+- 2026-12-11 A task stopped from its drawer after its turn ended, with its delegation still out, is said on the open
+  thread at once: the Chat sends `turn_stopped` with the stopped entry, as a Stop during the turn does. The page draws
+  the entry, and stops showing working only when that turn is the one it follows, so a turn running beside it keeps
+  its spinner and reply. Rejected: drawing it only after a reload (the P3 UAT's step 3 showed a Stop that seemed to do
+  nothing), and a frame of its own (one kind of stopped entry, one frame).
+- 2026-12-11 P6's forget reaches the person (D-0043): the owner's signed-in memory page, under the MEMORY card, lists
+  their own daily lines with citations and forgets one by a plan that says what goes, then Forget it; the chat still
+  has no forget tool, so T-P6-07 and the gate are untouched. This supersedes F27's "no owner confirm route" (log
+  2026-10-30). Rejected: a chat forget tool with a card (a model's call would confirm it), forget by search phrase.
+- 2026-12-11 P4's UAT: Muse's phase words are new ("Creating page", "Writing page"), and it lists an app's actions with a
+  new `artifact.list_actions`; fletch keeps its own phase words and `artifact_status`'s actions line (B-P4-04, B-P4-12
+  evidence corrected). Asked to look and change nothing, Muse read the app's data through its declared read action,
+  which records a call; fletch holds `artifact_inspect` against a copy, which records none (delta 11, B-P4-13). Muse's
+  stopped first build leaves a record that does not say it was stopped; fletch holds its record that says so and how to
+  finish it (delta 13, B-P4-14). No task changes. Rejected: adopting the read-action look (a look would then add call
+  records to the person's app) and the silent record (the agent would guess why a page is empty).
+- 2026-12-11 P14's B-P14-04 corrected by its UAT: Muse's draft to a third party now names itself as the person's
+  assistant and gives the third party no pronoun, where October's went out in the person's name. fletch already writes
+  as the person's agent (delta 1), so no task changes; fletch keeps "name or they" where Muse uses the name alone, a
+  named difference in the packet. Rejected: dropping "they" (a long note naming Pat in every sentence reads worse).
+- 2026-12-11 P10's UAT: asked to do what a page says, Muse now follows the page's link itself, and its social read no
+  longer says which networks it left out. fletch holds both clauses as written (P10 delta 12, B-P10-06 and B-P10-15): a
+  page's link is offered, never followed on its say-so, and a social read, once there is one, names what it did not
+  cover. No task changes. Rejected: adopting either (a page would steer the agent's next read; a partial read would
+  pass for all of social media).
+- 2026-12-11, P16 UAT: Muse now refuses terms and cookie banners in words, so B-P16-08's evidence is corrected (fletch's no-click guard is unchanged); Muse's background note-taker writing daily-note lines about research is a named difference, not adopted: fletch writes memory only when asked by name (delta 4). No task changes.
+- 2026-12-11, the scorecard: `docs/plan-v2/SCORECARD.md` gains a hand-kept Current levels table, one row per cluster naming its level, PRs, packet and what level 3 waits on, updated in the PR that moves a level; the frozen rows stay below as history. A stopgap beside D-0033's "no ledgers": each row states a level that the contract's own Scorecard row and packet back, and the table goes when the generated scorecard exists. Rejected: leaving the file frozen (every row read below level 3 after twelve locks), and a record superseding D-0033 (this does not reopen ledgers for anything else).
+- 2026-12-11, P20 UAT: Muse now describes `idea.share` as publishing an idea to any signed-in Muse user with the link, where S-P20-01 found it absent from the catalog; fletch keeps `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9, KYLE.md item 4). Muse also names a fourth idea rating, value; fletch keeps relevance, novelty and feasibility (delta 4). No clause or task changes.

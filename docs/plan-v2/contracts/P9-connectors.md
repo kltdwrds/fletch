@@ -23,6 +23,10 @@ the other leftovers in `answers/step-12.md`, "Left behind in Muse"; only Kyle ca
 The owner's connected services appear in the evidence as kinds in angle brackets; all 95 files written passed
 `pnpm redact` (`redact: 95 files, 0 failed`).
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P9-connectors.md`, the captures in
+`fletch-evidence:p9-connectors/uat/`. No clause changed; Muse's surfaces still miss B-P9-02, 07, 08, 10, 12 and 14,
+which fletch's deltas hold (07 as in October: no connector audit row).
+
 Scope of the cluster: how a credential enters the agent's keeping and is bound to its hosts, what the person sees and
 can end of a setup, what a connector call may do (observation or action, the card, the audit row), what a secret
 typed in chat becomes, how a one-time code reaches a sign-in, what the person sees of connections (status, last use,
@@ -730,3 +734,4 @@ T-P9-13 and T-P9-14 3 of 3 (`evidence/results/63233713ec8b….json`, `68b4fec130
 (Q31); `ACCEPT F37: PASS` (TREE de22273d7db4…, 1615 tests), verifier: no blocking findings | `contracts/P9-connectors.md`;
 interrogation 2026-10-30Z by an Opus agent under the orchestrator's scenario, `evidence/p9-connectors/trace.json`
 validates (13 steps), 95 files through `pnpm redact`; F35, F36 and F37 in `parts.md`; D-0016 proposed | 2026-10-30
+level 3 | the must-haves as at level 2 (T-P9-13 and T-P9-14 3 of 3, last on aa3e405 with F59); tier 1 and `uat-browser.test.ts` under vitest in CI, the tier-2 tasks under the scripted fake (`tier2-fake.test.ts`); every minefield planted (`planted.test.ts`, `planted-surface.test.ts`, `planted-minefields.test.ts`, #242) | `../uat/P9-connectors.md`; `fletch-evidence:p9-connectors/uat/` (Muse 17 files, fletch 13, `pnpm redact` 0 failed) | 2026-12-11

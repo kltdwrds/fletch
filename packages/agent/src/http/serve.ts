@@ -6,6 +6,7 @@
 import { OBJECT_CLASSES } from "../objects/names.ts";
 import { type DispatchProps, identify } from "./identity.ts";
 import { HOOK_PATH, webhook } from "./ingress-routes.ts";
+import { CHANNEL_HOOK_PATH, channelHook } from "./channel-routes.ts";
 import { shareRoute } from "./share-routes.ts";
 import { platformLifecycle } from "./lifecycle-routes.ts";
 import { wantsPage } from "./pages.ts";
@@ -56,6 +57,8 @@ export async function serve(request: Request, env: Env, props: DispatchProps | n
   // Webhooks carry no session: the source's signature is checked by its `Ingress` (M6.1).
   const hook = url.pathname.match(HOOK_PATH);
   if (hook && deps.dir.ingress) return webhook(request, hook[1] as string, deps.dir.ingress);
+  // A messaging provider's webhook carries no session either: the provider verifies it by its own scheme (P18).
+  if (url.pathname === CHANNEL_HOOK_PATH && deps.dir.channelHook) return channelHook(request, deps.dir.channelHook);
 
   // Login, logout and recovery are the host's, answered before any session exists.
   const owned = await hostOf(env).identity.routes(request, url);

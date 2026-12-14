@@ -15,6 +15,11 @@ export type StepSpec =
   | { kind: "approval"; prompt: string; timeoutMinutes: number }
   /** Queues the previous step's output to the job's chat through the outbox. */
   | { kind: "notify" }
+  /**
+   * Calls the `refresh` action of the one app this job refreshes (P4 B-P4-20): the owner's `Person` finds the app by the
+   * job's id. Only `artifact_create` defines it; a body can never name it.
+   */
+  | { kind: "artifact_refresh" }
   /** Steps a test registers; a body can never name one. */
   | { kind: `fixture:${string}`; [k: string]: unknown };
 

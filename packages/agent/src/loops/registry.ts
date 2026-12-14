@@ -10,12 +10,16 @@ import { dayStart } from "../ledger/budget.ts";
 import type { LedgerSink, RunRow, RunSignal } from "../ledger/types.ts";
 import { createStreamFn } from "../model/adapter.ts";
 import { type ModelConfig, modelFor } from "../model/routes.ts";
+import { parseCode } from "../obs/code.ts";
 
 export const PERSON_LOOPS = ["memory-upkeep", "relationships", "reflection", "skill-review"] as const;
 export const COMPANY_LOOPS = ["company-upkeep", "company-skill-review", "onboarding-study", "cost-report"] as const;
+/** The person's feed loops (P20 delta 2): the editions that write their Feed and the run that proposes their Ideas (`feed/loops.ts`). */
+export const FEED_LOOPS = ["feed-editions", "ideas"] as const;
 export type PersonLoop = (typeof PERSON_LOOPS)[number];
 export type CompanyLoop = (typeof COMPANY_LOOPS)[number];
-export type LoopId = PersonLoop | CompanyLoop;
+export type FeedLoop = (typeof FEED_LOOPS)[number];
+export type LoopId = PersonLoop | CompanyLoop | FeedLoop;
 
 /** Each loop's default flag and daily token budget; the cost report makes no model call, so zero. */
 export const LOOP_DEFAULTS: Record<LoopId, { enabled: boolean; budget: number }> = {
@@ -27,6 +31,8 @@ export const LOOP_DEFAULTS: Record<LoopId, { enabled: boolean; budget: number }>
   "company-skill-review": { enabled: true, budget: 30_000 },
   "onboarding-study": { enabled: true, budget: 20_000 },
   "cost-report": { enabled: true, budget: 0 },
+  "feed-editions": { enabled: true, budget: 40_000 },
+  ideas: { enabled: true, budget: 20_000 },
 };
 
 /** Lines one upkeep call reads at most; more evidence is taken in further calls within the budget. */
@@ -181,7 +187,7 @@ export class LoopRun {
     const message = await (await streamFn(model, context, { maxTokens: model.maxTokens })).result();
     if (message.stopReason === "error" || message.stopReason === "aborted") {
       const text = message.errorMessage ?? "MODEL_CALL_FAILED: no detail";
-      return refuse(text.includes(":") ? text.slice(0, text.indexOf(":")) : "MODEL_CALL_FAILED", text);
+      return refuse(parseCode(text).code ?? "MODEL_CALL_FAILED", text);
     }
     const raw = message.content.map((c) => (c.type === "text" ? c.text : "")).join("");
     try {

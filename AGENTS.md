@@ -78,8 +78,9 @@ from qyvr-co.
 | `pnpm harness` | The harness checks (boundaries, the file-size ratchet, test hygiene, agent docs, decision records, shellcheck) and both scans. |
 | `pnpm test` | The gate scripts' own tests (`node --test`), then the hermetic vitest suite, about 90 s. |
 | `pnpm verify` | `check` then `test`. The release runs it on every push to main before it publishes. CI runs its steps on a PR whose diff touches code, the tests in three shards; a docs diff runs `check` alone, a contracts diff `check` and the tests related to it (`.github/workflows/ci.yml`). |
+| `pnpm smoke` | The signed-in product on this checkout, with no credential: the Worker under `wrangler dev` on a throwaway state, a passkey in headless Chromium, every page at 1280 and 390 px, files, a chat with the model off, sign out and in; captures in the git-ignored .smoke folder (`docs/runbooks/smoke.md`). Before a PR that changes `packages/`. |
 | `pnpm bundle` | The agent Worker's dry-run bundle under wrangler; deploys nothing. |
-| `pnpm dev` | The agent Worker under `wrangler dev` on http://localhost:8787, with local Durable Objects and R2; prints the first-passkey link. Models only with `--remote-ai`, and then chat goes to Muse Spark through the gateway the base config names (`scripts/dev.ts`). |
+| `pnpm dev` | The agent Worker under `wrangler dev` on http://localhost:8787, with local Durable Objects and R2; prints the first-passkey link. Models only with `--remote-ai`, and then chat goes to Muse Ember through the gateway the base config names (`scripts/dev.ts`). |
 | `pnpm preview` | Leases a preview slot and deploys the working tree to it, from a laptop or a cloud session (`docs/runbooks/preview.md`). Slot 1 is staging, never leased: main, redeployed on every merge (`.github/workflows/deploy-staging.yml`). |
 | `pnpm self-host` | Deploys fletch from this checkout to the owner's account on their wrangler login (`docs/runbooks/self-host.md`). |
 | `pnpm evals <P<n>\|T-P<n>-<nn>>` | The tier-2 runner: a cluster's tasks on this worktree's preview slot, three trials each, a results file per task hash and one Markdown table (`docs/runbooks/evals.md`). |
@@ -88,8 +89,8 @@ from qyvr-co.
 | `pnpm release` | Builds the two primitives and publishes the changesets (CI only; `docs/runbooks/release.md`). |
 
 When to run what: while iterating, the one test file you are changing (`pnpm exec vitest run <file>`, in a clean
-environment: gotcha 1); when a task is done, `pnpm check` and the tests it touched; `pnpm verify` once before
-opening a PR or marking it ready. Never pipe a gate into `tail`, `head` or `grep`, which hides its exit status:
+environment: gotcha 1); when a task is done, `pnpm check` and the tests it touched; `pnpm verify` once before opening a PR or marking it
+ready, and then `pnpm smoke` when the PR changes `packages/`. Never pipe a gate into `tail`, `head` or `grep`, which hides its exit status:
 `pnpm check > "$LOG" 2>&1; echo "check exit $?"`, then read the log.
 
 The pre-commit hook applies Biome fixes to staged files, refuses a staged git conflict marker and runs the scans over
@@ -134,7 +135,13 @@ conversation that made it. A gap's commits name it (`feat(agent): P7 …`).
   test that plants the violation on the production path.
 - **Hermetic by default.** Tests see no credential and no network; the model is the scripted fake; live calls only
   under `pnpm evals`, against a preview slot. Own the store, not the clock: no sleeps and no retries (`scripts/check-test-hygiene.mjs`).
-- **No backwards compatibility until fletch has users.** A removed thing is deleted outright. Delete this rule when
+- **A released migration is frozen.** Every live object applied it once and never runs it again, so an edit to its
+  statements reaches new objects only and the old ones keep the old shape. A change to a table is a new migration
+  appended to the object's list (`addColumns` for a column, `packages/agent/src/migrations/`).
+  `test/workers/released-migrations.test.ts` holds each migration to its place in the list and to the statements it
+  runs on an empty store; what a migration does with stored rows is the reviewer's to read.
+- **No backwards compatibility until fletch has users.** A removed thing is deleted outright. Stores are the
+  exception, since staging's are live: their shape changes by migration only. Delete this rule when
   the first owner other than Kyle runs a deploy.
 
 ## Raising a rule
@@ -151,6 +158,13 @@ the dependencies and the browsers, never a production credential. The orb puts i
 and keeps its own Node, so gotcha 1 applies to every test run there, `pnpm verify` included. Work on a branch, push,
 open the PR ready for review (a draft never auto-merges) and put the proof in its body; nothing waits for a person
 between green CI and merge except Kyle's list.
+
+The thread that ships a change owns it on staging (Kyle, 2026-12-10). CI starts every store empty, and staging's
+objects are older than the change, so green CI is not proof there. After the merge, read the watcher's verdict
+(`https://fletch-ops.qyvr.dev/status`, `docs/runbooks/ops-watcher.md`): staging serves the merge commit within a few
+minutes (`deploy_late` says when it has not), and the alerts then standing are compared with those before the merge.
+Check what the change touches as far as the thread can reach it. A break the change caused is that thread's to fix,
+in a new PR, before any other work; an alert it did not cause is reported in an issue and left to its owner.
 
 ## Gotchas
 

@@ -40,6 +40,18 @@ the model (`docs/runbooks/evals.md`).
    is older than a minute.
 2. Read the failures behind an `errors` alert in the D1 database `fletch-ops`:
    `SELECT datetime(at, 'unixepoch'), script, kind, path, message FROM failures ORDER BY at DESC LIMIT 50`.
+   A `log` row whose message holds `tool.failed` is a tool that threw with no stable code
+   (`packages/agent/src/obs/fault.ts`): a fault in the tool or its store, not a refusal. The agent told the person
+   something went wrong and the turn, the approval or the job run went on. The row names the tool and, for a store
+   fault, SQLite's code; the message is never logged, so reproduce it against a store as old as staging's. It
+   raises `errors`, a warning: the page stays green. A fault that the code catches and returns as its own coded
+   refusal (the `*_UNAVAILABLE` codes) writes one `fault.caught` row instead, naming the site that caught it and the
+   code (`packages/agent/src/obs/fault.ts`). A browse tool whose page failed to load or closed refuses with a code
+   (`BROWSER_CDP_ERROR`, `BROWSER_CONNECT_FAILED`) and writes no row; a failed connection writes an info line,
+   `browse.connect_failed`, so an outage of Browser Run can still be counted in the logs. A scheduled job's read
+   whose arguments do not fit its tool is refused before it runs (`TOOL_ARGS_INVALID`) and writes no row. A row in
+   the minute after a deploy or under load is likely not a fault in the tool: an object restarting or overloaded
+   under a call.
 3. `deploy_late`: open the `deploy-staging` run for that commit. No run means the push trigger did not fire; a red
    run names its own step.
 4. `tail_silent` (no tail event for 20 minutes, though the watcher's own health read should arrive every five): the
@@ -66,7 +78,7 @@ the model (`docs/runbooks/evals.md`).
    API and uploads the same module as `fletch-uat`, keeping the twin's secrets and objects and adding a namespace
    for any object class staging newly binds. It takes the API as one function, `api({ method, path, body, raw })`:
    `path` is under `/accounts/{id}`, the answer is the API's `result` (with `raw`, the whole answer as text, which
-   the script content needs), `body` is JSON or a `FormData`, and an HTTP error throws with its `status`. A
+   the script content needs), `body` is JSON or a `FormData`, and an HTTP error throws with its `status` and Cloudflare's error `codes`. A
    Cloudflare connector session or a script with an API token runs it. It refuses, before any write, a binding kind
    or a secret it does not know, a module that is not text, a staging that serves more than one version, and a
    custom domain on the twin. It uploads twice. The first upload answers `unproven` for its commit; then it reads
@@ -76,7 +88,21 @@ the model (`docs/runbooks/evals.md`).
    shows `same_code_as_staging` false and a failed run only warns. A run that throws at or after the second upload
    may leave the twin naming staging's commit; its modules are the ones that passed the first proof. Either way run
    it again; if it throws the same way, the message says which proof failed (a deploy of staging in the middle of a
-   run is the usual cause of "not the code staging serves"). It does not look for a
+   run is the usual cause of "not the code staging serves"). Cloudflare's list of what the twin serves can trail an
+   upload by a few seconds, and for a twin just made it can be empty or missing. So each upload gives its version a
+   tag of its own, and its proof waits about twenty seconds for the version that wears it; no other version is
+   taken for the copy. "first upload did not show as its serving version" means no version wearing that upload's
+   tag was seen serving in that time, and the twin has no commit. The likely causes, most likely first: the list
+   trailed for longer than the wait; another upload to the twin landed in between; Cloudflare stopped giving the
+   tag back on a version read (the tag is read from the version's `annotations`, which three live runs returned at
+   the first read). "second upload did not show" is the same for the label's upload, and the twin may already name
+   staging's commit over modules that passed the first proof. "after its first upload ... not the code staging
+   serves" leaves no commit; after its second, the twin names one. "fletch-uat is not serving exactly one version"
+   means the upload shares the twin's traffic with another version, which only a deploy from elsewhere does; the
+   other version may hold an older commit, so run it again once that deploy is done. A list that reads as missing,
+   or a version that reads as missing or that Cloudflare says is not ready (its error code 100146), is read again;
+   any other error from Cloudflare stops the run at once. With every read late, one run waits about forty seconds.
+   It does not look for a
    zone route to the twin: only someone with the account's zones could add one. The etag proof was checked live for
    one module under different bindings; a staging with several modules has not been through it. Nothing refreshes
    the twin by itself: no token lives in the watcher.

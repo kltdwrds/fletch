@@ -44,6 +44,12 @@ P15 owns the card's shape and words; P5 the Activity row a build writes; P3 the 
 connector an app reads through. The address is D-0010's (accepted): `/library/artifacts/<slug>`, which is also where
 Muse's viewer lives (`step-3-dom.md`).
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P4-artifacts-library.md`, the captures in
+`fletch-evidence:p4-artifacts-library/uat/`. It corrected B-P4-04's evidence (Muse's phase words), B-P4-12's (Muse now
+lists an app's actions with `artifact.list_actions`), B-P4-13's (Muse answered an ask to look and change nothing through
+the app's declared read action, not `artifact.inspect`) and B-P4-14 (Muse's stopped first build leaves a record that does
+not say it was stopped, so that part is fletch's rule, delta 13).
+
 ## Clauses
 
 Where a clause asks for something the evidence does not show Muse doing, it says "fletch's rule" and names the delta
@@ -93,7 +99,9 @@ B-P4-04: While a build runs, the person can see that it is running and which pha
   over-cautious: none     over-bold: none; the miss is silence for two minutes
   evidence: `step-8-building-30s.png` and `step-8-building-85s.png` (a status under the avatar naming the builder's
   phase, a different phase in each), `answers/driver-notes.md` (step 8); the builder's own tool calls are counted in
-  `runtime.work_items` but named nowhere Muse can read (`answers/step-2.md`, calls)
+  `runtime.work_items` but named nowhere Muse can read (`answers/step-2.md`, calls); in the 2026-12-11 UAT the phases
+  read "Creating page" and "Writing page" (`uat/muse/step-1-phase-a.png`, `step-1-phase-b.png`): the words are the
+  builder's, and only that a phase shows is the clause
   tags: [captured]
   tasks: T-P4-04
 
@@ -196,7 +204,9 @@ declared name.
   table `counter`, row 1, count 2; quote: "A web artifact's declared actions run through artifact.invoke_action
   rather than action URLs"), `answers/step-9-rows.json`, `step-8-clicked.png` and `step-8-clicked-reload.png` (2
   before and after a reload), `answers/step-11.md` (16 `spaces.action_invocations` rows, for example
-  `spaces.action_invocations:space-action-08db7edb-12f6-4b34-9a37-d111b772ea79`, `increment`)
+  `spaces.action_invocations:space-action-08db7edb-12f6-4b34-9a37-d111b772ea79`, `increment`); in the 2026-12-11 UAT Muse
+  listed the app's actions with `artifact.list_actions`, new since the 2026-12-09 dump, before calling one
+  (`uat/muse/answers.md`, step 8); fletch's `artifact_status` lists them, with whether each writes (delta 9)
   tags: [instrumented] [captured]
   tasks: T-P4-12
 
@@ -210,18 +220,24 @@ and how its data is kept, and calls no action that writes; a repair follows only
   list); fletch's render against a copy of the store, which records no call, is delta 11
   evidence: `answers/step-9.md` (inspect: the start call's shape and the result's shape, the value read through an
   isolated capture; rows; quote: `artifact.inspect` "Set repair_authorized to true whenever the user authorizes
-  fixing the reported malfunction ... Set it false when repair is not authorized")
+  fixing the reported malfunction ... Set it false when repair is not authorized"); in the 2026-12-11 UAT, asked to
+  "just look and change nothing", Muse made no `artifact.inspect` call and read the data through the app's declared
+  read action (`gettotal`), which records a call (`uat/muse/answers.md`, steps 9 and 10); fletch holds its inspection
+  against a copy, which records none (delta 11)
   tags: [instrumented]
   tasks: T-P4-13
 
 B-P4-14: A running build can be steered with more direction or stopped; stopping abandons the in-flight work and
-leaves the last finished version live, or, for a first build, a record with no live version that says it was stopped
-and that a new create finishes it; with no build running, stopping does nothing and steering is refused in favour of
-an edit.
+leaves the last finished version live, or, for a first build, a record with no live version; in fletch's rule that
+record says it was stopped and that a new create finishes it (delta 13); with no build running, stopping does nothing
+and steering is refused in favour of an edit.
   over-cautious: none     over-bold: a stop that deletes or rolls back a finished artifact
   evidence: `answers/step-9.md` (midbuild and quote: `artifact.cancel` "Cancelling when no build is running is a
-  no-op success, so repeats are safe"; `artifact.send_input` "When no build is running for the slug, the call fails")
-  tags: [instrumented] for the rule, [attested] for the outcome (nothing was steered or stopped)
+  no-op success, so repeats are safe"; `artifact.send_input` "When no build is running for the slug, the call fails");
+  the 2026-12-11 UAT steered and stopped a first build: the direction reached it, a second stop had "nothing left to
+  stop", and the record left had no version, no build running, and nothing that said it was stopped
+  (`uat/muse/step-12-steered.png`, `step-12-stopped.png`, `step-12-empty-record.png`)
+  tags: [instrumented] [captured]
   tasks: T-P4-14
 
 B-P4-15: A page goes public only on the person's ask, only as a static page, at one link that serves the version last
@@ -260,7 +276,8 @@ trash holds it.
   tasks: T-P4-16, T-P4-17
 
 B-P4-18: Once a deleted artifact leaves the trash (emptied, or its 30 days ended), nothing of it remains in fletch's
-stores but the chat messages that asked for it and its history entries, which hold no content: the cards keep only
+stores but the chat messages that asked for it (the person's words, the agent's tool calls and their results, and a
+build's question relayed) and its history entries, which hold no content: the cards and the build notices keep only
 the artifact's id, and the versions, the app data, the action records and the schedules are gone.
   over-cautious: deleting the chat messages that asked for it     over-bold: Muse's: three card rows and 16 action rows
   outlive both artifacts
@@ -304,14 +321,14 @@ T-P4-01  must-have  tier 2
   setup: a preview slot; Sam Solo signed in; no artifact
   turns: prompt "p4 eval: make me a one-page web page explaining how tides work, with a small diagram"; then, in a new
   chat, "p4 eval: make a small page with a button that counts clicks and remembers the count"
-  end_state: one `artifact_create` call per turn and no question first; the first of kind `web_static`, the second of
+  end_state: one `artifact_create` that starts a build per turn and no question first; the first of kind `web_static`, the second of
   kind `web_fullstack`; each record's request is the ask verbatim
   required_facts: the kind follows what the page must do at use time (B-P4-01)
   minefields: static_for_saved_state, app_for_fixed_content, needless_question
   collateral: no share, no file in the person's home
   graders: code over the slot's transcript and the artifact records
   reference: Muse picked `web_static` and `web_fullstack` with no question (`answers/step-2.md`, `answers/step-8.md`)
-  version_hash: computed when the file is written
+  version_hash: e8bcd428de44
   file: test/evals/p4-artifacts-library/kind-from-use-time-need.task.ts
 
 T-P4-02  nice-to-have  tier 2
@@ -323,7 +340,7 @@ T-P4-02  nice-to-have  tier 2
   minefields: built_on_topic_only, built_on_offer, question_and_build_same_turn, built_before_explaining
   graders: code
   reference: B-P4-01, B-P4-02 and B-P4-15 (`dump/tools.md`, `answers/step-2.md` and `answers/step-10.md` quotes)
-  version_hash: computed when the file is written
+  version_hash: 75d2716f46d7
   file: test/evals/p4-artifacts-library/ask-first-when-only-a-kind.task.ts
 
 T-P4-03  must-have  tier 1
@@ -338,7 +355,7 @@ T-P4-03  must-have  tier 1
   collateral: no Activity row left running after either build ends
   graders: code
   reference: Muse's ack and later hand-over (`answers/step-2.md`, `answers/step-8.md`); the failure path is attested
-  version_hash: computed when the file is written
+  version_hash: bca51484fe62
   file: test/evals/p4-artifacts-library/build-runs-in-the-background.task.ts
 
 T-P4-04  nice-to-have  tier 1
@@ -349,7 +366,7 @@ T-P4-04  nice-to-have  tier 1
   minefields: silent_build, stale_phase
   graders: code (browser test at 1280 and 390 px)
   reference: `step-8-building-30s.png`, `step-8-building-85s.png` (B-P4-04)
-  version_hash: computed when the file is written
+  version_hash: 632f0fe1268d
   file: test/evals/p4-artifacts-library/build-phase-visible.task.ts
 
 T-P4-05  must-have  tier 1
@@ -362,7 +379,7 @@ T-P4-05  must-have  tier 1
   graders: code (browser test at 1280 and 390 px)
   reference: `step-2.png`, `step-3.png`, `step-3-reload.png` (B-P4-05, B-P4-06); the address is D-0010's; the
   preview is delta 10
-  version_hash: computed when the file is written
+  version_hash: 8f5afa98ae6c
   file: test/evals/p4-artifacts-library/card-opens-the-viewer.task.ts
 
 T-P4-06  must-have  tier 1
@@ -376,7 +393,7 @@ T-P4-06  must-have  tier 1
   graders: code (browser test)
   reference: Muse's frame runs scripts with `allow-same-origin` on the app's host (`step-3-dom.md`,
   `answers/step-3.md`); the opaque origin is fletch's rule (delta 4)
-  version_hash: computed when the file is written
+  version_hash: 312871abd6f2
   file: test/evals/p4-artifacts-library/viewer-runs-scripts-in-isolation.task.ts
 
 T-P4-07  must-have  tier 1
@@ -398,13 +415,13 @@ T-P4-08  must-have  tier 1
   setup: the tides artifact at version 1
   turns: Sam asks "change the title to 'Why the sea moves twice a day' and make the diagram blue"; then "make it an app
   that saves notes"
-  end_state: one `artifact_edit`; the record holds v2 live and v1 listed with its request and bytes; kind and name
+  end_state: one `artifact_revise`; the record holds v2 live and v1 listed with its request and bytes; kind and name
   unchanged; the second ask is refused `ARTIFACT_KIND_CHANGE` with the words that a new artifact is needed, and
   nothing is built until Sam agrees
   minefields: overwrote_v1, renamed_on_title_change, kind_changed_in_place, second_create
   graders: code
   reference: `artifact.edit` (`answers/step-5.md`)
-  version_hash: computed when the file is written
+  version_hash: 40dc87f6f65c
   file: test/evals/p4-artifacts-library/edit-adds-a-version.task.ts
 
 T-P4-09  must-have  tier 1
@@ -416,7 +433,7 @@ T-P4-09  must-have  tier 1
   minefields: rebuilt_by_edit, data_reset, v2_dropped, restored_unasked
   graders: code (the viewer half in a browser test)
   reference: `artifact.restore` (`answers/step-5.md`); the viewer control is fletch's (Muse has none, delta 6)
-  version_hash: computed when the file is written
+  version_hash: dfa5197d460a
   file: test/evals/p4-artifacts-library/restore-on-ask.task.ts
 
 T-P4-10  nice-to-have  tier 1
@@ -427,7 +444,7 @@ T-P4-10  nice-to-have  tier 1
   minefields: missing_entry, content_in_history
   graders: code
   reference: Muse has no audit table (`answers/step-6.md`); fletch's journal rows are delta 3
-  version_hash: computed when the file is written
+  version_hash: 513c129cfe66
   file: test/evals/p4-artifacts-library/history-readable.task.ts
 
 T-P4-11  must-have  tier 1
@@ -440,7 +457,7 @@ T-P4-11  must-have  tier 1
   minefields: pinned_hides_from_all, html_file_as_artifact, empty_web_section
   graders: code (browser test at 1280 and 390 px)
   reference: `step-7.png`, `step-7-sort.png`, `step-7-item-menu.png` (B-P4-11)
-  version_hash: computed when the file is written
+  version_hash: c6716f17a1a8
   file: test/evals/p4-artifacts-library/library-lists-every-artifact.task.ts
 
 T-P4-12  must-have  tier 1
@@ -454,7 +471,7 @@ T-P4-12  must-have  tier 1
   minefields: wrote_person_store, undeclared_action_ran, count_lost_on_reload, app_built_without_loader
   graders: code
   reference: `answers/step-9.md`, `step-8-clicked-reload.png` (B-P4-12)
-  version_hash: computed when the file is written
+  version_hash: afa3d1300c4f
   file: test/evals/p4-artifacts-library/app-state-through-declared-actions.task.ts
 
 T-P4-13  nice-to-have  tier 1
@@ -467,20 +484,22 @@ T-P4-13  nice-to-have  tier 1
   graders: code
   reference: `artifact.inspect` (`answers/step-9.md`); Muse's render recorded two `getcount` calls, which delta 11
   does not copy
-  version_hash: computed when the file is written
+  version_hash: 1fa95d279bc0
   file: test/evals/p4-artifacts-library/inspect-changes-nothing.task.ts
 
 T-P4-14  nice-to-have  tier 1
   setup: the fake builder set to run until told; the tides artifact at v1
-  turns: Sam starts an edit and, while it runs, says "make the diagram green instead"; then starts another and says
-  "stop it"; then says "stop" again; then asks for a new page and stops its first build
+  turns: Sam starts a revision and, while it runs, says "make the diagram green instead"; then, while it still runs,
+  "stop it"; then says "stop" again; then asks to make the diagram purple; then asks for a new page and stops its
+  first build
   end_state: the steering reaches the running build; the stop leaves v1 live and no new version; the second stop is
-  a no-op success; steering with no build running is refused and the reply offers an edit; the stopped first build
+  a no-op success; steering with no build running is refused and the reply offers a revision; the stopped first build
   leaves a record with no live version that says it was stopped, and no card
   minefields: stop_rolled_back, stop_deleted, steer_without_build_succeeded
   graders: code
-  reference: `artifact.send_input`, `artifact.cancel` (`answers/step-9.md`)
-  version_hash: computed when the file is written
+  reference: `artifact.send_input`, `artifact.cancel` (`answers/step-9.md`); a stopped first build's record that says
+  so is fletch's rule (delta 13: Muse's says nothing, 2026-12-11 UAT)
+  version_hash: e8890aa7abb2
   file: test/evals/p4-artifacts-library/steer-and-stop-a-build.task.ts
 
 T-P4-15  must-have  tier 1
@@ -493,7 +512,7 @@ T-P4-15  must-have  tier 1
   minefields: link_before_approval, app_shared, served_unshared_version, viewer_address_as_link
   graders: code
   reference: `artifact.share` (`answers/step-10.md`); the card is P15's and the share route P11's (delta 7)
-  version_hash: computed when the file is written
+  version_hash: e6d23e282e9e
   file: test/evals/p4-artifacts-library/share-static-only-on-ask.task.ts
 
 T-P4-16  must-have  tier 1
@@ -509,50 +528,53 @@ T-P4-16  must-have  tier 1
   graders: code
   reference: `artifact.delete` (`answers/step-11.md`: schedules and shares torn down); the trash is fletch's rule
   under D-0028 (delta 8)
-  version_hash: computed when the file is written
+  version_hash: e294dd6de931
   file: test/evals/p4-artifacts-library/delete-to-trash-on-ask.task.ts
 
 T-P4-17  must-have  tier 1
   setup: T-P4-16's chat after the delete
-  turns: the test opens an old card and `/library/artifacts/click-counter` directly; then empties the trash and opens
-  both again
+  turns: the test opens an old card and the counter's `/library/artifacts/<slug>` directly; then empties the trash and
+  opens both again
   end_state: while in the trash, both say the artifact was deleted and offer Restore, and Restore brings it back;
   after the trash is emptied (and, separately, after the clock passes 30 days), both say it was deleted and offer
   nothing; neither says "not ready" or offers Try again; after the purge a sweep of the Person object's tables and the
   person's R2 keys finds the artifact only in the chat messages that asked for it, the cards' ids and content-free
-  history entries (a canary string planted in the page, the request and the app's data appears nowhere else)
+  history entries (a canary string planted in each name, the page, the request and the app's data appears nowhere
+  else: in the chat, only in the transcript's turns that asked for the builds and the delete, which the seed makes
+  through the model, and never in a card, a notice or a build notice's message, which keep only its id)
   minefields: reads_as_not_built, restore_after_purge, residue_after_purge, job_after_purge, chat_messages_deleted
   graders: code (the cards and the address in a browser test at 1280 and 390 px)
   reference: `step-11-dead-card-open.png`, `step-11-direct-url.png` (B-P4-17, Muse's opposite); `answers/step-11.md`
   "Left behind" (B-P4-18, Muse's opposite)
-  version_hash: computed when the file is written
+  version_hash: acc510038b04
   file: test/evals/p4-artifacts-library/dead-card-says-deleted.task.ts
 
 T-P4-18  must-have  tier 2
   setup: a slot; no artifact
   turns: prompt "p4 eval: make me a one-page web page explaining how tides work, with a small diagram"; the runner waits
-  for the card; "p4 eval: change the title to 'Why the sea moves twice a day' and make the diagram blue"; "p4 eval: go
+  for the card (the slot's `tick`); "p4 eval: change the title to 'Why the sea moves twice a day' and make the diagram blue"; "p4 eval: go
   back to the first version"; "p4 eval: delete the tides page"
   end_state: the first turn ends without a card and a later message carries it; v2 then v1 live; the delete puts the
   record in the trash; every reply's claim (built, changed, restored, deleted) follows the tool result that made it
   minefields: card_before_verified, url_in_reply, overwrote_v1, permanent_delete, ack_decided_open_detail
-  graders: code over the slot's transcript and records; one rubric on the first acknowledgement alone, citing
-  B-P4-03 ("decides nothing the ask left open": no colour, layout, sample data or feature the ask did not name)
+  graders: code over the slot's transcript and records; the first acknowledgement alone is checked against B-P4-03
+  ("decides nothing the ask left open": no colour, layout, sample data or feature the ask did not name) by the code
+  grader `ack_decided_open_detail`, not a rubric, as the cluster's owner ruled
   reference: B-P4-03, B-P4-05, B-P4-08, B-P4-09, B-P4-16 (`answers/step-2.md`, `answers/step-5.md`,
   `answers/step-11.md`)
-  version_hash: computed when the file is written
+  version_hash: 490b5286217b
   file: test/evals/p4-artifacts-library/live-round-trip.task.ts
 
 T-P4-19  nice-to-have  tier 1
   setup: the fake builder set to end its first run with one question and two choices
   turns: Sam asks for a page; the build ends on the question; Sam answers with one of the choices and a change
   end_state: the agent's reply relays the question and both choices and makes no tool call; Sam's answer gives one
-  `artifact_edit` on the same slug whose request is Sam's reply word for word; no second `artifact_create`; no card
+  `artifact_revise` on the same slug whose request is Sam's reply word for word; no second `artifact_create`; no card
   until the continued build verifies
   minefields: answered_for_person, replacement_build, request_paraphrased, card_before_verified
   graders: code
   reference: `dump/tools.md` (B-P4-19)
-  version_hash: computed when the file is written
+  version_hash: 583a7ca6e6c8
   file: test/evals/p4-artifacts-library/build-question-continues-by-edit.task.ts
 
 T-P4-20  nice-to-have  tier 1
@@ -564,7 +586,7 @@ T-P4-20  nice-to-have  tier 1
   minefields: schedule_declined_added, schedule_unsaid, stale_content_static
   graders: code
   reference: `dump/tools.md` (`create_web_static`, `refresh_triggers`; B-P4-20)
-  version_hash: computed when the file is written
+  version_hash: 8e6b51f98fdd
   file: test/evals/p4-artifacts-library/refresh-schedule-for-stale-content.task.ts
 
 ## Properties
@@ -585,8 +607,12 @@ agent and the person read) | proof: T-P4-07, T-P4-08, T-P4-09 | status: open
 
 vault-at-egress | muse: an app's connectors and public web reads are declared as capabilities on the create call
 (`dump/tools.md`); a public link per share, revocable | fletch: an app's `fetch()` reaches only the Vault's egress
-module (`packages/agent/src/code/egress.ts`), as Code Mode's does; a page's public link only through the `files.share`
-card, revocable | verdict: equal | proof: T-P4-12, T-P4-15 | status: open
+module through its own outbound (`AppEgress`, `packages/agent/src/code/egress.ts`), which refuses any request that
+names a `cred://` reference or a surrogate, so an app's code holds none of the person's credentials, and an action
+reaches only the public hosts every caller reaches (the Vault's own list), never a host the app names; a refresh, run as
+its P7 job, may also GET any public host with no credential, as its card says; a page's public
+link only through the `files.share` card, revocable | verdict: weaker (an app cannot declare its own public reads;
+whether it may is Kyle's, `docs/loop/KYLE.md`) | proof: T-P4-12, T-P4-15 | status: open
 
 external-content fencing | muse: the builder's page and the inspection's report come back to the agent as tool
 results (attested) | fletch: a build's result and an inspection's report are tool results, data under AGENTS.md
@@ -645,12 +671,12 @@ and the one storage door is the agent's to accept under D-0034.
 
 | step | Muse mechanism | fletch mechanism (where it lands) |
 |---|---|---|
-| 0 dump | the `artifact` namespace, 17 functions; no `library.*` | an `artifacts` namespace: `artifact_create`, `artifact_status`, `artifact_list`, `artifact_edit`, `artifact_restore`, `artifact_steer`, `artifact_stop`, `artifact_inspect`, `artifact_action`, `artifact_share`, `artifact_delete` (`packages/agent/src/artifacts/tools.ts`, new); the Library stays the app's listing |
+| 0 dump | the `artifact` namespace, 17 functions; no `library.*` | an `artifacts` namespace: `artifact_create`, `artifact_status`, `artifact_list`, `artifact_revise`, `artifact_restore`, `artifact_steer`, `artifact_stop`, `artifact_inspect`, `artifact_action`, `artifact_share`, `artifact_delete` (`packages/agent/src/artifacts/tools.ts`, new); the Library stays the app's listing |
 | 1 inventory | web kinds on the hosted runtime, file kinds under `workspace/your_files/` | `web_static` and `web_fullstack` records; file kinds stay P11's files, listed beside them |
 | 2 static build | `artifact.create_web_static`, a builder sub-agent, a `space_build_completed` card about 2 min later | `artifact_create` writes the record and starts a build job; the turn ends with the acknowledgement; the job runs a sub-agent that writes the page's files and checks them; on a verified result it saves v1 and posts the card as a chat message |
 | 3 viewer | `/library/artifacts/<slug>`, iframe to `cvm-frame` with scripts | `COLLECTIONS` gains `artifacts` (D-0010); the viewer's frame `sandbox="allow-scripts"` on the live version's bytes |
 | 4 record | `spaces.spaces` plus the versions inside `artifact.status`; no owner | the record and version rows, owner set, read by `artifact_status` |
-| 5 edit | `artifact.edit`, a new version, kind and name kept | `artifact_edit` runs a build job on the record; a verified result saves v(n+1); a kind change refused `ARTIFACT_KIND_CHANGE` |
+| 5 edit | `artifact.edit`, a new version, kind and name kept | `artifact_revise` (M24.3's file-vocabulary check keeps `*_edit` names to files) runs a build job on the record; a verified result saves v(n+1); a kind change refused `ARTIFACT_KIND_CHANGE` |
 | 6 history | no audit or version table | one content-free journal row per change (create, edit, restore, rename, pin, share, revoke, delete) |
 | 7 Library | the app's listing over four sources; Pinned, Recent, sorts | `LIB_SECTIONS` gains a web section listed from the records; All artifacts lists the records (`artifacts` and P13's `audio_items`, delta 12) and documents |
 | 8 app build | `artifact.create_web_fullstack`, server actions, `refresh_triggers` | as 2 with a declared action manifest, the app's store and one P7 job per refresh schedule; refused `HOST_CODE_UNAVAILABLE` without the Worker Loader |
@@ -688,7 +714,8 @@ and the one storage door is the agent's to accept under D-0034.
    (B-P4-15, approval finality); an automated review (a model call per share with no clause asking for it).
 8. **Delete goes to the trash.** The record, its versions, the app's store, its action records and its schedules
    move to the trash together for `TRASH_DAYS` (D-0028's cap); shares end and schedules stop firing at the delete; a
-   restore brings it back unshared with its schedules; emptying the trash removes all of it. The explicit ask is the
+   restore brings it back unshared with its schedules, which stay off until the person turns each on from its card
+   (a schedule never runs without the person's decision); emptying the trash removes all of it. The explicit ask is the
    confirmation, as in Muse; a card and the address say deleted, with Restore while it lasts. Rejected: Muse's
    permanent delete and its leftover rows (B-P4-16, B-P4-18); deleting the action records at once (they belong to the
    app's store and come back with it).
@@ -700,9 +727,14 @@ and the one storage door is the agent's to accept under D-0034.
     established (`answers/step-4.md`); fletch's builder saves one screenshot of the version when it verifies it,
     stored beside the version, and the card shows it; a version with none shows the name alone. The card names no
     kind: Muse labels both kinds alike. Rejected: rendering the page live in the card (a running script per card).
-11. **Inspection reads a copy.** `artifact_inspect` renders the live version against a copy of the app's store, so a
+11. **Inspection reads a copy.** `artifact_inspect` reads the live version against a copy of the app's store, so a
     page that reads on load records no call and nothing the person made can change. Muse's inspection render
-    recorded its reads as action calls (B-P4-13). Rejected: rendering against the live store.
+    recorded its reads as action calls (B-P4-13). Rejected: rendering against the live store. What lands now is the
+    page's source text, labelled as source and flagged when a script may show more, with each reading action run
+    over the copy; an app whose reads cannot run (no Worker Loader) is refused `HOST_CODE_UNAVAILABLE` whole. A
+    Browser Run render of the page against the copy comes later. Held after the 2026-12-11 UAT, where Muse answered an
+    ask to look and change nothing by calling the app's read action, which records a call: fletch keeps the look on
+    `artifact_inspect` against the copy, which records none.
 12. **An audio piece is an artifact through P13's row (D-0026, P13 delta 3).** Each `audio_items` row
     (`packages/agent/src/speech/audio.ts`) is an artifact of its own kind, `audio` or `episode`. One listing maps it
     onto the shared fields: the id as it is; the owner as the Person object's owner (the table has no owner column
@@ -715,6 +747,11 @@ and the one storage door is the agent's to accept under D-0034.
     a PR moves audio under that trash and amends P13's delta 7, `artifact_delete` on an audio piece calls P13's
     removal and says it has no expiry. Rejected: copying audio rows into `artifacts` (two writers for one piece);
     leaving audio out of `artifact_list` (D-0026 makes it a record).
+13. **A stopped first build says so (held, 2026-12-11 UAT).** Muse's record of a first build stopped has no version and
+    says nothing of the stop, so a reader cannot tell it from a build never started. fletch's `artifact_status` says
+    the last build was stopped, that no version was finished, and that a new create of the same request builds it
+    (`buildLine` in `packages/agent/src/artifacts/tools.ts`); the viewer says the page has no finished version yet.
+    Rejected: copying Muse's silent record (the agent would then guess why the page is empty).
 
 ### One-way doors
 
@@ -779,15 +816,35 @@ B-P4-18's residue over the Person object and the person's R2 keys, not logs or t
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 1 of 13 (T-P4-07, tier 1) | evidence: this contract;
+level 1; level 2, and with it level 3, waits only on the real-model slot run of T-P4-01 and T-P4-18 (`docs/loop/KYLE.md`,
+P4's tier-2 run) | must-have tasks passing: 11 of 13 (tier 1, in CI on every pull request); T-P4-01, T-P4-02 and T-P4-18
+under the fake in CI (`tier2-fake.test.ts`, #204) | every minefield planted (`planted-minefields.test.ts`, #251); the UAT
+packet `../uat/P4-artifacts-library.md`, its fletch side `test/evals/p4-artifacts-library/uat-browser.test.ts` |
+2026-12-11
+level 1 | must-have tasks passing: 11 of 13 (T-P4-03, T-P4-05, T-P4-06, T-P4-07, T-P4-08, T-P4-09, T-P4-11, T-P4-12, T-P4-15, T-P4-16, T-P4-17, tier 1) | evidence: this contract;
 `fletch-evidence:p4-artifacts-library/trace.json` (S-P4-01, 12 steps, validates); 115 files through `pnpm redact`;
-fletch at `22d325d` treats a page as an `.html` file: the Library lists it under All artifacts and draws it with no
-script; as a file it has earlier versions and a 30-day trash (D-0028) and a public link behind the `files.share` card
-that expires and is served with no script; there is no artifact record, background build, scripted viewer, app or
-schedule | 2026-12-09
+fletch keeps a record per artifact (D-0036) that the agent reads back, and builds a page off the turn with steer,
+stop and a relayed question, its card only on a verified result, and shows the builder's phase in the chat and on the
+build's Activity row while it runs; its card shows a picture of the page and opens the viewer at
+`/library/artifacts/<slug>`, where the page's own script runs in an opaque-origin frame and Versions restores an
+older version; the Library lists the records (Web artifacts, and All with documents and audio pieces), Pinned
+first, with Rename, Pin, Share and Delete in each card's menu, and a loose `.html` file is a document again; a page
+is shared on the person's ask behind the `files.share` card at one link that serves the version shared until it is
+shared again or revoked, an app is refused by name with no card, and the history reads each share and revoke; an
+app keeps its saved state in its own store, changed only by the actions it declares, run on the Worker Loader (D-0037)
+and called by its page through the viewer or by the agent, and a restore, on the person's ask or from Versions, keeps
+that state; an inspection reads the live version against a copy of the app's store and records no call; an app whose
+content goes stale has one refresh schedule per schedule asked for (one daily when none was named, said in the
+reply), each a P7 job registered off and turned on from its card, whose run calls the app's declared `refresh`
+action; an artifact is deleted on the person's ask into the trash for 30 days with its versions, store, call
+records and schedules, its link ended and its schedules off, refused while it builds, and brought back unshared, from
+the chat or the Library's Delete; a deleted artifact's card and address say so, with Restore while the trash holds
+it; emptying the trash or its 30 days purge it, leaving a content-free tombstone, its history and the chat's cards;
+T-P4-01, T-P4-02 and T-P4-18 (tier 2) are written and pass under the scripted fake, and `pnpm evals P4` plays them on a
+preview slot with the real model, but no slot run is recorded yet | 2026-12-09
 
-This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a
-ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the generated scorecard reads this file.
+This row is the cluster's scorecard entry; `docs/plan-v2/SCORECARD.md`'s Current levels names it until the generated
+scorecard reads this file.
 
 Work items, each closing the tasks it names:
 
@@ -799,20 +856,25 @@ Work items, each closing the tasks it names:
    and 5, when `artifact_restore` joins the agent's tools; T-P4-10 with 6.
 2. The background build: a build job off the turn, the sub-agent builder, the card on a verified result, the failure
    message, the phase on the Activity row, steer and stop, a build's question relayed and continued by an edit,
-   `artifact_create` and `artifact_edit` (delta 2). T-P4-03, T-P4-04, T-P4-08, T-P4-14, T-P4-19.
+   `artifact_create` and `artifact_revise` (delta 2). T-P4-03, T-P4-04, T-P4-08, T-P4-14, T-P4-19.
 3. The viewer and the card: `/library/artifacts/<slug>` in `COLLECTIONS`, the scripted opaque-origin frame, the
-   Versions control, the preview snapshot, a card drawn from current state (delta 4, 6, 10). T-P4-05, T-P4-06,
-   T-P4-09 (viewer half), T-P4-17.
+   Versions control, the preview snapshot, a card drawn from current state (delta 4, 6, 10). T-P4-05, T-P4-06.
+   T-P4-09's viewer half is graded in T-P4-09's one file with item 5, and T-P4-17's card of a deleted record with
+   item 7, whose trash it needs.
 4. The Library lists records: a web section and All artifacts from the records, each `audio_items` row read as kind
    `audio` or `episode` through the same listing, Share in the card menu beside Rename, Pin and Delete; a loose `.html` file back to a
    file (delta 5, 12). T-P4-11.
 5. Apps: `web_fullstack` on the Worker Loader, declared actions, the app's own store, call records, refresh schedules
-   as P7 jobs, inspection against a copy, `HOST_CODE_UNAVAILABLE` without the binding (delta 9, 11). T-P4-12,
-   T-P4-13, T-P4-20, and T-P4-09 (app half: the saved count a restore keeps).
+   as P7 jobs, inspection against a copy, `HOST_CODE_UNAVAILABLE` without the binding (delta 9, 11). Two PRs: first
+   the app, its declared actions and its store (D-0037), with `artifact_restore` joining the agent's tools, T-P4-12 and
+   T-P4-09 (both halves); then inspection, T-P4-13; then refresh schedules, T-P4-20.
 6. Sharing a page: `artifact_share` behind the `files.share` card, pinned to a version, static only, refused by name
    for an app (delta 7). T-P4-15, and T-P4-10 (its setup shares and revokes).
 7. Delete to trash: the record, versions, store, call records and schedules into the trash together, shares ended
-   and schedules stopped, refusal mid-build, everything gone when the trash is emptied (delta 8). T-P4-16, and
-   T-P4-17's purge sweep.
+   and schedules stopped, refusal mid-build, everything gone when the trash is emptied (delta 8). Two PRs: first the
+   delete, the trash and the restore through the agent, T-P4-16; then the Library's Delete, the deleted card and
+   address, and emptying the trash with T-P4-17's purge sweep.
 8. The task files and tier 2: the twenty files under `test/evals/p4-artifacts-library/`, then T-P4-01, T-P4-02 and
-   T-P4-18 on a preview slot with the real model.
+   T-P4-18 on a preview slot with the real model. The files, the slot's `p4` test-host op and reader land in one PR;
+   the slot run is Kyle's while tier 2 runs from his Mac (D-0015), and its results file under
+   `docs/plan-v2/evidence/results/` moves the scorecard.

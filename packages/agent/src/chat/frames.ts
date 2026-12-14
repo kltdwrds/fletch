@@ -1,5 +1,6 @@
 // What a chat answers and frames: a turn's result, a claim's, and every frame a chat socket receives.
 import type { LinkCard } from "../workspace/surfaces.ts";
+import type { BuildChange } from "./build-lines.ts";
 import type { CardView } from "./cards.ts";
 import type { StreamFrame } from "./turn.ts";
 
@@ -11,9 +12,9 @@ export type SendResult =
   | { status: "queued"; id: string; ordinal: number; turnId: string }
   /** The same send id again: answered with the first row, never stored twice. */
   | { status: "duplicate"; id: string; ordinal: number; state: string }
-  | { status: "refused"; code: "CHAT_NOT_OWNER" | "EMPTY_MESSAGE" | "MEMORY_UNAVAILABLE" | "SECRET_NOT_HELD" | "QUOTE_NOT_FOUND" };
+  | { status: "refused"; code: "CHAT_NOT_OWNER" | "EMPTY_MESSAGE" | "MEMORY_UNAVAILABLE" | "SECRET_NOT_HELD" | "QUOTE_NOT_FOUND" | "CHANNEL_CHAT_APP_ONLY" };
 
-export type StopResult = { ok: true; turn: string } | { ok: false; code: "CHAT_NOT_OWNER" | "NO_TURN_RUNNING" | "TASK_NOT_FOUND" | "TASK_NOT_RUNNING" };
+export type StopResult = { ok: true; turn: string } | { ok: false; code: "CHAT_NOT_OWNER" | "NO_TURN_RUNNING" | "TASK_NOT_FOUND" | "TASK_NOT_RUNNING" | "TASK_STOP_FAILED" };
 
 export type ClaimResult = { ok: true } | { ok: false; code: "CHAT_NOT_OWNER" };
 
@@ -35,7 +36,10 @@ export type ChatFrame =
    * `usage` is the turn's tokens (G-02, `slash.ts` `turnUsage`): the page draws them under the reply while the person's usage display is on.
    */
   | { type: "turn_done"; turn: string; chars: number; usage?: { input: number; output: number } }
-  /** The owner's /clear (G-02): the context floor moved here; the thread says so and keeps every earlier message. */
+  /**
+   * The owner's /clear (G-02): the context floor moved here; the thread says so and keeps every earlier message a
+   * compaction did not fold.
+   */
   | { type: "cleared"; text: string; at: number }
   /** `code` and `reason` for programs; `text` is what the person reads (M17.1). */
   | { type: "turn_failed"; turn: string; code: string; reason: string; text: string }
@@ -50,5 +54,7 @@ export type ChatFrame =
   | { type: "reaction"; mid: string; by: "you" | "agent"; emoji: string | null }
   | { type: "card"; turn: string; card: CardView }
   | { type: "link"; turn: string; card: LinkCard }
+  /** A build running off the turn (P4, B-P4-04): its line held or moved to a new phase, or taken off (`phase: null`). */
+  | ({ type: "build" } & BuildChange)
   /** A turn ended: the ids of the messages it drew live, by side and words, so the page offers their actions (M29.4). */
   | { type: "named"; turn: string; messages: Array<{ mid: string; who: "you" | "agent"; text: string; at: number }> };

@@ -9,11 +9,14 @@ import type { Message } from "@earendil-works/pi-ai";
 import { Agent, type Connection, type ConnectionContext, type WSMessage } from "agents";
 import { getAgentByName } from "agents";
 import type { Choice } from "../chat/cards.ts";
+import type { BuildChange } from "../chat/build-lines.ts";
 import { type ChatFrame, ChatEngine, type ClaimResult, type RequestInput } from "../chat/engine.ts";
 import type { StopResult } from "../chat/frames.ts";
 import { displayNames } from "../company/members.ts";
 import { connectFrame, ownerOnly, type ProtocolFrame } from "../chat/protocol.ts";
 import { answerFrame } from "../chat/socket.ts";
+import { companyTransportOf } from "../contact/talks.ts";
+import { appOnly, boundApp, type ChannelApp, type ChannelSent, chatChannelCalls, channelClients } from "../channels/apps.ts";
 import { codeFor, type CodeHost } from "../code/egress.ts";
 import { bindingPort, type BrowserBinding, browserOf } from "../browse/binding.ts";
 import { meteredPort } from "../browse/meter.ts";
@@ -83,13 +86,16 @@ export class Chat extends Agent<Env> {
       wakeup: { arm: (at) => this.armResume(at), disarm: () => this.disarmResume() },
       // A turn that continues after a decision runs past the decide call; the alarm resumes it if this dies.
       defer: (p) => this.ctx.waitUntil(p),
-      sockets: () => this.ownerConnections(),
+      // A linked app is one more client of the chat's frames (P18): each ended turn's reply goes out through it.
+      sockets: () => [...this.ownerConnections(), ...channelClients(this.ctx.storage.sql, this.engine, (text) => this.forwardReply(text), (p) => this.ctx.waitUntil(p))],
       memory: (person) => personMemory(this.env, person),
       files: (person) => personFiles(this.env, person),
       tree: (person) => personTree(this.env, person),
       speech: { AI: this.env.AI, SPEECH: (this.env as unknown as { SPEECH?: string }).SPEECH },
       audio: (person) => ({ call: async (c, requester) => (await getAgentByName(this.env.PERSON, person)).audioCall(requester, c) as never }),
       artifacts: (person) => ({ call: async (c, requester, by) => (await getAgentByName(this.env.PERSON, person)).artifactCall(requester, c, by) as never }),
+      goals: (person) => ({ call: async (c, requester, by) => (await getAgentByName(this.env.PERSON, person)).goalCall(requester, c, by) as never }),
+      feed: (person) => ({ call: async (c, requester, by) => (await getAgentByName(this.env.PERSON, person)).feedCall(requester, c, by) as never }),
       documents: (person) => documentsApi(async (call, requester) => (await getAgentByName(this.env.PERSON, person)).documentCall(requester, call), hostRender(host)),
       skills: new SkillCatalog(this.env.AGENT_BUCKET, host.tenant.shape, (p) => this.company().teamsOf(p), BUILTIN_SKILLS),
       skillSeen: (person) => async (name, hash) => ((await getAgentByName(this.env.PERSON, person)).platformCall({ op: "skill-seen", name, hash }) as unknown as Promise<"first" | "same" | "changed">),
@@ -123,6 +129,19 @@ export class Chat extends Agent<Env> {
         deliverReply: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n),
       },
       jobs: this.jobsApi(),
+      channels: (person) => {
+        const p = () => getAgentByName(this.env.PERSON, person);
+        return {
+          view: async () => (await p()).channelsCall(person, { op: "view" }) as never,
+          disconnect: async (app) => (await p()).channelsCall(person, { op: "disconnect", app }) as never,
+          mailRecords: async (limit) => { const r = (await (await p()).mailTrustCall(person, { op: "records", limit })) as { records?: never[] }; return r.records ?? []; },
+          mailRecord: async (r) => (await p()).mailTrustCall(person, { op: "append", ...r }) as never,
+        };
+      },
+      // No transport to a company's agent on any deploy until D-0042's door opens (P19).
+      companyAgents: companyTransportOf(this.env),
+      // A card for the person's decision reaches their devices through their delivery outbox when no client is open (P19).
+      cardRaised: async (person, c) => (await getAgentByName(this.env.PERSON, person)).deliveryCall(person, { op: "card", ...c }),
       nameOf: displayNames(host.memberSeed),
       ...(host.tenant.shape === "company" ? { companyInstructions: async () => this.companyText(await this.company().instructions()) } : {}),
       namespaces: (view) => [onboardingNamespace(this.onboardingApi(), () => view.owner() ?? ""), ...this.moreNamespaces()],
@@ -311,16 +330,50 @@ export class Chat extends Agent<Env> {
       return;
     }
     // A send runs the turn; a `sync` (the page checking its socket, M18.1) is answered with the history.
-    const reply = await answerFrame(person, message as string | ArrayBuffer, this.engine, () => {
+    const app = boundApp(this.ctx.storage.sql);
+    const reply = await answerFrame(person, message as string | ArrayBuffer, appOnly(this.engine, app), () => {
       // The person is writing: their proactive items wait for a quiet stretch after this (M14.1).
       this.ctx.waitUntil(getAgentByName(this.env.PERSON, person).then((p) => p.deliveryActivity()).catch(() => {}));
-    }, async (p, ids, messageId) => (await (await getAgentByName(this.env.PERSON, p)).attachmentCall(p, { op: "bind", ids, chatId: this.name, messageId })) as { ok: true; lines: string[] });
+    }, app
+      // The app's chat refuses a page send, so its files are not bound to a message that never goes (P18).
+      ? async () => ({ ok: false as const, code: "CHANNEL_CHAT_APP_ONLY" })
+      : async (p, ids, messageId) => (await (await getAgentByName(this.env.PERSON, p)).attachmentCall(p, { op: "bind", ids, chatId: this.name, messageId })) as { ok: true; lines: string[] });
     if (reply) send(connection, reply);
   }
 
   /** A job's message for the owner (M5.1), idempotent on its id. */
-  async notify(n: { id: string; source: string; text: string; person: string }): Promise<ReturnType<ChatEngine["notify"]>> {
+  async notify(n: Parameters<ChatEngine["notify"]>[0]): Promise<ReturnType<ChatEngine["notify"]>> {
     return this.engine.notify(n);
+  }
+
+  /** A build's phase, or its stop from another chat, from its owner's Person (P4, B-P4-04). */
+  async buildPhase(person: string, line: BuildChange): Promise<{ ok: boolean }> {
+    return this.engine.builds.phase(person, line);
+  }
+
+  /** A purged artifact's builds, from its owner's Person: their cards and notices keep only its id (P4, B-P4-18). */
+  async forgetBuilds(person: string, artifact: string, builds: string[], slug?: string): Promise<{ ok: boolean }> {
+    return this.engine.builds.forget(person, artifact, builds, slug);
+  }
+
+  /** Which messaging app this chat carries, from the owner's `Person` alone (P18, B-P18-01). */
+  async bindChannel(person: string, app: ChannelApp | null) {
+    return chatChannelCalls(this.engine, this.ctx.storage.sql, (p) => this.ctx.waitUntil(p)).bind(person, app);
+  }
+
+  /**
+   * The person's own words from outside the page, from their `Person` alone: a linked app's message or mail from their
+   * verified address (P18). Kept once per id; the turn runs past this call, as a page send's does.
+   */
+  async admit(person: string, m: { id: string; text: string }): Promise<{ ok: boolean; code?: string }> {
+    return chatChannelCalls(this.engine, this.ctx.storage.sql, (p) => this.ctx.waitUntil(p)).admit(person, m);
+  }
+
+  /** The app's reply sent through the owner's `Person`, with what the provider answered; a refusal is released to resend. */
+  private async forwardReply(text: string): Promise<ChannelSent> {
+    const owner = this.engine.owner();
+    if (!owner) return { ok: false, code: "CHAT_NOT_OWNED" };
+    return (await getAgentByName(this.env.PERSON, owner)).channelReply(this.name, text);
   }
 
   /** Whether the owner has a client connected here; their `Person` pushes only when none of their chats has one (M14.1). */

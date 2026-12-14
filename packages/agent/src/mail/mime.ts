@@ -4,6 +4,9 @@
 
 export interface ParsedMail {
   from: string;
+  /** The From header's one address, read before any encoded word is decoded; absent unless the mail has one From header
+   *  that is a bare plain address or `name <address>`, so decoded or quoted words can never supply it (P18, delta 4). */
+  fromAddress?: string;
   subject: string;
   messageId: string | null;
   date: string | null;
@@ -78,6 +81,21 @@ function fromQuotedPrintable(text: string, underscoreSpace = false): Uint8Array 
     } else for (const b of new TextEncoder().encode(c)) bytes.push(b);
   }
   return new Uint8Array(bytes);
+}
+
+/** One plain address: no quotes, a single `@`, nothing a parser could read two ways. */
+const PLAIN_ADDRESS = String.raw`[^\s<>"@,;:()\\]+@[^\s<>"@,;:()\\]+`;
+/** A From line that is a bare plain address, or `name <address>` with a name that holds no `@`, comma or angle bracket. */
+const PLAIN_FROM = new RegExp(String.raw`^(?:(${PLAIN_ADDRESS})|(?:"[^"@\\]*"|[^"@<>,;:()\\]*)\s*<(${PLAIN_ADDRESS})>)$`);
+
+/**
+ * The raw From header's one address, lower-cased, read before any encoded word is decoded. Null for anything but the
+ * two plain shapes (an encoded word, a quoted local part, a second `@`, a list, a comment), so the address fletch reads
+ * is always the one a sender check reads.
+ */
+function soleAddress(raw: string): string | null {
+  const m = raw.includes("=?") ? null : PLAIN_FROM.exec(raw.trim());
+  return m ? ((m[1] ?? m[2]) as string).toLowerCase() : null;
 }
 
 /** RFC 2047 encoded words in a header value (`=?utf-8?B?...?=`, `=?utf-8?Q?...?=`). */
@@ -196,8 +214,13 @@ export function parseMime(raw: Uint8Array): ParsedMail {
   const files = { attachments: [] as MailAttachment[], dropped: [] as DroppedPart[] };
   attachmentsOf(h, body, 0, false, files);
   const text = (got?.text ?? "").replace(/\r\n/g, "\n").trim();
+  // A mail with two From headers has no one address: readers differ on which one counts. Any line some reader could
+  // take as a From header counts, whatever ends it (a bare CR too) and with any space before its name.
+  const fromLines = head.split(/\r\n|\r|\n/).filter((l) => /^\s*from\s*:/i.test(l)).length;
+  const fromAddress = fromLines === 1 ? soleAddress(h.get("from") ?? "") : null;
   return {
     from: decodeWords(h.get("from") ?? ""),
+    ...(fromAddress ? { fromAddress } : {}),
     subject: decodeWords(h.get("subject") ?? ""),
     messageId: h.get("message-id") ?? null,
     date: h.get("date") ?? null,

@@ -9,14 +9,15 @@
 import type { Message } from "@earendil-works/pi-ai";
 import type { JournalRow } from "../grants/journal.ts";
 import { statusWords } from "../obs/activity-words.ts";
-import { argsOf, countsOf, type StepRecord, STEPS_PER_TASK, stepCalls, stepsOf, timelineOf } from "./activity-steps.ts";
+import { argsOf, countsOf, STEPS_PER_TASK, type StepRecord, stepCalls, stepsOf, timelineOf } from "./activity-steps.ts";
 import { type SubAgentRows, type SubAgentSection, subagentSections } from "./activity-subagents.ts";
+import { buildLine, buildsStarted, buildWords } from "./build-lines.ts";
 import { type TranscriptRow, TYPED_WITHOUT_ID } from "./history.ts";
 import type { Mailbox } from "./mailbox.ts";
 import { groupIdOf } from "./outbox.ts";
 import { promptTitle } from "./prompt-title.ts";
-import type { ChatStore, TurnRow } from "./store.ts";
 import { stopKey } from "./stop.ts";
+import type { ChatStore, TurnRow } from "./store.ts";
 import type { Effect } from "./tools.ts";
 
 export type TaskStatus = "running" | "waiting" | "done" | "failed" | "stopped";
@@ -47,6 +48,8 @@ export interface TaskRecord {
   summary: string | null;
   /** Whether its steps are cut at `STEPS_PER_TASK` (F13): the timeline then says how many are not shown. */
   capped: boolean;
+  /** While an artifact build it started runs (P4, B-P4-04): the build's line, its name and phase; absent otherwise. */
+  building?: string;
 }
 
 /** The newest tasks one chat answers with: the Activity tab merges them across the person's chats. */
@@ -98,9 +101,14 @@ function record(store: ChatStore, mailbox: Mailbox, chatId: string, g: Group, ro
   // A handoff a later task's turn took settles it too (Q28): a steer that closed its child wakes a turn of the steer's.
   const refused = new Set(store.rowsOfTurns(delegations.map((d) => `subagents:${d.callId}`)).map((r) => r.turnId.slice("subagents:".length)));
   const settled = new Set(handed.map((h) => h.grp));
-  const out = delegations.some((d) => !settled.has(d.grp) && !refused.has(d.callId));
-  // Stopped by the person once its turn ended (F31): the delegation still out was closed and the task says Stopped.
-  const status = statusOf(last) === "done" && out ? (store.meta(stopKey(last.id)) ? "stopped" : "running") : statusOf(last);
+  // So is an artifact build its turns started (P4, B-P4-04): it runs while the chat holds its line, and its row says it.
+  const started = buildsStarted(own);
+  const building = started.flatMap((id) => buildLine(store, id) ?? []);
+  const out = delegations.some((d) => !settled.has(d.grp) && !refused.has(d.callId)) || building.length > 0;
+  // Stopped by the person once its turn ended (F31): the delegation still out was closed, or the build stopped, and the
+  // task says Stopped.
+  const stopped = store.meta(stopKey(last.id)) !== undefined;
+  const status = statusOf(last) === "done" && (out || (stopped && started.length > 0)) ? (stopped ? "stopped" : "running") : statusOf(last);
   const steps = stepsOf(own, [], { chatId });
   const failed = steps.filter((s) => s.state === "failed" || s.state === "refused").length;
   const code = status === "done" || status === "running" ? null : last.code;
@@ -121,6 +129,7 @@ function record(store: ChatStore, mailbox: Mailbox, chatId: string, g: Group, ro
     words: statusWords({ status, code, failed }),
     summary,
     capped: stepCount > STEPS_PER_TASK,
+    ...(building[0] && status === "running" ? { building: buildWords(building[0]) } : {}),
   };
 }
 

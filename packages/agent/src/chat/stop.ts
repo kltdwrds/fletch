@@ -128,6 +128,8 @@ export function stopNote(dropped: Effect[], calls: { cut: string[]; notRun: stri
 
 /** The note the agent reads next after a Stop of a task whose turn had ended (F33, B-P3-06): the delegations it ended, which never hand off and are never resumed. */
 export function haltNote(groups: readonly string[]): string {
+  // A task with no sub-agents out ran on only because of an artifact build (P4): that build was stopped instead.
+  if (!groups.length) return "(From the harness.) The person stopped this task while its artifact build was still running. What did not run: the build was stopped, and its last finished version stays live. A new build starts only if the person asks.";
   const named = groups.length ? ` (delegation ${groups.join(", ")})` : "";
   return `(From the harness.) The person stopped this task while its sub-agents were still out. What did not run: the sub-agents it started${named} were ended before they reported, and their handoff will not arrive. An ended sub-agent is never resumed; that work is a new delegation, started only if the person asks.`;
 }

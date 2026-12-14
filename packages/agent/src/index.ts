@@ -16,14 +16,16 @@ import { jobName } from "./objects/job.ts";
 import { dayRollup } from "./obs/dashboard.ts";
 import { appAttachments } from "./attachments/wiring.ts";
 import { routeShare } from "./files/links.ts";
+import { memoryPageOf } from "./http/memory-routes.ts";
 import { sweepTenant } from "./migrations/sweep.ts";
+import { channelProviderOf } from "./channels/apps.ts";
 
 export { Chat, Company, Ingress, Job, Ledger, Person, Vault } from "./objects/index.ts";
 /** Sub-agents are facets of their `Chat`, loaded from this export (M7.2); no binding names it. */
 export { SubAgent } from "./objects/subagent.ts";
 export { Renderer } from "./objects/renderer.ts";
 /** Code Mode's outbound (M25.5): every Dynamic Worker's `globalOutbound`, loaded with the tenant and person in props. */
-export { Egress } from "./code/egress.ts";
+export { AppEgress, Egress } from "./code/egress.ts";
 
 setHost(singleAccountHost);
 
@@ -95,6 +97,23 @@ function directory(env: Env): Directory {
       pushKey: () => env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID)).pushKey(),
       call: async (person, call) => (await getAgentByName(env.PERSON, person)).deliveryCall(person, call),
     },
+    channels: {
+      channels: async (person, call) => (await getAgentByName(env.PERSON, person)).channelsCall(person, call),
+      owners: async (person, call) => (await getAgentByName(env.PERSON, person)).mailTrustCall(person, call),
+    },
+    channelHook: {
+      provider: () => channelProviderOf(env),
+      // One agent for one person (VISION.md): the deploy's owner is the one person a link can belong to.
+      personFor: async () => {
+        try {
+          return (JSON.parse(hostOf(env).memberSeed) as Array<{ email: string; role: string }>).find((m) => m.role === "owner")?.email ?? null;
+        } catch {
+          return null;
+        }
+      },
+      linked: async (person, app, secret, account) => (await getAgentByName(env.PERSON, person)).channelLinked(app, secret, account),
+      inbound: async (person, m) => (await getAgentByName(env.PERSON, person)).channelInbound(m),
+    },
     admin: {
       journal: (by, person) => company().adminJournal(by, person),
       ledger: (by, person) => company().adminLedger(by, person),
@@ -144,13 +163,20 @@ function directory(env: Env): Directory {
       // The person's audio pieces and voice (F72), decided by their own `Person` as the chat's speech namespace reaches them.
       audio: async (person) => (await getAgentByName(env.PERSON, person)).audioCall(person, { op: "list" }) as never,
       voice: async (person) => (await getAgentByName(env.PERSON, person)).audioCall(person, { op: "voice" }) as never,
+      artifacts: async (person, call) => (await getAgentByName(env.PERSON, person)).artifactCall(person, call, "person") as never,
       voiceSet: async (person, speaker) => (await getAgentByName(env.PERSON, person)).voiceFromSettings(person, speaker) as never,
       // The composer's /clear and /status, and the usage display /usage sets (G-02): each answered for its owner alone.
       chatSlash: async (person, chatId, op) => (await getAgentByName(env.CHAT, chatId)).slash(person, op),
       usagePref: async (person) => (await getAgentByName(env.PERSON, person)).usagePref(person),
       usagePrefSet: async (person, on) => (await getAgentByName(env.PERSON, person)).setUsagePref(person, on),
+      // The Goals tab (P17): the person's own goals and tracked items, every call made as the person.
+      goals: async (person, call) => (await getAgentByName(env.PERSON, person)).goalCall(person, call, "person") as never,
+      // The Feed and Ideas tabs (P20): the person's own feed and ideas, every call made as the person.
+      feed: async (person, call) => (await getAgentByName(env.PERSON, person)).feedCall(person, call, "person") as never,
       setLoop: async (person, loop, patch) => (await getAgentByName(env.PERSON, person)).setLoop(person, loop, patch),
       homeFile: async (person, path) => (await getAgentByName(env.PERSON, person)).memoryGet({ path, limit: 200 }, person),
+      // The owner's memory page (D-0043): every call to the session person's own `Person`, as that person.
+      memoryPage: memoryPageOf((person) => getAgentByName(env.PERSON, person)),
       credentials: (person) => env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID)).list(person),
       // A row's last use and a connection's audit rows (F36), and the credential grants Permissions lists: the Vault's.
       lastUses: (person) => env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID)).lastUses(person),

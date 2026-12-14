@@ -3,6 +3,7 @@
 import type { Message } from "@earendil-works/pi-ai";
 import { type FailedTurn, type HistoryEntry, type PlacedEntry, type Reaction, type TranscriptRow, TYPED_WITHOUT_ID, visibleHistory } from "./history.ts";
 import { AGENT_REACTOR, MessageActions } from "./message-actions.ts";
+import { CompanyTalks } from "../contact/talks.ts";
 import type { Effect } from "./tools.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
 import { CHAT_MIGRATIONS } from "../migrations/catalog.ts";
@@ -71,6 +72,11 @@ export class ChatStore {
     return new MessageActions(this.sql);
   }
 
+  /** This chat's conversations with companies and their held messages (P19, delta 2). */
+  get contact(): CompanyTalks {
+    return new CompanyTalks(this.sql);
+  }
+
   transaction<T>(fn: () => T): T {
     return this.storage.transactionSync(fn);
   }
@@ -97,6 +103,25 @@ export class ChatStore {
     return true;
   }
 
+  /** Rewrites a card this chat shows, in its place (P4, B-P4-18); false when it shows none with that id. */
+  setLink(card: LinkCard): boolean {
+    if (!this.sql.exec("SELECT id FROM links WHERE id = ?", card.id).toArray().length) return false;
+    this.sql.exec("UPDATE links SET card = ? WHERE id = ?", JSON.stringify(card), card.id);
+    return true;
+  }
+
+  /** Rewrites a notice's source and words, in its place and in the transcript message that carries it (P4, B-P4-18). */
+  setNotice(id: string, source: string, text: string): void {
+    const was = this.sql.exec<{ source: string; text: string }>("SELECT source, text FROM notices WHERE id = ?", id).toArray()[0];
+    if (!was) return;
+    this.sql.exec("UPDATE notices SET source = ?, text = ? WHERE id = ?", source, text, id);
+    for (const m of this.sql.exec<{ seq: number; body: string }>("SELECT seq, body FROM messages WHERE turn_id = ?", `notice:${id}`).toArray()) {
+      const body = JSON.parse(m.body) as { content: unknown };
+      if (typeof body.content === "string") body.content = body.content.replace(was.source, source).replace(was.text, text);
+      this.sql.exec("UPDATE messages SET body = ? WHERE seq = ?", JSON.stringify(body), m.seq);
+    }
+  }
+
   links(): LinkCard[] {
     return this.sql.exec<{ card: string }>("SELECT card FROM links ORDER BY at, rowid").toArray().map((r) => JSON.parse(r.card) as LinkCard);
   }
@@ -107,6 +132,11 @@ export class ChatStore {
 
   setMeta(key: string, value: string): void {
     this.sql.exec("INSERT INTO chat_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, value);
+  }
+
+  /** Drops the purge mark of a page shown live again (P4, B-P4-18; `chat/cards.ts` writes it): its cards keep its name. */
+  unmarkPurged(id: string): void {
+    this.sql.exec("DELETE FROM chat_meta WHERE key LIKE 'purged-artifact:%' AND value = ?", id);
   }
 
   /**

@@ -6,11 +6,15 @@ import { credentialContent } from "../learning/referee.ts";
 import { type CompanyMemoryApi, isScopePath } from "./company.ts";
 import { readersOf } from "./disclosure.ts";
 import { type EntityInput, notePerson, upsertEntity } from "./entities.ts";
-import { confirmForget, executeForget, type ForgetProducers, planForget } from "./forget.ts";
+import { confirmForget, executeForget, type ForgetInput, type ForgetProducers, planForget } from "./forget.ts";
+import { citation, dailyPath } from "./home.ts";
 import type { SemanticLeg } from "./semantic.ts";
 import type { SearchResult } from "./store.ts";
 import { MAX_LINE_CHARS, maxOf, type PersonMemory, refuse } from "./store.ts";
 import type { ExplainResult, GetResult, MemoryApi, MemoryWriteInput, WriteContext, WriteResult } from "./tools.ts";
+
+/** The daily lines the memory page lists at most; `more` says when there were more. */
+export const MEMORY_VIEW_LINES = 500;
 
 /** A personal file is shown to its owner alone, never while the turn answers anyone else. */
 const notOwnerOnly = refuse("MEMORY_NOT_OWNER", "personal memory files are read by their owner only");
@@ -106,7 +110,23 @@ export class MemoryService implements MemoryApi {
     return upsertEntity(this.mem, input, writer);
   }
 
-  async forgetPlan(input: { claimIds?: string[]; query?: string; sites?: string[] }, requester: string, producers?: ForgetProducers) {
+  /**
+   * What the owner's memory page shows (D-0043): MEMORY.md's lines and the owner's own daily lines, the newest day
+   * first, each line with its citation, which a forget plan names. Owner only, as every forget step is.
+   */
+  async memoryView(requester: string) {
+    if (requester !== this.mem.owner) return refuse("MEMORY_NOT_OWNER", "only the owner reads their memory page");
+    const file = await this.mem.get({ path: "MEMORY.md", limit: 200 }, requester);
+    const rows = this.mem.rows<{ date: string; line: number; text: string }>("SELECT date, line, text FROM daily_lines WHERE scope = 'personal' ORDER BY date DESC, line LIMIT ?", MEMORY_VIEW_LINES);
+    const days: Array<{ date: string; lines: Array<{ citation: string; text: string }> }> = [];
+    for (const r of rows) {
+      if (days.at(-1)?.date !== r.date) days.push({ date: r.date, lines: [] });
+      days.at(-1)?.lines.push({ citation: citation(dailyPath(r.date), r.line), text: r.text });
+    }
+    return { ok: true as const, memory: file, days, more: rows.length === MEMORY_VIEW_LINES };
+  }
+
+  async forgetPlan(input: ForgetInput, requester: string, producers?: ForgetProducers) {
     return planForget(this.mem, input, requester, producers);
   }
 

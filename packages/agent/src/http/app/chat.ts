@@ -31,6 +31,7 @@ export const NOT_SENT_TEXT: Record<string, string> = {
   ATTACHMENT_NOT_FOUND: "Not sent: an attachment on it is not one of yours any more. Attach it again.",
   ATTACHMENT_ALREADY_SENT: "Not sent: an attachment on it already went with another message. Attach it again.",
   QUOTE_NOT_FOUND: "Not sent: the message it replies to is not in this chat any more. Send it without the quote.",
+  CHANNEL_CHAT_APP_ONLY: "Not sent: this chat carries a messaging app you linked, so only what you send from that app reaches your agent here.",
   OTHER: "Not sent: your agent did not take this message. Send it again; if it keeps happening, tell an admin.",
 };
 
@@ -101,6 +102,7 @@ export const CHAT_CSS = `
 #log > .m.note, #log > .m.job-line { align-items: center; text-align: center; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
 #log > .m.note .effect { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
 #log > .m.shimmer { flex-direction: row; align-items: center; gap: 8px; }
+#log .qf-linkcard .pv > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 #log .qf-bubble { white-space: pre-line; }
 .bubble-agent-card { display: flex; flex-direction: column; gap: 8px; width: 100%; min-height: 44px; padding: 11px 15px; border-radius: 22px; background: var(--bubble-agent); color: var(--text-primary); }
 .bubble-agent-card h3 { margin: 0; font: 500 16px/22px var(--font-sans); }
@@ -142,7 +144,7 @@ ${MESSAGE_CSS}${CHATS_CSS}${SLASH_CSS}@container qf (max-width: 767px) {
  * drawn (M26.2: no control that does nothing).
  */
 export const CHAT_MARKUP = `<main id="chat">
-  <div id="chat-scroll"><div id="log"></div></div>
+  <div id="chat-scroll"><div id="log" role="region" aria-label="Chat messages"></div></div>
   <div class="composerwrap qf-composer-foot">
     <div id="status-row" hidden><span class="qf-dots" aria-hidden="true"><b></b><b></b><b></b></span><p id="busy" class="t-foot t-2" role="status" hidden>${WORKING_TEXT.background}</p><button id="stop" class="qf-btn qf-btn--secondary" hidden>${STOP_TEXT.button}</button></div>
     ${SLASH_MARKUP}
@@ -185,7 +187,7 @@ let reply = null, thinking = null, conn = null, chatId = null, mainId = null, fr
 // The placeholder (F8): \`drafting\` while the view is a chat not yet made, \`draft\` its unsent text while the person is
 // elsewhere in this page session (never sent, never stored), and \`held\` the first send, waiting for the made chat's
 // history to be drawn before it goes.
-let drafting = false, draft = "", held = null;
+let drafting = false, draft = "", held = null, queued = null;
 // Files staged for the next message (M24.3): each uploaded as soon as it is chosen or pasted, and sent by id.
 let staged = [];
 // The turn the page shows working and how much of its reply text it drew (M19.1); watch is its quiet-socket check.
@@ -215,6 +217,9 @@ function showState() {
 function drawSend() { $("send").hidden = !(input.value || "").trim() && !staged.length; }
 // An error the page has to say (a list it could not read): the one line under the header, with its code kept.
 const lineError = (text, code) => { const n = $("conn"); n.hidden = false; return coded(n, text, code); };
+// A task's row starts and settles with its turns (B-P5-01): an Activity tab already open reads it again on each, so it
+// never says "Nothing yet" over a task that runs, nor an old status over one that has ended.
+const TURN_FRAMES = new Set(["turn_started", "turn_done", "turn_stopped", "turn_failed"]);
 // While a turn is shown working, a socket quiet for TURN_CHECK_MS is asked once more; any frame restarts the wait.
 function watchTurn() {
   if (watch !== null) { clearTimeout(watch); watch = null; }
@@ -268,7 +273,8 @@ function unsent(id, code) {
 // said in the chat's words; the code stays on the line for programs. BUILD-ONLY on the system: the agent's
 // bubble as a card (bubble-agent-card), the shield, the title and the sub line, Button rows across the foot.
 function card(c, where, chat) {
-  const d = el("div"); d.className = "card bubble-agent-card"; d.dataset.card = c.id;
+  // A named group, as Muse's card is, so assistive technology reads the ask before its choices.
+  const d = el("div"); d.className = "card bubble-agent-card"; d.dataset.card = c.id; d.setAttribute("role", "group"); d.setAttribute("aria-label", c.title);
   const mark = el("span"); mark.className = "t-2"; mark.append(icon("shield", "sm")); d.append(mark);
   const title = el("h3", c.title); d.append(title);
   // The harness's words about the card, on one muted line; an action id or the arguments are never drawn.
@@ -285,7 +291,7 @@ function card(c, where, chat) {
       hold(true); status.textContent = "Deciding…";
       let body = {}, r;
       try { body = await (await post("/chats/" + chat + "/cards/decide", { ids: [c.id], choice: ch.choice })).json(); r = (body.results || [])[0]; } catch (e) {}
-      if (r && r.ok && r.card) { card(r.card, d.parentNode || where, chat); refreshCount(); return; }
+      if (r && r.ok && r.card) { card(r.card, d.parentNode || where, chat); inTab(r.card, chat); refreshCount(); return; }
       hold(false);
       status.textContent = (r && r.text) || body.text || NOT_DECIDED;
       status.dataset.code = (r && r.code) || body.code || "";
@@ -296,6 +302,12 @@ function card(c, where, chat) {
   d.append(status);
   drawOnce(d, where, "card", c.id);
 }
+// A card the Approvals tab shows is redrawn there too when it changes, so the tab never offers choices on a card the
+// thread says was decided.
+function inTab(c, chat) {
+  const list = $("approval-list");
+  if (list && [...list.children].some((n) => n.dataset && n.dataset.card === c.id)) card(c, list, chat);
+}
 // One drawing per card id in a list: a later one replaces it where it stands (QYVR-175).
 function drawOnce(d, where, key, id) {
   const old = [...where.children].find((n) => n.dataset && n.dataset[key] === id);
@@ -305,6 +317,7 @@ function drawOnce(d, where, key, id) {
 // A link card (M16.2), on the system's Card: words and one link to where the person decides. No button posts anything.
 function linkCard(c, where) {
   if (c.kind === "audio") return audioItem(c, where);
+  if (c.kind === "artifact") return artifactCard(c, where);
   const d = el("div"); d.className = "card link qf-prompt-card"; d.dataset.link = c.id;
   const t = el("h3", c.title);
   const p = el("p", c.text);
@@ -356,7 +369,8 @@ function frame(e) {
   const f = JSON.parse(e.data);
   // A turn that ended is never shown as working. One whose reply the page drew less of than the chat
   // streamed (frames lost, or a turn joined midway) asks for the history, and stays working until it is drawn.
-  if (f.type === "turn_failed" || f.type === "turn_stopped") { current = null; working(false); }
+  // A task stopped after its turn ended (its delegation out) says so while another turn may run: only the followed turn stops working.
+  if (f.type === "turn_failed" || (f.type === "turn_stopped" && (!current || f.turn === current))) { current = null; working(false); }
   if (f.type === "turn_done") { const missed = f.turn !== current || drawn !== f.chars; current = null; if (missed) act(true); else working(false); }
   // A check answered on the same socket while the turn the page follows still runs changes nothing drawn (M19.1).
   if (f.type === "history" && !fresh && current && f.running && f.running.turn === current) { watchTurn(); return; }
@@ -375,6 +389,8 @@ function frame(e) {
       else if (h.kind === "link") linkCard(h.card, log);
       else { const d = add(h.kind === "you" ? "you" : h.kind === "note" || h.kind === "failed" ? "note" : "agent", h.text); if (h.mid) named(d, h); if (h.id) { stored.add(h.id); d.dataset.sid = h.id; } if (h.kind === "agent" && JOB_LINE.test(h.text)) jobButton(); }
     }
+    // The builds still running (P4) stand under what was said, each with its phase.
+    buildRows.clear(); for (const b of f.builds || []) buildLine(b);
     // A send this chat stored is drawn above; on a new socket, one it does not hold never arrived, and is said so.
     // A send still unanswered on the same socket stays drawn, faint, after what the chat holds.
     // A send said not sent stays said, after what the chat holds, until the chat says it took it after all.
@@ -392,6 +408,8 @@ function frame(e) {
     current = f.running ? f.running.turn : null; drawn = 0; working(!!f.running);
     // The first send from the placeholder goes now that the made chat's history is drawn (F8), under its bubble.
     if (held) { const m = held; held = null; if (dispatch(m)) tookOff(m); }
+    // A Feed Discuss or an Idea's pick (P20 delta 5, feed-ideas.ts) waits for this chat's history, then goes.
+    if (queued) { const m = queued; queued = null; dispatch(m); }
   }
   else if (f.type === "turn_started") {
     // A turn that goes on after a decision (M20.1) has no text: nothing the person typed starts it.
@@ -402,15 +420,18 @@ function frame(e) {
   else if (f.type === "queued") { nameSent(taken(f.id) || (f.text ? add("you", f.text, true) : null), f.mid, f.text); settleReply(); }
   else if (f.type === "duplicate") taken(f.id);
   else if (f.type === "turn_stopping") { if (f.turn === current) { stopping = current; $("stop").disabled = true; $("busy").textContent = STOP.stopping; } }
-  else if (f.type === "turn_stopped") { endThinking(); settleReply(); stoppedNote(f); }
+  else if (f.type === "turn_stopped") { if (!current || f.turn === current) { endThinking(); settleReply(); } stoppedNote(f); }
   else if (f.type === "reasoning") { settleReply(); startThinking(); }
   // The running tool, worded by the page's table (F24); never the model's words.
   else if (f.type === "status") statusLine(f.tool);
   else if (f.type === "delta") { endThinking(); reply ??= add("agent", "", true); flow(reply, f.text); if (f.turn === current) drawn += f.text.length; }
   else if (f.type === "message") { endThinking(); add("agent", f.text, true); if (JOB_LINE.test(f.text)) jobButton(); if (f.turn === current) drawn += f.text.length; }
-  else if (f.type === "card") { card(f.card, log, chatId); refreshCount(); }
+  else if (f.type === "card") { card(f.card, log, chatId); inTab(f.card, chatId); refreshCount(); }
   else if (f.type === "link") linkCard(f.card, log);
-  else if (f.type === "notice") feedback(add("note", f.text), f.id);
+  // A build's phase or end (P4) also changes its task's Activity row: an Activity tab already open reads it again.
+  else if (f.type === "build") { buildLine(f); if (panelNow === "activity") sheetActivity(); }
+  // A job's notice ends its run: the job dialog open on that job reads it again, so it never stays on "running" (P7 UAT).
+  else if (f.type === "notice") { feedback(add("note", f.text), f.id); if (jobShown && isOpen($("job-dialog")) && f.source === "job:" + jobShown.id) jobAgain(jobShown.id); }
   // The chat's answer to a reaction (M29.4): drawn only now, on the message it names.
   else if (f.type === "reaction") { const d = byMid(f.mid); if (d) setReaction(d, f.by, f.emoji); }
   // A turn that ended names the messages it drew live, so their actions show without drawing the thread again.
@@ -424,6 +445,7 @@ function frame(e) {
     if (f.type === "refused" && stopping !== null) { stopping = null; if (busyNow) working(true); }
     add("note", NOT_DONE).dataset.code = f.code || "";
   }
+  if (TURN_FRAMES.has(f.type) && panelNow === "activity") sheetActivity();
   watchTurn();
 }
 // The list's row for the open chat wears aria-current; on the placeholder (null) none does.
@@ -457,7 +479,7 @@ function open(id) {
   endReply(); closeActions();
   // A message sought in another chat (F3) is not sought once the person has moved on.
   if (seeking && seeking.chat !== id) seeking = null;
-  chatId = id; log.replaceChildren(); reply = thinking = null; lastAt = null; current = null; stopping = null; drawn = 0; pending.clear(); gone.clear(); held = null; working(false);
+  chatId = id; log.replaceChildren(); reply = thinking = null; lastAt = null; current = null; stopping = null; drawn = 0; pending.clear(); gone.clear(); held = null; queued = null; working(false);
   // The address is the router's (F4): opening a chat never writes it, so a chat connected under another view leaves
   // that view's address alone. A fresh open gets the chat from the Person (M17.1).
   currentRow(id);
@@ -480,7 +502,8 @@ async function upload(file, pasted) {
   const fd = new FormData(); fd.append("file", file, file.name || "pasted.png"); if (pasted) fd.append("pasted", "1");
   let r = null, b = {};
   try { r = await api("/app/attachments", { method: "POST", body: fd }); b = await r.json().catch(() => ({})); } catch (e) {}
-  const x = el("button", "×"); x.setAttribute("aria-label", ATTACH.remove);
+  // type=button: an untyped button in the form is its default, so Enter in the composer would press it and drop the file.
+  const x = el("button", "×"); x.type = "button"; x.setAttribute("aria-label", ATTACH.remove);
   x.onclick = () => { staged = staged.filter((o) => o !== s); s.chip.remove(); drawStaged(); };
   if (r && r.ok && b.attachment) { s.id = b.attachment.id; s.name = b.attachment.name; s.ready = true; s.chip.textContent = s.name; s.chip.append(x); return; }
   // Refused or lost: said in the route's words on the chip, with its code; it is not sent with the message.

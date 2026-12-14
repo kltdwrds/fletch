@@ -9,6 +9,7 @@
   "scripts": {
     "prepare": "simple-git-hooks",
     "dev": "node --conditions=development scripts/dev.ts",
+    "smoke": "node --conditions=development scripts/smoke.mjs",
     "preview": "node scripts/preview.mjs",
     "self-host": "node scripts/self-host.mjs",
     "redact": "node scripts/redact-capture.mjs",
@@ -39,7 +40,7 @@
     "simple-git-hooks": "2.14.0",
     "typescript": "7.0.2",
     "unpdf": "1.8.1",
-    "vitest": "4.1.11",
+    "vitest": "4.1.12",
     "wrangler": "4.149.0"
   },
   "simple-git-hooks": {

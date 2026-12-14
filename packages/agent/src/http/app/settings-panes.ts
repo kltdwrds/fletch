@@ -53,6 +53,19 @@ export const SETTINGS_TEXT = {
   stopped: "Stopped notifications",
   nothingStopped: "Nothing stopped.",
   allowAgain: "Allow again",
+  apps: "Apps",
+  appsIntro: "Chat with your agent from another messaging app. A link is only your chat with your agent: it never reads your other chats or contacts.",
+  appsNone: "No messaging app can be linked on this deploy, so you reach your agent here in this app.",
+  link: "Link",
+  linkHow: "Open this link on your phone within 10 minutes to finish. It gives control of your agent, so share it with nobody:",
+  disconnectApp: "Disconnect",
+  owners: "Your mail addresses",
+  ownersIntro: "Mail from an address you verified, which passes the sender check, is your request. Your agent never asks for the code.",
+  ownerAdd: "Add",
+  ownerAddress: "An address of yours",
+  ownerVerify: "Verify",
+  ownerCode: "Code from that mail",
+  ownersNone: "No address verified yet.",
   loops: "Background work",
   loopsIntro: "What your agent does on its own, and how many tokens each may spend a day.",
   loopsOn: ["loop on", "loops on"],
@@ -218,6 +231,11 @@ export const MESSAGING_PANE = `<div id="set-messaging-pane">
   </div></form>
   <p id="delivery-result" class="set-note" role="status"></p>
   <div class="qf-grp"><h3>${SETTINGS_TEXT.stopped}</h3><p id="stopped-note" class="set-note"></p><div id="stopped-table" class="qf-grpcard"></div></div>
+  <div id="channels-group" class="qf-grp"><h3>${SETTINGS_TEXT.apps}</h3><p class="set-note">${SETTINGS_TEXT.appsIntro}</p><div id="channels-list" class="qf-grpcard"></div><p id="channels-result" class="set-note" role="status"></p></div>
+  <form id="owners-form" class="qf-grp"><h3>${SETTINGS_TEXT.owners}</h3><p class="set-note">${SETTINGS_TEXT.ownersIntro}</p><div id="owners-list" class="qf-grpcard"></div>
+    <div class="qf-grpcard"><label class="qf-srow is-static"><input id="owner-address" class="qf-input" type="email" placeholder="${SETTINGS_TEXT.ownerAddress}" aria-label="${SETTINGS_TEXT.ownerAddress}"><button id="owner-add" class="qf-tlink" type="submit">${SETTINGS_TEXT.ownerAdd}</button></label></div>
+  </form>
+  <p id="owners-result" class="set-note" role="status"></p>
 </div>`;
 
 /** Help & support: Help, Report an issue, Add to home screen, and the line they answer on. */

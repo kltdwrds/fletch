@@ -9,6 +9,7 @@ import { fence } from "../context/fence.ts";
 import type { LedgerSink } from "../ledger/types.ts";
 import { createStreamFn } from "../model/adapter.ts";
 import { type ModelConfig, modelFor } from "../model/routes.ts";
+import { parseCode } from "../obs/code.ts";
 
 export interface RefereeDeps {
   ai: Ai;
@@ -100,8 +101,8 @@ export async function referee(deps: RefereeDeps, input: RefereeInput): Promise<R
   const message = await (await streamFn(model, context, { maxTokens: model.maxTokens })).result();
   const tokens = message.usage.input + message.usage.output;
   if (message.stopReason === "error" || message.stopReason === "aborted") {
-    const [code, ...rest] = (message.errorMessage ?? "REFEREE_CALL_FAILED").split(": ");
-    return { verdict: "reject", code: code ?? "REFEREE_CALL_FAILED", reason: rest.join(": ") || "the referee call failed, so nothing is promoted", tokens };
+    const { code, reason } = parseCode(message.errorMessage);
+    return { verdict: "reject", code: code ?? "REFEREE_CALL_FAILED", reason: reason || "the referee call failed, so nothing is promoted", tokens };
   }
   const v = parseRefereeVerdict(message.content.map((c) => (c.type === "text" ? c.text : "")).join(""));
   if ("error" in v) return { verdict: "reject", code: "REFEREE_UNPARSEABLE", reason: v.error, tokens };
