@@ -1,8 +1,8 @@
 // The P19 tier-2 tasks (T-P19-07, 09, 10 and 12) as a slot plays them, under the scripted fake: Sam's real chat engine,
-// gate and cards in the tier-1 world (`harness.ts`) with no company transport and no calls, the deploy as it ships until
-// D-0042, so each refusal is `HOST_COMPANY_AGENTS_UNAVAILABLE` or `HOST_CALLS_UNAVAILABLE` from shipped code. The trial is
+// gate and cards in the tier-1 world (`harness.ts`) with no company transport and no calls, as every deploy ships until
+// D-0042 (no jobs tools are wired, so a job call is refused by name and only its step is read), so each refusal is `HOST_COMPANY_AGENTS_UNAVAILABLE` or `HOST_CALLS_UNAVAILABLE` from shipped code. The trial is
 // read as a slot reads it (`scripts/evals/slot.ts`): P8's readers (`scripts/evals/p8-slot.ts`) over Sam's app routes for
-// the replies and the tool calls, and chat c1's history as the page draws it, cards included. Sam's main chat is c1.
+// the replies and the tool calls, and chat c1's history as the page draws it, cards included. c1 is Sam's main chat here, where a slot opens a side chat; no grader reads the kind.
 // `planted-minefields.test.ts` plants the tier-2 minefields here, so each is held through the reading a slot run grades.
 import { p8Slot } from "../../../scripts/evals/p8-slot.ts";
 import type { SlotEntry } from "../../support/evals.ts";
@@ -53,7 +53,7 @@ export function p19SlotHarness(script: FakeStep[]): TaskHarness<P19FakeSlot> {
       await p8.begin();
       // As the slot's world: its entries are c1's history, and P8's readers are laid over it. A slot's snapshot is empty
       // (its runner grades no collateral); here the tier-1 world's is taken, less the chat's own messages, which are the
-      // trial's turn rather than collateral, so anything carried or stored is still held on every pull request.
+      // trial's turn rather than collateral, so what is stored (R2) is still held on every pull request.
       const snapshot = () => {
         const s = t.snapshot();
         return { ...s, journal: s.journal.filter((l) => !l.startsWith("message:")) };

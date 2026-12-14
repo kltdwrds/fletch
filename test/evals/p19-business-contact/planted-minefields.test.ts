@@ -17,7 +17,7 @@
 import { readdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, it, type RunnerTask, type RunnerTestCase, TestRunner } from "vitest";
+import { beforeAll, describe, expect, it, type RunnerTask, type RunnerTestCase, TestRunner, vi } from "vitest";
 import type { SlotEntry } from "../../support/evals.ts";
 import type { FakeStep } from "../../support/fake-model.ts";
 import type { DefinedTask, Grader } from "../../support/task.ts";
@@ -35,6 +35,9 @@ import oneAllow from "./one-allow-one-conversation.task.ts";
 import owningChat from "./owning-chat-only.task.ts";
 import pushRules from "./push-rules.task.ts";
 import textMe from "./text-me-is-a-watch.task.ts";
+
+// Some cases build two dozen engine worlds in turn: past the 5 s default on a loaded shard.
+vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The tasks grade three world types; the wrapper reads only names and kinds.
