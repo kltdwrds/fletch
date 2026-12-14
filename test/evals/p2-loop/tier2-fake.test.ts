@@ -3,7 +3,7 @@
 // run on every pull request, and a task that no longer plays against shipped fletch fails here before a slot run
 // spends on it. The fake gives a known-good answer (`runs.ts`); the model's own judgement is graded on the slot alone.
 import { describe, expect, it } from "vitest";
-import { runTask } from "../../support/task.ts";
+import { executeTask, runTask } from "../../support/task.ts";
 import { p2Harness } from "./harness.ts";
 import shape from "./long-task-shape.task.ts";
 import failure from "./real-model-failure-honest.task.ts";
@@ -17,4 +17,9 @@ describe("[P2] the tier-2 loop tasks under the scripted fake", () => {
     });
     runTask(task, p2Harness(runs[task.id]!()));
   }
+
+  it("planted: a 👍 on Sam's message, the acknowledgment B-P1-01 dropped, fails T-P2-12", async () => {
+    const script = [{ toolCalls: [{ name: "react", arguments: { emoji: "👍" } }] }, ...runs[shape.id]!().script];
+    await expect(executeTask(shape, p2Harness({ script }))).rejects.toThrow(/TASK_GRADER_FAILED: end_state "no reaction on Sam's message"/);
+  });
 });

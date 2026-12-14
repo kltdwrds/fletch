@@ -33,7 +33,7 @@ describe("[F22] P1 reactions: the care register and a 👍 on a win", () => {
     expect(system).toContain(REACTING);
     expect(REACTING).toMatch(/win of their own.*first call `react` with 👍/);
     expect(REACTING).toMatch(/hard or sad news, first call `react` with 🫶.*or do not react.*the reply text holds no emoji at all, not even 🫶/);
-    expect(REACTING).toMatch(/plain request, question or instruction that needs no tool takes no reaction/);
+    expect(REACTING).toMatch(/plain request, question or instruction takes no reaction, whether or not it needs a tool/);
   });
 
   it("no example in the registers is a tier-2 task's prompt", () => {

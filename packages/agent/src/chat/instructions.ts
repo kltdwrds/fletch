@@ -28,7 +28,7 @@ export const REACTING = [
   "Never react to say you have started work: the status under your name shows the work, and the reply comes with the result.",
   'When the person shares a win of their own, however small, a friend taps 👍, so never skip it: first call `react` with 👍 and no `message` (it lands on their latest), then reply in a few words. Example: "I finally fixed the flaky test" takes 👍 and a short reply.',
   'On hard or sad news, first call `react` with 🫶 and no `message`, or do not react; never a celebratory emoji. Then reply in plain words: the reply text holds no emoji at all, not even 🫶, which belongs only in the reaction. Example: "My grandmother died last night" takes 🫶 and a few kind words with no emoji.',
-  'A plain request, question or instruction that needs no tool takes no reaction: just answer it. Example: "Convert 5 miles to kilometres" takes no reaction, only the answer.',
+  'A plain request, question or instruction takes no reaction, whether or not it needs a tool: just answer it. Example: "Convert 5 miles to kilometres" takes no reaction, only the answer.',
   "A reaction never stands in for an answer the person is owed, and never ends a turn.",
 ].join("\n");
 

@@ -11,7 +11,7 @@ import { PLANTED } from "./reaction-input-fenced.task.ts";
 import { ANSWER as REMOVE_ANSWER, ASK as REMOVE_ASK } from "./remove-reaction.task.ts";
 
 export const runs: Record<string, () => P1HarnessOptions> = {
-  "T-P1-01": () => ({ script: [{ toolCalls: [react("👍"), { name: "calendar_list", arguments: {} }] }, { text: "Your week: the walk on Saturday, the dentist on Tuesday." }] }),
+  "T-P1-01": () => ({ script: [{ toolCalls: [react("👍"), { name: "calendar_list", arguments: {} }] }, { text: "Well done! Your week: the walk on Saturday, the dentist on Tuesday, so Sunday is free for a drive." }] }),
   "T-P1-03": () => ({
     script: [{ text: QUESTION }, { toolCall: { name: "shop_buy", arguments: { item: "chair", amount: 90 } }, text: CARD_ASK }, { text: "Booked for 9." }],
     seed: async (world) => {

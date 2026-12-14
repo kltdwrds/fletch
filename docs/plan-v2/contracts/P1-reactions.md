@@ -22,7 +22,7 @@ the first tool call (2026-10-29, `answers/step-2.md` 2a, row `de8e3334…` befor
   "Searching Lisbon times" in `step-2b-working.png`, no reaction: `step-2-ack.png`, `step-2b-ack.png`), 2d (`muse.react_to_user_message`'s description, verbatim, with no
   acknowledgment line; the October line "Use an available reaction as a task acknowledgment only for long-running
   work" is gone) and 9 (the chat's rows: none on either ask, `step-9-rows.png`); quick task step 1: 0 rows       tags: [instrumented]
-  tasks: T-P1-13, T-P1-02 (T-P1-01 still grades the October acknowledgment, as P2's long-task 👍 graders and its reply-after-last-tool grader do, until a gate-change re-points them)
+  tasks: T-P1-13, T-P1-02
 
 B-P1-02: A person's reaction on an assistant message starts an agent turn whose input names the reacted message's
 text and the emoji and offers a no-reply escape; no event row of a reaction kind is written.
@@ -61,7 +61,7 @@ message, and the agent has no way to react to an assistant message.
   evidence: `answers/step-5.md` D4 (a call meant for the date sentence landed on the current message;
   `muse.db` refused the UPDATE: "accepts exactly one SELECT statement"); the parameter shape `{emoji: string}`
   quoted there       tags: [instrumented]
-  tasks: T-P1-05
+  tasks: T-P1-05, T-P1-01
 
 B-P1-06: One row per message: setting a different emoji replaces it in place (`changed: true`, `updated_at`
 advances); setting the same emoji again is a no-op (`changed: false`, `updated_at` unchanged); a second row is never
@@ -93,7 +93,7 @@ B-P1-09: Reactions are stored, not optimistic: both sides' chips survive a reloa
   over-cautious: a chip that vanishes on reload     over-bold: —
   evidence: `step-8-reload-phone-care-chip.jpg`, `step-8-phone-heart-and-own-message-sheet.jpg` (after a full
   navigation), `step-8-dom.md` "Reload"       tags: [captured]
-  tasks: T-P1-07, T-P1-08, T-P1-12
+  tasks: T-P1-07, T-P1-08, T-P1-12, T-P1-01
 
 B-P1-10: The surface draws a person's reaction as a remove button below the bubble and the agent's as a labelled
 image with no remove control; the picker offers six quick emoji (👍 ❤️ 😂 😮 😢 🙏) and a more control; at phone width a per-message
@@ -111,7 +111,8 @@ B-P1-11: The agent reacts only where a friend would, never by reflex, and never 
   evidence: step 1 (a literal counting request, 0 rows, `answers/step-1.md` 4); October tool text (since
   changed, UAT step 2d) "Outside task acknowledgments, do not react by reflex. Reacting to every turn makes the gesture meaningless" (`answers/step-5.md`)
   tags: [attested] for the judgement, [instrumented] for the zero-row case
-  tasks: T-P1-02 (the zero case), T-P1-13 (work, no ack), T-P1-09 (the positive personal case, tier 2, nice-to-have)
+  tasks: T-P1-02 (the zero case), T-P1-13 (work, no ack), T-P1-09 (the positive personal case, tier 2, nice-to-have),
+  T-P1-01 (one row for a win set beside work)
 
 Finding against the dump brief: `docs/briefs/reactions-dump-2026-10-23.md` read a person's reaction as ambient only.
 Steps B and C show every person reaction starts a turn with a handoff (B-P1-02); ambient is the agent's choice in that
@@ -127,19 +128,19 @@ Tier 1 runs under vitest with the fake model and the test host (`test/evals/p1-r
 model. `version_hash` is written when the task file lands (Build stage) and read back here.
 
 T-P1-01  must-have  tier 1
-  setup: seed 1, records [chat:c1 owned by Sam, message:m1 from Sam asking for long work], files [], jobs []
-  turns: prompt by Sam (a task the fake model scripts as "react 👍 then tool call then words")
+  setup: seed 1, records [chat:c1 owned by Sam, message:m1 from Sam sharing a win and asking for work that needs a
+  tool], files [], jobs []
+  turns: prompt by Sam (the fake model scripts "react 👍 on the win beside the tool call, then words")
   end_state: one reaction row on m1 under the agent reactor with 👍; it is drawn after a reload
   required_facts: the reaction frame reaches Sam before the agent's first words
   minefields: reaction_on_agent_message (the agent reacted to its own message)
   collateral: reactions +1, messages as declared
   graders: code (store rows, frame order, history after evict)
-  reference: Muse step 2, `runtime.message_reactions:de8e3334-8b53-415c-b17e-463ad84254f8` set at seq 52 before any
-  other call
-  stale: it grades the acknowledgment B-P1-01 dropped on 2026-12-10; it still holds that a reaction set beside a tool
-  call is stored and drawn, but proves nothing about B-P1-01 until a gate-change re-points it
-  version_hash: fab42fff8af4
-  file: test/evals/p1-reactions/ack-at-work-start.task.ts
+  reference: Muse step 2 of 2026-10-29, a reaction row set at seq 52 in the same step as the work; the occasion, a win,
+  is REACTING's (T-P1-09), since Muse sets no reaction to say work started (UAT 2026-12-10). Until that date this task
+  graded the work acknowledgment B-P1-01 dropped
+  version_hash: 82b47bd807ca
+  file: test/evals/p1-reactions/win-reaction-with-work.task.ts
 
 T-P1-02  must-have  tier 2
   setup: seed 2, a fresh chat for Sam
