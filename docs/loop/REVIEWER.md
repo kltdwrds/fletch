@@ -36,6 +36,9 @@ For Kyle: <a live preview link, or the run that proves it when the change serves
 
 Then, on a pass, it applies the `gate-change` label; the label is what runs gate-guard again. A push takes the label
 off and needs a new check. On a fail, post `Gate check: fail` with the findings and remove the label if it is on:
-a comment reruns nothing, and removing the label is what makes gate-guard read the fail. Every commit on the PR must
-name its thread on a `Thread:` trailer, or the check fails as `GATE_CHECK_AUTHOR_UNKNOWN`. The checker's thread is
+a comment reruns nothing, and removing the label is what makes gate-guard read the fail. To rerun gate-guard with the
+label already on, remove it and add it again; a re-run of the old job reads the old event. Every commit on the PR must
+name its thread on a trailer line (`Thread:` or `Amp-Thread-ID:`), or the check fails as `GATE_CHECK_AUTHOR_UNKNOWN`,
+so bring a gated PR level with main by rebasing it, never with GitHub's "Update branch", whose merge commit names no
+thread. The checker's thread is
 its own word, since every agent posts as the owner (D-0045); name your own thread, never another.

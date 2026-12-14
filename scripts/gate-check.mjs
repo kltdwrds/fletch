@@ -11,10 +11,12 @@
 //
 //   node scripts/gate-check.mjs verify --repo R --pr N --base SHA --head SHA
 //     in gate-guard, once the label is trusted: exit 0 when the newest check of this head passed, every commit names
-//     its thread on a `Thread:` trailer, and the checker is none of them; else exit 1 naming why.
+//     its thread on a trailer line (`Thread:`, `Amp-Thread-ID:` or `Amp-Thread:`, anywhere in its message), and the
+//     checker is none of them; else exit 1 naming why.
 //   node scripts/gate-check.mjs notify --repo R --pr N --sha MERGE_SHA
-//     after a gated merge: one comment on the open "Gated changes for Kyle" issue that this workflow's own bot opened
-//     (opened when missing), carrying the check's link and steps, so Kyle reads them when he likes.
+//     after a gated merge into main: one comment on the open "Gated changes for Kyle" issue that the Actions bot
+//     opened (opened when missing), carrying the check's link and steps, so Kyle reads them when he likes. The PR's
+//     title is quoted in a code span, so nothing in it renders, links or mentions anyone.
 //
 // The limit, plainly: every agent posts as the owner's login, so the checker is told apart only by the thread id its
 // comment names, set against the ids the commits' trailers name. Both are written by agents. It catches a self-check
@@ -28,8 +30,11 @@ const SHA = /^[0-9a-f]{40}$/;
 /** The marker on the last line of the issue that collects gated merges for Kyle. */
 export const KYLE_MARKER = '<!-- gate-check: merged for Kyle -->';
 export const KYLE_TITLE = 'Gated changes for Kyle to look at';
-/** The logins gh gives the workflow token's bot, the only author of Kyle's issue. */
-const BOTS = new Set(['app/github-actions', 'github-actions', 'github-actions[bot]']);
+/**
+ * The logins gh (`app/github-actions`) and the REST API (`github-actions[bot]`) give the Actions bot, the only author of
+ * Kyle's issue. No person can hold either: one has a slash, the other brackets.
+ */
+const BOTS = new Set(['app/github-actions', 'github-actions[bot]']);
 
 /** A comment read as a gate check, or null when it is not one. Fields are trimmed; a missing one is null. */
 export function parseCheck(body) {
@@ -93,7 +98,7 @@ export function secondCheck({ comments, owner, head, authors, unmarked = [] }) {
   if (!check.checker) return no('GATE_CHECK_NO_CHECKER', 'the check names no checking thread on its Checker line');
   // `authors` null: the authors are not judged here (notify, after gate-guard judged them before the merge).
   if (authors && (unmarked.length > 0 || authors.size === 0)) {
-    return no('GATE_CHECK_AUTHOR_UNKNOWN', unmarked.length ? `commit ${unmarked.join(', ')} names no thread on a Thread: trailer` : 'no commit names its thread');
+    return no('GATE_CHECK_AUTHOR_UNKNOWN', unmarked.length ? `commit ${unmarked.join(', ')} names no thread on a Thread: or Amp-Thread-ID: trailer` : 'no commit names its thread');
   }
   if (authors?.has(check.checker)) return no('GATE_CHECK_SELF', `the checker ${check.checker} wrote commits on this pull request`);
   if (!check.link) return no('GATE_CHECK_NO_LINK', 'the check gives Kyle no https link on its For Kyle line');
@@ -130,8 +135,9 @@ export function notify({ repo, pr, sha, io = realIo }) {
   const view = JSON.parse(io.gh(['pr', 'view', String(pr), '--repo', repo, '--json', 'title,headRefOid']));
   // Who wrote the commits was judged by gate-guard before the merge; here only the check's own fields are read.
   const found = secondCheck({ comments: comments(io, repo, pr), owner, head: view.headRefOid, authors: null });
+  // A code span shows its text as it is: no mention, link or HTML in a title reaches Kyle live.
   const title = String(view.title).replace(/[\r\n`]/g, ' ').slice(0, 200);
-  const lines = [`#${pr} merged as ${sha}: ${title}`, ''];
+  const lines = [`#${pr} merged as ${sha}: \`${title}\``, ''];
   if (found.check?.pass && found.check.link) {
     lines.push(`Checked by the thread its check names, https://ampcode.com/threads/${found.check.checker}; every agent posts as your login, so that name is the thread's own word. Look at: ${found.check.link}`, '', found.check.steps);
   } else lines.push(`It merged without a passing second check on its last head (${found.code}). Look at it first.`);

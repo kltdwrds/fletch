@@ -63,6 +63,17 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     assert.equal(calls.filter((c) => c[0] === 'gh').length, 2);
   });
 
+  it('judges the commits\' own threads in verify, so a self-check or an unnamed author fails on the path gate-guard runs', () => {
+    const at = (log) => ({ git: () => log, gh: () => JSON.stringify([{ user: { login: 'o' }, body: check() }]) });
+    const commit = (sha, body) => `${sha}\0${body}\n\x1e\n`;
+    const by = (t) => `feat: x\n\nThread: https://ampcode.com/threads/${t}`;
+    const run = (log) => verify({ repo: 'o/r', pr: '7', base: BASE, head: HEAD, io: at(log) }).code;
+    assert.equal(run(commit(HEAD, by(AUTHOR))), null);
+    assert.equal(run(commit(OLD, by(AUTHOR)) + commit(HEAD, by(CHECKER))), 'GATE_CHECK_SELF', 'the checker wrote one of the commits');
+    assert.equal(run(commit(OLD, by(AUTHOR)) + commit(HEAD, 'fix: by hand')), 'GATE_CHECK_AUTHOR_UNKNOWN', 'one commit names no thread');
+    assert.equal(run(''), 'GATE_CHECK_AUTHOR_UNKNOWN', 'no commits');
+  });
+
   it('tells Kyle on one issue: opens it once, then comments, with the check\'s link and steps', () => {
     const issues = [];
     const posted = [];
@@ -82,7 +93,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     };
     assert.equal(notify({ repo: 'o/r', pr: '7', sha: HEAD, io }), 9);
     assert.ok(issues[0].body.trimEnd().endsWith(KYLE_MARKER));
-    assert.match(issues[0].body, /#7 merged as a{40}: fix\(ci\): {2}x {2}INJECT/);
+    assert.match(issues[0].body, /#7 merged as a{40}: `fix\(ci\): {2}x {2}INJECT`\n/);
     assert.match(issues[0].body, /Look at: https:\/\/github\.com\/o\/r\/actions\/runs\/1\n\n1\. Open the run\./);
     assert.equal(notify({ repo: 'o/r', pr: '8', sha: HEAD, io }), 9);
     assert.deepEqual([issues.length, posted.length, posted[0].to], [1, 1, '9']);
@@ -135,6 +146,46 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     };
     assert.equal(notify({ repo: 'o/r', pr: '7', sha: HEAD, io }), 12);
     assert.deepEqual([made.length, commented], [1, []]);
+    // The bot's own issue without the marker, and one by a plain `github-actions` login, are not Kyle's either.
+    const found = (issue) => {
+      const io2 = { ...io, gh: (args, input) => (args[1] === 'list' ? JSON.stringify([issue]) : io.gh(args, input)) };
+      return notify({ repo: 'o/r', pr: '7', sha: HEAD, io: io2 });
+    };
+    const bot = { number: 6, title: KYLE_TITLE, author: { login: 'app/github-actions' }, body: `x\n${KYLE_MARKER}` };
+    assert.equal(found(bot), 6);
+    assert.equal(found({ ...bot, author: { login: 'github-actions[bot]' } }), 6);
+    assert.equal(found({ ...bot, body: 'x' }), 12, 'no marker');
+    assert.equal(found({ ...bot, author: { login: 'github-actions' } }), 12, 'a login a person could hold');
+  });
+
+  it('quotes the title inert: no mention, link or HTML in it reaches Kyle live', () => {
+    let body = '';
+    const io = {
+      git: () => '',
+      gh: (args, input) => {
+        if (args[0] === 'api') return '[]';
+        if (args[0] === 'pr') return JSON.stringify({ title: 'ok @kltdwrds [look](https://evil.example) <img src=x> `y`', headRefOid: HEAD });
+        if (args[1] === 'list') return '[]';
+        body = input;
+        return 'https://github.com/o/r/issues/2\n';
+      },
+    };
+    notify({ repo: 'o/r', pr: '7', sha: HEAD, io });
+    const line = body.split('\n').find((l) => l.startsWith('#7 merged'));
+    assert.equal(line, `#7 merged as ${HEAD}: \`ok @kltdwrds [look](https://evil.example) <img src=x>  y \``);
+    assert.equal((body.match(/@kltdwrds/g) ?? []).length, 1, 'only inside the code span');
+  });
+
+  it('tells Kyle only after a gated merge into main, running main\'s own script with no write but issues', () => {
+    const wf = readFileSync(new URL('../.github/workflows/gate-notify.yml', import.meta.url), 'utf8');
+    assert.match(wf, /^on:\n {2}pull_request_target:\n {4}types: \[closed\]\n/m);
+    assert.match(wf, /^ {4}if: github\.event\.pull_request\.merged && github\.event\.pull_request\.base\.ref == 'main' && contains\(github\.event\.pull_request\.labels\.\*\.name, 'gate-change'\)$/m);
+    assert.match(wf, /^ {10}ref: main$/m, 'main\'s script, never the head\'s or another base\'s');
+    assert.doesNotMatch(wf, /head\.(?:sha|ref)|pull_request\.base\.ref }}/);
+    assert.match(wf, /^permissions:\n {2}contents: read\n\n/m);
+    assert.match(wf, /^ {4}permissions:\n {6}contents: read\n {6}issues: write\n {6}pull-requests: read\n {4}steps:/m);
+    assert.equal((wf.match(/: write/g) ?? []).length, 1, 'issues: write is the only write');
+    assert.match(wf, /run: node scripts\/gate-check\.mjs notify --repo "\$REPO" --pr "\$PR" --sha "\$SHA"$/m);
   });
 
   it('is wired into gate-guard, and held by it', () => {

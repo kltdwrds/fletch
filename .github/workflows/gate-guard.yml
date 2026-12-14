@@ -3,7 +3,7 @@ name: gate-guard
 # `gate-change` label on it after its last push and a second check passed that head (scripts/gate-guard.mjs, D-0045):
 # a "Gate check: pass" comment naming the head, by a thread that wrote none of its commits, with Kyle's link and steps
 # (scripts/gate-check.mjs). Post the check first, then the label: the label is what runs this again. It runs on pull_request_target, so the
-# workflow and the guard both come from the base branch: a pull request cannot rewrite the check that judges it. The
+# workflow comes from the default branch and the guard from the base: a pull request cannot rewrite the check that judges it. The
 # job checks out the base, fetches the head's commits as data and runs nothing from them. A new push takes the label
 # off, so a label covers only the head that was checked; the second check and the guard both judge that fetched head.
 # A later "Gate check: fail" reruns nothing by itself: whoever posts it also removes the label, which reruns this. The job's id and name are both gate-guard, to be a required check.

@@ -1,7 +1,8 @@
 name: gate-notify
 # After a gated pull request merges, Kyle is told what to look at, when he likes (D-0045): the second check's live
 # link and steps go on one open issue (scripts/gate-check.mjs notify). Nothing waits on him. It runs on
-# pull_request_target from the base branch, checks out nothing from the head, and holds only issues: write.
+# pull_request_target, only for a merge into main, runs main's own script (the merge is already in it), checks out
+# nothing from the head, and can write issues and nothing else.
 on:
   pull_request_target:
     types: [closed]
@@ -11,7 +12,7 @@ permissions:
 
 jobs:
   notify:
-    if: github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'gate-change')
+    if: github.event.pull_request.merged && github.event.pull_request.base.ref == 'main' && contains(github.event.pull_request.labels.*.name, 'gate-change')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -21,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.ref }}
+          ref: main
           persist-credentials: false
           sparse-checkout: |
             scripts/gate-check.mjs

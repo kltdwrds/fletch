@@ -18,12 +18,13 @@ label goes back to Kyle alone.
 ## Context
 
 Every agent acts on GitHub as the repository's owner, so GitHub's login cannot tell a PR's author from its checker.
-The checker is told apart by thread: the commits name their threads on `Thread:` trailers, and the check names its own.
+The checker is told apart by thread: the commits name their threads on trailer lines (`Thread:`, `Amp-Thread-ID:` or
+`Amp-Thread:`), and the check names its own.
 
 ## What it holds, and what it does not
 
 Every agent posts on GitHub as the repository's owner, so nothing here proves who checked. The checker's thread id is
-what its own comment says, and the authors' ids are what the commits' `Thread:` trailers say; agents write both. The
+what its own comment says, and the authors' ids are what the commits' trailers say; agents write both. The
 record catches a self-check or a check of a stale head made by mistake, and a pull request whose commits name no
 thread fails (`GATE_CHECK_AUTHOR_UNKNOWN`), so a missing trailer can never make every checker look independent. It
 does not stop a thread that names another thread, or that leaves a false trailer. What Kyle is sent says the same:
@@ -31,8 +32,14 @@ the checker is named in the thread's own words. A separate checker login would m
 create.
 
 `scripts/gate-check.mjs` and its test are gates themselves (`PROTECTED.gates`), so a pull request that weakens the
-second check is held by it. Kyle's notices go only to the issue the workflow's own bot opened, never to a look-alike
-someone else wrote.
+second check is held by it. Kyle's notices go only to an issue the Actions bot opened with the title and marker,
+never to a look-alike another login wrote. That holds against other logins only: a workflow on any pushed branch runs
+as the same bot and could open a look-alike first. The notice quotes the PR's title in a code span, so a title cannot
+mention anyone or show a link of its own, and only a merge into main sends one, from main's own script.
+
+A gated PR that was labelled and green before this record's guard landed keeps that green until something reruns
+gate-guard, since a rerun reuses the old event. None was open when it landed, and a label put on since 2026-12-14
+followed a second check in practice; to hold one to this record, remove the label and add it again.
 
 ## Options
 
