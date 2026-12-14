@@ -280,6 +280,26 @@ describe('[F19] ops-verdict workflow: the chain and its off switch', () => {
     return end < 0 ? rest : rest.slice(0, end + 1);
   };
 
+  /** The `run: |` block of a job's first such step, as bash would read it. */
+  const block = (j) => {
+    const lines = j.split(/^ {8}run: \|\n/m)[1].split('\n');
+    const end = lines.findIndex((l) => l !== '' && !l.startsWith(' '.repeat(10)));
+    return (end < 0 ? lines : lines.slice(0, end)).map((l) => l.slice(10)).join('\n');
+  };
+  /** Runs `script` under bash with `bin` first on PATH (set inside the script: the orb's gh wrapper puts itself first). */
+  const bash = (bin, script, env = {}) => {
+    const r = spawnSync('bash', ['-e', '-c', `PATH="${bin}:$PATH"\n${script}`], { encoding: 'utf8', env: { PATH: process.env.PATH, ...env } });
+    if (r.error || r.status === null) throw r.error ?? new Error(r.stderr);
+    return r;
+  };
+
+  it('starts on the cron, on a dispatch and after each deploy of main', () => {
+    const on = wf.split(/^on:\n/m)[1].split(/^\S/m)[0];
+    assert.match(on, /^ {2}schedule:\n {4}- cron: "\*\/10 \* \* \* \*"$/m);
+    assert.match(on, /^ {2}workflow_dispatch:$/m, 'the chain starts its successor by dispatch');
+    assert.match(on, /^ {2}workflow_run:\n {4}workflows: \[deploy-staging\]\n {4}types: \[completed\]\n {4}branches: \[main\]$/m, 'a deploy restarts a chain that died');
+  });
+
   it('turns the read and the chain off with one variable, on main alone', () => {
     for (const name of ['read', 'chain']) {
       assert.match(job(name), /^ {4}if: github\.ref == 'refs\/heads\/main' && vars\.OPS_VERDICT != 'off'$/m, name);
@@ -300,6 +320,51 @@ describe('[F19] ops-verdict workflow: the chain and its off switch', () => {
     assert.equal(group(chain), 'ops-verdict-chain');
     const limit = (j, re) => Number(re.exec(j)?.[1]);
     assert.ok(limit(read, /^ {8}timeout-minutes: (\d+)$/m) < limit(read, /^ {4}timeout-minutes: (\d+)$/m), 'a hung read ends on its own limit');
+    // The chain's step ends before its job does, so a step that runs long fails (and files) rather than reading as a
+    // cancelled job; and it has room for the longest wait to the mark, three tries and the gaps between them.
+    const [step, whole] = [limit(chain, /^ {8}timeout-minutes: (\d+)$/m), limit(chain, /^ {4}timeout-minutes: (\d+)$/m)];
+    assert.ok(step > 0 && whole > 0, 'the chain has both limits');
+    assert.ok(step < whole, 'the step limit is below the job limit');
+    assert.ok(step * 60 >= 600 + 2 * 20 + 3 * 60, 'the step can wait a whole ten minutes and still try three times');
+    for (const j of [read, chain]) assert.match(j, /^ {6}cancel-in-progress: false$/m, 'a new run never cancels a running read or chain');
+  });
+
+  it('files the stopped chain with issues: write and a read of the runs, nothing more, whenever the chain ends badly', () => {
+    const stopped = job('chain-stopped');
+    assert.match(stopped, /^ {4}if: always\(\) && \(needs\.chain\.result == 'failure' \|\| needs\.chain\.result == 'cancelled'\)$/m);
+    assert.match(stopped, /^ {4}permissions:\n {6}contents: read\n {6}issues: write\n {6}actions: read\n {4}steps:/m);
+    assert.doesNotMatch(stopped, /write\n(?! {4}steps:)[\s\S]*actions: write|actions: write/);
+    const gated = stopped.split(/^ {6}- /m).slice(2);
+    assert.equal(gated.length, 3, 'checkout, node and the filing step');
+    for (const s of gated) assert.match(s, /if: steps\.chain\.outputs\.stopped == 'true'$/m, 'nothing is filed while another run carries the chain');
+    assert.match(gated[2], /trunk-watch-issue\.mjs file --workflow ops-verdict/);
+  });
+
+  it('counts the chain stopped only when no other run of it on main is still queued or running', () => {
+    const script = block(job('chain-stopped'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'ops-verdict-'));
+    try {
+      const bin = path.join(dir, 'bin');
+      mkdirSync(bin);
+      // A gh that prints $IDS, one id a line, as `gh run list --jq` would, or fails when $FAIL is set; and logs its args.
+      writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho "$*" > "${dir}/args"\n[ -z "$FAIL" ] || exit 1\nprintf '%s' "$IDS"\n`, { mode: 0o755 });
+      const stopped = (ids, fail = '') => {
+        const out = path.join(dir, 'out');
+        writeFileSync(out, '');
+        bash(bin, script, { GH_TOKEN: 'x', REPO: 'kltdwrds/fletch', RUN_ID: '42', GITHUB_OUTPUT: out, IDS: ids, FAIL: fail });
+        return readFileSync(out, 'utf8').trim();
+      };
+      assert.equal(stopped('42\n'), 'stopped=true', 'only this run is unfinished');
+      assert.equal(stopped(''), 'stopped=true');
+      assert.equal(stopped('42\n43\n'), 'stopped=false', 'a newer run carries the chain on');
+      assert.equal(stopped('4242\n'), 'stopped=false', 'an id is matched whole');
+      assert.equal(stopped('42\n', '1'), 'stopped=true', 'a list that fails counts as stopped');
+      // The fake prints what the filter would; the filter itself is pinned here: unfinished runs of this workflow on main.
+      const asked = 'run list --repo kltdwrds/fletch --workflow ops-verdict.yml --branch main --limit 20 --json databaseId,status --jq .[] | select(.status != "completed") | .databaseId';
+      assert.equal(readFileSync(path.join(dir, 'args'), 'utf8').trim(), asked);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('dispatches one successor, tries three times, and ends red when every try fails', () => {
@@ -308,17 +373,22 @@ describe('[F19] ops-verdict workflow: the chain and its off switch', () => {
     try {
       const bin = path.join(dir, 'bin');
       mkdirSync(bin);
-      // A sleep that returns at once, and a gh that fails its first `fails` calls, logging each.
-      writeFileSync(path.join(bin, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+      // A sleep that returns at once and logs how long it was asked for, a clock 123 s past a ten-minute mark, and a gh
+      // that fails its first `fails` calls, logging each.
+      writeFileSync(path.join(bin, 'sleep'), `#!/bin/sh\necho "$1" >> "${dir}/slept"\n`, { mode: 0o755 });
+      writeFileSync(path.join(bin, 'date'), '#!/bin/sh\necho 1797278523\n', { mode: 0o755 });
       writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho "$*" >> "${dir}/calls"\nn=$(wc -l < "${dir}/calls")\n[ "$n" -gt "$FAILS" ]\n`, { mode: 0o755 });
       const run = (fails) => {
         rmSync(path.join(dir, 'calls'), { force: true });
+        rmSync(path.join(dir, 'slept'), { force: true });
         const r = spawnSync('bash', ['-e', '-c', `PATH="${bin}:$PATH"\n${script}`], { encoding: 'utf8', env: { PATH: process.env.PATH, FAILS: String(fails), REPO: 'kltdwrds/fletch', GH_TOKEN: 'x' } });
         if (r.error || r.status === null) throw r.error ?? new Error(r.stderr);
         return { code: r.status, calls: readFileSync(path.join(dir, 'calls'), 'utf8').trim().split('\n') };
       };
       const once = run(0);
       assert.deepEqual([once.code, once.calls], [0, ['workflow run ops-verdict.yml --repo kltdwrds/fletch --ref main']]);
+      assert.equal(1797278523 % 600, 123);
+      assert.deepEqual(readFileSync(path.join(dir, 'slept'), 'utf8').trim().split('\n'), ['477'], 'it waits for the next mark, not a fixed ten minutes');
       assert.deepEqual([run(2).code, run(2).calls.length], [0, 3]);
       assert.deepEqual([run(3).code, run(3).calls.length], [1, 3]);
     } finally {

@@ -40,10 +40,13 @@ The watcher holds no token, so `.github/workflows/ops-verdict.yml` files its ver
 right after each deploy-staging run or dispatch. GitHub's scheduler has been running public cron workflows hours late
 since late November 2026, so the workflow's `chain` job starts the next run itself at the next ten-minute mark; it
 holds one runner around the clock, waiting. Its `read` job is apart from it, so a read that hangs ends on its own
-five-minute limit and never stops the chain. A chain whose dispatch fails three times files a `trunk-watch` issue
-(`ops-verdict fails at "Start the next read…"`); the cron and the next deploy-staging run restart it, and so does
-`gh workflow run ops-verdict.yml --ref main`. **Off:** `gh variable set OPS_VERDICT --body off` stops the read and the
-chain from the next run on; `gh variable delete OPS_VERDICT` and a dispatch turn it back on. The script also runs by
+five-minute limit and never stops the chain. A chain job that fails (its dispatch failed three times, or it ran past
+its limit) or is cancelled files a `trunk-watch` issue (`ops-verdict fails at "Start the next read…"`), unless another
+run of the workflow on main is still queued or running, which carries the chain on: that is how a waiting chain job
+replaced by a newer run ends, and it files nothing. The cron and the next deploy-staging run restart a stopped chain,
+and so does `gh workflow run ops-verdict.yml --ref main`. **Off:** `gh variable set OPS_VERDICT --body off` (in any
+case) stops the read and the chain from the next run on; `gh variable delete OPS_VERDICT` and a dispatch turn it back
+on. Never cancel a run to stop the chain: a cancel files the issue, and with a deploy's run waiting it stops nothing. The script also runs by
 hand: `GITHUB_REPOSITORY=kltdwrds/fletch node scripts/ops-verdict.mjs`,
 or `--dry-run` to see what it would file). Each cause has one `trunk-watch` issue for its whole life
 (`ops-watcher fails at "alert <code>"`): filed once the cause has been listed for ten minutes, commented once per
