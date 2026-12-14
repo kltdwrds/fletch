@@ -32,21 +32,29 @@ under `packages/` does not need it.
 
    It takes about 35 s and prints each step's line as the step ends: `PASS`, or `FAIL` with the reason and where the
    page was. A step has 60 s (the chat step 90 s); past that it fails and is abandoned, so nothing it was doing lands
-   in the next step. The exit code says which:
+   in the next step. A page error or failed request that comes between two steps fails a line of its own,
+   `FAIL between steps, after "<step>"`. The exit code alone says whose fault a failure is:
 
    - **0**: every step passed.
-   - **1**: the product is broken. A step failed, or the run passed its 5-minute limit after the walk began: then the
+   - **1**: this checkout is broken. A step failed; or the run passed its 5-minute limit after the walk began (the
      steps so far are already printed, the step in flight is printed as `FAIL ... still running`, and a last
-     `smoke: stopped:` line says how far it got.
-   - **2**: it could not run, so nothing was proven: the Worker did not answer `/health` in 120 s, Chromium did not
-     launch, `--out` was not empty, or the 5-minute limit came while booting.
+     `smoke: stopped:` line says how far it got); or, before any step, a `smoke: broken:` line with wrangler's last
+     output: the Worker does not build, throws as it starts, answers `/health` with an error ten times in a row, or
+     the agent config or the page list does not load.
+   - **2**: this machine could not run the check, so nothing was proven: no answer at all from `/health` in 120 s,
+     wrangler or Chromium did not start, `--out` was not empty, or the 5-minute limit came while booting.
    - **128 plus the signal**: it was stopped.
+
+   A line for a step or a run that passed its limit ends with the machine's load (`machine load 9.2 on 4 CPU(s)`).
+   When the load is above the CPU count it adds that the machine is busy: another agent's tests beside the smoke can
+   make a sound page late, so rerun on a quieter machine before reading that failure as the product.
 
    Once the limit or a signal has stopped a run, its last line and exit code are the stop's (`smoke: stopped ...` or
    `smoke: could not run: the run passed its ... limit`), never a verdict of the steps it cut short.
 
    On each of those exits it stops the Worker (SIGTERM, then SIGKILL to wrangler and its workerd after 5 s, said as
-   `the Worker ignored SIGTERM and was killed`) and removes its config and state. A second Ctrl-C skips the 5 s wait.
+   `the Worker ignored SIGTERM and was killed`) and removes its config and state. A second Ctrl-C skips the 5 s wait:
+   the Worker is killed at once, and the last line says so.
    Only a SIGKILL of the smoke itself leaves them; then remove `packages/agent/wrangler.smoke-*.jsonc` and the
    `fletch-smoke-*` folder in the system temp folder.
 2. Paste the last line (`smoke: all N steps passed; ...`) into the PR body. Nothing checks it: it is on trust, like
