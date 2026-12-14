@@ -148,6 +148,19 @@ function gh(io, args, input) {
 
 /** The marker of an episode: one outage of a standing cause (scripts/ops-verdict.mjs), so it is reported once. */
 const episodeMarker = (episode) => `<!-- trunk-watch-episode: ${String(episode).replace(/[^\w:.+-]/g, '')} -->`;
+const EPISODE_LINE = /^<!-- trunk-watch-episode: [\w:.+-]* -->$/;
+/**
+ * The body with `episode` as the one episode it records, on the line before the marker: the body is the only place an
+ * episode counts as reported, since only the issue's author or a maintainer can edit it, never a commenter, and gh
+ * lists a body whole where it lists only an issue's first 100 comments.
+ */
+export function withEpisode(body, episode) {
+  const lines = (body ?? '').trimEnd().split('\n');
+  const marker = lines.pop();
+  return [...lines.filter((l) => !EPISODE_LINE.test(l.trim())), episodeMarker(episode), '', marker].join('\n');
+}
+/** How many trunk-watch issues are read, open and closed alike, by both reportFailure and closeResolved. */
+export const ISSUE_LIMIT = 1000;
 /** The marker's parts: workflow, step and code, as failureKey writes them on the body's last line. */
 const MARKER = /^<!-- trunk-watch: (.+?) \| (.+?) \| (.+?) -->$/;
 const lastLine = (body) => (body ?? '').trimEnd().split('\n').at(-1).trim();
@@ -169,23 +182,25 @@ export function reportFailure({ repo, workflow, step, lines = [], run, sha, epis
   const quoted = clean.length ? fenced(clean) : `(no lines quoted: the job failed before it could quote the step's log, or GitHub withheld the quote; the run's log has it)`;
   const mark = episode === null ? '' : `\n\n${episodeMarker(episode)}`;
   const what = `**Failing step:** \`${named}\`\n**Run:** ${run}\n**Commit:** \`${sha}\`\n\n${quoted}${mark}`;
-  const issues = JSON.parse(gh(io, ['issue', 'list', '--repo', repo, '--label', LABEL, '--state', 'all', '--limit', '300', '--json', 'number,state,author,body,comments']) || '[]');
+  const issues = JSON.parse(gh(io, ['issue', 'list', '--repo', repo, '--label', LABEL, '--state', 'all', '--limit', String(ISSUE_LIMIT), '--json', 'number,state,body']) || '[]');
   // The marker counts only as the body's last line, where this script writes it. One cause keeps one issue for its
   // whole life: the open one, or else the latest closed one, reopened.
   const mine = issues.filter((i) => lastLine(i.body) === key.marker).sort((a, b) => b.number - a.number);
   const tracked = mine.find(isOpen) ?? mine[0];
+  // An episode counts as reported only in the issue's body (withEpisode), whoever opened the issue and however many
+  // comments it has; after the comment that reports a new one, the body records it. A body edit that fails leaves the
+  // next run to report the same episode again: a second comment, never a missed one.
+  const record = () => episode !== null && gh(io, ['issue', 'edit', String(tracked.number), '--repo', repo, '--body-file', '-'], withEpisode(tracked.body, episode));
   if (tracked && !isOpen(tracked)) {
     gh(io, ['issue', 'reopen', String(tracked.number), '--repo', repo]);
     gh(io, ['issue', 'comment', String(tracked.number), '--repo', repo, '--body-file', '-'], `Failed again, so reopened.\n\n${what}`);
+    record();
     return { action: 'reopened', number: tracked.number, key };
   }
-  // An episode counts as reported only in the issue's body or a comment by whoever opened the issue (this job), so
-  // nobody else's comment can quiet the next report.
-  const by = (i, c) => !!c.author?.login && c.author.login === i.author?.login;
-  const said = (i) => [i.body ?? '', ...(i.comments ?? []).filter((c) => by(i, c)).map((c) => c.body ?? '')].some((t) => t.includes(episodeMarker(episode)));
-  if (tracked && episode !== null && said(tracked)) return { action: 'unchanged', number: tracked.number, key };
+  if (tracked && episode !== null && (tracked.body ?? '').includes(episodeMarker(episode))) return { action: 'unchanged', number: tracked.number, key };
   if (tracked) {
     gh(io, ['issue', 'comment', String(tracked.number), '--repo', repo, '--body-file', '-'], `Failed again.\n\n${what}`);
+    record();
     return { action: 'commented', number: tracked.number, key };
   }
   const title = `${workflow} fails at "${named}"${key.code ? `: ${key.code}` : ''}`;
@@ -200,7 +215,7 @@ export function reportFailure({ repo, workflow, step, lines = [], run, sha, epis
  * numbers closed. With `onError`, a gh call that fails for one issue is handed to it and the rest are still closed.
  */
 export function closeResolved({ repo, workflow, failing, note, io = realIo, onError = null }) {
-  const open = JSON.parse(gh(io, ['issue', 'list', '--repo', repo, '--label', LABEL, '--state', 'open', '--limit', '100', '--json', 'number,body']) || '[]');
+  const open = JSON.parse(gh(io, ['issue', 'list', '--repo', repo, '--label', LABEL, '--state', 'open', '--limit', String(ISSUE_LIMIT), '--json', 'number,body']) || '[]');
   const closed = [];
   for (const i of open) {
     const m = MARKER.exec(lastLine(i.body));

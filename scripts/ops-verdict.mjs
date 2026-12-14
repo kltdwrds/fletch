@@ -97,17 +97,23 @@ export async function readVerdict(url, { fetch: get = fetch, wait = sleep } = {}
   let problem;
   for (let i = 0; i < TRIES; i++) {
     if (i) await wait(TRY_GAP_MS);
+    // Only this script's own words reach the issue and the log: an error from fetch or a JSON parse can quote the
+    // answer's body, which is not the watcher's verdict and is not checked for shape.
+    const said = (why) => Object.assign(new Error(why), { said: true });
     try {
       const r = await get(url, { signal: AbortSignal.timeout(30_000) });
-      if (!r.ok) throw new Error(`answered ${r.status}`);
-      const s = await r.json();
-      if (!Array.isArray(s?.alerts) || typeof s?.state !== 'string') throw new Error('answered without a verdict');
+      if (!r.ok) throw said(`answered ${r.status}`);
+      const s = await r.json().catch(() => {
+        throw said('answered with something other than JSON');
+      });
+      if (!Array.isArray(s?.alerts) || typeof s?.state !== 'string') throw said('answered without a verdict');
       // The watcher's own clock says its last check is over 15 minutes old, or it has none: nothing in it is current.
       if (!JUDGED.has(s.state)) return { problem: `its verdict is ${s.state === 'stale' || s.state === 'unknown' ? s.state : 'of no known state'} (last check ${when(s.checked_at)})` };
-      if (!ISO.test(s.checked_at ?? '')) throw new Error('answered a verdict with no check time');
+      if (!ISO.test(s.checked_at ?? '')) throw said('answered a verdict with no check time');
       return { status: s };
     } catch (e) {
-      problem = `did not answer with a verdict (${String(e.message).slice(0, 120)})`;
+      const why = e.said ? e.message : e.name === 'TimeoutError' ? 'no answer in 30 s' : 'could not be reached';
+      problem = `did not answer with a verdict (${why})`;
     }
   }
   return { problem };

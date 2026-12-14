@@ -37,11 +37,14 @@ function fakeGh({ fail = [] } = {}) {
       if (fail.includes(what) || fail.includes(`${what} ${n}`)) return { status: 1, stdout: '', stderr: 'boom' };
       if (a === 'issue' && b === 'list') {
         const state = args[args.indexOf('--state') + 1];
-        return { status: 0, stdout: JSON.stringify(s.issues.filter((i) => state === 'all' || i.state === 'OPEN')), stderr: '' };
+        // As gh does: an issue's comments are listed up to its first 100 only.
+        const listed = s.issues.filter((i) => state === 'all' || i.state === 'OPEN').map((i) => ({ ...i, comments: i.comments.slice(0, 100) }));
+        return { status: 0, stdout: JSON.stringify(listed), stderr: '' };
       }
       if (a === 'issue' && b === 'create') s.issues.push({ number: s.next++, state: 'OPEN', author: { login: BOT }, title: args[args.indexOf('--title') + 1], body: input, comments: [] });
       const issue = s.issues.find((i) => String(i.number) === n);
       if (a === 'issue' && b === 'comment') issue.comments.push({ author: { login: BOT }, body: input });
+      if (a === 'issue' && b === 'edit') issue.body = input;
       if (a === 'issue' && b === 'close') issue.state = 'CLOSED';
       if (a === 'issue' && b === 'reopen') issue.state = 'OPEN';
       return { status: 0, stdout: '', stderr: '' };
@@ -125,12 +128,31 @@ describe('ops verdict: one issue a cause for its whole life, closed only when a 
     assert.equal(gh.issues[0].state, 'OPEN');
   });
 
-  it("a comment by anyone but the issue's author cannot quiet the next outage's report", () => {
+  it("no comment can quiet the next outage's report, whoever wrote it", () => {
     const gh = fakeGh();
     run(gh, verdict({ now: GRACE_MS, alerts: down(at(0)) }));
     const next = at(2 * GRACE_MS);
-    gh.issues[0].comments.push({ author: { login: 'someone' }, body: `<!-- trunk-watch-episode: staging_down:${next} -->` });
+    for (const login of ['someone', BOT]) gh.issues[0].comments.push({ author: { login }, body: `<!-- trunk-watch-episode: staging_down:${next} -->` });
     assert.deepEqual(run(gh, verdict({ now: 3 * GRACE_MS, alerts: down(next) })), ['staging_down: commented #300']);
+  });
+
+  it('an issue a person opened, or one past 100 comments, is reported once an outage however long it lasts', () => {
+    const gh = fakeGh();
+    const marker = '<!-- trunk-watch: ops-watcher | alert staging_down | OPS_STAGING_DOWN -->';
+    gh.issues.push({ number: 7, state: 'OPEN', author: { login: 'kyle' }, title: 'staging is down', body: `Seen by hand.\n\n${marker}`, comments: [] });
+    gh.issues.push({ number: 8, state: 'OPEN', author: { login: BOT }, title: 'tail', body: '<!-- trunk-watch: ops-watcher | alert tail_silent | OPS_TAIL_SILENT -->', comments: Array.from({ length: 120 }, () => ({ author: { login: 'someone' }, body: 'still?' })) });
+    const alerts = [...down(at(0)), { code: 'tail_silent', since: at(0) }];
+    assert.deepEqual(run(gh, verdict({ now: GRACE_MS, alerts })), ['staging_down: commented #7', 'tail_silent: commented #8']);
+    for (const n of [2, 3, 4]) assert.deepEqual(run(gh, verdict({ now: n * GRACE_MS, alerts })), ['staging_down: unchanged #7', 'tail_silent: unchanged #8']);
+    assert.deepEqual(gh.issues.map((i) => i.comments.length), [1, 121]);
+    assert.ok(gh.issues[0].body.startsWith('Seen by hand.') && gh.issues[0].body.endsWith(marker), "the person's words and the marker stay where they were");
+  });
+
+  it('a cause listed again, still inside its grace, keeps its open issue: only a cause shown off is closed', () => {
+    const gh = fakeGh();
+    run(gh, verdict({ now: GRACE_MS, alerts: down(at(0)) }));
+    assert.deepEqual(run(gh, verdict({ now: 2 * GRACE_MS, alerts: down(at(2 * GRACE_MS - 1)) })), []);
+    assert.equal(gh.issues[0].state, 'OPEN');
   });
 
   it('one failed issue call does not stop the others, and is counted', () => {
@@ -161,6 +183,11 @@ describe('ops verdict: no fresh verdict judges nothing and files watcher_down', 
     assert.match((await read(answer(200, { ok: false, state: 'unknown', note: 'no check has run yet' }))).problem, /without a verdict|unknown/);
     assert.match((await read(answer(500, verdict()))).problem, /answered 500/, 'a 500 that carries alerts is still no verdict');
     assert.match((await read(answer(200, verdict({ checked_at: '<b>now</b>' })))).problem, /no check time/);
+    const page = async () => ({ ok: true, status: 200, json: async () => JSON.parse('<html>a page that is not the watcher</html>') });
+    const notJson = (await read(page)).problem;
+    assert.match(notJson, /something other than JSON/);
+    assert.doesNotMatch(notJson, /html|page/, "nothing of the answer's body reaches the issue");
+    assert.match((await read(async () => Promise.reject(new Error('getaddrinfo ENOTFOUND <b>x</b>')))).problem, /\(could not be reached\)$/);
     let tries = 0;
     const flaky = async (...a) => (++tries < 3 ? Promise.reject(new Error('reset')) : answer(200, verdict())(...a));
     assert.ok((await read(flaky)).status, 'a blip is asked again');
