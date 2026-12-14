@@ -23,6 +23,10 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **The watcher's real reply check, on by your yes** (money; D-0047, `decider: orchestrator`): since 2026-12-14
+  the watcher sends one short chat turn on the twin per commit it serves, at most 3 a commit and 6 a UTC day, on Meta's
+  key. The caps count turns, not calls. To stop it, one line in `scripts/ops-watcher/wrangler.jsonc` (D-0047).
+  Confirm or reverse.
 - **Chat on Muse Ember 1.1, set on your word** (money; D-0044, `decider: orchestrator`): on your 2026-12-14 ruling
   ("another contributor if available otherwise something cheap but useable") the orchestrator moved the meta chat
   route from `muse-spark-1.3-contributor`, which Meta removes on 2026-12-16, to `muse-ember-1.1`, about 1.3 times
@@ -106,8 +110,6 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
 - **D-0031, the renderer's container on staging** (money, credential): you added Workers Containers Write to
   `fletch-staging-deploy` on 2026-12-10 and staging deploys with the container since. The record still says
   `proposed`; confirm or reverse it. `pnpm preview staging secrets` now mints that permission too, so a roll keeps it.
-- **A real-model turn in the watcher's signed-in check** (money): the check opens a chat but sends no turn to a
-  model, so it spends nothing. One short turn after each deploy would prove the model path on staging's code.
 - **Product doors held behind refusals:** P8 rooms with outsiders (D-0025, four doors); P13 speech, door 1 a `speech`
   `HostFeature` and door 2 Workers AI spend (D-0026; door 3, a public feed, stays closed); P16 real purchases and
   bookings (D-0027, flag-only until then); image generation and the owner-connected search and places (D-0029, a

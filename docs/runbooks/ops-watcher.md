@@ -138,10 +138,11 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    var `UAT_MODEL_TURN` is exactly `on`; any other value, or none, sends nothing and opens no chat socket, and
    `/status` shows `model_reply: { on: false }`. Turning it on spends on the chat provider's key (Muse Ember through
    Meta), so it is Kyle's yes (D-0047), written as `"UAT_MODEL_TURN": "on"` in the `vars` of
-   `scripts/ops-watcher/wrangler.jsonc`, so a deploy from that config keeps it on. **To turn it off:** set the var to
-   `off` in that config, change D-0047 to say so, and deploy the watcher; to stop at once as well, set it to `off` on
-   the deployed Worker in the dashboard (that lasts only until the next deploy from the config). A test holds the
-   config to D-0047, so neither the switch nor a cap changes without a reviewed change to the record.
+   `scripts/ops-watcher/wrangler.jsonc`, so a deploy from that config keeps it on. **To turn it off:** change that one
+   line to `"UAT_MODEL_TURN": "off"` and deploy the watcher (step 5); no other file changes. To stop at once as well,
+   set it to `off` on the deployed Worker in the dashboard (that lasts only until the next deploy from the config).
+   A test fails if the var leaves the config or a cap moves from D-0047's numbers; raising a cap needs a record that
+   supersedes D-0047, and what holds that is the PR's review (D-0047, What holds it).
    While on, each scheduled check sends one short message in the chat it opens on a commit the twin serves, until one
    passes; a reader's `?fresh=1` check never sends one. The caps: three tries a commit, counted across every commit
    the twin has served lately (a twin whose commit flips back and forth starts no count again), and six tries a UTC
