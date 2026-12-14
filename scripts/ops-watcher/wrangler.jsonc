@@ -1,8 +1,9 @@
 // fletch-ops: the watcher beside a staging deploy (docs/runbooks/ops-watcher.md). A deploy fills in its own D1
 // database id, the name of the staging Worker it watches, and a route if it wants one. Its two secrets, UAT_SETUP
 // and UAT_PASSKEY, belong to the signed-in check and are written by `syncTwin` (scripts/ops-watcher/twin.mjs);
-// without them and the UAT binding the watcher runs with no signed-in check. The var UAT_MODEL_TURN, absent here on
-// purpose, sends one real model turn per commit on the twin when it is exactly "on" (runbook step 9): Kyle's yes.
+// without them and the UAT binding the watcher runs with no signed-in check. The var UAT_MODEL_TURN sends one real
+// model turn per commit on the twin when it is exactly "on": Kyle's yes of 2026-12-14 (D-0047). A deploy from this
+// file keeps it as written here; set it to "off" to stop (runbook step 9).
 {
   "name": "fletch-ops",
   "main": "index.mjs",
@@ -14,6 +15,6 @@
     { "binding": "STAGING", "service": "fletch-pv-1" },
     { "binding": "UAT", "service": "fletch-uat" }
   ],
-  "vars": { "REPO": "kltdwrds/fletch" },
+  "vars": { "REPO": "kltdwrds/fletch", "UAT_MODEL_TURN": "on" },
   "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "invocation_logs": true }, "traces": { "enabled": true, "head_sampling_rate": 1 } }
 }

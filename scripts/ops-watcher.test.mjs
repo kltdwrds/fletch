@@ -496,3 +496,21 @@ describe('fletch-ops watcher over its database', () => {
     assert.deepEqual([read.ok, read.signed_in], [true, null]);
   });
 });
+
+// D-0047: Kyle's yes to the real reply check lives in the watcher's config, so a deploy from it keeps the check on,
+// and the caps the code enforces are the ones the record names, so raising one means changing an accepted record.
+describe('[F19] the real reply switch and its caps (D-0047)', () => {
+  const text = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  it("keeps the switch on in the watcher's config, and the caps at the record's numbers", async () => {
+    const config = JSON.parse(text('./ops-watcher/wrangler.jsonc').replace(/^\s*\/\/.*$/gm, ''));
+    assert.equal(config.vars.UAT_MODEL_TURN, 'on', 'a deploy from the config must keep the check as Kyle set it');
+    const { MAX_ATTEMPTS, MAX_PER_DAY, replyOn } = await import('./ops-watcher/reply.mjs');
+    assert.equal(replyOn(config.vars), true);
+    const record = text('../docs/decisions/0047-real-reply-check-on.md');
+    const ruling = /Ruling: .*?at most (\d+) tries a commit and (\d+) tries a UTC day/.exec(record.replace(/\n/g, ' '));
+    assert.ok(ruling, 'the ruling names both caps');
+    assert.match(record, /^status: accepted$/m);
+    assert.deepEqual([MAX_ATTEMPTS, MAX_PER_DAY], [Number(ruling[1]), Number(ruling[2])]);
+    assert.deepEqual([MAX_ATTEMPTS, MAX_PER_DAY], [3, 6]);
+  });
+});

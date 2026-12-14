@@ -15,7 +15,7 @@ uploaded module, byte for byte) and a tenant of its own, with its own bucket, in
 workers.dev address and no custom domain. The watcher reaches it through a service binding and signs in with a software passkey (`scripts/ops-watcher/passkey.mjs`)
 whose key is a secret of the watcher's. Every check it walks the signed-out refusal, sign-in, `/me`, the home page,
 the ledger, sign-out and the refusal of the old session; once per commit it also opens a chat. It calls no model
-unless the watcher's `UAT_MODEL_TURN` var is exactly `on` (step 9), which nothing sets and which is Kyle's yes.
+unless the watcher's `UAT_MODEL_TURN` var is exactly `on` (step 9); the watcher's config sets it on Kyle's yes (D-0047).
 This proves the signed-in product on the commit the twin serves, with fixture data: not staging's own data, not a
 browser, and not staging's commit until the twin is refreshed (step 7). `signed_in.same_code_as_staging` in
 `/status` says which it is, so a pass on an older commit is not read as a pass on main. The tier-2 runner covers
@@ -137,8 +137,11 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
 9. `model_reply`: one real chat turn on the twin (`scripts/ops-watcher/reply.mjs`). It is off unless the watcher's
    var `UAT_MODEL_TURN` is exactly `on`; any other value, or none, sends nothing and opens no chat socket, and
    `/status` shows `model_reply: { on: false }`. Turning it on spends on the chat provider's key (Muse Ember through
-   Meta), so it waits for Kyle's yes: put `"UAT_MODEL_TURN": "on"` in the `vars` of the config the watcher is
-   deployed from, and remove it to stop. A var set in the dashboard alone is dropped by the watcher's next deploy.
+   Meta), so it is Kyle's yes (D-0047), written as `"UAT_MODEL_TURN": "on"` in the `vars` of
+   `scripts/ops-watcher/wrangler.jsonc`, so a deploy from that config keeps it on. **To turn it off:** set the var to
+   `off` in that config, change D-0047 to say so, and deploy the watcher; to stop at once as well, set it to `off` on
+   the deployed Worker in the dashboard (that lasts only until the next deploy from the config). A test holds the
+   config to D-0047, so neither the switch nor a cap changes without a reviewed change to the record.
    While on, each scheduled check sends one short message in the chat it opens on a commit the twin serves, until one
    passes; a reader's `?fresh=1` check never sends one. The caps: three tries a commit, counted across every commit
    the twin has served lately (a twin whose commit flips back and forth starts no count again), and six tries a UTC
