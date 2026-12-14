@@ -29,9 +29,9 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   the dashboard. To keep it stopped, also set it to `off` in `scripts/ops-watcher/wrangler.jsonc` and deploy the
   watcher, since a later deploy from the config reads that line (D-0047; `docs/runbooks/ops-watcher.md`, step 9).
   Confirm or reverse.
-- **Tier-2 on main** (money; D-0046, proposed): once `evals.yml`'s secrets are set, `gh variable set TIER2 --body on`
-  turns on a real-model smoke after each deploy of main and every cluster nightly; any other value turns it off.
-  Accept or reject the record.
+- **Tier-2 on main** (money, credential; D-0046, proposed): setting `FLETCH_TIER2_CLOUDFLARE_API_TOKEN` to a copy of
+  the slot token turns on a real-model smoke after each deploy of main (at most 4 a day) and a 12-task nightly;
+  deleting it turns it off. Accept or reject the record.
 - **Chat on Muse Ember 1.1, set on your word** (money; D-0044, `decider: orchestrator`): on your 2026-12-14 ruling
   ("another contributor if available otherwise something cheap but useable") the orchestrator moved the meta chat
   route from `muse-spark-1.3-contributor`, which Meta removes on 2026-12-16, to `muse-ember-1.1`, about 1.3 times

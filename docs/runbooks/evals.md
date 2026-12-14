@@ -31,13 +31,18 @@ plays the tasks, and frees the slot even when a step failed.
 ## On main (D-0046, proposed)
 
 `.github/workflows/tier2.yml` runs the same command on main, with the same repository secrets and slots: the smoke
-`T-P11-16` after each successful `deploy-staging` run of a push to main, and every cluster nightly at 06:17 UTC, one
-at a time. It is off until Kyle sets the repository variable `TIER2` to `on` (`gh variable set TIER2 --body on`);
-until then each run says so in a notice and runs nothing else. Every run first checks that its commit is on main.
+`T-P11-16` after each successful `deploy-staging` run of a push to main, and a nightly at 06:17 UTC of as many
+clusters as fit in 12 tier-2 tasks, starting one cluster further each day. Per UTC day it plays at most 4 smokes and 1
+nightly, dispatches included. It is off until Kyle sets tier 2's own copy of the slot token,
+`FLETCH_TIER2_CLOUDFLARE_API_TOKEN` (`gh secret set FLETCH_TIER2_CLOUDFLARE_API_TOKEN`); until then each run says so in
+a notice and runs nothing else. `gh secret delete FLETCH_TIER2_CLOUDFLARE_API_TOKEN` turns it off. Every run first
+checks that its commit is on main.
 
 - **By dispatch:** `gh workflow run tier2 --ref main -f mode=smoke` (or `mode=nightly`).
 - **Red:** a failed step opens or updates one `trunk-watch` issue, quoting that step's own log, redacted.
 - **No slot free** (20 minutes for the smoke, 30 for a cluster): the job ends green and says so, with no issue.
+- **Cap used:** a smoke past the day's fourth, or a second nightly, ends green with a notice and plays nothing.
+- **The smoke's results file** is the run's `tier2-smoke-results` artifact.
 - **Results:** each nightly cluster's changed results files are the run's `tier2-results-<cluster>` artifact; commit
   them as for a dispatch above (`gh run download <run id> -p 'tier2-results-*'`).
 

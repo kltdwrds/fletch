@@ -4,14 +4,15 @@ name: tier2
 # - smoke, after this repository's own deploy-staging run of a push to main succeeds: leases a branch slot (never
 #   staging), deploys the commit staging just took, plays T-P11-16 (a chat turn that writes a memo, graded through a
 #   read of Sam's Library), frees the slot even on failure, and opens or updates a trunk-watch issue when red.
-# - nightly (and by dispatch with mode=nightly): every cluster's tier-2 tasks, one job and one slot per cluster, one
-#   cluster at a time. Each cluster's changed results files go up as an artifact for an orb to commit, as evals.yml's
-#   do; a red cluster opens or updates its own trunk-watch issue.
-# Off until Kyle turns it on: nothing past the ready job runs unless the repository variable TIER2 is exactly `on`.
-# The slot secrets alone are not enough, since evals.yml uses the same repository secrets (D-0015). Every run, a
-# dispatch or the schedule included, plays only a commit that is on main.
-# Spend: the smoke is 1 task x 3 trials per green deploy; the nightly is every tier-2 task x 3 trials. Nothing caps it
-# automatically: D-0015's spend alerts tell Kyle, and setting TIER2 to anything else stops it.
+# - nightly (and by dispatch with mode=nightly): clusters in turn, starting one further each UTC day, as many as fit in
+#   MAX_NIGHTLY_TASKS tier-2 tasks, one job and one slot per cluster, one at a time. Each cluster's changed results go
+#   up as an artifact for an orb to commit, as evals.yml's do; a red cluster opens or updates its own trunk-watch issue.
+# Off until Kyle turns it on: nothing past the ready job runs without the repository secret
+# FLETCH_TIER2_CLOUDFLARE_API_TOKEN, a copy of the slot token only Kyle holds (agents hold no Cloudflare token), set
+# for this workflow alone; evals.yml's token does not turn it on. Deleting it turns it off. Every run plays only a
+# commit that is on main.
+# Spend, enforced here: per UTC day at most MAX_SMOKES_PER_DAY smokes (1 task x 3 trials each) and one nightly of at
+# most MAX_NIGHTLY_TASKS tasks x 3 trials, D-0015's per-run cap (D-0046). Raising either is a change to this gated file.
 # Slots: the pool's two branch slots are shared with branch sessions and evals.yml. A job that finds none free waits a
 # minute between tries, then ends green saying so; busy is not a failure.
 on:
@@ -34,6 +35,10 @@ permissions:
 
 # One smoke and one nightly at a time. A newer waiting run replaces an older waiting one; a running one is never
 # cancelled, so its own last step frees its slot.
+env:
+  MAX_SMOKES_PER_DAY: 4
+  MAX_NIGHTLY_TASKS: 12
+
 concurrency:
   group: tier2-${{ (github.event_name == 'workflow_run' || inputs.mode == 'smoke') && 'smoke' || 'nightly' }}
   cancel-in-progress: false
@@ -48,22 +53,24 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
     outputs:
       ok: ${{ steps.on-main.outputs.ok }}
       sha: ${{ steps.on-main.outputs.sha }}
     steps:
-      # Kyle's switch, then the secrets, each read here only to test that it is set.
+      # Kyle's switch is tier 2's own token, then the account and subdomain, each read here only to test that it is set.
       - id: check
         env:
-          SWITCH: ${{ vars.TIER2 }}
-          TOKEN_SET: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN != '' }}
+          TOKEN_SET: ${{ secrets.FLETCH_TIER2_CLOUDFLARE_API_TOKEN != '' }}
           ACCOUNT_SET: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
           SUBDOMAIN_SET: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN != '' }}
         run: |
-          if [ "$SWITCH" != on ]; then
-            msg="Tier 2 on main is off: the repository variable TIER2 is not on (Kyle's switch, D-0046), so nothing ran."
-          elif [ "$TOKEN_SET$ACCOUNT_SET$SUBDOMAIN_SET" != truetruetrue ]; then
-            msg="Tier 2 on main is on, but the repository's slot secrets are not all set (D-0015), so nothing ran."
+          if [ "$TOKEN_SET" != true ]; then
+            msg="Tier 2 on main is off: the secret FLETCH_TIER2_CLOUDFLARE_API_TOKEN is not set (Kyle's switch, D-0046), so nothing ran."
+          elif [ "$ACCOUNT_SET$SUBDOMAIN_SET" != truetrue ]; then
+            msg="Tier 2 on main is on, but the repository's account or subdomain secret is not set (D-0015), so nothing ran."
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
             exit 0
@@ -71,8 +78,35 @@ jobs:
           echo "ok=false" >> "$GITHUB_OUTPUT"
           echo "::notice title=tier2 off::$msg"
           echo "$msg" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/checkout@v7
+      # Today's spend so far, from this workflow's own runs: a smoke or a nightly past its cap for the UTC day starts
+      # nothing. A read that fails stops the run, so an unknown count never spends.
+      - id: budget
         if: steps.check.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          KIND: ${{ (github.event_name == 'workflow_run' || inputs.mode == 'smoke') && 'smoke' || 'nightly' }}
+        run: |
+          set -euo pipefail
+          day=$(date -u +%F)
+          if [ "$KIND" = smoke ]; then cap=$MAX_SMOKES_PER_DAY; want='.name == "smoke"'; else cap=1; want='(.name | startswith("nightly ("))'; fi
+          ids=$(gh api "repos/$REPO/actions/workflows/tier2.yml/runs?created=>=$day&per_page=100" --jq ".workflow_runs[] | select(.id != $RUN_ID) | .id")
+          used=0
+          for id in $ids; do
+            n=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" --jq "[.jobs[] | select($want and .conclusion != \"skipped\")] | length")
+            if [ "$n" -gt 0 ]; then used=$((used + 1)); fi
+          done
+          if [ "$used" -ge "$cap" ]; then
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            msg="Tier 2's $KIND cap is used for $day ($used of $cap, D-0046), so nothing ran."
+            echo "::notice title=tier2 cap::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.budget.outputs.ok == 'true'
         with:
           ref: main
           fetch-depth: 0
@@ -80,7 +114,7 @@ jobs:
       # The commit every later job checks out, and nothing runs unless it is on main: a dispatch from another branch, or
       # a deploy of a commit main no longer holds, stops here, before any install.
       - id: on-main
-        if: steps.check.outputs.ok == 'true'
+        if: steps.budget.outputs.ok == 'true'
         env:
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
@@ -126,7 +160,7 @@ jobs:
         timeout-minutes: 45
         env:
           FLETCH_PREVIEW_AUTH: token
-          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_TIER2_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
           TTL: 2
@@ -153,6 +187,13 @@ jobs:
         env:
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
         run: pnpm evals T-P11-16 --results "$RUNNER_TEMP/results" 2>&1 | tee "$RUNNER_TEMP/evals.log"
+      # The smoke's results file (content-free, D-0014), kept with the run.
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.evals.outcome != 'skipped'
+        with:
+          name: tier2-smoke-results
+          path: ${{ runner.temp }}/results/
+          if-no-files-found: ignore
       # Also after a failed, timed-out or cancelled deploy: `up` claims the slot before it deploys.
       - name: Free the slot (pnpm preview down)
         id: down
@@ -161,7 +202,7 @@ jobs:
         timeout-minutes: 10
         env:
           FLETCH_PREVIEW_AUTH: token
-          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_TIER2_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
         # An `up` that failed before claiming anything left no slot: that is not a second failure.
@@ -194,7 +235,7 @@ jobs:
         env:
           STEP: ${{ steps.failed.outputs.step }}
           LOG: ${{ steps.failed.outputs.log }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_TIER2_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
         run: |
@@ -226,8 +267,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/trunk-watch-issue.mjs file --workflow tier2 --run "$RUN_URL" --sha "$SHA"
 
-  # The clusters with a folder under test/evals/, each once (P2 has two folders); a cluster with no tier-2 task ends
-  # its job green.
+  # Tonight's clusters: each cluster once (P2 has two folders), in turn from the one this UTC day starts at, as many as
+  # fit in MAX_NIGHTLY_TASKS tier-2 tasks together. Every cluster comes first once a cycle, so each is played.
   clusters:
     needs: ready
     if: >-
@@ -243,7 +284,21 @@ jobs:
           ref: ${{ needs.ready.outputs.sha }}
           persist-credentials: false
       - id: list
-        run: echo "list=$(find test/evals -mindepth 1 -maxdepth 1 -type d -name 'p*-*' -printf '%f\n' | sed -n 's/^p\([0-9]*\)-.*/P\1/p' | sort -uV | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          mapfile -t all < <(find test/evals -mindepth 1 -maxdepth 1 -type d -name 'p*-*' -printf '%f\n' | sed -n 's/^p\([0-9]*\)-.*/P\1/p' | sort -uV)
+          day=${DAY:-$(( $(date -u +%s) / 86400 ))}
+          pick=() total=0
+          for k in $(seq 0 $(( ${#all[@]} - 1 ))); do
+            c=${all[$(( (day + k) % ${#all[@]} ))]}
+            t=$(grep -rl 'tier: 2' --include='*.task.ts' test/evals/p"${c#P}"-* | wc -l)
+            [ "$t" -gt 0 ] || continue
+            [ $(( total + t )) -le "$MAX_NIGHTLY_TASKS" ] || break
+            pick+=("$c") total=$(( total + t ))
+          done
+          [ ${#pick[@]} -gt 0 ] || { echo "::error::no cluster fits in $MAX_NIGHTLY_TASKS tasks"; exit 1; }
+          echo "Tonight: ${pick[*]} ($total tier-2 tasks of at most $MAX_NIGHTLY_TASKS)" >> "$GITHUB_STEP_SUMMARY"
+          echo "list=$(printf '%s\n' "${pick[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
 
   nightly:
     needs: [ready, clusters]
@@ -298,7 +353,7 @@ jobs:
         timeout-minutes: 45
         env:
           FLETCH_PREVIEW_AUTH: token
-          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_TIER2_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
           CLUSTER: ${{ matrix.cluster }}
@@ -333,7 +388,7 @@ jobs:
         timeout-minutes: 10
         env:
           FLETCH_PREVIEW_AUTH: token
-          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_TIER2_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
         run: |
@@ -376,7 +431,7 @@ jobs:
         env:
           STEP: ${{ steps.failed.outputs.step }}
           LOG: ${{ steps.failed.outputs.log }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_TIER2_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
         run: |

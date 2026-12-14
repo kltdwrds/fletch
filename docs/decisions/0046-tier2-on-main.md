@@ -1,18 +1,19 @@
 ---
 id: D-0046
-title: Tier-2 evals also run on main, a smoke after each deploy of main and every cluster nightly, off until Kyle sets the repository variable TIER2 to on
+title: Tier-2 evals also run on main, a smoke after each deploy of main and a 12-task nightly, at most 4 smokes and 1 nightly a UTC day, off until Kyle sets tier 2's own slot token
 status: proposed
 door: one-way
 decided: 2026-12-14
 decider: agent
-kyle: money
+kyle: money, credential
 confirmation: scripts/tier2-workflow.test.mjs
 revisit-when: the smoke's verdicts on the same commit disagree from run to run, a branch session waits on CI for a slot more than once a week, or the month's spend on the pool passes D-0015's cap
 ---
 Ruling: `.github/workflows/tier2.yml` runs `pnpm evals` on main with D-0015's repository secrets and slot pool: the
-smoke task `T-P11-16` after each successful `deploy-staging` run of a push to main in this repository, and every
-cluster's tier-2 tasks nightly, never a gate — because green CI and a proven deploy do not show that a real model
-still finishes a turn on main's code — if wrong, set `TIER2` to anything but `on` and main goes back to dispatch only.
+smoke task `T-P11-16` after each successful `deploy-staging` run of a push to main in this repository, at most 4 a
+UTC day, and one nightly of at most 12 tier-2 tasks, never a gate — because green CI and a proven deploy do not show
+that a real model still finishes a turn on main's code — if wrong, delete the secret `FLETCH_TIER2_CLOUDFLARE_API_TOKEN`
+and main goes back to dispatch only.
 
 ## Context
 
@@ -22,23 +23,31 @@ This record adds main and leaves D-0015's ruling, secrets and spend cap as they 
 
 ## What starts a run, and what it may play
 
-- **Kyle's switch:** nothing past the first job runs unless the repository variable `TIER2` is exactly `on`. The
-  slot secrets alone do not turn it on: `evals.yml` reads the same three, so the day they are set for it, main's
-  runs would otherwise start too.
+- **Kyle's switch:** nothing past the first job runs without the repository secret
+  `FLETCH_TIER2_CLOUDFLARE_API_TOKEN`, a copy of the slot token (D-0008) for this workflow alone. Every agent acts on
+  GitHub as Kyle's login, so a variable or label could not tell him apart; a Cloudflare token can, since agents hold
+  none (AGENTS.md, In an orb). Anyone with write access could set the secret to some other value, but without a valid
+  slot token nothing deploys and no model is called. `evals.yml`'s token does not turn this on. Deleting the secret
+  turns it off.
 - **Only this repository's own deploy of main:** a `workflow_run` counts only when the run succeeded, its event was
   `push`, its branch `main` and its head repository this one.
 - **Only main's commits:** every run, a dispatch or the schedule included, first checks that the commit it will play
   is on `origin/main`, and refuses before any install when it is not.
 
-## The spend
+## The spend, and what enforces it
 
-The smoke is 1 task x 3 trials per green deploy of main. The nightly is every tier-2 task x 3 trials once a day, one
-cluster at a time. D-0015's spend alerts cover both, and nothing caps them automatically.
+The workflow enforces a ceiling per UTC day: at most `MAX_SMOKES_PER_DAY` (4) smokes of 1 task x 3 trials, and one
+nightly of at most `MAX_NIGHTLY_TASKS` (12) tier-2 tasks x 3 trials, which is D-0015's per-run cap. So a day spends at
+most 16 tasks, 48 trials. Its first job counts that day's smoke and nightly jobs from the workflow's own runs before
+anything else starts, and stops the run when the cap is used or the count cannot be read. A dispatch counts against
+the same caps. The nightly plays clusters in turn, starting one further each day, as many as fit in 12 tasks, so a
+task added under `test/evals/` lengthens the cycle, not the night. Raising either number is a change to the gated
+workflow. D-0015's monthly alerts and its 25 USD stop by hand cover this workflow too: disable `tier2` with `evals`.
 
 ## Slots
 
 The pool's two branch slots are shared with branch sessions and `evals.yml`. One smoke and one nightly cluster run
-at a time, so main holds at most two. A job that finds no slot free for 20 minutes (30 for a cluster) ends green and
+at a time, so main holds at most two, and a nightly holds one for at most 12 tasks. A job that finds no slot free for 20 minutes (30 for a cluster) ends green and
 says so: busy is not a failure, and files no issue.
 
 ## Results and failures
@@ -49,8 +58,10 @@ an orb to commit as it commits `evals.yml`'s (`docs/runbooks/evals.md`).
 
 ## Options
 
-- **Chosen:** a repository variable as the switch, provenance and on-main checks in the first job, artifacts for the
-  results.
+- **Chosen:** tier 2's own slot token as the switch, daily caps counted in the first job, provenance and on-main
+  checks there too, and artifacts for the results (the smoke's included).
+- Rejected: a repository variable as the switch (the first rework). Any token with write access, every agent's
+  included, can set one.
 - Rejected: the `tier2` environment limited to main (the first draft of #209). D-0015 chose repository secrets, and a
   job naming an environment still sees them, so the environment switched nothing off.
 - Rejected: a results PR from the workflow's own token. A PR opened by `GITHUB_TOKEN` starts no checks, so it could
@@ -59,5 +70,7 @@ an orb to commit as it commits `evals.yml`'s (`docs/runbooks/evals.md`).
 
 ## Consequences
 
-Kyle turns it on with `gh variable set TIER2 --body on` once D-0015's secrets are set, and off with any other value.
+Kyle turns it on by setting `FLETCH_TIER2_CLOUDFLARE_API_TOKEN` to a copy of the slot token
+(`gh secret set FLETCH_TIER2_CLOUDFLARE_API_TOKEN`, pasting it on stdin), once `CLOUDFLARE_ACCOUNT_ID` and
+`FLETCH_PREVIEW_SUBDOMAIN` are set, and off with `gh secret delete FLETCH_TIER2_CLOUDFLARE_API_TOKEN`.
 `docs/loop/KYLE.md` lists the switch until he sets it.

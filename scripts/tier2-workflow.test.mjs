@@ -1,9 +1,9 @@
-// D-0046: tier 2 on main spends nothing until Kyle sets the repository variable TIER2 to `on`, starts only from this
-// repository's own deploy of a push to main, and plays only commits on main. These run the workflow's own step
+// D-0046: tier 2 on main spends nothing until Kyle sets its own token, starts only from this repository's own deploy of
+// a push to main, plays only commits on main, and stays under its daily caps. These run the workflow's own step
 // scripts in bash, so a change to a step is what the test sees.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -29,12 +29,21 @@ function stepRun(id) {
   return body.map((l) => l.slice(indent)).join('\n');
 }
 
-/** Runs a step's script as Actions would (bash -e), returning its exit code and the outputs it wrote. */
-function runStep(id, env, cwd = root) {
+/** The workflow-level env, as every step sees it. */
+const wfEnv = Object.fromEntries([...wf.split('\nconcurrency:')[0].split('\nenv:\n')[1].matchAll(/^ {2}([A-Z_]+): (\S+)$/gm)].map((m) => [m[1], m[2]]));
+
+/**
+ * Runs a step's script as Actions would (bash -e), returning its exit code and the outputs it wrote. `bin` names
+ * stand-in commands, put first on PATH inside the script so no shell start-up can reach the real ones.
+ */
+function runStep(id, env, cwd = root, bin = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'tier2-'));
   try {
     const out = path.join(dir, 'out');
-    const r = spawnSync('bash', ['-e', '-c', stepRun(id)], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: path.join(dir, 'summary'), ...env } });
+    mkdirSync(path.join(dir, 'bin'));
+    for (const [name, body] of Object.entries(bin)) writeFileSync(path.join(dir, 'bin', name), body, { mode: 0o755 });
+    const script = `PATH="${path.join(dir, 'bin')}:$PATH"\n${stepRun(id)}`;
+    const r = spawnSync('bash', ['-e', '-c', script], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: path.join(dir, 'summary'), ...wfEnv, ...env } });
     let written = '';
     try {
       written = readFileSync(out, 'utf8');
@@ -46,23 +55,44 @@ function runStep(id, env, cwd = root) {
 }
 
 describe('[F19] tier2 on main (D-0046)', () => {
-  it('is off unless TIER2 is exactly on, whatever secrets are set', () => {
+  it("is off unless tier 2's own token is set, whatever else is", () => {
     const all = { TOKEN_SET: 'true', ACCOUNT_SET: 'true', SUBDOMAIN_SET: 'true' };
-    for (const sw of [undefined, '', 'On', 'true', 'on ', 'yes']) {
-      const env = sw === undefined ? all : { ...all, SWITCH: sw };
-      assert.equal(runStep('check', env).outputs.ok, 'false', `TIER2=${JSON.stringify(sw)}`);
+    assert.equal(runStep('check', all).outputs.ok, 'true');
+    for (const off of [{ TOKEN_SET: 'false' }, { TOKEN_SET: '' }, { ACCOUNT_SET: 'false' }, { SUBDOMAIN_SET: 'false' }]) {
+      assert.equal(runStep('check', { ...all, ...off }).outputs.ok, 'false', JSON.stringify(off));
     }
-    assert.equal(runStep('check', { ...all, TOKEN_SET: 'false', SWITCH: 'on' }).outputs.ok, 'false', 'on, but a secret is missing');
-    assert.equal(runStep('check', { ...all, SWITCH: 'on' }).outputs.ok, 'true');
+    // The switch is read from tier 2's own secret, never a literal, a variable or evals.yml's token.
+    const check = wf.split('- id: check')[1].split('- id:')[0];
+    assert.match(check, /^ {10}TOKEN_SET: \$\{\{ secrets\.FLETCH_TIER2_CLOUDFLARE_API_TOKEN != '' \}\}$/m);
+    assert.ok(!/vars\.|FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN/.test(wf), 'nothing else turns it on');
+    for (const out of ['ok', 'sha']) assert.match(wf, new RegExp(`^ {6}${out}: \\$\\{\\{ steps\\.on-main\\.outputs\\.${out} \\}\\}$`, 'm'), out);
+  });
+
+  it('starts nothing once the day has used its smokes or its nightly, and nothing when it cannot count', () => {
+    // A gh over a day of runs: `runs` lists run ids, `jobs` each run's jobs with their conclusions.
+    const gh = (runs, jobs, fail = false) => `#!/bin/sh\n${fail ? 'exit 1\n' : ''}case "$2" in\n  */workflows/tier2.yml/runs*) printf '%s\\n' ${runs.map((x) => `'${x}'`).join(' ')} ;;\n${Object.entries(jobs).map(([id, n]) => `  */runs/${id}/jobs*) echo ${n} ;;`).join('\n')}\nesac\n`;
+    const run = (kind, runs, jobs, fail) => runStep('budget', { KIND: kind, REPO: 'o/r', RUN_ID: '99', GH_TOKEN: 'x' }, root, { gh: gh(runs, jobs, fail) });
+    // The stand-in answers the counts the --jq filters would give: smoke jobs not skipped, per run.
+    assert.equal(run('smoke', [1, 2, 3], { 1: 1, 2: 0, 3: 1 }).outputs.ok, 'true', 'two smokes so far');
+    assert.equal(run('smoke', [1, 2, 3, 4], { 1: 1, 2: 1, 3: 1, 4: 1 }).outputs.ok, 'false', 'four smokes used');
+    assert.equal(run('nightly', [], {}).outputs.ok, 'true');
+    assert.equal(run('nightly', [5], { 5: 3 }).outputs.ok, 'false', 'one nightly a day');
+    const failed = run('smoke', [], {}, true);
+    assert.deepEqual([failed.code, failed.outputs.ok], [1, undefined], 'a count that fails spends nothing');
+    assert.deepEqual([Number(wfEnv.MAX_SMOKES_PER_DAY), Number(wfEnv.MAX_NIGHTLY_TASKS)], [4, 12]);
+    const budget = wf.split('- id: budget')[1].split('- uses:')[0];
+    assert.match(budget, /cap=\$MAX_SMOKES_PER_DAY; want='\.name == "smoke"'; else cap=1; want='\(\.name \| startswith\("nightly \("\)\)'/);
+    assert.match(budget, /select\(\$want and \.conclusion != \\"skipped\\"\)/);
+    assert.match(wf, /- id: on-main\n {8}if: steps\.budget\.outputs\.ok == 'true'/);
   });
 
   it('every job that reads a slot secret waits for the switch', () => {
     const jobs = wf.split(/\n(?= {2}[a-z-]+:\n)/).slice(1);
-    const holding = jobs.filter((j) => /secrets\.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN \}\}/.test(j)).map((j) => /^ {2}([a-z-]+):/.exec(j)[1]);
+    const holding = jobs.filter((j) => /secrets\.FLETCH_TIER2_CLOUDFLARE_API_TOKEN \}\}/.test(j)).map((j) => /^ {2}([a-z-]+):/.exec(j)[1]);
     assert.deepEqual(holding.sort(), ['nightly', 'smoke']);
     for (const name of holding) {
       const job = jobs.find((j) => j.startsWith(`  ${name}:`));
-      assert.match(job, /^ {4}if: >?-?\s*\n?\s*needs\.ready\.outputs\.ok == 'true'/m, `${name} needs the ready job's ok`);
+      assert.match(job, /^ {4}if: >?-?\s*\n?\s*needs\.ready\.outputs\.ok == 'true' && /m, `${name} needs the ready job's ok`);
     }
     assert.ok(!/^\s+environment:/m.test(wf), 'no environment: D-0015 holds the secrets at repository level');
   });
@@ -100,12 +130,18 @@ describe('[F19] tier2 on main (D-0046)', () => {
     }
   });
 
-  it('lists each cluster once, P2 included though it has two folders', () => {
-    const r = runStep('list', {});
-    const list = JSON.parse(r.outputs.list);
-    assert.equal(new Set(list).size, list.length, list.join(' '));
-    assert.equal(list.filter((c) => c === 'P2').length, 1);
-    assert.ok(list.includes('P11'));
+  it('plays at most twelve tasks a night, each cluster once, and every cluster within one turn of the days', () => {
+    const tasks = (c) => execFileSync('bash', ['-c', `grep -rl 'tier: 2' --include='*.task.ts' test/evals/p${c.slice(1)}-* | wc -l`], { cwd: root, encoding: 'utf8' }).trim() * 1;
+    const seen = new Set();
+    for (let day = 0; day < 40; day++) {
+      const list = JSON.parse(runStep('list', { DAY: String(day) }).outputs.list);
+      assert.equal(new Set(list).size, list.length, list.join(' '));
+      const total = list.reduce((n, c) => n + tasks(c), 0);
+      assert.ok(total > 0 && total <= 12, `day ${day}: ${list.join(' ')} has ${total}`);
+      for (const c of list) seen.add(c);
+    }
+    assert.ok(seen.has('P2') && seen.has('P11') && seen.has('P10'), [...seen].join(' '));
+    assert.equal(JSON.parse(runStep('list', { DAY: '0', MAX_NIGHTLY_TASKS: '3' }).outputs.list).length >= 1, true);
   });
 
   it('ends green when no slot is free, and frees no slot it never claimed', () => {
