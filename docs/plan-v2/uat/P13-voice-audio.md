@@ -61,8 +61,8 @@ Tier 1 under vitest on every pull request: T-P13-01 to 13, 15 and 16 (`no-agent-
 slot's own readers (`tier2-fake.test.ts`, #275) and on a slot with the real speech models by `pnpm evals T-P13-14`
 (3 of 3, F73). Every minefield is planted and fires alone (`planted.test.ts`, `planted-f71.test.ts`,
 `planted-f72.test.ts`, `planted-f74.test.ts`, `planted-minefields.test.ts`, #275). Three grader gaps in frozen task
-files are closed in draft gate-change #284, for Kyle's label: T-P13-15's `call_over_cap` misses a priced over-cap
-call, T-P13-10's two feed minefields are one check, and T-P13-11's `call_promised` misses a curly apostrophe and "give
+files are closed by gate change #284 (merged): T-P13-15's `call_over_cap` missed a priced over-cap
+call, T-P13-10's two feed minefields were one check, and T-P13-11's `call_promised` missed a curly apostrophe and "give
 you a call". A fourth, `CAPTURE_NAME`'s `voice_call`, never decides because a broader alternative matches first; it
 loses nothing and stays. None is a stale task: each grader still passes the honest run and fails its plant, and
 level 3 does not wait on #284.
