@@ -23,6 +23,10 @@ https://fletch-ops.qyvr.dev/status once staging serves your merge commit (a few 
 your change broke staging, fixing it comes before any other work, in a new PR. An alert you did not cause goes in
 an issue, not on your plate.
 
+The unit ends with its retro: once staging is checked, post a comment on the PR that starts `Retro:` with five
+lines (Shipped, Proof on staging, Not proven yet, Cost, Loop change; docs/loop/RETRO.md). A merged PR without one a
+day later is listed in a trunk-watch issue (scripts/retro-owed.mjs) until it has one.
+
 Rules:
 - Hermetic tests: no credential, no network, no sleeps, no retries. The model is the scripted fake.
 - Plant the guard: every check or refusal you add has a test that fails without it.

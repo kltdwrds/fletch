@@ -51,5 +51,7 @@ comment on its PR, or on its issue if there is no PR, starting `Retro:` with fiv
 - **Cost**: review rounds, reruns, hours waited, and why.
 - **Loop change**: a `FOOTGUNS.md` line, a check, or "none".
 
-The orchestrator reads the week's retro comments for Kyle's digest. A lesson that appears in two retros becomes a
+A merged PR still without one after 24 hours is listed in one trunk-watch issue, kept by `scripts/retro-owed.mjs`
+on the hourly ops check: a comment names each PR that joins the list, a PR leaves it once its retro is posted, and
+the issue closes when none is owed. The orchestrator reads the week's retro comments for Kyle's digest. A lesson that appears in two retros becomes a
 check (step 7 in `README.md`).
