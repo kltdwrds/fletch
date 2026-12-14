@@ -51,16 +51,21 @@ const STAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z\s/;
 const ERROR = /\b[A-Z][A-Z0-9]*_[A-Z0-9_]{2,}:|\berror\b|\bERR!|\bfailed\b|\bnot ok\b/i;
 /** A refusal code at the start of a message (`PREVIEW_RENDER_TOKEN: …`), the failure's stable name. */
 const CODE = /\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+){1,}):/;
+/** An email address (bounded, so a huge line is not scanned again from every character), the domain ending in letters so `wrangler@4.149.0` and `actions/checkout@v7` are not one. */
+const EMAIL = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63}){0,8}\.[A-Za-z]{2,24}\b/g;
+/** A Cloudflare account id: 32 hex characters standing alone (a commit's 40 are not one). */
+const ACCOUNT_ID = '[0-9a-f]{32}';
 const escapeRe = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * `text` without colour codes, and with every secret value, workers.dev host, setup token, bearer or basic credential
- * and long token-shaped string replaced. A value of four characters or more is replaced wherever it appears, as
+ * `text` without colour codes, and with every secret value, workers.dev host, setup token, bearer or basic credential,
+ * email address, account name and id, and long token-shaped string replaced. Account names are caught where wrangler
+ * prints them: beside an account id in its table or its list of accounts, and after `account name` or `"account"`. A value of four characters or more is replaced wherever it appears, as
  * written, URL-encoded or base64; a shorter one (a short subdomain) only where it stands alone, so it does not blank
  * every word that contains it. A commit's 40 hex characters are kept: they are not secret.
  */
 export function redact(text, values = []) {
-  let out = plain(text).replace(DOTS, '.');
+  let out = plain(text).replace(DOTS, '.').replace(/%40/gi, '@');
   const secrets = values.filter((v) => typeof v === 'string' && v.length >= 2);
   const forms = secrets
     .filter((v) => v.length >= 4)
@@ -72,6 +77,12 @@ export function redact(text, values = []) {
   for (const v of secrets.filter((x) => x.length < 4)) out = out.replace(new RegExp(`(?<![A-Za-z0-9])${escapeRe(v)}(?![A-Za-z0-9])`, 'gi'), '***');
   const lower = secrets.map((v) => v.toLowerCase());
   return out
+    .replace(EMAIL, '<email>')
+    .replace(new RegExp(`([│|]\\s*)[^│|\\n]+?(\\s*[│|]\\s*${ACCOUNT_ID}\\s*[│|])`, 'gi'), '$1<account>$2')
+    .replace(new RegExp(`\`[^\`\\n]+(\`\\s*:\\s*\`${ACCOUNT_ID}\`)`, 'gi'), '`<account>$1')
+    .replace(/("account"\s*:\s*\{[^}]*?"name"\s*:\s*")[^"]*/gi, '$1<account>')
+    .replace(/(account[ _-]?name["'`]?\s*[:=]\s*["'`]?)[^"'`\n,]+/gi, '$1<account>')
+    .replace(new RegExp(`(?<![0-9a-f])${ACCOUNT_ID}(?![0-9a-f])`, 'gi'), '***')
     .replace(/[A-Za-z0-9+/_-]{12,}={0,2}/g, (run) => (decodesToSecret(run, lower) ? '***' : run))
     .replace(/(?<![a-z0-9_*.-])[a-z0-9_*-]+(?:\.[a-z0-9_*-]+)*\.workers\.dev\b/gi, '<workers.dev host>')
     .replace(/(setup(?:[ _-]?token)?["']?\s*(?:[:=]|%3d)\s*["']?)[^\s&"'`),]+/gi, '$1***')

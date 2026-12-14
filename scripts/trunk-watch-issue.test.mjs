@@ -165,6 +165,30 @@ describe('trunk watch: a failed run becomes one issue', () => {
     assert.equal(redact('PREVIEW_RENDER_TOKEN: the deploy token lacks Workers Containers Write'), 'PREVIEW_RENDER_TOKEN: the deploy token lacks Workers Containers Write', 'a refusal is kept whole');
   });
 
+  it('redacts an email address and an account name or id however wrangler prints them, keeping package versions', () => {
+    const ID = '0123456789abcdef0123456789abcdef';
+    const forms = [
+      'Getting User settings...\n👋 You are logged in with an API Token, associated with the email sam@solo-sam.example.',
+      `┌──────────────┬──────────────────────────────────┐\n│ Account Name │ Account ID                       │\n├──────────────┼──────────────────────────────────┤\n│ Solo Sam's Account │ ${ID} │\n└──────────────┴──────────────────────────────────┘`,
+      `| Pat Solo Ltd | ${ID} |`,
+      `More than one account available but unable to select one in non-interactive mode.\nAvailable accounts are (\`<name>\`: \`<account_id>\`):\n  \`Solo Sam's Account\`: \`${ID}\`\n  \`Pat Solo Ltd\`: \`${ID.replace('0', 'f')}\``,
+      '{"account":{"name":"Solo Sam\'s Account"},"email":"pat@solo-sam.example"}',
+      'account_name = "Solo Sam" and account name: Sam Solo',
+      'mailto:sam%40solo-sam.example and SAM@SOLO-SAM.EXAMPLE',
+    ];
+    for (const f of forms) {
+      const out = redact(f);
+      assert.doesNotMatch(out, /solo-sam\.example|solo-sam%2eexample|Solo Sam|Sam Solo|Pat Solo|0123456789abcdef|f123456789abcdef/i, f);
+    }
+    assert.match(redact(`│ Solo Sam's Account │ ${ID} │`), /│ <account> │ \*\*\* │/);
+    const kept = 'wrangler@4.149.0 actions/checkout@v7 pnpm/action-setup@v6 @cloudflare/workers-types deploy a9e417687917089ed6e456cbeda33c76a86f9fed';
+    assert.equal(redact(kept), kept, 'versions, actions, scoped packages and a commit are not people or accounts');
+    // `file` redacts again, so a report that reached it unredacted still files clean.
+    const gh = fakeGh();
+    reportFailure({ repo: REPO, workflow: 'w', step: STEP, lines: [forms[0], forms[3]], run: RUN, sha: SHA, io: gh.io });
+    assert.doesNotMatch(gh.calls.map((c) => c.input ?? '').join('\n'), /solo-sam\.example|Solo Sam|0123456789abcdef/i);
+  });
+
   it('redacts a short value only where it stands alone', () => {
     assert.equal(redact('sub ab, about ab.x', ['ab']), 'sub ***, about ***.x');
     assert.equal(redact('a b', ['a']), 'a b', 'a single character is not blanked');
