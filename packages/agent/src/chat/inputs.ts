@@ -23,6 +23,8 @@ export interface SendInput {
   clientId?: string;
   /** The id (`mid`) of this chat's message the send replies to (M29.4); the chat reads its text. */
   quote?: string;
+  /** Called once the message is kept, before its turn runs: a caller that must not wait out the turn learns it was taken (P18). */
+  accepted?: () => void;
 }
 
 /** The turn context of a colleague's request: the colleague as counterpart, with its origin and hops. */

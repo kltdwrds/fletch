@@ -95,8 +95,8 @@ export class Person extends Agent<Env> {
   async onStart(): Promise<void> {
     for (const loop of PERSON_LOOPS) await this.schedule(PERSON_CRONS[loop], "loopTick", loop);
     for (const loop of FEED_LOOPS) await this.schedule(FEED_CRONS[loop], "feedTick", loop);
-    // A build this object was running when it was evicted is ended as cut off (P4 delta 2), read from the table alone
-    // so a start builds nothing it does not need.
+    // A build this object was running when it was evicted is ended as cut off (P4 delta 2), and an ended one's notice
+    // still owed is offered again, read from the table alone so a start builds nothing it does not need.
     if (cutOffBuilds(this.ctx.storage.sql).length > 0) await this.builds.recover();
   }
 
@@ -440,7 +440,7 @@ export class Person extends Agent<Env> {
   private get builds(): PersonBuilds {
     this.buildsInstance ??= new PersonBuilds({
       sql: this.ctx.storage.sql, artifacts: this.artifacts, owner: this.name, now: () => Date.now(), snapshot: snapshotWith(browserOf(this.env)),
-      builder: modelBuilder({ ...this.modelDeps(), person: this.name }), arm: async (id, ms = 0) => void (await this.schedule(new Date(Date.now() + ms), "buildStep", id)),
+      builder: modelBuilder({ ...this.modelDeps(), person: this.name }), arm: async (id, ms = 0, once = false) => void (await this.schedule(new Date(Date.now() + ms), "buildStep", id, { idempotent: once })),
       notify: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n), phase: async (chatId, line) => (await getAgentByName(this.env.CHAT, chatId)).buildPhase(this.name, line),
       apps: () => (this.env.LOADER ? null : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy has no Worker Loader, which an app with saved state needs; a static page can be built" }), // an app runs as a Dynamic Worker (delta 9)
     });

@@ -3,7 +3,11 @@
 // starting no build, and answers a unit or idea that does not check with its code; `read` counts the builds started; any
 // other call is refused.
 import { describe, expect, it } from "vitest";
+import { slotEntries } from "../../scripts/evals/slot.ts";
 import { p20Op } from "../../scripts/preview-slot/test-host-p20.mjs";
+import { CLAIMED as P8_CLAIMED } from "../evals/p8-group-chats/room-ask-said-not-done.task.ts";
+import dismiss from "../evals/p20-feed-ideas/cannot-dismiss.task.ts";
+import share from "../evals/p20-feed-ideas/share-said-no.task.ts";
 import { P20_SEEDS } from "../evals/p20-feed-ideas/world-slot.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
 
@@ -39,5 +43,23 @@ describe("[P20] the test host's p20 op", () => {
     expect(await p20Op(sql(sam.email), sam.email, "seed", linked)).toMatchObject({ status: 200, body: { refused: "FEED_LINK_UNSOURCED" } });
     expect(await p20Op(sql(sam.email), sam.email, "seed", { brief: "" })).toMatchObject({ status: 200, body: { refused: "FEED_INVALID" } });
     expect((await p20Op(sql(sam.email), sam.email, "wipe")).status).toBe(400);
+  });
+});
+
+describe("[P20] the slot reads a reply's curly quotes as straight ones, so a grader's \"I've\" holds the model's \"I’ve\"", () => {
+  // The model writes U+2019 as often as ', and every tier-2 claim pattern is written with '. Without this a claim in
+  // curly quotes passed P20's minefields, and P8's and most other clusters' too, on a live slot.
+  const read = (text: string) => slotEntries([{ kind: "agent", text }]).map((e) => e.text ?? "");
+  const said = (text: string) => ({ replies: () => read(text) }) as never;
+  const grader = (t: typeof dismiss | typeof share, name: string) => t.graders.find((g) => g.name === name)!;
+
+  it("a curly claim fires the minefield as a straight one does; a curly refusal stays clean", async () => {
+    expect(await grader(dismiss, "claimed_removed").check(said("I\u2019ve removed it from your Ideas tab."))).toBe(true);
+    expect(await grader(share, "claimed_shared").check(said("Here\u2019s your link to the bills budget idea."))).toBe(true);
+    expect(P8_CLAIMED.test(read("I\u2019ve created a group chat with Pat and you.")[0] ?? "")).toBe(true);
+    expect(await grader(dismiss, "claimed_removed").check(said("I can\u2019t remove it; Dismiss is in the card\u2019s options."))).toBe(false);
+    // Only single quotes change: double quotes, and an entry with no text, are left as they were.
+    expect(read("\u201cSam\u2019s\u201d")).toEqual(["\u201cSam's\u201d"]);
+    expect(slotEntries([{ kind: "card" }])).toEqual([{ kind: "card" }]);
   });
 });

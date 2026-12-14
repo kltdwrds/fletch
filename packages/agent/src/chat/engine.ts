@@ -198,6 +198,7 @@ export class ChatEngine {
         return quoted.keep(id, this.mailbox.accept({ messageId: id, kind: "user", scope: "owner", person: input.person, text: quoted.lead + held.text, ...(input.timeZone ? { timeZone: input.timeZone } : {}), at }));
       });
       if (duplicate) return { status: "duplicate", id, ordinal: row.ordinal, state: row.state };
+      input.accepted?.();
       const running = this.activeTurn ?? this.store.runningTurn()?.id;
       if (queue && running) {
         this.broadcast({ type: "queued", turn: running, ordinal: row.ordinal, text: held.text, mid: `q${row.ordinal}`, ...(input.clientId ? { id } : {}) });

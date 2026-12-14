@@ -209,8 +209,10 @@ export class PersonGoals implements GoalsApi {
     const now = this.now();
     if (date === undefined) return now;
     const at = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? Date.parse(`${date}T12:00:00Z`) : Number.NaN;
-    if (!Number.isFinite(at)) return refuse("GOAL_INVALID", "an entry's date is YYYY-MM-DD");
     const day = (t: number) => new Date(t).toISOString().slice(0, 10);
+    // Date.parse rolls a day past the month's end into the next month (2026-02-31 is March 3), so a date that does
+    // not read back as itself is no calendar day.
+    if (!Number.isFinite(at) || day(at) !== date) return refuse("GOAL_INVALID", "an entry's date is a real calendar day, YYYY-MM-DD");
     if (date >= day(now - 12 * HOUR) && date <= day(now + 14 * HOUR)) return now;
     return at > now ? refuse("GOAL_INVALID", "an entry is dated today or earlier; say a later date in its words") : at;
   }

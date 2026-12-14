@@ -67,8 +67,11 @@ export interface BuildsDeps {
   owner: string;
   now: () => number;
   builder: Builder;
-  /** Runs `step(id)` off the turn, after `delayMs` (default now): the Person object's alarm. */
-  arm: (buildId: string, delayMs?: number) => Promise<void>;
+  /**
+   * Runs `step(id)` off the turn, after `delayMs` (default now): the Person object's alarm. `once` arms nothing when a
+   * step for the build is already armed, so a start does not add a second retry chain beside a pending one.
+   */
+  arm: (buildId: string, delayMs?: number, once?: boolean) => Promise<void>;
   notify: (chatId: string, n: BuildNotice) => Promise<unknown>;
   /** Says the builder's phase to the asking chat, which shows it while the build runs (B-P4-04). */
   phase: (chatId: string, change: { id: string; name: string; slug: string; phase: string } | { id: string; phase: null }) => Promise<unknown>;
@@ -98,8 +101,16 @@ export const viewOf = (b: BRow): BuildView => {
   return { id: b.id, op: b.op, state: b.state, phase: b.phase, reason: b.reason, question: q ? [q.question, ...q.choices.map((c) => `- ${c}`)].join("\n") : null, startedAt: b.started_at, endedAt: b.ended_at };
 };
 
-/** At an object's start, the builds marked run: no instance runs them now, so an eviction cut them off. */
-export const cutOffBuilds = (sql: SqlStorage): string[] => sql.exec<{ id: string }>("SELECT id FROM artifact_builds WHERE state = 'running' AND ran_at IS NOT NULL").toArray().map((r) => r.id);
+/**
+ * At an object's start, the builds an eviction cut off: those marked run, which no instance runs now, and those ended
+ * whose end the chat has not taken, whose offer may have been in flight with no retry armed. `recover` arms each only
+ * when no step for it is armed already; the chat keeps a notice once per id, so an offer after one landed does nothing.
+ */
+export const cutOffBuilds = (sql: SqlStorage): string[] =>
+  sql
+    .exec<{ id: string }>("SELECT id FROM artifact_builds WHERE (state = 'running' AND ran_at IS NOT NULL) OR (state != 'running' AND delivered_at IS NULL AND (notice IS NOT NULL OR state = 'stopped'))")
+    .toArray()
+    .map((r) => r.id);
 
 export class PersonBuilds implements ArtifactsApi {
   private readonly d: BuildsDeps;
@@ -269,9 +280,9 @@ export class PersonBuilds implements ArtifactsApi {
     defer(this.step(id).catch(() => undefined));
   }
 
-  /** At the object's start: each build cut off by an eviction is stepped again, and its step ends it. */
+  /** At the object's start: each build cut off by an eviction is stepped again, and its step ends it or offers its end. */
   async recover(): Promise<void> {
-    for (const id of cutOffBuilds(this.d.sql)) await this.d.arm(id);
+    for (const id of cutOffBuilds(this.d.sql)) await this.d.arm(id, 0, true);
   }
 
   /** The alarm's work: runs one build to its end. A build already started and not running here was cut off, and fails. */
@@ -349,7 +360,7 @@ export class PersonBuilds implements ArtifactsApi {
 
   /**
    * Ends a build: its state and the notice it ends with, written together, then the notice offered to the asking chat.
-   * A chat that could not take it is offered it again by the alarm, with a growing wait, up to `DELIVERY_TRIES` times;
+   * A chat that could not take it is offered it again by the alarm until it lands, the wait doubling up to an hour;
    * the chat keeps a notice once per id, so an offer that did land and is made again shows nothing twice.
    */
   private async end(b: BRow, outcome: BuildOutcome, savedN?: number): Promise<void> {

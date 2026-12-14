@@ -167,6 +167,14 @@ export async function signIn(base: string, lease: Lease, file: string): Promise<
   throw new InfraError("SESSION_UNAVAILABLE", `no session on slot ${lease.slot}: the saved cookie and passkey are not accepted and the lease's setup token is ${setup ? "spent" : "not kept"}; a fresh lease (\`pnpm preview down\`, then \`up\`) gives a new one`);
 }
 
+/**
+ * Curly single quotes read as straight ones (U+2018 and U+2019 to '), so a grader written as "I've" or "can't" also
+ * holds the model's "I’ve" and "can’t". Every slot reply and history entry passes through it before any grader reads it.
+ */
+export const plainQuotes = (text: string): string => text.replace(/[\u2018\u2019]/g, "'");
+/** A history frame's entries with each text's quotes made plain (`plainQuotes`). */
+export const slotEntries = (entries: SlotEntry[]): SlotEntry[] => entries.map((e) => (typeof e.text === "string" ? { ...e, text: plainQuotes(e.text) } : e));
+
 /** The chat's history as a fresh socket's first frame carries it (`connectFrame`, type `history`): what the page draws. */
 export function history(base: string, chatId: string, cookie: string, timeoutMs = 30_000): Promise<SlotEntry[]> {
   const wsUrl = `${base.replace(/^http/, "ws")}/chats/${chatId}/ws`;
@@ -197,7 +205,7 @@ export function history(base: string, chatId: string, cookie: string, timeoutMs 
       if (frame.type === "history") {
         if (settled) return;
         end();
-        resolve(frame.entries ?? []);
+        resolve(slotEntries(frame.entries ?? []));
       } else if (frame.type === "refused") fail(new InfraError("SESSION_UNAVAILABLE", `the history read was refused ${frame.code ?? ""}`));
     });
   });
@@ -245,7 +253,7 @@ export function turn(base: string, chatId: string, cookie: string, text: string,
       else if (frame.type === "turn_done") {
         if (settled) return;
         end();
-        resolve(reply || named.join("\n"));
+        resolve(plainQuotes(reply || named.join("\n")));
       }
     });
   });
