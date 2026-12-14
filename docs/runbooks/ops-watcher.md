@@ -36,8 +36,11 @@ the model (`docs/runbooks/evals.md`); `model_reply` (step 9), once switched on, 
 
 ## Issues
 
-The watcher holds no token, so `.github/workflows/ops-verdict.yml` files its verdict every ten minutes
-(`scripts/ops-verdict.mjs`, which also runs by hand: `GITHUB_REPOSITORY=kltdwrds/fletch node scripts/ops-verdict.mjs`,
+The watcher holds no token, so `.github/workflows/ops-verdict.yml` files its verdict every ten minutes, and right
+after each deploy-staging run. GitHub's scheduler has been running public cron workflows hours late since late
+November 2026, so each run starts the next itself at the next ten-minute mark; the cron only restarts a chain that
+broke. A run that shows nothing for twenty minutes in `gh run list --workflow ops-verdict.yml` means the chain broke:
+`gh workflow run ops-verdict.yml --ref main` starts it again (`scripts/ops-verdict.mjs`, which also runs by hand: `GITHUB_REPOSITORY=kltdwrds/fletch node scripts/ops-verdict.mjs`,
 or `--dry-run` to see what it would file). Each cause has one `trunk-watch` issue for its whole life
 (`ops-watcher fails at "alert <code>"`): filed once the cause has been listed for ten minutes, commented once per
 outage, closed when a verdict shows the cause is off, and reopened if it returns.

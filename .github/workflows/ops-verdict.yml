@@ -6,10 +6,20 @@ name: ops-verdict
 # It holds no secret: /status is public and says counts, commits and times only. Dispatch it by hand to read the
 # verdict now (it queues behind a scheduled run, never beside it):
 #   gh workflow run ops-verdict.yml --ref main
+# GitHub's scheduler has run most public cron workflows only a few times a day since late November 2026, hours late,
+# and this one not once in its first two hours. So each run starts the next itself: it waits for the next ten-minute
+# mark and dispatches this workflow (a dispatch with the run's own token is one event that does start a run). The
+# concurrency group keeps at most one run waiting, so a late scheduled run or a second dispatch merges into the same
+# chain instead of starting another. The schedule stays as the backstop that restarts a chain that broke, and a
+# finished deploy-staging run starts a read at once.
 on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
+  workflow_run:
+    workflows: [deploy-staging]
+    types: [completed]
+    branches: [main]
 
 # One reader at a time, so two runs never open the same issue twice.
 concurrency:
@@ -23,8 +33,9 @@ jobs:
   verdict:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 16
     permissions:
+      actions: write
       contents: read
       issues: write
     steps:
@@ -44,3 +55,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ops-verdict.mjs
+      # Runs whatever the read did, so a failed read never ends the chain. Every run re-arms, a deploy's read too (it
+      # may have replaced the chain's waiting run); all wake on the same ten-minute mark, so their dispatches collapse
+      # into the one waiting run the concurrency group allows.
+      - name: Start the next read at the next ten-minute mark
+        if: always()
+        timeout-minutes: 11
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          now=$(date -u +%s)
+          sleep $(( 600 - now % 600 ))
+          gh workflow run ops-verdict.yml --repo "$REPO" --ref main
