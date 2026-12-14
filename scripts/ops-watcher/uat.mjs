@@ -40,8 +40,8 @@ const wrote = (steps) => steps.some((s) => s.name === 'opens_a_chat' && s.ok);
  * `reply(commit)` resolves true when the caller has claimed one real model turn in that chat on `commit`
  * (reply.mjs): the caller records the try before this run spends it. It is asked only while UAT_MODEL_TURN is "on"
  * and the twin names its commit; off, no turn is sent and no chat socket is opened whatever it says. A twin that
- * names another commit after the turn fails it with REPLY_TWIN_CHANGED, so a reply is never filed under code that
- * did not give it.
+ * names another commit after the turn fails it with REPLY_TWIN_CHANGED (REPLY_HEALTH_UNREAD when it cannot be read),
+ * so a reply is never filed under code that did not give it.
  * Returns `{ ok, commit, failed, steps, deep, reply }`; the first step that fails ends the run and names itself in
  * `failed`, `deep` says whether the step that writes ran and passed, and `reply` is the turn's
  * `{ ok, code, model, provider, at }`, or null when none was sent. A failed turn does not fail the walk.
@@ -114,7 +114,8 @@ export async function signedInRun(env, { deep = () => false, reply = () => false
       if (turn) {
         answer = await modelTurn(env, { origin: ORIGIN, cookie, chatId: chat.json.chatId, call, ms: replyMs }).catch((e) => ({ ok: false, code: `REPLY_${String(e?.name ?? 'ERROR').toUpperCase()}`.slice(0, 60), model: null, provider: null, at: null }));
         const after = await call(env, 'GET', '/health').catch(() => null);
-        if (after?.json?.deploy !== commit) answer = { ok: false, code: 'REPLY_TWIN_CHANGED', model: null, provider: null, at: null };
+        const now = typeof after?.json?.deploy === 'string' ? after.json.deploy : null;
+        if (now !== commit) answer = { ok: false, code: now ? 'REPLY_TWIN_CHANGED' : 'REPLY_HEALTH_UNREAD', model: null, provider: null, at: null };
       }
     }
 

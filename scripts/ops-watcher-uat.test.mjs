@@ -52,7 +52,7 @@ function fakeTwin({ setup, commit = 'a'.repeat(40), broken = null, reply = 'done
   // The chat socket: a `send` starts a turn that ends as `reply` says. Every turn first sees another turn's end, which
   // a check must not take for its own. A turn that ends `done` leaves its ok chat call in the ledger, unless unrecorded,
   // beside calls that are not ok (one with output tokens). `refreshed` moves the twin to another commit mid-turn, and
-  // `nameless` records an ok call with no model name.
+  // `nameless` records an ok call with no model name, and `blind` leaves /health unreadable after the turn.
   const socket = () => {
     const on = {};
     const fire = (frame) => {
@@ -82,6 +82,7 @@ function fakeTwin({ setup, commit = 'a'.repeat(40), broken = null, reply = 'done
           twin.ledger.push({ runId: turn, route: 'chat', status: 'rate_limited', model: 'x', provider: 'meta', outputTokens: 0, at: 1 });
           twin.ledger.push({ runId: turn, route: 'chat', status: 'error', model: 'x', provider: 'meta', outputTokens: 5, at: 1 });
           if (reply === 'refreshed') twin.commit = 'b'.repeat(40);
+          if (reply === 'blind') twin.blind = true;
           if (reply !== 'unrecorded') twin.ledger.push({ runId: turn, route: 'chat', status: 'ok', model: reply === 'nameless' ? null : 'muse-ember-1.1', provider: 'meta', outputTokens: 2, at: 1765700000000, finishedAt: 1765700001000 });
           fire({ type: 'turn_done', turn, chars: reply === 'empty' ? 0 : 4 });
         });
@@ -103,7 +104,7 @@ function fakeTwin({ setup, commit = 'a'.repeat(40), broken = null, reply = 'done
     const signedIn = !!session && twin.sessions.has(session);
     twin.seen.push(`${method} ${path}`);
     if (path === broken) return json({ code: 'BROKEN' }, 500);
-    if (path === '/health') return json({ ok: true, deploy: twin.commit });
+    if (path === '/health') return twin.blind ? json({ code: 'DOWN' }, 503) : json({ ok: true, deploy: twin.commit });
     if (method !== 'GET' && init.headers?.origin !== ORIGIN) return json({ code: 'LOGIN_ORIGIN' }, 403);
     if (path === '/login/register/options' || path === '/login/options') {
       if (path === '/login/options' && !twin.passkey) return json({ ok: false, code: 'LOGIN_NOT_REGISTERED' }, 400);
@@ -657,7 +658,7 @@ describe('one real model turn on the twin', () => {
   });
 
   it('fails a turn that fails, ends empty, leaves no ok call, closes, never ends or lands on a refreshed twin, and the walk still signs out', async () => {
-    const cases = { failed: 'MODEL_CALL_FAILED', empty: 'REPLY_EMPTY', unrecorded: 'REPLY_NOT_IN_LEDGER', closes: 'REPLY_SOCKET_CLOSED', silent: 'REPLY_TIMEOUT', refreshed: 'REPLY_TWIN_CHANGED' };
+    const cases = { failed: 'MODEL_CALL_FAILED', empty: 'REPLY_EMPTY', unrecorded: 'REPLY_NOT_IN_LEDGER', closes: 'REPLY_SOCKET_CLOSED', silent: 'REPLY_TIMEOUT', refreshed: 'REPLY_TWIN_CHANGED', blind: 'REPLY_HEALTH_UNREAD' };
     for (const [reply, code] of Object.entries(cases)) {
       const twin = fakeTwin({ setup: 's', reply });
       const run = await signedInRun(await env(twin, { UAT_MODEL_TURN: 'on' }), { reply: () => true, replyMs: 50 });

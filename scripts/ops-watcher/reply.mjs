@@ -10,6 +10,10 @@ export const REPLY_TEXT = 'This is the fletch ops watcher checking that the chat
 export const REPLY_MS = 90_000;
 /** Attempts per commit: a passing turn is never repeated, and a failing one is tried again at most this often. */
 export const MAX_ATTEMPTS = 3;
+/** Paid turns in one UTC day, whatever the commits: a twin whose commit flips cannot spend past it. */
+export const MAX_PER_DAY = 6;
+/** Commits whose tries are remembered, newest last; an older one could be tried again, under the day's cap. */
+export const KEEP_COMMITS = 20;
 /** A claimed try with no result after this long ended without one (a crash, a lost write): it counts as failed. */
 export const PENDING_SECONDS = 300;
 

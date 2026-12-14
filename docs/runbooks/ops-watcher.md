@@ -117,15 +117,18 @@ the model (`docs/runbooks/evals.md`); `model_reply` (step 9), once switched on, 
    `/status` shows `model_reply: { on: false }`. Turning it on spends on the chat provider's key (Muse Ember through
    Meta), so it waits for Kyle's yes: put `"UAT_MODEL_TURN": "on"` in the `vars` of the config the watcher is
    deployed from, and remove it to stop. A var set in the dashboard alone is dropped by the watcher's next deploy.
-   While on, each check sends one short message in the chat it opens on a commit the twin serves, until one passes,
-   at most three tries a commit. The twin's commit changes only when it is refreshed (step 7), so the cost is one
-   short turn per refresh, three when it keeps failing, not one per merge. Each try is recorded, counted, before its
-   turn is sent, and only one check at a time can claim it, so neither a crash nor overlapping checks (a reader's
-   `?fresh=1` beside the cron) pass the cap. A try with no result after five minutes reads as failed
-   (`REPLY_UNFINISHED`); a twin refreshed during the turn fails it (`REPLY_TWIN_CHANGED`), and the next check tries the
-   new commit; a walk that stopped before it could send records `REPLY_NOT_SENT`. A turn passes only when it ends `turn_done` with reply text and the twin's ledger holds an ok `chat` call
-   for it with output tokens. `/status` gives the model and provider that answered, when, the commit, the tries and
-   a refusal code; never a word of the reply. A failure on staging's commit is red, on another commit a warning.
-   `REPLY_TIMEOUT` (no end in 90 s) and `REPLY_SOCKET_*` point at the twin or the socket; `REPLY_NOT_IN_LEDGER` means
-   text came back but no ok model call was recorded; a model code such as `MODEL_CALL_FAILED` comes from the turn
-   itself, so read the twin's ledger for it. A commit that used its three tries is not tried again; the next commit is.
+   While on, each scheduled check sends one short message in the chat it opens on a commit the twin serves, until one
+   passes; a reader's `?fresh=1` check never sends one. The caps: three tries a commit, counted across every commit
+   the twin has served lately (a twin whose commit flips back and forth starts no count again), and six tries a UTC
+   day whatever the commits, so at most six short paid turns a day. The twin's commit changes only when it is
+   refreshed (step 7), so the usual cost is one turn per refresh. Each try is recorded, counted against both caps,
+   before its turn is sent, and only one check can claim it, so neither a crash nor overlapping checks pass a cap.
+   A turn passes only when it ends `turn_done` with reply text and the twin's ledger holds an ok `chat` call for it
+   with output tokens. `/status` gives the last finished turn (the model and provider that answered, when, the commit,
+   its tries and a refusal code; never a word of the reply), a try in flight (`in_flight`) and today's count
+   (`tries_today`). A failure on staging's commit is red, on another commit a warning. `REPLY_TIMEOUT` (no end in
+   90 s) and `REPLY_SOCKET_*` point at the twin or the socket; `REPLY_NOT_IN_LEDGER` means text came back but no ok
+   model call was recorded; a model code such as `MODEL_CALL_FAILED` comes from the turn itself, so read the twin's
+   ledger for it. `REPLY_UNFINISHED` is a try with no result after five minutes, `REPLY_TWIN_CHANGED` a twin
+   refreshed during the turn, `REPLY_HEALTH_UNREAD` a twin whose `/health` could not be read after it, and
+   `REPLY_NOT_SENT` a walk that stopped before it could send.

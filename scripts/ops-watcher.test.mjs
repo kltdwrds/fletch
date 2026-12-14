@@ -270,12 +270,12 @@ describe('fletch-ops watcher over its database', () => {
 
     // On: one turn on A, and none again once it passed.
     w.env.UAT_MODEL_TURN = 'on';
-    assert.deepEqual((await status(w.env, { now: T })).model_reply, { on: true, ok: null });
+    assert.deepEqual((await status(w.env, { now: T })).model_reply, { on: true, ok: null, in_flight: null, tries_today: 0 });
     await check(w.env, 'cron', at(T + 300));
     await check(w.env, 'cron', at(T + 600));
     assert.deepEqual(twin.sent, [A]);
     const read = (await status(w.env, { now: T + 600 })).model_reply;
-    assert.deepEqual(read, { on: true, ok: true, commit: A, same_code_as_staging: true, model: 'ember-1.1', provider: 'meta', answered_at: new Date(T * 1000).toISOString(), tried_at: new Date((T + 300) * 1000).toISOString(), attempts: 1, code: null });
+    assert.deepEqual(read, { on: true, ok: true, commit: A, same_code_as_staging: true, model: 'ember-1.1', provider: 'meta', answered_at: new Date(T * 1000).toISOString(), tried_at: new Date((T + 300) * 1000).toISOString(), attempts: 1, code: null, in_flight: null, tries_today: 1 });
 
     // A new commit on the twin and staging that fails: red on staging's own commit, retried until the third try.
     w.main = B;
@@ -308,58 +308,148 @@ describe('fletch-ops watcher over its database', () => {
     assert.deepEqual(twin.sent, [A, B, B, B]);
   });
 
-  it('sends one turn when checks overlap, and keeps the cap when every result write fails', async () => {
+  /** A watcher with the switch on over a twin whose commit and answer the test sets; `held` runs wait on `gate`. */
+  function replyWorld() {
     const w = world({ main: A, live: A });
     Object.assign(w.env, { UAT: {}, UAT_PASSKEY: 'key', UAT_MODEL_TURN: 'on' });
-    const twin = { commit: A, ok: true, sent: 0 };
-    let release;
-    const gate = new Promise((done) => {
-      release = done;
-    });
-    const at = (now, held = false) => ({
+    const twin = { commit: A, ok: true, sent: [] };
+    twin.gate = Promise.resolve();
+    twin.entered = () => {};
+    twin.at = (now, held = false) => ({
       ...w.at(now),
       signedInRun: async (_env, { reply }) => {
         const send = (await reply(twin.commit)) === true;
-        if (send) twin.sent += 1;
-        if (held) await gate;
+        if (send) twin.sent.push(twin.commit);
+        if (held) {
+          twin.entered();
+          await twin.gate;
+        }
         const answer = send ? { ok: twin.ok, code: twin.ok ? null : 'REPLY_TIMEOUT', model: twin.ok ? 'm' : null, provider: null, at: now } : null;
         return { ok: true, commit: twin.commit, failed: null, deep: false, steps: [{ name: 'sign_in', ok: true }], reply: answer };
       },
     });
-    // Two checks at once (a cron and a reader's fresh one): one claims the try, the other sees it in flight.
-    const both = Promise.all([check(w.env, 'cron', at(T, true)), check(w.env, 'fresh', at(T, true))]);
+    // Holds the next held runs once they have claimed (or not) their turn; `twin.inside` resolves when one is there.
+    twin.hold = () => {
+      let release;
+      twin.gate = new Promise((done) => {
+        release = done;
+      });
+      twin.inside = new Promise((done) => {
+        twin.entered = done;
+      });
+      return release;
+    };
+    return { w, twin };
+  }
+
+  it('sends one turn when scheduled checks overlap, on the first claim and on one over an earlier record', async () => {
+    const { w, twin } = replyWorld();
+    let release = twin.hold();
+    const first = Promise.all([check(w.env, 'cron', twin.at(T, true)), check(w.env, 'cron', twin.at(T, true))]);
     await Promise.resolve();
     release();
-    await both;
-    assert.equal(twin.sent, 1);
-    assert.equal((await status(w.env, { now: T })).model_reply.attempts, 1);
+    await first;
+    assert.deepEqual(twin.sent, [A]);
 
-    // On a failing commit, every result write lost: each try is still counted before it is sent, a try left in flight
-    // blocks the next until it goes stale, and the stale one reads as failed, red on staging's commit.
+    // A record exists now: both read it, both try to swap it, one lands.
+    twin.commit = B;
+    release = twin.hold();
+    const second = Promise.all([check(w.env, 'cron', twin.at(T + 300, true)), check(w.env, 'cron', twin.at(T + 300, true))]);
+    await Promise.resolve();
+    release();
+    await second;
+    assert.deepEqual(twin.sent, [A, B]);
+    assert.equal((await status(w.env, { now: T + 300 })).model_reply.tries_today, 2);
+  });
+
+  it('never spends a turn on a reader\'s fresh check, nor on a twin that names no commit', async () => {
+    const { w, twin } = replyWorld();
+    await check(w.env, 'request', twin.at(T));
+    twin.commit = null;
+    await check(w.env, 'cron', twin.at(T + 300));
+    assert.deepEqual(twin.sent, []);
+    twin.commit = A;
+    await check(w.env, 'cron', twin.at(T + 600));
+    assert.deepEqual(twin.sent, [A]);
+  });
+
+  it('keeps showing the last finished turn while the next is in flight', async () => {
+    const { w, twin } = replyWorld();
+    twin.ok = false;
+    assert.ok((await check(w.env, 'cron', twin.at(T))).alerts.some((a) => a.code === 'model_reply'));
+    const release = twin.hold();
+    const flying = check(w.env, 'cron', twin.at(T + 300, true));
+    await twin.inside;
+    assert.deepEqual(twin.sent, [A, A], 'the held check sent its turn and is still running');
+    const beside = await check(w.env, 'cron', twin.at(T + 360));
+    assert.deepEqual([beside.state, beside.alerts.some((a) => a.code === 'model_reply')], ['red', true]);
+    assert.deepEqual((await status(w.env, { now: T + 360 })).model_reply.in_flight, { commit: A, since: new Date((T + 300) * 1000).toISOString() });
+    release();
+    await flying;
+    assert.deepEqual(twin.sent, [A, A], 'the check beside it sent nothing');
+  });
+
+  it('remembers at most twenty commits, so the record stays small', async () => {
+    const { w, twin } = replyWorld();
+    for (let i = 0; i < 25; i++) {
+      twin.commit = String(i % 10).repeat(39) + 'abcdefghijklmnopqrstuvwxy'[i];
+      await check(w.env, 'cron', twin.at(T + i * 86_400));
+    }
+    const kept = JSON.parse((await w.env.DB.prepare('SELECT value FROM state WHERE key = ?').bind('uat_reply').first()).value).tries;
+    assert.equal(Object.keys(kept).length, 20);
+    assert.ok(twin.commit in kept);
+  });
+
+  it('spends at most three turns a commit and six a day, however the twin\'s commit flips', async () => {
+    const { w, twin } = replyWorld();
+    twin.ok = false;
+    const C = 'c'.repeat(40);
+    const day = 86_400 * 12;
+    const flips = [A, B, C, A, B, A, C, B, A, C, B, A, C];
+    for (const [i, c] of flips.entries()) {
+      twin.commit = c;
+      await check(w.env, 'cron', twin.at(day + i * 600));
+    }
+    const count = (c) => twin.sent.filter((x) => x === c).length;
+    assert.equal(twin.sent.length, 6, 'the day cap');
+    // The next day, each commit may use what is left of its three, and no more.
+    for (const [i, c] of flips.entries()) {
+      twin.commit = c;
+      await check(w.env, 'cron', twin.at(day + 86_400 + i * 600));
+    }
+    assert.deepEqual([count(A), count(B), count(C)], [3, 3, 3]);
+    assert.equal(twin.sent.length, 9);
+  });
+
+  it('keeps the cap when every result write fails', async () => {
+    const { w, twin } = replyWorld();
     w.main = B;
     w.live = B;
     twin.commit = B;
     twin.ok = false;
-    twin.sent = 0;
     const prepare = w.env.DB.prepare.bind(w.env.DB);
     w.env.DB.prepare = (sql) => {
       const st = prepare(sql);
       if (!sql.startsWith('UPDATE state')) return st;
       const bind = st.bind;
-      return { ...st, bind: (...p) => (JSON.parse(p[0]).ok !== null ? { run: async () => Promise.reject(new Error('lost')) } : bind(...p)) };
+      return { ...st, bind: (...p) => (JSON.parse(p[0]).flight === null ? { run: async () => Promise.reject(new Error('lost')) } : bind(...p)) };
     };
-    await check(w.env, 'cron', at(T + 300));
-    // Two minutes on, that try is still in flight: no second turn, and no alert until it ends or goes stale.
-    const flight = await check(w.env, 'cron', at(T + 420));
-    assert.deepEqual([twin.sent, flight.alerts.some((a) => a.code === 'model_reply')], [1, false]);
-    for (let i = 2; i < 12; i++) await check(w.env, 'cron', at(T + 300 + i * 120));
-    assert.equal(twin.sent, 3);
-    const end = T + 300 + 12 * 120;
+    // The first claim inserts; its result is an update over the claim, and it is lost.
+    await check(w.env, 'cron', twin.at(T));
+    // Two minutes on, that try is still in flight: no second turn, and no alert yet.
+    const flight = await check(w.env, 'cron', twin.at(T + 120));
+    assert.deepEqual([twin.sent.length, flight.alerts.some((a) => a.code === 'model_reply')], [1, false]);
+    // Past five minutes it ended without a result: it counts as failed, and the next try goes.
+    await check(w.env, 'cron', twin.at(T + 400));
+    assert.equal(twin.sent.length, 2);
+    for (let i = 2; i < 12; i++) await check(w.env, 'cron', twin.at(T + 300 + i * 360));
+    assert.equal(twin.sent.length, 3);
+    const end = T + 300 + 12 * 360;
     const read = (await status(w.env, { now: end })).model_reply;
     assert.deepEqual([read.ok, read.attempts, read.code, read.commit], [false, 3, 'REPLY_UNFINISHED', B]);
-    const v = await check(w.env, 'cron', at(end));
+    const v = await check(w.env, 'cron', twin.at(end));
     assert.deepEqual([v.state, v.alerts.some((a) => a.code === 'model_reply')], ['red', true]);
-    assert.equal(twin.sent, 3);
+    assert.equal(twin.sent.length, 3);
   });
 
   it('records a claimed turn the walk never sent as a failed try', async () => {
