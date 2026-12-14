@@ -19,14 +19,14 @@ on 2026-12-16 at 08:00 PT, after which every chat on the base config (staging's 
 run would fail, and Kyle ruled on 2026-12-14: "Move to another contributor if available otherwise something cheap
 but useable". Meta lists no other Contributor model, so the orchestrator took Ember, the cheapest Meta model with
 the same request body, a 1M window, tool calling and image input. If wrong, the base config names another model
-here, or sets `CHAT_PROVIDER=workers-ai` (GLM 5.3 Flash) and chat leaves Meta.
+here, or sets `CHAT_PROVIDER=workers-ai` (DeepSeek V4.1 Flash since D-0048) and chat leaves Meta.
 
 ## Rulings carried from D-0020
 
 D-0020 (2026-10-30) set these when Kyle chose "just Workers AI and gateway" for a standalone fletch; they stand
 unchanged, so each eval answer stays attributable to one model.
 
-- **No fallback model.** An Ember failure is the turn's, by its code; it is not re-sent to GLM. The path keeps its
+- **No fallback model.** An Ember failure is the turn's, by its code; it is not re-sent to Workers AI. The path keeps its
   429 Retry-After loop (at most 3 retries, 60 s cap) and one transient retry, and the chat route's
   `CALL_BOUNDS.chat.totalMs` (180 s) bounds the whole call, waits and retries included.
 - **Misconfiguration is a per-call refusal, not a constructor throw.** `modelConfig` never throws;
@@ -41,7 +41,8 @@ unchanged, so each eval answer stays attributable to one model.
   `workers-ai` or `meta`.
 - **Meta is the default.** The base config sets `AI_GATEWAY_ID=qyvr` and `CHAT_PROVIDER=meta`, so Meta sees each
   chat's content; Ember runs in Standard mode, which Meta does not train on. A deploy that must keep chat content on
-  Cloudflare sets `CHAT_PROVIDER=workers-ai` (GLM).
+  Cloudflare sets `CHAT_PROVIDER=workers-ai` (DeepSeek V4.1 Flash since D-0048; GLM 5.3 Flash, retired 2026-11-20,
+  before).
 
 ## Context
 
@@ -71,7 +72,8 @@ unchanged, so each eval answer stays attributable to one model.
 - Rejected: `muse-spark-1.3` in Standard mode ($1.25, $0.15, $4.25). The model Muse runs, but about 28 times
   Contributor's cost per call; Kyle chose cheap over it.
 - Rejected: `muse-ember-1.0` ($0.10, $0.004, $0.50 under 200K input). Older and dearer than 1.1.
-- Rejected: default chat to GLM 5.3 Flash on Workers AI (`CHAT_PROVIDER=workers-ai`). Cheap and keeps content on
+- Rejected: default chat to GLM 5.3 Flash on Workers AI (`CHAT_PROVIDER=workers-ai`; retired 2026-11-20, DeepSeek V4.1
+  Flash since D-0048). Cheap and keeps content on
   Cloudflare, but it is not a Muse model, and it remains one var away.
 - Rejected: keep the Contributor id until it fails. Chat on staging and every slot run would break on 2026-12-16
   with no fallback, by design.

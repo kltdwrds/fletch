@@ -2,7 +2,7 @@
 // content, test/fixtures/files/, built by build.ts) becomes something in the owner's working tree that
 // file_read pages through. PDF, xlsx, pptx, ods and odp parse the real fixture bytes in the Worker;
 // docx, odt, epub and rtf drive the Renderer's reverse direction with a fake pandoc port and assert the
-// request. Images reach the chat model as image input (GLM 5.3 Flash takes images on both hosts), and
+// request. Images reach the chat model as image input (Muse Ember and DeepSeek V4.1 Flash take images), and
 // the caption step runs through the adapter with the scripted fake and a Ledger row. Ada and Bo.
 import { readFileSync } from "node:fs";
 import { zipSync } from "fflate";
@@ -155,12 +155,10 @@ describe("[M24.3] conversions on the Renderer's reverse direction", () => {
 });
 
 describe("[M24.3] images", () => {
-  it("the chat route's model takes image input on both hosts (recorded), and a model the table does not name takes text alone", () => {
+  it("the chat route's model takes image input on both hosts (recorded), and so does the caption route's", () => {
     expect(acceptsImages("chat")).toBe(true);
     expect(modelFor("chat").input).toEqual(["text", "image"]);
     expect(modelFor("caption").input).toEqual(["text", "image"]);
-    expect(modelFor("smoke").input).toEqual(["text"]);
-    expect(acceptsImages("smoke")).toBe(false);
   });
 
   it("an image is stored as itself, and file_read in a real chat sends it to the model as image input", async () => {
@@ -201,10 +199,10 @@ describe("[M24.3] images", () => {
     expect(r).toEqual({ ok: true, kind: "image", treePath: "work/uploads/att-1/pixel.png", pages: 1, captionText: "A single grey pixel; no text." });
     expect(await text(ada.email, "work/uploads/att-1/pixel.png.caption.md")).toBe("A single grey pixel; no text.");
     expect(fake.requests).toHaveLength(1);
-    expect(fake.requests[0]?.model).toBe("@cf/zai-org/glm-5.3-flash");
+    expect(fake.requests[0]?.model).toBe("@cf/deepseek-ai/deepseek-v4.1-flash-1214");
     expect(JSON.stringify(fake.requests[0]?.inputs.messages)).toContain(`data:image/png;base64,${b64(fixture("pixel.png"))}`);
     expect(fake.requests[0]?.inputs.max_tokens).toBe(1024);
-    expect(admissions).toEqual([{ person: ada.email, runId: "caption:att-1", model: "@cf/zai-org/glm-5.3-flash", ceiling: CAPTION_CEILING }]);
+    expect(admissions).toEqual([{ person: ada.email, runId: "caption:att-1", model: "@cf/deepseek-ai/deepseek-v4.1-flash-1214", ceiling: CAPTION_CEILING }]);
     expect(rows).toMatchObject([{ person: ada.email, runId: "caption:att-1", route: "caption", status: "ok" }]);
     // file_read then gives the words, never the pixels, to a model that cannot take them.
     expect(await w.host(ada.email).tree.read({ path: "work/uploads/att-1/pixel.png", images: false }, ada.email)).toMatchObject({ ok: true, kind: "image", base64: null, caption: "A single grey pixel; no text." });

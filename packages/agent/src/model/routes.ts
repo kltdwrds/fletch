@@ -1,7 +1,8 @@
-// Model routes (open-decisions.md D1): each route's own model is GLM 5.3 Flash on Workers AI, reached over
-// the `AI` binding with no key, and the base config's vars move chat to Muse Ember (below); DeepSeek V4 Pro
-// serves UAT and smoke. The sub-agent and verifier routes (M7.2) are D1's cheap model too, the verifier under
-// a tight ceiling.
+// Model routes (open-decisions.md D1, D-0048): each route's own model is on Workers AI, reached over the `AI`
+// binding with no key, and the base config's vars move chat to Muse Ember (below). DeepSeek V4.1 Flash carries every
+// route that writes or summarises (the builder and sub-agents, jobs, compaction, captions, and chat when it stays on
+// Cloudflare); Gemma 4 26B gives the verifier's short verdicts under a tight ceiling. GLM 5.3 Flash, every route's
+// model until Cloudflare retired it on 2026-11-20 (HTTP 410), is gone from every route.
 //
 // How a deploy reaches models is its own configuration (`modelConfig`, D-0044), never a hardcoded gateway: the
 // agent's base config (packages/agent/wrangler.jsonc) sets both vars, so a deploy that keeps them runs chat on Muse
@@ -13,8 +14,18 @@
 // Workers AI instead.
 import type { Model } from "@earendil-works/pi-ai";
 
-/** GLM 5.3 Flash on Workers AI: every route's own model, and chat's when `CHAT_PROVIDER=workers-ai`. */
-export const GLM_WORKERS_AI = "@cf/zai-org/glm-5.3-flash";
+/**
+ * DeepSeek V4.1 Flash on Workers AI (its catalog entry, read 2026-12-14: 1,048,576-token window, tool calling, vision,
+ * reasoning effort none to max, default high): the model of every route that writes or summarises, and chat's when
+ * `CHAT_PROVIDER=workers-ai`. Its window matches Muse Ember's, so compaction can summarise any chat Ember holds.
+ */
+export const DEEPSEEK_FLASH = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
+/**
+ * Gemma 4 26B A4B on Workers AI (its catalog entry, read 2026-12-14: 256,000-token window, tool calling, vision): the
+ * verifier's model, a third of DeepSeek's price for a one-line verdict. It refuses an image under 10 px a side (HTTP
+ * 400, tried 2026-12-14), so captions stay on DeepSeek.
+ */
+export const GEMMA = "@cf/google/gemma-4-26b-a4b-it";
 /**
  * Muse Ember 1.1 on Meta's Model API (dev.meta.ai/docs/muse-ember, read 2026-12-14): Meta's efficient model in the
  * Muse family, Standard mode only, so Meta does not train on what is sent. The chat route's default (the base
@@ -75,14 +86,13 @@ export function modelConfig(env: ModelVars): ModelConfig {
 
 /** Each route's own model, on Workers AI; `routeModel` applies a deploy's configuration. */
 export const ROUTES = {
-  chat: GLM_WORKERS_AI,
-  compaction: GLM_WORKERS_AI,
-  job: GLM_WORKERS_AI,
-  subagent: GLM_WORKERS_AI,
-  verifier: GLM_WORKERS_AI,
+  chat: DEEPSEEK_FLASH,
+  compaction: DEEPSEEK_FLASH,
+  job: DEEPSEEK_FLASH,
+  subagent: DEEPSEEK_FLASH,
+  verifier: GEMMA,
   /** The caption step (M24.3): words for an image the asking route's model cannot be shown. */
-  caption: GLM_WORKERS_AI,
-  smoke: "@cf/deepseek-ai/deepseek-v4-pro-0813",
+  caption: DEEPSEEK_FLASH,
 } as const;
 /** A generation route; `Route` adds the embedding route, which has no chat model and no tier. */
 export type ChatRoute = keyof typeof ROUTES;
@@ -114,12 +124,12 @@ export const piProvider = (model: string): string => (providerOf(model) === "wor
 /**
  * Model tiers a company policy picks from (M10.2): the models its members' agents may call. The
  * Ledger refuses a call to a model outside the tier before it is made. `standard` is every model a
- * route or the chat provider names today, so the default changes nothing; `economy` is D1's default
- * model alone, GLM 5.3 Flash on Workers AI. The two speech models (F71) are in both: a tier picks the text models,
- * and speech has its own monthly cap.
+ * route or the chat provider names today, so the default changes nothing; `economy` is the Workers AI models every
+ * route names, so it refuses only chat on Meta and every feature still runs. The two speech models (F71) are in both:
+ * a tier picks the text models, and speech has its own monthly cap.
  */
 export const MODEL_TIERS = {
-  economy: [GLM_WORKERS_AI, ...SPEECH_MODELS],
+  economy: [...new Set<string>([...Object.values(ROUTES), ...SPEECH_MODELS])],
   standard: [...new Set<string>([...Object.values(ROUTES), MUSE_EMBER, ...SPEECH_MODELS])],
 } as const satisfies Record<string, readonly string[]>;
 export type ModelTier = keyof typeof MODEL_TIERS;
@@ -130,15 +140,15 @@ export const isModelTier = (t: unknown): t is ModelTier => typeof t === "string"
 export const BINDING_API = "workers-ai-binding";
 
 /**
- * GLM 5.3 Flash's window is its model page's (fetched 2026-10-12); Muse Ember 1.1's is
- * Meta's model page (dev.meta.ai/docs/muse-ember, read 2026-12-14); others take a conservative default.
+ * DeepSeek V4.1 Flash's and Gemma 4's windows are their Workers AI catalog entries' (read 2026-12-14); Muse Ember 1.1's
+ * is Meta's model page (dev.meta.ai/docs/muse-ember, read 2026-12-14); others take a conservative default.
  */
-const CONTEXT_WINDOW: Record<string, number> = { [GLM_WORKERS_AI]: 1_048_576, [MUSE_EMBER]: 1_048_576 };
+const CONTEXT_WINDOW: Record<string, number> = { [DEEPSEEK_FLASH]: 1_048_576, [GEMMA]: 256_000, [MUSE_EMBER]: 1_048_576 };
 /**
- * Reasoning effort per route (M18.3), sent as `reasoning_effort` to Workers AI and to Meta alike. GLM
- * 5.3 Flash takes `low`, `high` or `max`, defaults to `max` and cannot turn reasoning off (its model page,
- * fetched 2026-10-15); Muse Ember 1.1 takes `minimal` to `max` and defaults to `max`
- * (dev.meta.ai/docs/muse-ember, read 2026-12-14), so the chat route's `low` is on both. A route absent here sends none and keeps the model's default until its cost is measured.
+ * Reasoning effort per route (M18.3), sent as `reasoning_effort` to Workers AI and to Meta alike. DeepSeek V4.1
+ * Flash takes `none`, `low`, `high` or `max` and defaults to `high` (its catalog entry, read 2026-12-14); Muse Ember
+ * 1.1 takes `minimal` to `max` and defaults to `max` (dev.meta.ai/docs/muse-ember, read 2026-12-14), so the chat
+ * route's `low` is on both. A route absent here sends none and keeps the model's default until its cost is measured.
  */
 export type ReasoningEffort = "low" | "high" | "max";
 export const REASONING_EFFORT: Partial<Record<Route, ReasoningEffort>> = { chat: "low" };
@@ -160,13 +170,15 @@ export const CALL_BOUNDS: Partial<Record<Route, CallBounds>> = { chat: { firstTo
 const MAX_TOKENS: Partial<Record<Route, number>> = { verifier: 2_048, caption: 1_024 };
 
 /**
- * What each model takes as input (M24.3): GLM 5.3 Flash takes images by Workers AI's model page
- * ("Vision: Yes", read 2026-10-16); Muse Ember 1.1 takes image input, with the same
+ * What each model takes as input (M24.3): DeepSeek V4.1 Flash and Gemma 4 take images by their Workers AI catalog
+ * entries (`vision`, read 2026-12-14, and each captioned an image that day; Gemma refuses one under 10 px a side);
+ * Muse Ember 1.1 takes image input, with the same
  * request body as Muse Spark's `image_url` parts (dev.meta.ai/docs/muse-ember, read 2026-12-14). A model absent
  * here takes text alone, so an image never reaches one unasked.
  */
 const MODEL_INPUT: Record<string, ReadonlyArray<"text" | "image">> = {
-  [GLM_WORKERS_AI]: ["text", "image"],
+  [DEEPSEEK_FLASH]: ["text", "image"],
+  [GEMMA]: ["text", "image"],
   [MUSE_EMBER]: ["text", "image"],
 };
 const inputOf = (model: string): Array<"text" | "image"> => [...(MODEL_INPUT[model] ?? ["text"])];

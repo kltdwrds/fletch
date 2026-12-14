@@ -95,7 +95,8 @@ export async function readInto(body: ReadableStream<Uint8Array>, message: Assist
     stream.push({ type: kind === "text" ? "text_delta" : "thinking_delta", contentIndex: open.index, delta, partial: message });
   };
 
-  // Usage as GLM 5.3 Flash streams it over the binding (the recording in test/fixtures): each chunk
+  // Usage as Workers AI streams it over the binding (GLM 5.3 Flash's recording in test/fixtures; DeepSeek V4.1 Flash
+  // and Gemma 4 streamed the same shape on 2026-12-14): each chunk
   // with `choices` counts its own tokens, so they add up, and reasoning tokens are the completion
   // tokens of chunks carrying reasoning text; a closing chunk without `choices` holds the totals. An empty
   // `choices` array counts as a chunk with choices: Meta's last chunk is one, carrying the totals after deltas

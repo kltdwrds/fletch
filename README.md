@@ -84,18 +84,19 @@ with `SELF_HOST_OWNER_CHANGE`. A deploy name keeps its first owner for its life;
 
 By default the chat route runs on Meta's Muse Ember 1.1 (Standard mode, which Meta does not train on) through the AI Gateway `qyvr`, which holds the
 Meta key (bring your own key), and every other model call goes to Workers AI over the Worker's `AI` binding through
-the same gateway: the usage counts against your Meta key and your account's Workers AI allowance. Two vars in
+the same gateway (DeepSeek V4.1 Flash for the builder, sub-agents, jobs, compaction and captions, Gemma 4 26B for the
+verifier's verdicts; D-0048): the usage counts against your Meta key and your account's Workers AI allowance. Two vars in
 `packages/agent/wrangler.jsonc` set this:
 
 | Var | Meaning | Default |
 |---|---|---|
 | `AI_GATEWAY_ID` | An AI Gateway in your account. When set, every Workers AI call goes through it with its log collection off, and the chat route may use a gateway provider. Another account creates its own gateway and names it here. | `qyvr` |
-| `CHAT_PROVIDER` | `meta` or `workers-ai`. `meta` sends the chat route to Muse Ember 1.1 through the gateway's custom provider `meta` (base URL `https://api.meta.ai/v1`), with the Meta key stored on the gateway; it requires `AI_GATEWAY_ID`. Meta sees each chat's content and bills it at Muse Ember 1.1's prices (D-0044). `workers-ai` puts chat on GLM 5.3 Flash on Workers AI instead, keeping chat content on Cloudflare. | `meta` |
+| `CHAT_PROVIDER` | `meta` or `workers-ai`. `meta` sends the chat route to Muse Ember 1.1 through the gateway's custom provider `meta` (base URL `https://api.meta.ai/v1`), with the Meta key stored on the gateway; it requires `AI_GATEWAY_ID`. Meta sees each chat's content and bills it at Muse Ember 1.1's prices (D-0044). `workers-ai` puts chat on DeepSeek V4.1 Flash on Workers AI instead, keeping chat content on Cloudflare. | `meta` |
 
 There is no fallback model: a failed Muse Ember call is reported by name, never re-sent to Workers AI. A value the
 agent cannot serve (`meta` without a gateway, or any other provider) fails every model call with
 `MODEL_CONFIG_INVALID` and a reason naming the var. Override them with `--var`, for example
-`pnpm self-host --name sam --owner-email … --var CHAT_PROVIDER=workers-ai` for GLM, or
+`pnpm self-host --name sam --owner-email … --var CHAT_PROVIDER=workers-ai` for DeepSeek on Workers AI, or
 `--var AI_GATEWAY_ID=<gateway id>` for your own gateway: they are the only vars `--var` takes, `pnpm self-host`
 refuses a value the agent cannot serve (`SELF_HOST_VAR_INVALID`), and a run without them keeps the defaults.
 

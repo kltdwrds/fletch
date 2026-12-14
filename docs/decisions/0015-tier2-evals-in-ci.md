@@ -35,8 +35,8 @@ and set the record accepted on it; it stays on his list to confirm (`docs/decisi
   a PR's ref. A fork's PR never sees repository secrets, so its run says so in a notice and plays nothing. Any workflow
   on a branch of this repository can read them; only people with write access push branches here.
 - **No model key.** A slot's chat is Muse Ember 1.1 on Meta's Model API through the account's AI Gateway `qyvr`
-  (D-0044), whose Meta key lives on the gateway, not in the agent or in CI; with `CHAT_PROVIDER=workers-ai` it is GLM
-  5.3 Flash over the slot's `AI` binding. Either way there is no provider key for CI to hold.
+  (D-0044), whose Meta key lives on the gateway, not in the agent or in CI; with `CHAT_PROVIDER=workers-ai` it is
+  DeepSeek V4.1 Flash over the slot's `AI` binding (D-0048). Either way there is no provider key for CI to hold.
 - **Permissions:** the jobs holding the secrets have `contents: read` alone; the one job that writes (the PR comment,
   `pull-requests: write`) holds no secret.
 
