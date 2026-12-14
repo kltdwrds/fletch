@@ -1,29 +1,40 @@
 name: ops-verdict
-# The ops watcher's verdict as tracked work (docs/runbooks/ops-watcher.md, Issues): every ten minutes, read the
+# The ops watcher's verdict as tracked work (docs/runbooks/ops-watcher.md, Issues): about every ten minutes, read the
 # watcher's public /status and keep one trunk-watch issue per cause: filed once it has been listed longer than a deploy
 # takes, commented once per outage, closed when the verdict shows it off, reopened if it returns
 # (scripts/ops-verdict.mjs). A cause the verdict cannot judge is left as it is; no fresh verdict files watcher_down.
-# It holds no secret: /status is public and says counts, commits and times only. Dispatch it by hand to read the
-# verdict now (it queues behind a scheduled run, never beside it):
-#   gh workflow run ops-verdict.yml --ref main
+# GitHub's scheduler has run most public cron workflows only a few times a day since late November 2026, so the
+# chain job starts the next run itself: it waits for the next ten-minute mark and dispatches this workflow. Its own
+# concurrency group keeps one chain, so a late scheduled run, a deploy's run or a dispatch merges into it; the chain
+# holds one runner around the clock, mostly asleep. The cron and each finished deploy-staging run restart a chain
+# that died. A chain job that fails or is cancelled (a person, a timeout) files a trunk-watch issue unless another
+# run of this workflow on main is still queued or running to carry the chain on, as when a newer run replaces a
+# waiting chain job. So never cancel a run to stop the chain: use the off switch.
+# The read and the chain are separate jobs: a read that hangs ends on its own limit and never stops the chain, a
+# dispatch or a deploy reads at once instead of waiting for the chain, and only the chain's token can start runs.
+# Off switch: `gh variable set OPS_VERDICT --body off` stops both jobs from the next run on (the compare ignores case,
+# so OFF does too); any other value, or none, is on. Read now: `gh workflow run ops-verdict.yml --ref main`.
 on:
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
-
-# One reader at a time, so two runs never open the same issue twice.
-concurrency:
-  group: ops-verdict
-  cancel-in-progress: false
+  workflow_run:
+    workflows: [deploy-staging]
+    types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  verdict:
-    if: github.ref == 'refs/heads/main'
+  # One reader at a time on main, so two runs never open the same issue twice.
+  read:
+    if: github.ref == 'refs/heads/main' && vars.OPS_VERDICT != 'off'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
+    concurrency:
+      group: ops-verdict-read
+      cancel-in-progress: false
     permissions:
       contents: read
       issues: write
@@ -41,6 +52,88 @@ jobs:
           node-version-file: .tool-versions
       # No install: the two scripts use node's own modules and gh, which the runner has.
       - name: File the watcher's verdict (scripts/ops-verdict.mjs)
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ops-verdict.mjs
+
+  # The next run, at the next ten-minute mark. It waits on nothing the read does. One chain runs and at most one
+  # waits: a newer waiting run replaces an older one, and each that runs dispatches exactly one successor.
+  chain:
+    if: github.ref == 'refs/heads/main' && vars.OPS_VERDICT != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    concurrency:
+      group: ops-verdict-chain
+      cancel-in-progress: false
+    permissions:
+      actions: write
+    steps:
+      - name: Start the next read at the next ten-minute mark
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          now=$(date -u +%s)
+          sleep $(( 600 - now % 600 ))
+          for i in 1 2 3; do
+            gh workflow run ops-verdict.yml --repo "$REPO" --ref main && exit 0
+            echo "ops-verdict: dispatch try $i failed"
+            sleep 20
+          done
+          exit 1
+
+  # A chain that ended without starting its successor has stopped until the cron or the next deploy restarts it: say
+  # so, unless another run still carries it on (a waiting chain job replaced by a newer run is cancelled too).
+  chain-stopped:
+    needs: chain
+    if: always() && (needs.chain.result == 'failure' || needs.chain.result == 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    steps:
+      - name: Look for another run that carries the chain on
+        id: chain
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          if ids=$(gh run list --repo "$REPO" --workflow ops-verdict.yml --branch main --limit 20 --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId'); then
+            others=$(printf '%s\n' "$ids" | grep -cvx -e "$RUN_ID" -e '' || true)
+          else
+            echo "ops-verdict: could not list this workflow's runs, so the chain counts as stopped"
+            others=0
+          fi
+          if [ "$others" -gt 0 ]; then
+            echo "ops-verdict: $others other run(s) still queued or running carry the chain on"
+            echo "stopped=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "stopped=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.chain.outputs.stopped == 'true'
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/trunk-watch-issue.mjs
+            .tool-versions
+          sparse-checkout-cone-mode: false
+      - if: steps.chain.outputs.stopped == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - name: Open or update the trunk-watch issue
+        if: steps.chain.outputs.stopped == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ""
+          STEP: Start the next read at the next ten-minute mark
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/trunk-watch-issue.mjs file --workflow ops-verdict --run "$RUN_URL" --sha "$GITHUB_SHA"
