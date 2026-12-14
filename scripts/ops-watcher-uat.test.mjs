@@ -47,12 +47,13 @@ describe('the software passkey', () => {
 });
 
 /** A twin's login and private routes over the real verifier: one owner, one setup token, sessions in a set. */
-function fakeTwin({ setup, commit = 'a'.repeat(40), broken = null, reply = 'done' }) {
+function fakeTwin({ setup, commit = 'a'.repeat(40), broken = null, reply = 'done', model = 'muse-ember-1.1', provider = 'meta' }) {
   const twin = { commit, passkey: null, sessions: new Set(), challenges: new Map(), chats: 0, seen: [], sends: [], ledger: [], closed: 0 };
   // The chat socket: a `send` starts a turn that ends as `reply` says. Every turn first sees another turn's end, which
   // a check must not take for its own. A turn that ends `done` leaves its ok chat call in the ledger, unless unrecorded,
   // beside calls that are not ok (one with output tokens). `refreshed` moves the twin to another commit mid-turn, and
-  // `nameless` records an ok call with no model name, and `blind` leaves /health unreadable after the turn.
+  // `nameless` records an ok call with no model name, and `blind` leaves /health unreadable after the turn. `model` and
+  // `provider` are the names the ok call carries.
   const socket = () => {
     const on = {};
     const fire = (frame) => {
@@ -83,7 +84,7 @@ function fakeTwin({ setup, commit = 'a'.repeat(40), broken = null, reply = 'done
           twin.ledger.push({ runId: turn, route: 'chat', status: 'error', model: 'x', provider: 'meta', outputTokens: 5, at: 1 });
           if (reply === 'refreshed') twin.commit = 'b'.repeat(40);
           if (reply === 'blind') twin.blind = true;
-          if (reply !== 'unrecorded') twin.ledger.push({ runId: turn, route: 'chat', status: 'ok', model: reply === 'nameless' ? null : 'muse-ember-1.1', provider: 'meta', outputTokens: 2, at: 1765700000000, finishedAt: 1765700001000 });
+          if (reply !== 'unrecorded') twin.ledger.push({ runId: turn, route: 'chat', status: 'ok', model: reply === 'nameless' ? null : model, provider, outputTokens: 2, at: 1765700000000, finishedAt: 1765700001000 });
           fire({ type: 'turn_done', turn, chars: reply === 'empty' ? 0 : 4 });
         });
       },
@@ -674,6 +675,20 @@ describe('one real model turn on the twin', () => {
     const nameless = fakeTwin({ setup: 's', reply: 'nameless' });
     const named = await signedInRun(await env(nameless, { UAT_MODEL_TURN: 'on' }), { reply: async () => true });
     assert.deepEqual([named.reply.ok, named.reply.model], [true, null]);
+    // The status page is public: a name with markup, a mention, a space or a line break, or past its length, shows as null.
+    const odd = [
+      ['<img src=x>', 'meta', null, 'meta'],
+      ['muse @kyle', 'meta', null, 'meta'],
+      ['muse-ember-1.1\nok', 'meta', null, 'meta'],
+      ['m'.repeat(81), 'meta', null, 'meta'],
+      ['muse-ember-1.1', 'p'.repeat(41), 'muse-ember-1.1', null],
+    ];
+    for (const [model, provider, shownModel, shownProvider] of odd) {
+      const run = await signedInRun(await env(fakeTwin({ setup: 's', model, provider }), { UAT_MODEL_TURN: 'on' }), { reply: async () => true });
+      assert.deepEqual([run.reply.ok, run.reply.model, run.reply.provider], [true, shownModel, shownProvider], model);
+    }
+    const plain = await signedInRun(await env(fakeTwin({ setup: 's', model: 'meta/muse-ember-1.1:fast', provider: 'workers-ai' }), { UAT_MODEL_TURN: 'on' }), { reply: async () => true });
+    assert.deepEqual([plain.reply.model, plain.reply.provider], ['meta/muse-ember-1.1:fast', 'workers-ai']);
   });
 
   it('reads the ledger on every walk however long it has grown', async () => {

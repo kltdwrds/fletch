@@ -439,17 +439,72 @@ describe('fletch-ops watcher over its database', () => {
     // Two minutes on, that try is still in flight: no second turn, and no alert yet.
     const flight = await check(w.env, 'cron', twin.at(T + 120));
     assert.deepEqual([twin.sent.length, flight.alerts.some((a) => a.code === 'model_reply')], [1, false]);
-    // Past five minutes it ended without a result: it counts as failed, and the next try goes.
-    await check(w.env, 'cron', twin.at(T + 400));
+    // Ten minutes on it is still in flight; past fifteen it ended without a result, counts as failed, and the next goes.
+    await check(w.env, 'cron', twin.at(T + 600));
+    assert.equal(twin.sent.length, 1);
+    await check(w.env, 'cron', twin.at(T + 901));
     assert.equal(twin.sent.length, 2);
-    for (let i = 2; i < 12; i++) await check(w.env, 'cron', twin.at(T + 300 + i * 360));
+    for (let i = 2; i < 12; i++) await check(w.env, 'cron', twin.at(T + i * 960));
     assert.equal(twin.sent.length, 3);
-    const end = T + 300 + 12 * 360;
+    const end = T + 12 * 960;
     const read = (await status(w.env, { now: end })).model_reply;
     assert.deepEqual([read.ok, read.attempts, read.code, read.commit], [false, 3, 'REPLY_UNFINISHED', B]);
     const v = await check(w.env, 'cron', twin.at(end));
     assert.deepEqual([v.state, v.alerts.some((a) => a.code === 'model_reply')], ['red', true]);
     assert.equal(twin.sent.length, 3);
+  });
+
+  it('counts a try in flight from its claim, not from the start of its check', async () => {
+    const { w, twin } = replyWorld();
+    let clock = T;
+    const at = () => {
+      const deps = twin.at(T);
+      return {
+        ...deps,
+        get now() {
+          return clock;
+        },
+        signedInRun: async (env, opts) => {
+          clock = T + 240;
+          // It claims the try, then (like a crash) never sends: only the claim's time decides when it is taken over.
+          return deps.signedInRun(env, {
+            ...opts,
+            reply: async (c) => {
+              await opts.reply(c);
+              return false;
+            },
+          });
+        },
+      };
+    };
+    // The walk takes four minutes to reach its claim, and its result write is lost.
+    const prepare = w.env.DB.prepare.bind(w.env.DB);
+    w.env.DB.prepare = (sql) => (sql.startsWith('UPDATE state') ? { bind: () => ({ run: async () => Promise.reject(new Error('lost')) }) } : prepare(sql));
+    await check(w.env, 'cron', at());
+    assert.equal((await status(w.env, { now: T + 240 })).model_reply.in_flight.since, new Date((T + 240) * 1000).toISOString());
+    // Fifteen minutes after the check began but not after the claim: still in flight, nothing more is sent.
+    clock = T + 900 + 60;
+    await check(w.env, 'cron', twin.at(T + 960));
+    assert.equal(twin.sent.length, 0);
+    assert.notEqual((await status(w.env, { now: T + 960 })).model_reply.in_flight, null);
+  });
+
+  it('claims nothing over a record that does not read, or on a clock behind the record\'s day', async () => {
+    for (const bad of ['{not json', '{"tries":[]}', '{"tries":{},"spent":"0","day":null}', 'null', '[]']) {
+      const { w, twin } = replyWorld();
+      await w.env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?)').bind('uat_reply', bad).run();
+      await check(w.env, 'cron', twin.at(T));
+      assert.deepEqual(twin.sent, [], bad);
+    }
+    const { w, twin } = replyWorld();
+    twin.ok = false;
+    const day = 86_400 * 20;
+    await check(w.env, 'cron', twin.at(day));
+    twin.commit = B;
+    await check(w.env, 'cron', twin.at(day - 3600));
+    assert.deepEqual(twin.sent, [A], 'a clock an hour behind the record\'s day spends nothing');
+    await check(w.env, 'cron', twin.at(day + 600));
+    assert.deepEqual(twin.sent, [A, B]);
   });
 
   it('records a claimed turn the walk never sent as a failed try', async () => {

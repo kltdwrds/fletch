@@ -53,16 +53,20 @@ const num = (v) => Number(v) || null;
  * commit's `{ n, ok }`, kept across commits, so a twin whose commit flips back and forth never restarts a count;
  * `last` is the last finished try (`{ commit, ok, code, model, provider, at, tried }`); `flight` is a try claimed and
  * not yet finished (`{ commit, tried }`). A flight older than PENDING_SECONDS ended without a result (a crash or a
- * lost write) and reads as a failed `last`, so it neither blocks the next try nor hides from the alerts.
+ * lost write) and reads as a failed `last`, so it neither blocks the next try nor hides from the alerts. A stored
+ * record that does not read as one is `broken`: nothing is claimed over it, so a damaged record never resets a count.
  */
 const replyState = (v, now) => {
+  const empty = { day: null, spent: 0, tries: {}, last: null, flight: null };
+  if (v === null || v === undefined) return empty;
   let s = null;
   try {
-    s = JSON.parse(v ?? 'null');
+    s = JSON.parse(v);
   } catch {
     s = null;
   }
-  if (!s || typeof s.tries !== 'object' || s.tries === null) s = { day: null, spent: 0, tries: {}, last: null, flight: null };
+  const whole = s && typeof s === 'object' && s.tries && typeof s.tries === 'object' && !Array.isArray(s.tries) && Number.isInteger(s.spent) && (s.day === null || typeof s.day === 'string');
+  if (!whole) return { ...empty, broken: true };
   if (s.flight && now - s.flight.tried > PENDING_SECONDS) {
     s = { ...s, flight: null, last: { commit: s.flight.commit, ok: false, code: 'REPLY_UNFINISHED', model: null, provider: null, at: null, tried: s.flight.tried } };
   }
@@ -71,12 +75,14 @@ const replyState = (v, now) => {
 const utcDay = (t) => new Date(t * 1000).toISOString().slice(0, 10);
 /**
  * The record with one more try claimed on `commit` at `at`, or null when a cap or a try in flight forbids it: a
- * commit that passed or used MAX_ATTEMPTS, a day that spent MAX_PER_DAY, or another try still in flight.
+ * commit that passed or used MAX_ATTEMPTS, a day that spent MAX_PER_DAY, another try still in flight, a record that
+ * did not read, or a clock behind the record's day (a day going backwards must not start a fresh count).
  */
 function claimed(s, commit, at) {
   const t = s.tries[commit];
-  if (!commit || s.flight || (t && (t.ok || t.n >= MAX_ATTEMPTS))) return null;
+  if (!commit || s.broken || s.flight || (t && (t.ok || t.n >= MAX_ATTEMPTS))) return null;
   const day = utcDay(at);
+  if (s.day && day < s.day) return null;
   const spent = s.day === day ? s.spent : 0;
   if (spent >= MAX_PER_DAY) return null;
   // The newest KEEP_COMMITS commits by first try stay; one forgotten may be tried again, under the day's cap.

@@ -145,12 +145,15 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    day whatever the commits, so at most six short paid turns a day. The twin's commit changes only when it is
    refreshed (step 7), so the usual cost is one turn per refresh. Each try is recorded, counted against both caps,
    before its turn is sent, and only one check can claim it, so neither a crash nor overlapping checks pass a cap.
+   A stored record that does not read, or a clock behind the record's day, claims nothing rather than start a count
+   again; repair the `uat_reply` row in the watcher's database to resume.
    A turn passes only when it ends `turn_done` with reply text and the twin's ledger holds an ok `chat` call for it
-   with output tokens. `/status` gives the last finished turn (the model and provider that answered, when, the commit,
+   with output tokens. `/status` gives the last finished turn (the model and provider that answered, shown only when
+   a plain name such as `muse-ember-1.1`, else null; when, the commit,
    its tries and a refusal code; never a word of the reply), a try in flight (`in_flight`) and today's count
    (`tries_today`). A failure on staging's commit is red, on another commit a warning. `REPLY_TIMEOUT` (no end in
    90 s) and `REPLY_SOCKET_*` point at the twin or the socket; `REPLY_NOT_IN_LEDGER` means text came back but no ok
    model call was recorded; a model code such as `MODEL_CALL_FAILED` comes from the turn itself, so read the twin's
-   ledger for it. `REPLY_UNFINISHED` is a try with no result after five minutes, `REPLY_TWIN_CHANGED` a twin
+   ledger for it. `REPLY_UNFINISHED` is a try with no result fifteen minutes after its claim, `REPLY_TWIN_CHANGED` a twin
    refreshed during the turn, `REPLY_HEALTH_UNREAD` a twin whose `/health` could not be read after it, and
    `REPLY_NOT_SENT` a walk that stopped before it could send.
