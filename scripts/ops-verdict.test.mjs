@@ -337,6 +337,10 @@ describe('[F19] ops-verdict workflow: the chain and its off switch', () => {
     const gated = stopped.split(/^ {6}- /m).slice(2);
     assert.equal(gated.length, 3, 'checkout, node and the filing step');
     for (const s of gated) assert.match(s, /if: steps\.chain\.outputs\.stopped == 'true'$/m, 'nothing is filed while another run carries the chain');
+    // The look-up's id is what the gates read, and its own run id is what it leaves out: either wrong files nothing.
+    const lookup = stopped.split(/^ {6}- /m)[1];
+    assert.match(lookup, /^ {8}id: chain$/m);
+    assert.match(lookup, /^ {10}RUN_ID: \$\{\{ github\.run_id \}\}$/m);
     assert.match(gated[2], /trunk-watch-issue\.mjs file --workflow ops-verdict/);
   });
 
