@@ -56,16 +56,16 @@ workflow. D-0015's monthly alerts and its 25 USD stop by hand cover this workflo
 
 ## What holds the limits
 
-Two things hold them: gate-guard's lists, and one test. Neither side below is a list of files; the files named are
-examples.
+Two things hold them: gate-guard, and one test. Neither side below is a list of files or of gate-guard's rules; the
+files named are examples, and gate-guard's code is what decides which changes it fails.
 
 **Held:**
 
-- Whatever `scripts/gate-guard.mjs` covers: no change to a path in its `PROTECTED.gates`, and no modification or
-  deletion of a path in its `PROTECTED.frozen`, merges without the `gate-change` label. Among them are
-  `.github/workflows/tier2.yml` and `scripts/tier2-workflow.test.mjs` (gates), and the runner, its command line, the
-  task cores and the existing task files (frozen). This holds while nobody uses the ruleset's owner bypass, which can
-  merge over a red gate-guard. gate-guard checks only that the label is there. That it goes on after a second check by
+- Whatever change `scripts/gate-guard.mjs` fails without the `gate-change` label does not merge without it. Among
+  those changes: any change to `.github/workflows/tier2.yml` or `scripts/tier2-workflow.test.mjs`, and any
+  modification or deletion of the runner, its command line, the task cores or an existing task file. This holds while
+  nobody uses the ruleset's owner bypass, which can merge over a red gate-guard. Nothing in gate-guard checks that a
+  second check happened. That the label goes on after a second check by
   another thread is Kyle's rule ("Merge after second check"), kept by the loop: every agent acts under one GitHub
   login, so no code here tells a checker from an author. What a gate holds is the text in the repository, not what
   runs: other code in a job can change the checkout before it runs.
@@ -76,11 +76,11 @@ examples.
   defines no task id twice and selects exactly one task for `T-P11-16`; for every cluster, the workflow's task count
   equals the runner's selection.
 
-**Not held here:** any code the playing jobs run, with the slot's secrets in reach, that gate-guard's lists do not
-cover, and anything that behaves differently in a job's environment than in the test's. No gate here holds it, and
+**Not held here:** any change to code the playing jobs run, with the slot's secrets in reach, that gate-guard lets
+merge without the label, and anything that behaves differently in a job's environment than in the test's. No gate here holds it, and
 some of it can change with no change to this repository at all. It can change what a run plays or how many model calls
 it makes. Examples: a dependency's install scripts, `pnpm preview` and the scripts it imports,
-`scripts/evals/slot.ts` and its imports, files added under `test/evals/` (their top-level code runs on import, and can
+`scripts/evals/slot.ts` and those of its imports gate-guard lets change without the label, files added under `test/evals/` (their top-level code runs on import, and can
 do something else when the slot's variables are set), pnpm's configuration, `scripts/trunk-watch-issue.mjs`, the
 actions the jobs use (a tag can move upstream), and the agent's own code, which decides how many model calls one trial
 makes. Also not held: another branch's copy of the workflow, which reads the same repository secrets, as D-0015 already
