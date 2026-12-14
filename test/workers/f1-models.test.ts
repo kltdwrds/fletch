@@ -90,7 +90,7 @@ describe("[F1] the base config's models: Muse Ember for chat through the gateway
     }
   });
 
-  it("[D-0048] no route, tier or price names a model Workers AI has retired, every tier's model is priced, and a route on a retired model fails its call with the 410", async () => {
+  it("[D-0048] no route, tier or price names a model Workers AI has retired, every tier's model is priced, and the fake answers a retired model with Workers AI's 410", async () => {
     const named = new Set<string>([...Object.values(ROUTES), ...Object.values(MODEL_TIERS).flat(), ...Object.keys(PRICES)]);
     for (const config of [modelConfig(DEPLOY_VARS), NO_VARS_MODELS]) for (const route of Object.keys(ROUTES) as ChatRoute[]) named.add(routeModel(route, config));
     expect([...named].filter((m) => Object.hasOwn(WORKERS_AI_RETIRED, m))).toEqual([]);

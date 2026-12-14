@@ -1,5 +1,5 @@
 // M14.3: compaction fires at min(0.75 × window, 128,000) input tokens (Muse spec §15.3), not at a
-// share of GLM 5.3 Flash's 1,048,576-token window alone. The Chat object over the scripted fake
+// share of DeepSeek V4.1 Flash's and Muse Ember's 1,048,576-token window alone. The Chat object over the scripted fake
 // model and the real Ledger, as M1.1's compaction test runs it. Fixture person: Sam Solo.
 import { describe, expect, it } from "vitest";
 import { ChatEngine, type EngineCtx } from "../../packages/agent/src/chat/engine.ts";
