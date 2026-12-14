@@ -56,8 +56,8 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   (`docs/plan-v2/uat/P19-business-contact.md`) are in, so it is also level 3. The four tasks already play under the
   scripted fake on every PR, read by P8's readers on a deploy with no company transport and no calls.
 - **P18's tier-2 run** (credential: the slot token): `pnpm evals P18` on a slot runs T-P18-08 and T-P18-16, three
-  trials each; P18's level 2 waits on it, and with its UAT packet (`docs/plan-v2/uat/P18-channels.md`) in,
-  so does its level 3.
+  trials each. Both already play under the scripted fake on every PR and every P18 minefield is planted, so its results
+  file is P18's level 2, and with its UAT packet (`docs/plan-v2/uat/P18-channels.md`) in, its level 3.
 - **A messaging provider for P18** (D-0040; credential, contract, outside): a provider and an account in your name
   that carries WhatsApp, and a `channels` `HostFeature` in `@qyvr/host`. Until then every deploy refuses linking with
   `HOST_CHANNELS_UNAVAILABLE` and Settings › Messaging channels says no app can be linked here.
