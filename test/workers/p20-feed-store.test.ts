@@ -141,6 +141,12 @@ describe("[P20] the feed and ideas record (D-0041)", () => {
     expect(await s.call({ op: "love", id }, sam.email, "person")).toMatchObject({ unit: { loved: false } });
     expect(s.editionContext().loved).toEqual([]);
     expect(await s.call({ op: "unit-update", id, body: "See www.example.com for more." }, sam.email, "agent")).toMatchObject({ ok: false, code: "FEED_INVALID" });
+    // Every field the person sees is held to the same rule, not the body alone, and a refused update writes nothing.
+    for (const k of ["title", "kicker", "category"] as const) {
+      expect([k, await s.call({ op: "unit-update", id, [k]: "Read https://example.com/quillmere" }, sam.email, "agent")]).toMatchObject([k, { ok: false, code: "FEED_INVALID" }]);
+    }
+    expect(await s.call({ op: "unit", id }, sam.email, "agent")).toMatchObject({ unit: { title: u!.title, kicker: u!.kicker, category: u!.category, body: u!.body } });
+    expect(s.writeUnits([{ ...unit("Linked by its chip"), category: "www.example.org" }], "edition", 3).dropped).toEqual([{ code: "FEED_LINK_UNSOURCED", title: "Linked by its chip" }]);
     expect(await s.call({ op: "unit-delete", id }, sam.email, "agent")).toEqual({ ok: true, deleted: id });
     expect(await s.call({ op: "unit", id }, sam.email, "agent")).toMatchObject({ ok: false, code: "FEED_NOT_FOUND" });
   });

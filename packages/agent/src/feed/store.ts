@@ -252,7 +252,7 @@ export class PersonFeed implements FeedApi {
           if (c[k] === undefined) continue;
           const v = str(c[k], max);
           if (!v) return refuse("FEED_INVALID", `a unit's ${k} is 1 to ${max} characters`);
-          if (k === "body" && LINK.test(v)) return refuse("FEED_INVALID", "a unit carries no link: this feed does no research to source one");
+          if (LINK.test(v)) return refuse("FEED_INVALID", "a unit carries no link: this feed does no research to source one");
           next[k] = v;
         }
         if (!Object.keys(next).length) return refuse("FEED_INVALID", "an update names a title, kicker, category or body");
@@ -318,7 +318,7 @@ export class PersonFeed implements FeedApi {
       const label = typeof d.title === "string" ? d.title.slice(0, 80) : "";
       if (written.length >= max) dropped.push({ code: "FEED_UNIT_OVER", title: label });
       else if (!title || !kicker || !category || !body || (d.reason && !reason)) dropped.push({ code: "FEED_UNIT_INVALID", title: label });
-      else if (LINK.test(`${title} ${kicker} ${body} ${reason ?? ""}`)) dropped.push({ code: "FEED_LINK_UNSOURCED", title: label });
+      else if (LINK.test(`${title} ${kicker} ${category} ${body} ${reason ?? ""}`)) dropped.push({ code: "FEED_LINK_UNSOURCED", title: label });
       else {
         const id = `unit_${crypto.randomUUID()}`;
         const at = this.now() + written.length;

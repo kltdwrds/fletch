@@ -385,6 +385,33 @@ describe("[P4] a build's inputs and its end notice, held whole", () => {
     expect(chat().history().entries.filter((e) => e.kind === "note").map((e) => e.text)).toEqual(['"How tides work" is ready (version 1).']);
   });
 
+  it("offers an end notice again when the object was evicted while offering it, once it starts again", async () => {
+    const { w, b, create, chat, armed } = await world();
+    w.buildPort.builder = async () => verified;
+    await create();
+    // The call to the chat (an RPC in production) never answers the first offer: the object is evicted with the build
+    // ended and its notice not yet taken.
+    const notify = chat().notify.bind(chat());
+    let offered!: () => void;
+    const wasOffered = new Promise<void>((r) => (offered = r));
+    chat().notify = (() => {
+      offered();
+      return new Promise(() => {});
+    }) as unknown as typeof notify;
+    void b.step(armed()[0] as string);
+    await wasOffered;
+    w.personHarness(sam.email)?.evict();
+    chat().notify = notify;
+    const fresh = w.host(sam.email).builds;
+    await fresh.recover();
+    expect(armed()).toHaveLength(2);
+    await fresh.step(armed()[1] as string);
+    expect(chat().linksFor(sam.email)?.map((c) => c.href)).toEqual(["/library/artifacts/how-tides-work"]);
+    // A start after the notice landed offers nothing again.
+    await w.host(sam.email).builds.recover();
+    expect(armed()).toHaveLength(2);
+  });
+
   it("offers an end notice until it lands, however many offers fail, waiting at most an hour between two", async () => {
     const { w, b, create, chat, armed } = await world();
     w.buildPort.builder = async () => verified;

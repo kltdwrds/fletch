@@ -95,8 +95,8 @@ export class Person extends Agent<Env> {
   async onStart(): Promise<void> {
     for (const loop of PERSON_LOOPS) await this.schedule(PERSON_CRONS[loop], "loopTick", loop);
     for (const loop of FEED_LOOPS) await this.schedule(FEED_CRONS[loop], "feedTick", loop);
-    // A build this object was running when it was evicted is ended as cut off (P4 delta 2), read from the table alone
-    // so a start builds nothing it does not need.
+    // A build this object was running when it was evicted is ended as cut off (P4 delta 2), and an ended one's notice
+    // still owed is offered again, read from the table alone so a start builds nothing it does not need.
     if (cutOffBuilds(this.ctx.storage.sql).length > 0) await this.builds.recover();
   }
 

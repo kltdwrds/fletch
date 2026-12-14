@@ -167,12 +167,19 @@ describe("[P17] the goal record (D-0039)", () => {
       ["entry with no title", { op: "entry", id: r.id, input: { title: " ", currentState: "x", description: "x" } }],
       ["reason over 300", { op: "status", id: r.id, status: "completed", reason: long(300) }],
       ["date not a date", { op: "entry", id: r.id, input: { title: "x", currentState: "x", description: "x", effectiveDate: "next week" } }],
+      // Past days that no calendar holds: Date.parse would roll each into the next month.
+      ["February 31st", { op: "entry", id: r.id, input: { title: "x", currentState: "x", description: "x", effectiveDate: "2026-02-31" } }],
+      ["February 29th, not a leap year", { op: "entry", id: r.id, input: { title: "x", currentState: "x", description: "x", effectiveDate: "2025-02-29" } }],
+      ["April 31st", { op: "entry", id: r.id, input: { title: "x", currentState: "x", description: "x", effectiveDate: "2026-04-31" } }],
       ["empty search", { op: "search", kind: "goal", query: " ? " }],
       ["unknown kind", { op: "list", kind: "habit" as never }],
       ["unknown call", { op: "merge", kind: "goal" } as never],
     ];
     for (const [what, c] of cases) expect([what, await g.call(c, sam.email, "agent")]).toMatchObject([what, { ok: false, code: "GOAL_INVALID" }]);
     expect(record(await g.call({ op: "get", id: r.id }, sam.email, "agent"))).toMatchObject({ status: "active", entries: [{}] });
+    // A leap day is a real day, kept as itself.
+    const leap = record(await g.call({ op: "entry", id: r.id, input: { title: "Leap day", currentState: "x", description: "x", effectiveDate: "2024-02-29" } }, sam.email, "agent"));
+    expect(leap.entries.map((e: { effectiveAt: number }) => new Date(e.effectiveAt).toISOString().slice(0, 10))).toContain("2024-02-29");
   });
 
   it("a colleague's request to Sam's agent is offered neither namespace: it reads no goal and writes none", async () => {

@@ -149,10 +149,28 @@ export function chatChannelCalls(chat: Pick<SocketChat, "history"> & { owner(): 
       bindApp(sql, app, entries.reduce((n, e) => Math.max(n, e.at), 0));
       return { ok: true };
     },
-    admit(person: string, m: { id: string; text: string }): { ok: boolean; code?: string } {
+    admit(person: string, m: { id: string; text: string }): { ok: false; code: "CHAT_NOT_OWNER" } | Promise<{ ok: boolean; code?: string }> {
       if (chat.owner() !== person) return { ok: false, code: "CHAT_NOT_OWNER" };
-      defer(chat.send({ person, text: m.text, clientId: m.id }));
-      return { ok: true };
+      // Answered once the message is kept or refused, never before: the Person marks the provider's id seen on ok, so a
+      // send refused before it was kept (a typed secret the Vault could not hold) must answer refused for the provider to
+      // send it again. The turn runs on past the answer.
+      return new Promise((resolve) => {
+        let kept = false;
+        const accepted = () => {
+          kept = true;
+          resolve({ ok: true });
+        };
+        const sent = chat.send({ person, text: m.text, clientId: m.id, accepted });
+        defer(sent.then(
+          (r) => resolve(r.status === "refused" ? { ok: false, code: r.code } : { ok: true }),
+          (e: unknown) => {
+            // A throw after the message was kept is its turn's, already answered; before it, nothing was kept.
+            if (kept) return;
+            log("channel.admit_failed", { error: String((e as Error)?.name ?? "Error").slice(0, 60) }, "error");
+            resolve({ ok: false, code: "CHANNEL_ADMIT_FAILED" });
+          },
+        ));
+      });
     },
   };
 }

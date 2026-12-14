@@ -98,8 +98,16 @@ export const viewOf = (b: BRow): BuildView => {
   return { id: b.id, op: b.op, state: b.state, phase: b.phase, reason: b.reason, question: q ? [q.question, ...q.choices.map((c) => `- ${c}`)].join("\n") : null, startedAt: b.started_at, endedAt: b.ended_at };
 };
 
-/** At an object's start, the builds marked run: no instance runs them now, so an eviction cut them off. */
-export const cutOffBuilds = (sql: SqlStorage): string[] => sql.exec<{ id: string }>("SELECT id FROM artifact_builds WHERE state = 'running' AND ran_at IS NOT NULL").toArray().map((r) => r.id);
+/**
+ * At an object's start, the builds an eviction cut off: those marked run, which no instance runs now, and those ended
+ * whose end the chat has not taken, whose offer may have been in flight with no retry armed. One whose retry is armed
+ * is offered once more besides; the chat keeps a notice once per id, and every offer after one lands does nothing.
+ */
+export const cutOffBuilds = (sql: SqlStorage): string[] =>
+  sql
+    .exec<{ id: string }>("SELECT id FROM artifact_builds WHERE (state = 'running' AND ran_at IS NOT NULL) OR (state != 'running' AND delivered_at IS NULL AND (notice IS NOT NULL OR state = 'stopped'))")
+    .toArray()
+    .map((r) => r.id);
 
 export class PersonBuilds implements ArtifactsApi {
   private readonly d: BuildsDeps;
@@ -269,7 +277,7 @@ export class PersonBuilds implements ArtifactsApi {
     defer(this.step(id).catch(() => undefined));
   }
 
-  /** At the object's start: each build cut off by an eviction is stepped again, and its step ends it. */
+  /** At the object's start: each build cut off by an eviction is stepped again, and its step ends it or offers its end. */
   async recover(): Promise<void> {
     for (const id of cutOffBuilds(this.d.sql)) await this.d.arm(id);
   }
