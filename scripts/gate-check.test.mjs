@@ -14,15 +14,18 @@ function check(over = {}) {
   const c = { ...CHECK, ...over };
   return [`Gate check: ${c.verdict}`, `Head: ${c.head}`, `Checker: ${c.checker}`, `For Kyle: ${c.link}`, c.steps].join('\n');
 }
-const authors = new Set([AUTHOR.toLowerCase()]);
+const authors = new Set([AUTHOR]);
 /** The pull request's commits as GitHub lists them: one by the author thread unless given. */
 const AUTHORED = [{ sha: 'd'.repeat(40), commit: { message: `feat: x\n\nThread: https://ampcode.com/threads/${AUTHOR}` } }];
 /** A fake `gh api` for notify: the pull request's commits, or its comments. */
-const api = (args, commentsList, commits = AUTHORED) => JSON.stringify(/\/pulls\/\d+\/commits/.test(args[1]) ? commits : commentsList);
+const api = (args, commentsList, commits = AUTHORED) => JSON.stringify(/\/pulls\/\d+\/commits/.test(args[1]) ? commits : commentsList.map((c) => ({ created_at: BEFORE, ...c })));
+/** When the fake pull request merged, and a time before it. */
+const MERGED = '2026-12-14T20:00:00Z';
+const BEFORE = '2026-12-14T19:00:00Z';
 
 describe('[F33] the second check on a gated pull request (D-0045)', () => {
   it('reads a check comment, and nothing from other comments', () => {
-    assert.deepEqual(parseCheck(check()), { pass: true, head: HEAD, checker: CHECKER.toLowerCase(), link: 'https://github.com/o/r/actions/runs/1', steps: '1. Open the run.\n2. See the prove step pass.' });
+    assert.deepEqual(parseCheck(check()), { pass: true, head: HEAD, checker: CHECKER, link: 'https://github.com/o/r/actions/runs/1', steps: '1. Open the run.\n2. See the prove step pass.' });
     assert.equal(parseCheck(`Looks good.\n${check()}`), null, 'the verdict must be the first line');
     assert.equal(parseCheck(check({ head: 'abc' })).head, null);
     assert.equal(parseCheck(check({ link: 'javascript:alert(1)' })).link, null);
@@ -50,7 +53,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
 
   it('takes the author threads from every trailer form in the commit messages, and nothing from prose', () => {
     const log = `feat: x\n\nThread: https://ampcode.com/threads/${AUTHOR}\n\nfix: y\n\nAmp-Thread-ID: https://ampcode.com/threads/T-11111111-2222-3333-4444-555555555555\n\ndocs: z mentions ${CHECKER} in prose\n`;
-    assert.deepEqual([...authorThreads(log)], [AUTHOR.toLowerCase(), 't-11111111-2222-3333-4444-555555555555']);
+    assert.deepEqual([...authorThreads(log)], [AUTHOR, 'T-11111111-2222-3333-4444-555555555555']);
   });
 
   it('verifies against gh and git through io, reading comments past the first page', () => {
@@ -89,7 +92,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
       git: () => '',
       gh: (args, input) => {
         if (args[0] === 'api') return api(args, [{ user: { login: 'o' }, body: check() }]);
-        if (args[0] === 'pr') return JSON.stringify({ title: 'fix(ci): `x`\nINJECT', headRefOid: HEAD });
+        if (args[0] === 'pr') return JSON.stringify({ title: 'fix(ci): `x`\nINJECT', headRefOid: HEAD, mergedAt: MERGED });
         if (args[1] === 'list') return JSON.stringify(issues);
         if (args[1] === 'create') {
           issues.push({ number: 9, title: KYLE_TITLE, author: { login: 'app/github-actions' }, body: input });
@@ -114,7 +117,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
       git: () => '',
       gh: (args, input) => {
         if (args[0] === 'api') return api(args, body === null ? [] : [{ user: { login: 'o' }, body }], commits);
-        if (args[0] === 'pr') return JSON.stringify({ title, headRefOid: HEAD });
+        if (args[0] === 'pr') return JSON.stringify({ title, headRefOid: HEAD, mergedAt: MERGED });
         if (args[1] === 'list') return JSON.stringify(listed ?? []);
         posted = input;
         return 'https://github.com/o/r/issues/2\n';
@@ -177,7 +180,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
       git: () => '',
       gh: (args, input) => {
         if (args[0] === 'api') return api(args, list, commits);
-        if (args[0] === 'pr') return JSON.stringify({ title: 't', headRefOid: HEAD });
+        if (args[0] === 'pr') return JSON.stringify({ title: 't', headRefOid: HEAD, mergedAt: MERGED });
         if (args[1] === 'list') return '[]';
         io.posted = input;
         return 'https://github.com/o/r/issues/2\n';
@@ -204,6 +207,50 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     };
     notify({ repo: 'o/r', pr: '7', sha: OLD, io: paged });
     assert.deepEqual([pages.length, /GATE_CHECK_AUTHOR_UNKNOWN/.test(io.posted)], [2, true]);
+  });
+
+  it('gives Kyle a checker link that opens the checking thread, however the check wrote its id', () => {
+    for (const written of [CHECKER, CHECKER.toUpperCase().replace('T-', 't-'), `${CHECKER};`, `see https://ampcode.com/threads/${CHECKER.toUpperCase()}.`]) {
+      const line = told(check({ checker: written })).posted.split('\n').find((l) => l.startsWith('Checked by'));
+      // An autolink in angle brackets: GitHub ends it at `>`, so no punctuation after it joins the URL.
+      assert.ok(line.startsWith(`Checked by the thread its check names, <https://ampcode.com/threads/${CHECKER}>. `), `${written}: ${line}`);
+    }
+    // The same thread written in another case is still the author: a self-check.
+    const upper = `https://ampcode.com/threads/T-${AUTHOR.slice(2).toUpperCase()}`;
+    assert.equal(secondCheck({ comments: [{ login: 'o', body: check({ checker: upper }) }], owner: 'o', head: HEAD, authors, unmarked: [] }).code, 'GATE_CHECK_SELF');
+  });
+
+  it('counts only checks posted by the merge, and reads every commit GitHub lists', () => {
+    const with_ = (list, view = { title: 't', headRefOid: HEAD, mergedAt: MERGED }, commits = AUTHORED) => {
+      let posted = '';
+      notify({
+        repo: 'o/r',
+        pr: '7',
+        sha: OLD,
+        io: {
+          git: () => '',
+          gh: (args, input) => {
+            if (args[0] === 'api') return /\/commits/.test(args[1]) ? JSON.stringify(commits.slice((Number(/[?&]page=(\d+)/.exec(args[1])[1]) - 1) * 100).slice(0, 100)) : JSON.stringify(list);
+            if (args[0] === 'pr') return JSON.stringify(view);
+            if (args[1] === 'list') return '[]';
+            posted = input;
+            return 'https://github.com/o/r/issues/2\n';
+          },
+        },
+      });
+      return posted;
+    };
+    const c = (created_at) => ({ user: { login: 'o' }, body: check(), ...(created_at ? { created_at } : {}) });
+    assert.match(with_([c(BEFORE)]), /Checked by/);
+    assert.match(with_([c(MERGED)]), /Checked by/, 'posted in the merge\'s second');
+    assert.match(with_([c('2026-12-14T20:00:01Z')]), /GATE_CHECK_MISSING/, 'a pass posted after the merge');
+    assert.match(with_([c(null)]), /GATE_CHECK_MISSING/, 'a comment with no time');
+    assert.match(with_([c(BEFORE)], { title: 't', headRefOid: HEAD }), /GATE_CHECK_MISSING/, 'a merge with no time');
+    // GitHub lists at most 250 commits of a pull request: with that many, some may be unread, so the author is unknown.
+    const many = (n) => Array.from({ length: n }, () => AUTHORED[0]);
+    assert.match(with_([c(BEFORE)], undefined, many(249)), /Checked by/);
+    assert.match(with_([c(BEFORE)], undefined, many(250)), /GATE_CHECK_AUTHOR_UNKNOWN/);
+    assert.match(with_([c(BEFORE)], undefined, [...many(249), { sha: 'e'.repeat(40), commit: { message: 'x' } }]), /GATE_CHECK_AUTHOR_UNKNOWN/, 'the third page is read');
   });
 
   it('takes a link only when its host is the host it reads as', () => {
@@ -242,7 +289,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
       git: () => '',
       gh: (args, input) => {
         if (args[0] === 'api') return api(args, []);
-        if (args[0] === 'pr') return JSON.stringify({ title: 't', headRefOid: HEAD });
+        if (args[0] === 'pr') return JSON.stringify({ title: 't', headRefOid: HEAD, mergedAt: MERGED });
         if (args[1] === 'list') return JSON.stringify([{ number: 3, title: KYLE_TITLE, author: { login: 'app/github-actions' }, body: `x\n${KYLE_MARKER}` }]);
         body = input;
         return '';
@@ -255,7 +302,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
   it('fails when a commit names no thread, or none does: its author cannot be told from the checker', () => {
     const log = (...bodies) => bodies.map((b, i) => `${String(i).repeat(40)}\0${b}\n\x1e\n`).join('');
     const marked = `feat: x\n\nThread: https://ampcode.com/threads/${AUTHOR}`;
-    assert.deepEqual(commitThreads(log(marked, 'fix: y, written by hand')), { authors: new Set([AUTHOR.toLowerCase()]), unmarked: ['111111111111'] });
+    assert.deepEqual(commitThreads(log(marked, 'fix: y, written by hand')), { authors: new Set([AUTHOR]), unmarked: ['111111111111'] });
     const run = (l) => secondCheck({ comments: [{ login: 'o', body: check() }], owner: 'o', head: HEAD, ...commitThreads(l) });
     assert.equal(run(log(marked)).ok, true);
     assert.equal(run(log(marked, 'fix: y')).code, 'GATE_CHECK_AUTHOR_UNKNOWN');
@@ -271,7 +318,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
       git: () => '',
       gh: (args, input) => {
         if (args[0] === 'api') return api(args, [{ user: { login: 'o' }, body: check() }]);
-        if (args[0] === 'pr') return JSON.stringify({ title: 't', headRefOid: HEAD });
+        if (args[0] === 'pr') return JSON.stringify({ title: 't', headRefOid: HEAD, mergedAt: MERGED });
         if (args[1] === 'list') return JSON.stringify([look, { ...look, number: 5, author: { login: 'app/github-actions' }, title: 'Other' }]);
         if (args[1] === 'create') {
           made.push(input);
@@ -294,6 +341,9 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     assert.equal(found({ ...bot, body: 'x' }), 12, 'no marker');
     assert.equal(found({ ...bot, body: `${KYLE_MARKER}\nmore` }), 12, 'the marker not last');
     assert.equal(found({ ...bot, author: { login: 'github-actions' } }), 12, 'a login a person could hold');
+    // Two of the bot's issues (two merges at once each opened one): every notice goes to the older.
+    const two = { ...io, gh: (args, input) => (args[1] === 'list' ? JSON.stringify([{ ...bot, number: 9 }, bot, { ...bot, number: 7 }]) : io.gh(args, input)) };
+    assert.equal(notify({ repo: 'o/r', pr: '7', sha: HEAD, io: two }), 6);
   });
 
   it('quotes the title inert: no mention, link or HTML in it reaches Kyle live', () => {
@@ -302,7 +352,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
       git: () => '',
       gh: (args, input) => {
         if (args[0] === 'api') return api(args, []);
-        if (args[0] === 'pr') return JSON.stringify({ title: 'ok @kltdwrds [look](https://evil.example) <img src=x> `y`', headRefOid: HEAD });
+        if (args[0] === 'pr') return JSON.stringify({ title: 'ok @kltdwrds [look](https://evil.example) <img src=x> `y`', headRefOid: HEAD, mergedAt: MERGED });
         if (args[1] === 'list') return '[]';
         body = input;
         return 'https://github.com/o/r/issues/2\n';

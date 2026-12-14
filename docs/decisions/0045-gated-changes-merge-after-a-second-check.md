@@ -40,8 +40,10 @@ renders, links or mentions anyone. Kyle's link is the one live link from the che
 `linkOf` in `scripts/gate-check.mjs` (https, a host with nothing written before it, no markup characters, a length
 cap), so the host it reads as is the host it opens. The title, link and steps are capped there so every notice
 fits in one GitHub comment. The notice says checked only on `secondCheck`'s verdict for the merged head, over the
-threads the pull request's own commits name, so a later self-check or an unnamed author is told to Kyle as not
-checked. Only a merge into main sends one, from main's own script,
+threads the pull request's own commits name and only the checks posted by the merge, so a later self-check, an
+unnamed author or a pass posted after the merge is told to Kyle as not checked (`notify`). The checker line links the
+checking thread, so Kyle can open it; a check run outside Amp has no thread to name and cannot be recorded. Two
+merges at once may each open Kyle's issue; later notices go to the older one. Only a merge into main sends one, from main's own script,
 and gate-guard runs only on a pull request into main. The check reads the commits from the event's base to the head,
 and a base that lags the pull request's fork point brings main's own commits in: it fails closed, as
 `GATE_CHECK_AUTHOR_UNKNOWN` or `GATE_CHECK_SELF`, and a rebase clears it.

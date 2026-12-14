@@ -28,6 +28,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const THREAD = /T-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+/** A thread id as Amp writes it in a thread's URL (`T-` then lower-case hex), so the same thread compares equal and its link opens. */
+const threadId = (m) => `T-${m.slice(2).toLowerCase()}`;
 const SHA = /^[0-9a-f]{40}$/;
 /**
  * Kyle's link: https, then a host of dotted names with nothing before it (no `user@`), an optional port, and a path,
@@ -69,7 +71,7 @@ export function parseCheck(body) {
   return {
     pass: first[1].toLowerCase() === 'pass',
     head: head && SHA.test(head) ? head : null,
-    checker: THREAD.exec(field('checker').v ?? '')?.[0].toLowerCase() ?? null,
+    checker: ((m) => (m ? threadId(m[0]) : null))(THREAD.exec(field('checker').v ?? '')),
     link: linkOf(kyle.v),
     steps: kyle.i < 0 ? '' : lines.slice(kyle.i + 1).join('\n').trim(),
   };
@@ -81,7 +83,7 @@ export function authorThreads(log) {
   for (const line of String(log).split('\n')) {
     if (!/^\s*(?:thread|amp-thread-id|amp-thread)\s*:/i.test(line)) continue;
     const m = THREAD.exec(line);
-    if (m) ids.add(m[0].toLowerCase());
+    if (m) ids.add(threadId(m[0]));
   }
   return ids;
 }
@@ -136,7 +138,7 @@ function comments(io, repo, pr) {
   const out = [];
   for (let page = 1; ; page++) {
     const batch = JSON.parse(io.gh(['api', `repos/${repo}/issues/${pr}/comments?per_page=100&page=${page}`]));
-    out.push(...batch.map((c) => ({ login: c.user?.login ?? '', body: c.body ?? '' })));
+    out.push(...batch.map((c) => ({ login: c.user?.login ?? '', body: c.body ?? '', at: c.created_at ?? '' })));
     if (batch.length < 100) return out;
   }
 }
@@ -172,24 +174,34 @@ const PR_COMMITS_LISTED = 250;
 /** Posts the merged pull request's check to Kyle's issue. Returns the issue number it commented on. */
 export function notify({ repo, pr, sha, io = realIo }) {
   const owner = repo.split('/')[0];
-  const view = JSON.parse(io.gh(['pr', 'view', String(pr), '--repo', repo, '--json', 'title,headRefOid']));
+  const view = JSON.parse(io.gh(['pr', 'view', String(pr), '--repo', repo, '--json', 'title,headRefOid,mergedAt']));
+  // Only comments posted by the merge count: a pass posted after an unchecked merge is not a check of it. A comment or
+  // merge with no time counts as after.
+  const merged = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(view.mergedAt ?? '') ? view.mergedAt : null;
+  const before = comments(io, repo, pr).filter((c) => merged && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(c.at) && c.at <= merged);
   // The verdict gate-guard's verify gives, authors included: the threads the pull request's own commits name, so a
   // check by one of them, or a commit that names none, is never told to Kyle as checked.
   const listed = prCommits(io, repo, pr);
   const { authors, unmarked } = commitThreads(listed.map((c) => `${c.sha}\0${c.commit?.message ?? ''}\x1e`).join(''));
   if (listed.length >= PR_COMMITS_LISTED) unmarked.push(`(more than ${PR_COMMITS_LISTED - 1} commits; GitHub lists no more)`);
-  const found = secondCheck({ comments: comments(io, repo, pr), owner, head: view.headRefOid, authors, unmarked });
+  const found = secondCheck({ comments: before, owner, head: view.headRefOid, authors, unmarked });
   // A code span shows its text as it is: no mention, link or HTML in a title reaches Kyle live.
   const title = String(view.title).replace(/[\r\n`]/g, ' ').slice(0, 200);
-  // At most 200 title characters, MAX_LINK of link and MAX_STEPS of steps, fenced at most once over: under MAX_BODY.
+  // At most 200 title characters, MAX_LINK of link and MAX_STEPS of steps, fenced once: under GitHub's 65,536.
   const lines = [`#${pr} merged as ${sha}: \`${title}\``, ''];
   if (found.ok) {
     const steps = found.check.steps.length > MAX_STEPS ? `${found.check.steps.slice(0, MAX_STEPS)}\n[cut at ${MAX_STEPS} characters: read the rest on the pull request]` : found.check.steps;
-    lines.push(`Checked by the thread its check names, https://ampcode.com/threads/${found.check.checker}; every agent posts as your login, so that name is the thread's own word. Look at: <${found.check.link}>`, '', 'Steps, as the check gave them:', '', fenced(steps));
+    lines.push(`Checked by the thread its check names, <https://ampcode.com/threads/${found.check.checker}>. Every agent posts as your login, so that name is the thread's own word. Look at: <${found.check.link}>`, '', 'Steps, as the check gave them:', '', fenced(steps));
   } else lines.push(`It merged without a passing second check on its last head (${found.code}). Look at it first.`);
   // Only the issue this workflow's bot opened: an issue anyone else wrote, marker and title included, is not Kyle's.
   const open = JSON.parse(io.gh(['issue', 'list', '--repo', repo, '--state', 'open', '--limit', '500', '--json', 'number,title,body,author']));
-  const issue = open.find((i) => BOTS.has(i.author?.login) && i.title === KYLE_TITLE && String(i.body ?? '').trimEnd().endsWith(KYLE_MARKER))?.number;
+  // The oldest such issue, so that if two merges at once each opened one, every later notice goes to the same one.
+  // (No concurrency group: GitHub keeps one waiting run per group, so a third merge's notice could be dropped, and a
+  // second issue is seen where a dropped notice is not.)
+  const issue = open
+    .filter((i) => BOTS.has(i.author?.login) && i.title === KYLE_TITLE && String(i.body ?? '').trimEnd().endsWith(KYLE_MARKER))
+    .map((i) => i.number)
+    .sort((a, b) => a - b)[0];
   if (issue) {
     io.gh(['issue', 'comment', String(issue), '--repo', repo, '--body-file', '-'], lines.join('\n'));
     return issue;
