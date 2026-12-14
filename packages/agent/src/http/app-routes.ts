@@ -15,12 +15,15 @@ import { nextSlotAfter } from "../jobs/schedule.ts";
 import { runWord, statusWords } from "../jobs/status-words.ts";
 import type { JobStatus } from "../jobs/store.ts";
 import type { GoalCall, GoalRecord, GoalResult } from "../goals/store.ts";
+import type { FeedCall, FeedResult } from "../feed/store.ts";
+import { feedRoutes } from "./feed-routes.ts";
 import type { ChatEntry, ChatsCall } from "../person/chats.ts";
 import { SPEAKERS } from "../speech/speech.ts";
 import type { ArtifactCall, ArtifactResult } from "../artifacts/calls.ts";
 import { artifactRoutes } from "./artifact-routes.ts";
 import { type AttachmentDirectory, attachmentRoutes } from "./attachment-routes.ts";
 import { type ConnectorReads, connectorRoutes } from "./connector-routes.ts";
+import { type MemoryPage, memoryRoutes } from "./memory-routes.ts";
 import { servedResponse } from "./share-routes.ts";
 
 type Refusal = { ok: false; code: string; reason?: string };
@@ -72,6 +75,8 @@ export interface AppDirectory extends ConnectorReads {
   usagePrefSet?(person: string, on: unknown): Promise<{ ok: true; usage: boolean } | Refusal>;
   /** The person's goals and tracked items (P17, D-0039), each call decided by their own `Person` as the person. */
   goals?(person: string, call: GoalCall): Promise<GoalResult>;
+  /** The person's feed and ideas (P20, D-0041), each call decided by their own `Person` as the person. */
+  feed?(person: string, call: FeedCall): Promise<FeedResult>;
   /** The person's uploads (M24.3): their `Person` keeps the rows and decides every read; the bytes are in the bucket. */
   attachments?: AttachmentDirectory;
   /** One chat's newest tasks (F12), answered by that `Chat` for its owner alone. */
@@ -80,6 +85,8 @@ export interface AppDirectory extends ConnectorReads {
   chatTask(person: string, chatId: string, turnId: string): Promise<TaskResult>;
   /** Stops a running task (F31): its turn, or the delegation still out once its turn ended. */
   chatTaskStop(person: string, chatId: string, turnId: string): Promise<{ ok: boolean; code?: string }>;
+  /** The owner's memory page and its forget (D-0043), each call made by their own `Person` as the person. */
+  memoryPage?: MemoryPage;
   /** One home file read for its owner: its lines and when it last changed. */
   homeFile(person: string, path: "IDENTITY.md" | "SOUL.md" | "MEMORY.md"): Promise<unknown>;
   now(): number;
@@ -184,6 +191,8 @@ export async function appRoutes(request: Request, url: URL, person: string, dir:
   if (artifact) return artifact;
   const body = write ? (((await request.json().catch(() => null)) ?? {}) as Record<string, unknown>) : {};
   const answer = (r: unknown, status = 200) => (failed(r) ? json(r, statusOf((r as Refusal).code)) : json(r, status));
+  const memory = await memoryRoutes(request, url, person, body, dir.memoryPage);
+  if (memory) return memory;
 
   if (url.pathname === "/app/chats" && request.method === "GET") {
     // The Person says which chats are the person's; each Chat says, for its owner, when it last had something to
@@ -379,6 +388,8 @@ export async function appRoutes(request: Request, url: URL, person: string, dir:
     if (id && act === "rename" && request.method === "POST") return answer(await call({ op: "rename", id, title: String(body.title ?? "") }));
     if (id && act === "delete" && request.method === "POST") return answer(await call({ op: "delete", id }));
   }
+  const fed = await feedRoutes(request, url, body, dir.feed ? (c) => part(() => (dir.feed as NonNullable<AppDirectory["feed"]>)(person, c)) as Promise<FeedResult> : undefined);
+  if (fed) return fed;
   const reads = await connectorRoutes(request, url, person, dir);
   if (reads) return reads;
 

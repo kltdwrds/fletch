@@ -12,6 +12,7 @@
 
 import { ACTIVITY_TEXT } from "../../obs/activity-words.ts";
 import { type IconName, ic } from "./icons.ts";
+import { MEMORY_PAGE_CSS, MEMORY_PAGE_MARKUP, MEMORY_PAGE_SCRIPT } from "./memory-page.ts";
 import { SCRIPT_GLYPHS } from "./shell.ts";
 
 /** The panel's own words, one table, so a test can walk them for a code shown as words (M20.1's rule). */
@@ -132,6 +133,7 @@ button.prow:hover { background: var(--fill-secondary); }
 .job-dot--wait { background: var(--fill-tertiary); }
 #job-remove { grid-column: 1 / -1; }
 #file-dialog .qf-dlg-body p.file-about { font-style: italic; }
+${MEMORY_PAGE_CSS}
 `;
 
 const closeBtn = (id: string) => `<button id="${id}" class="qf-ibtn qf-ibtn--glass qf-ibtn--28" aria-label="${PANEL_TEXT.closeDialog}">${ic("x", "xs")}</button>`;
@@ -155,14 +157,14 @@ export const PANEL_MARKUP = `<div id="panel">
 ${PANEL_TABS.map((k) => `      <button id="panel-tab-${k}" class="tab" role="tab" aria-selected="${k === "activity"}" aria-label="${PANEL_TEXT.tabs[k]}" title="${PANEL_TEXT.tabs[k]}">${ic(PANEL_GLYPH[k], "xs")}${k === "approvals" ? `<span id="approvals-count" class="qf-badge" hidden></span>` : ""}</button>`).join("\n")}
     </div>
     <div id="panel-panes" class="panel-body">
-      <div id="panel-activity" class="panel-body"></div>
-      <div id="panel-approvals" class="panel-body" hidden>
+      <div id="panel-activity" role="tabpanel" aria-labelledby="panel-tab-activity" class="panel-body"></div>
+      <div id="panel-approvals" role="tabpanel" aria-labelledby="panel-tab-approvals" class="panel-body" hidden>
         <p id="approvals-note" class="panel-note"></p>
         <div id="approvals-waiting" hidden><h3 class="panel-h">${PANEL_TEXT.waitingTitle}</h3><div id="approval-list" role="region" aria-label="${PANEL_TEXT.waitingTitle}"></div></div>
         <h3 class="panel-h">${PANEL_TEXT.historyTitle}</h3><div id="approval-history" class="panel-body" role="region" aria-label="${PANEL_TEXT.historyTitle}"></div>
       </div>
-      <div id="panel-upcoming" class="panel-body" hidden><p id="jobs-note" class="panel-note"></p><div id="job-list" class="panel-body"></div></div>
-      <div id="panel-identity" hidden>
+      <div id="panel-upcoming" role="tabpanel" aria-labelledby="panel-tab-upcoming" class="panel-body" hidden><p id="jobs-note" class="panel-note"></p><div id="job-list" class="panel-body"></div></div>
+      <div id="panel-identity" role="tabpanel" aria-labelledby="panel-tab-identity" hidden>
         <p id="profile-note" class="panel-note"></p>
         <div class="qf-idname"><h3>${PANEL_TEXT.title}</h3><p id="profile-name-note" class="panel-note">${PANEL_TEXT.nameNote}</p></div>
         <div class="qf-idgrid">${idCard("soul", "soul")}${idCard("memory", "mem")}</div>
@@ -181,7 +183,7 @@ ${PANEL_TABS.map((k) => `      <button id="panel-tab-${k}" class="tab" role="tab
   </div>
   <div id="file-dialog" class="qf-dlg qf-dlg--600" role="dialog" aria-labelledby="file-title" hidden>
     <div class="qf-dlg-head"><h2 id="file-title"></h2>${closeBtn("file-back")}</div>
-    <div class="qf-dlg-body"><p id="file-about" class="file-about" hidden>${PANEL_TEXT.soulAbout}</p><div id="file-lines"></div></div>
+    <div class="qf-dlg-body"><p id="file-about" class="file-about" hidden>${PANEL_TEXT.soulAbout}</p><div id="file-lines"></div>${MEMORY_PAGE_MARKUP}</div>
   </div>
 </div>`;
 
@@ -434,7 +436,9 @@ function openFile(name, f, about) {
   else if (!f.lines.length) box.append(el("p", PANEL.fileEmpty));
   else for (const x of f.lines) box.append(el("p", x.text));
   openDialog($("file-dialog"), { form: "full" });
+  memoryPage(name === "MEMORY.md");
 }
+${MEMORY_PAGE_SCRIPT}
 $("file-back").onclick = () => closeDialog($("file-dialog"));
 async function sheetProfile() {
   const note = $("profile-note"); coded(note, PANEL.reading, "");

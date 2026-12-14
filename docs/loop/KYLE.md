@@ -23,13 +23,41 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **Chat on Muse Ember 1.1, set on your word** (money; D-0044, `decider: orchestrator`): on your 2026-12-14 ruling
+  ("another contributor if available otherwise something cheap but useable") the orchestrator moved the meta chat
+  route from `muse-spark-1.3-contributor`, which Meta removes on 2026-12-16, to `muse-ember-1.1`, about 1.3 times
+  Contributor's cost per call. Meta pitches Ember for tool loops and Spark for an agent's main loop, so watch your
+  first chats on staging and the next slot runs. Confirm or reverse.
+- **P20's tier-2 run** (credential: the slot token): `pnpm evals P20` on a slot runs T-P20-09 to 12. Its results
+  file moves P20 from 8 to 11 must-haves (T-P20-10 is nice-to-have), which is level 2; its planted minefields and its
+  UAT packet (`docs/plan-v2/uat/P20-feed-ideas.md`) are in, so it is also level 3. It waits on a reachable slot
+  (`FLETCH_PREVIEW_SUBDOMAIN` is unset). Three limits for the first run (#291): an edition still being written when a
+  trial resets its seed fails that trial loudly rather than passing it; the editions loop's daily budget is not cleared
+  by a reset, so many trials in one day can fail T-P20-09 and 10's build count; and `hashOf` hashes each grader's own
+  source but not the module-level regexes it calls. None of the three stops a task under the fake: the four tasks
+  already play under the scripted fake on every PR, read by the slot's own readers.
+- **Sharing an idea for P20** (outside reach, KYLE.md item 4): Muse's `idea.share` publishes an idea at a link anyone
+  signed in can open. fletch's `idea_share` refuses with `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9); deciding whether
+  and to whom an idea may be published lets it work.
+- **P11's tier-2 rerun of T-P11-16** (credential: the slot token): `pnpm evals T-P11-16` on a slot. Its committed
+  3 of 3 (`5a3deb27…`) graded the task before F103 changed it to accept "kept as version n"; its current hash
+  `3b19dd548fbe` has never run with the real model. P11's level 2, and so its level 3, waits on that run; T-P11-17 and
+  18 already passed on their current hashes, and all three play under the scripted fake on every PR.
+- **P17's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015):
+  `pnpm preview up` then `pnpm evals P17` plays T-P17-01, 02, 06, 07, 11 and 12 on main. Its results file moves P17's
+  scorecard from 6 to 10 must-haves (T-P17-11 and 12 are nice-to-have), which is level 2; its planted minefields are in,
+  so with its UAT packet it is level 3. The six tasks already play under the scripted fake on every PR.
 - **Company agents and calls for P19** (D-0042; outside, money, contract): a company-agent protocol and a calling
   provider in your name, a spend cap for calls, and `company_agents` and `calls` `HostFeature`s in `@qyvr/host`. Until
-  then every deploy refuses with HOST_COMPANY_AGENTS_UNAVAILABLE and HOST_CALLS_UNAVAILABLE (P19's contract).
-- **P19's tier-2 run** (credential: the slot token): `pnpm evals P19` on a slot runs T-P19-07, 09, 10 and 12; P19's
-  level 2 waits on it.
+  then every deploy refuses with `HOST_COMPANY_AGENTS_UNAVAILABLE` and `HOST_CALLS_UNAVAILABLE` (P19's contract).
+  Opening calls is also a gate change: T-P13-01's tool-name check must cover `calls_place` or exempt it.
+- **P19's tier-2 run** (credential: the slot token): `pnpm evals P19` on a slot runs T-P19-07, 09, 10 and 12. Its
+  results file moves P19 from 8 to 10 must-haves, which is level 2; its planted minefields and its UAT packet
+  (`docs/plan-v2/uat/P19-business-contact.md`) are in, so it is also level 3. The four tasks already play under the
+  scripted fake on every PR, read by P8's readers on a deploy with no company transport and no calls.
 - **P18's tier-2 run** (credential: the slot token): `pnpm evals P18` on a slot runs T-P18-08 and T-P18-16, three
-  trials each; P18's level 2 waits on it, and its tier 1 is in.
+  trials each. Both already play under the scripted fake on every PR and every P18 minefield is planted, so its results
+  file is P18's level 2, and with its UAT packet (`docs/plan-v2/uat/P18-channels.md`) in, its level 3.
 - **A messaging provider for P18** (D-0040; credential, contract, outside): a provider and an account in your name
   that carries WhatsApp, and a `channels` `HostFeature` in `@qyvr/host`. Until then every deploy refuses linking with
   `HOST_CHANNELS_UNAVAILABLE` and Settings › Messaging channels says no app can be linked here.
@@ -47,9 +75,10 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   `files.share` card only for a tool call the agent proposes in a turn; a card raised by the person's click in the
   Library, with no turn, is a new way into that gate. Not a `gate-change` label: gate-guard does not hold that file.
   With it, Share works from the Library in one step, as Muse's does.
-- **P4's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015): once the
-  P4 stack (#194 to #204) is merged, `pnpm preview up` then `pnpm evals P4` plays T-P4-01, T-P4-02 and T-P4-18; its
-  results file moves P4's scorecard from 11 to 13 must-haves (T-P4-02 is nice-to-have).
+- **P4's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015): `pnpm preview
+  up` then `pnpm evals P4` plays T-P4-01, T-P4-02 and T-P4-18 on the merged tree. Its results file moves P4 from 11 to
+  13 must-haves, which is level 2; with the UAT packet (`docs/plan-v2/uat/P4-artifacts-library.md`) and the planted
+  minefields (#251) beside it, that is level 3. Nothing else in P4 waits.
 - **The person's own Chrome as the agent's browser** (D-0038; credential, outside): an extension published under an
   account you name. Muse has it, as the 2026-12-10 survey found; it unblocks P10's own-browser option.
 - **P1's tier-2 run** (credential: the slot token, until tier-2 evals run in CI): `pnpm evals P1` on a slot with the

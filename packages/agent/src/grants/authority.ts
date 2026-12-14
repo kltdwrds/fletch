@@ -3,6 +3,7 @@
 // commit records the use where the grant lives, so a one-shot grant is spent exactly once and an
 // action whose grant was spent meanwhile is not automatic.
 import { type CompanySnapshot, companyView } from "../company/authority.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import { type CredentialMint, credentialUse } from "./credential-use.ts";
 import { resolve } from "./engine.ts";
 import { type CreateResult, GrantStore, type GrantUse } from "./store.ts";
@@ -63,7 +64,12 @@ export class PersonAuthority {
     // Allowed once, on a credential: the Vault mints the matching one-shot credential grant, or the action does not run.
     const credential = grant.one_shot ? credentialUse(d, args) : null;
     if (credential) {
-      const minted = this.mint ? await this.mint({ ...credential, card: grant.id }).catch((e: unknown) => ({ ok: false as const, code: "VAULT_UNAVAILABLE", reason: String(e) })) : { ok: false as const, code: "VAULT_UNAVAILABLE", reason: "no vault" };
+      const minted = this.mint
+        ? await this.mint({ ...credential, card: grant.id }).catch((e: unknown) => {
+            logCaughtFault("grants.mint", "VAULT_UNAVAILABLE", e);
+            return { ok: false as const, code: "VAULT_UNAVAILABLE", reason: String(e) };
+          })
+        : { ok: false as const, code: "VAULT_UNAVAILABLE", reason: "no vault" };
       if (!minted.ok) return { decision: "deny", grantId: grant.id, step: "policy", code: minted.code };
     }
     this.store.markCommitted(effectId, grant.id, d.at);

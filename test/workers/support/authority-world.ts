@@ -28,6 +28,8 @@ import { documentCall, PersonLinks, routeShare } from "../../../packages/agent/s
 import { PersonFiles } from "../../../packages/agent/src/files/store.ts";
 import type { FilesApi } from "../../../packages/agent/src/files/tools.ts";
 import { PersonGoals } from "../../../packages/agent/src/goals/store.ts";
+import { personFeed, type PersonFeedWiring } from "../../../packages/agent/src/feed/wiring.ts";
+import { FEED_LOOPS, LoopSettings as FeedLoopSettings, PERSON_LOOPS as ALL_PERSON_LOOPS } from "../../../packages/agent/src/loops/registry.ts";
 import { PersonAuthority } from "../../../packages/agent/src/grants/authority.ts";
 import type { CredentialMint } from "../../../packages/agent/src/grants/credential-use.ts";
 import type { JournalRow } from "../../../packages/agent/src/grants/journal.ts";
@@ -64,6 +66,7 @@ import { type FakeMode, FakeModel, type FakeStep } from "../../support/fake-mode
 import { harnessNamespace, ObjectHarness } from "../../support/object-harness.ts";
 import { seedPlatformDocs } from "../../support/platform-docs.ts";
 import { asBucket, FakeR2 } from "./fake-r2.ts";
+import { memoryPageOf } from "../../../packages/agent/src/http/memory-routes.ts";
 import { type WiredSubAgents, wireSubAgents } from "./subagent-wiring.ts";
 
 export const TENANT = "solo-sam";
@@ -137,6 +140,8 @@ export interface WorldOptions {
   artifacts?: boolean;
   /** Each member's goals and tracked items (P17, D-0039) as `objects/person.ts` builds them, offered to their chats as `objects/chat.ts` does. */
   goals?: boolean;
+  /** Each member's feed, ideas and the two feed loops (P20, D-0041) as `objects/person.ts` builds them (`feed/wiring.ts`), offered to their chats and the app as `objects/chat.ts` and `index.ts` do; a build a call starts is kept in `feedArmed` for the test to tick. */
+  feed?: boolean;
   /** A Worker Loader for apps (P4 delta 9): each app's actions run on the fake loader with no network, and apps can be built. */
   apps?: boolean;
   /** Each member's attachments as `objects/person.ts` and `objects/chat.ts` wire them (M24.3): the sender's store shares, the recipient's keeps. */
@@ -145,6 +150,8 @@ export interface WorldOptions {
 
 export function authorityWorld(o: WorldOptions = {}) {
   const clock = { now: T0 };
+  /** The people whose feed a call started a build for, in order (P20): the test ticks `host(p).feed.tick("feed-editions")`. */
+  const feedArmed: string[] = [];
   const fake = new FakeModel(o.script ?? [], o.mode ?? { kind: "scripted" });
   const aiBinding = o.ai ?? fake.binding;
   const members = (o.seed ?? [ada]).map((p) => ({ email: p.email, role: o.roles?.[p.email] ?? p.role, name: p.name }));
@@ -187,7 +194,7 @@ export function authorityWorld(o: WorldOptions = {}) {
       egressFetch({ fetch: async () => (appNet.push({ url: req.url, headers: req.headers, ...(req.body !== undefined ? { body: req.body } : {}), ...ctx }), new Response("app net ok")), reveal: async () => ({ ok: false, code: "EGRESS_CRED_UNKNOWN", reason: "none" }), audit: () => {}, now: () => clock.now, hosts: rulesFor([]), publicHost: publicHostFor(ctx.purpose) }, req, ctx),
   } as unknown as VaultEgress;
   if (o.apps) buildPort.apps = null;
-  const persons = new Map<string, ObjectHarness<{ authority: PersonAuthority; chats: PersonChats; memory: MemoryService; files: PersonFiles; links: PersonLinks; audio: PersonAudio; artifacts: PersonArtifacts; builds: PersonBuilds; goals: PersonGoals; tree: PersonTree; jobs: PersonJobIndex; sql: DurableObjectStorage["sql"] }>>();
+  const persons = new Map<string, ObjectHarness<{ authority: PersonAuthority; chats: PersonChats; memory: MemoryService; files: PersonFiles; links: PersonLinks; audio: PersonAudio; artifacts: PersonArtifacts; builds: PersonBuilds; goals: PersonGoals; feed: PersonFeedWiring; tree: PersonTree; jobs: PersonJobIndex; sql: DurableObjectStorage["sql"] }>>();
   const host = (email: string) => {
     let h = persons.get(email);
     if (!h) {
@@ -227,6 +234,12 @@ export function authorityWorld(o: WorldOptions = {}) {
           })(),
           // The goal record (P17), as `objects/person.ts` builds it.
           goals: new PersonGoals(storage.sql, email, () => clock.now),
+          // The feed record and its loops (P20), as `objects/person.ts` builds them through `feed/wiring.ts`.
+          ...(() => {
+            const goals = new PersonGoals(storage.sql, email, () => clock.now);
+            const memory = new PersonMemory(storage, asBucket(r2), email, () => clock.now);
+            return { feed: personFeed({ sql: storage.sql, owner: email, state: new FeedLoopSettings(storage, [...ALL_PERSON_LOOPS, ...FEED_LOOPS]), model: { ai: aiBinding as unknown as Ai, ledger: ledgerH.instance, tenant: TENANT, wait: async () => {} }, memory, goals, now: () => clock.now }) };
+          })(),
           // The working tree (M24.3), as `objects/person.ts` builds it: the Workspace over this object's storage.
           tree: treeOf(storage, email),
           jobs: new PersonJobIndex(storage),
@@ -433,6 +446,7 @@ export function authorityWorld(o: WorldOptions = {}) {
           ...(o.speech ? { speech: { AI: o.speech.ai }, audio: (p: string) => host(p).audio } : {}),
           ...(o.artifacts ? { artifacts: (p: string) => host(p).builds } : {}),
           ...(o.goals ? { goals: (p: string) => host(p).goals } : {}),
+          ...(o.feed ? { feed: (p: string) => ({ call: (c, requester, by) => host(p).feed.call(c, requester, by, async () => void feedArmed.push(p)) }) } : {}),
           ...(o.render ? { documents: (p: string) => documentsApi(async (call, requester) => documentCall(host(p).files, host(p).links, requester, call, (row) => ledgerH.instance.journal(row)), o.render as never) } : {}),
           authority: (p) => ({
             decide: (d) => host(p).authority.decide(d),
@@ -534,6 +548,8 @@ export function authorityWorld(o: WorldOptions = {}) {
     chatTaskStop: async (p, chatId, turnId) => chats.harness(chatId).instance.stopTask(p, turnId),
     chatTask: async (p, chatId, turnId) => chatTask(chats.harness(chatId).instance, p, turnId, subagents.get(chatId)?.record ?? { group: () => [], handedOffAt: () => null, transcript: async () => [] }),
     homeFile: async (p, path) => host(p).memory.memoryGet({ path, limit: 200 }, p),
+    // The owner's memory page (D-0043), as `index.ts` wires it to the session person's own `Person`.
+    memoryPage: memoryPageOf((p) => host(p).memory),
     // The Library's files (M23.4): each person's own `PersonFiles`, decided there for the session's person.
     files: async (p) => host(p).files.list({ preview: true }, p),
     fileRead: async (p, path, from) => host(p).files.read({ path, from }, p),
@@ -554,6 +570,8 @@ export function authorityWorld(o: WorldOptions = {}) {
     usagePrefSet: async (p, on) => setUsagePref(host(p).sql, p, p, on),
     // The Goals tab (P17), as `index.ts` wires it: every call made as the person.
     ...(o.goals ? { goals: async (p: string, c: import("../../../packages/agent/src/goals/store.ts").GoalCall) => host(p).goals.call(c, p, "person") } : {}),
+    // The Feed and Ideas tabs (P20), as `index.ts` wires them: every call made as the person.
+    ...(o.feed ? { feed: async (p: string, c: import("../../../packages/agent/src/feed/store.ts").FeedCall) => host(p).feed.call(c, p, "person", async () => void feedArmed.push(p)) } : {}),
     artifacts: async (p, call) => host(p).builds.call(call, p, "person"),
     voiceSet: async (p, speaker) => settingsVoiceSet(host(p).audio, p, speaker, (row) => ledgerH.instance.journal(row), clock.now) as never,
     // The Connectors, Permissions and Search pages (M23.5): the Vault's listing, the Company's entitled connectors,
@@ -625,7 +643,7 @@ export function authorityWorld(o: WorldOptions = {}) {
     ["ledger", ledgerH], ["company", companyH], ...[...persons].map(([p, h]) => [`person:${p}`, h] as [string, typeof h]), ...[...jobObjects].map(([k, h]) => [`job:${k}`, h] as [string, typeof h]), ...chats.all(),
     ...[...subagents.values()].flatMap((s) => [...s.facets]),
   ];
-  return { buildPort, appLoader, appNet, objects, subagents, dir, env, clock, fake, performed, jobOf, fireJob, jobAudit, jobIds: (p: string) => host(p).jobs.list(), calendar, r2, chats, host, personHarness: (p: string) => persons.get(p), filesOf, hooks, company, companyHarness: () => companyH, ledger: () => ledgerH.instance, http, say, grant, request, journal, grantsNow, view, chatsOf, cardsOf, transcriptOf, noticesOf };
+  return { feedArmed, buildPort, appLoader, appNet, objects, subagents, dir, env, clock, fake, performed, jobOf, fireJob, jobAudit, jobIds: (p: string) => host(p).jobs.list(), calendar, r2, chats, host, personHarness: (p: string) => persons.get(p), filesOf, hooks, company, companyHarness: () => companyH, ledger: () => ledgerH.instance, http, say, grant, request, journal, grantsNow, view, chatsOf, cardsOf, transcriptOf, noticesOf };
 }
 
 export type AuthorityWorld = ReturnType<typeof authorityWorld>;

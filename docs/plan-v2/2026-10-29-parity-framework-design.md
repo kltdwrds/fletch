@@ -204,6 +204,7 @@ Re-ordering happens at a scorecard review with Kyle, never mid-part.
 | P16 | Shopping, bookings, travel and tickets | checkout, shopping, flights, hotels, tickets | by pick: higher-level behaviour on P12; purchase or flag-only per vertical is Kyle's when picked (O5) |
 | P17 | Goals and tracked items | goals that start with a conversation, tracked commitments, their timelines, the Goals tab (`contracts/P17-goals.md`, from the 2026-12-10 survey's G-05; once P6's goals) | by pick |
 | P19 | Contact with businesses | conversations with a company's own agent, calls to businesses, and when a result pushes (`contracts/P19-business-contact.md`, from the 2026-12-10 survey's G-21 and G-22) | by pick; the transports are Kyle's (D-0042) |
+| P20 | Feed and Ideas | the brief, background units and their Love, Discuss and Delete, the Ideas tab, picks, dismissals and sharing (`contracts/P20-feed-ideas.md`, from the 2026-12-10 survey's G-16; once P7's feed and P5's Ideas tab) | by pick |
 
 Every `tools.json` namespace maps to one row as *in both / in Muse only / in fletch only (keep) / retired*.
 Behaviour that lives only in the prompt is inventoried from interrogation.

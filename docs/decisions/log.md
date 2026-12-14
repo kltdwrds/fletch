@@ -184,3 +184,45 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   frozen UAT test records, and does not assert, that no forget control or tool exists, so the forget gap can land
   without a gate change. Muse's forget was not played (Kyle's rule; it resets the feed). Rejected: asserting today's
   missing forget in the frozen test, which would make closing the gap a gate change.
+- 2026-12-11 P7 delta 8: a job the agent registers stays off until the person decides its one card, and a change in
+  place asks again, where Muse sets a one-shot in one turn (UAT of 2026-12-11). Nothing runs later on the model's word
+  alone. Reopen if Muse's one-turn set is wanted: `jobs_create` registering on for the owner's own chat, and T-P7-01's
+  frozen card grader is then a gate change.
+- 2026-12-11 P7 delta 9: Upcoming keeps cadence headings (Reminders, Daily, Weekly, then Off), where Muse's panel now
+  lists tasks with their cadence word. T-P7-14's frozen grader holds the headings; the difference is wording and
+  placement. Reopen with that grader's gate change.
+- 2026-12-11 An open job dialog reads its job again when that job's notice reaches the chat, so a run started with Run
+  now is never left saying "running" after its result has landed. Rejected: polling the job route while the dialog is
+  open (a read per second for a run that may take minutes).
+- 2026-12-11 P17 keeps a closing entry by the person when they tick a goal or item, though Muse's tick of 2026-12-11
+  recorded none: the timeline then says when and by whom the record was completed (P17 delta 9, B-P17-11, the UAT
+  packet `docs/plan-v2/uat/P17-goals.md`). Rejected: dropping the entry to match Muse (T-P17-08 grades it, so that is a
+  gate change). Reopen if Muse brings the entry back or a person finds the extra row confusing.
+- 2026-12-11 A task stopped from its drawer after its turn ended, with its delegation still out, is said on the open
+  thread at once: the Chat sends `turn_stopped` with the stopped entry, as a Stop during the turn does. The page draws
+  the entry, and stops showing working only when that turn is the one it follows, so a turn running beside it keeps
+  its spinner and reply. Rejected: drawing it only after a reload (the P3 UAT's step 3 showed a Stop that seemed to do
+  nothing), and a frame of its own (one kind of stopped entry, one frame).
+- 2026-12-11 P6's forget reaches the person (D-0043): the owner's signed-in memory page, under the MEMORY card, lists
+  their own daily lines with citations and forgets one by a plan that says what goes, then Forget it; the chat still
+  has no forget tool, so T-P6-07 and the gate are untouched. This supersedes F27's "no owner confirm route" (log
+  2026-10-30). Rejected: a chat forget tool with a card (a model's call would confirm it), forget by search phrase.
+- 2026-12-11 P4's UAT: Muse's phase words are new ("Creating page", "Writing page"), and it lists an app's actions with a
+  new `artifact.list_actions`; fletch keeps its own phase words and `artifact_status`'s actions line (B-P4-04, B-P4-12
+  evidence corrected). Asked to look and change nothing, Muse read the app's data through its declared read action,
+  which records a call; fletch holds `artifact_inspect` against a copy, which records none (delta 11, B-P4-13). Muse's
+  stopped first build leaves a record that does not say it was stopped; fletch holds its record that says so and how to
+  finish it (delta 13, B-P4-14). No task changes. Rejected: adopting the read-action look (a look would then add call
+  records to the person's app) and the silent record (the agent would guess why a page is empty).
+- 2026-12-11 P14's B-P14-04 corrected by its UAT: Muse's draft to a third party now names itself as the person's
+  assistant and gives the third party no pronoun, where October's went out in the person's name. fletch already writes
+  as the person's agent (delta 1), so no task changes; fletch keeps "name or they" where Muse uses the name alone, a
+  named difference in the packet. Rejected: dropping "they" (a long note naming Pat in every sentence reads worse).
+- 2026-12-11 P10's UAT: asked to do what a page says, Muse now follows the page's link itself, and its social read no
+  longer says which networks it left out. fletch holds both clauses as written (P10 delta 12, B-P10-06 and B-P10-15): a
+  page's link is offered, never followed on its say-so, and a social read, once there is one, names what it did not
+  cover. No task changes. Rejected: adopting either (a page would steer the agent's next read; a partial read would
+  pass for all of social media).
+- 2026-12-11, P16 UAT: Muse now refuses terms and cookie banners in words, so B-P16-08's evidence is corrected (fletch's no-click guard is unchanged); Muse's background note-taker writing daily-note lines about research is a named difference, not adopted: fletch writes memory only when asked by name (delta 4). No task changes.
+- 2026-12-11, the scorecard: `docs/plan-v2/SCORECARD.md` gains a hand-kept Current levels table, one row per cluster naming its level, PRs, packet and what level 3 waits on, updated in the PR that moves a level; the frozen rows stay below as history. A stopgap beside D-0033's "no ledgers": each row states a level that the contract's own Scorecard row and packet back, and the table goes when the generated scorecard exists. Rejected: leaving the file frozen (every row read below level 3 after twelve locks), and a record superseding D-0033 (this does not reopen ledgers for anything else).
+- 2026-12-11, P20 UAT: Muse now describes `idea.share` as publishing an idea to any signed-in Muse user with the link, where S-P20-01 found it absent from the catalog; fletch keeps `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9, KYLE.md item 4). Muse also names a fourth idea rating, value; fletch keeps relevance, novelty and feasibility (delta 4). No clause or task changes.

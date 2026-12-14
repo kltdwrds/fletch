@@ -69,22 +69,22 @@ describe("[M27.2] the device buckets", () => {
 });
 
 describe("[M27.2] the tab bar and the rail", () => {
-  it("the phone's TabBar has five slots, Chat, Feed, Goals, Library and More, and no Ideas", () => {
+  it("the phone's TabBar has five slots, Chat, Feed, Goals, Library and More, with Ideas in More's sheet (P20)", () => {
     const bar = block("tabs", "nav");
     expect(bar).toContain('class="qf-tabbar qf-tabbar--app qf-only-phone" aria-label="Main navigation"');
     expect(ids(bar)).toEqual(["tabs", "to-chat", "to-feed", "to-goals", "to-library", "to-more"]);
     expect(bar).not.toMatch(/Ideas|M9 18h6/);
     expect(TAB_VIEWS).toEqual(["chat", "feed", "goals", "library"]);
-    expect(APP_VIEWS).toEqual(TAB_VIEWS);
+    expect(APP_VIEWS).toEqual([...TAB_VIEWS, "ideas"]);
     for (const v of APP_VIEWS) expect(APP_PAGE).toContain(`<main id="${v}"`);
   });
 
   // M29.2: the rail's agent avatar left the page; its bottom is Get the app and Settings, as the system writes.
-  it("the Rail is Chat, Search, Feed, Goals, Library, Get the app and the Settings menu", () => {
+  it("the Rail is Chat, Search, Feed, Ideas, Goals, Library, Get the app and the Settings menu", () => {
     const rail = block("rail", "nav");
     expect(rail).toContain('class="qf-rail" aria-label="Primary"');
-    expect(ids(rail)).toEqual(["rail", "rail-chat", "rail-search", "rail-feed", "rail-goals", "rail-library", "rail-app", "to-settings"]);
-    expect(rail.match(/class="qf-rail-item"/g)).toHaveLength(7);
+    expect(ids(rail)).toEqual(["rail", "rail-chat", "rail-search", "rail-feed", "rail-ideas", "rail-goals", "rail-library", "rail-app", "to-settings"]);
+    expect(rail.match(/class="qf-rail-item"/g)).toHaveLength(8);
   });
 
   it("the shown view is current on the bar and the rail alike, and only it; More is current while its sheet is open", async () => {
@@ -98,6 +98,9 @@ describe("[M27.2] the tab bar and the rail", () => {
     expect([cur(), p.byId("to-more").attrs["aria-current"]]).toEqual([[], "page"]);
     await p.byId("to-more").onclick?.();
     expect([cur(), p.byId("to-more").attrs["aria-current"]]).toEqual([["feed"], undefined]);
+    // Ideas (P20) is the rail's and the More sheet's: its rail item is current, and More is while it shows.
+    await p.byId("more-ideas").onclick?.();
+    expect([cur(), rail(), p.byId("rail-ideas").attrs["aria-current"], p.byId("to-more").attrs["aria-current"], p.byId("ideas").hidden]).toEqual([[], [], "page", "page", false]);
   });
 
   it("the rail's Settings opens its menu with its rows (M29.3: Keyboard shortcuts, Download apps, Report an issue, Settings), and Settings opens the dialog", async () => {
@@ -147,9 +150,9 @@ describe("[M27.2] the list column and the drawer", () => {
 });
 
 describe("[M27.2] the More sheet", () => {
-  it("holds Search, Report an issue and Settings, and the drawer's Settings and Search are gone", async () => {
+  it("holds Ideas (P20), Search, Report an issue and Settings, and the drawer's Settings and Search are gone", async () => {
     const sheet = APP_PAGE.slice(APP_PAGE.indexOf('<div id="more-sheet"'), APP_PAGE.indexOf('<div id="panel-dialog"'));
-    expect(ids(sheet).filter((i) => i.startsWith("more-"))).toEqual(["more-sheet", "more-search", "more-report", "more-settings"]);
+    expect(ids(sheet).filter((i) => i.startsWith("more-"))).toEqual(["more-sheet", "more-ideas", "more-search", "more-report", "more-settings"]);
     // Recents is DESIGN-ONLY (no recents object): the sheet does not draw it.
     expect(sheet).not.toContain("Recents");
     expect(APP_PAGE).not.toMatch(/id="drawer-settings"|id="drawer-search"/);

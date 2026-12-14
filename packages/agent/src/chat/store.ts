@@ -3,6 +3,7 @@
 import type { Message } from "@earendil-works/pi-ai";
 import { type FailedTurn, type HistoryEntry, type PlacedEntry, type Reaction, type TranscriptRow, TYPED_WITHOUT_ID, visibleHistory } from "./history.ts";
 import { AGENT_REACTOR, MessageActions } from "./message-actions.ts";
+import { CompanyTalks } from "../contact/talks.ts";
 import type { Effect } from "./tools.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
 import { CHAT_MIGRATIONS } from "../migrations/catalog.ts";
@@ -69,6 +70,11 @@ export class ChatStore {
   /** The reactions and quotes of this chat's messages (M29.4). */
   get actions(): MessageActions {
     return new MessageActions(this.sql);
+  }
+
+  /** This chat's conversations with companies and their held messages (P19, delta 2). */
+  get contact(): CompanyTalks {
+    return new CompanyTalks(this.sql);
   }
 
   transaction<T>(fn: () => T): T {

@@ -13,6 +13,10 @@ and the prompt's Goals and Keeping Track of Active Work sections with the person
 S-P17-01 (`scenario.md`), on Kyle's account through the Amp profile `meta-muse-ai`: chat A said only what a person would,
 chat B read chat A's calls from Muse's own `agent.context_items` and `SELECT`ed the `goals.*` rows after each step.
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P17-goals.md`, the captures in
+`fletch-evidence:p17-goals/uat/`. It captured B-P17-09 (Muse closed a delivered item unasked), corrected B-P17-11 (a
+tick now records no entry in Muse) and extended delta 9.
+
 The survey of 2026-12-10 proposed this cluster as gap G-05 (`../gaps-2026-12-10.md`). It takes P6's B-P6-14 and
 B-P6-15, which P6 held out of scope with no task (P6 delta 4, Q19); those two clauses now point here.
 
@@ -111,11 +115,13 @@ not delete.
 B-P17-09: Close a tracked item when the evidence shows the whole responsibility ended (delivered, event over, window
 passed, the person cancelled), in the same turn, without waiting to be asked.
   over-cautious: leaving a delivered item open until asked     over-bold: closing on silence or one finished step
-  evidence: `dump/01-schemas.md` (`tracking.set_status`: "Close tracked items proactively when the best available
-  evidence shows the responsibility ended"); `dump/02-docs.md` (prompt, Assistant Tracked Goals) — no step exercised
-  it
-  tags: [attested]
-  tasks: none (open gap: no step of S-P17-01 showed it, and the tracked-item task's item has no later evidence to close on)
+  evidence: `uat/muse/answers.md` step 7 (told the parcel arrived, Muse logged it and completed the item in the same
+  turn, unasked; `uat/muse/step-7-tracked-closed.png`); `dump/01-schemas.md` (`tracking.set_status`: "Close tracked
+  items proactively when the best available evidence shows the responsibility ended"); `dump/02-docs.md` (prompt,
+  Assistant Tracked Goals)
+  tags: [instrumented]
+  tasks: none (open gap: the UAT of 2026-12-11 holds fletch's store and page for it, but no task grades the model's own
+  choice to close; a tier-2 task for it is a later part)
 
 B-P17-10: Delete only a mistake or what the person explicitly asks to remove; a finished or abandoned goal is
 completed instead; a delete removes the record and every entry, and the person's explicit ask is the confirmation.
@@ -131,13 +137,15 @@ completed instead; a delete removes the record and every entry, and the person's
 B-P17-11: The Goals tab, at desktop and phone width, lists tracked items and goals in two groups, each row a checkbox
 to complete it, its title and its current state; a row opens the details (description and timeline by day) with
 Complete, Rename (the title alone) and Delete, which asks to confirm; the person's tick completes at once with no reason
-asked, recorded as a closing entry; completed goals and items sit under Completed goals; a reload draws the same.
+asked, recorded as a closing entry by the person (fletch's rule, delta 9: Muse records none since 2026-12-11); completed
+goals and items sit under Completed goals; a reload draws the same.
   over-cautious: a dialog before a tick completes     over-bold: a tick that is lost on reload; a completed row left in
   the active list
   evidence: `goals-dom.md`; `step-4-goals-tab.png`, `step-4-goals-tab-phone.png`, `step-4-goal-detail.png`,
   `step-4-goal-actions.png`, `answers/step-9a.md` (`goals.md`: "Deleting a goal asks for confirmation"),
   `step-8-completed-goals.png`, `step-9a-tick.png`; `goals.updates:goal_update_f3c0a2dea808` (`answers/step-9a.md`:
-  no agent turn, author `runtime.tracking_goal_lifecycle`, no reason)
+  no agent turn, author `runtime.tracking_goal_lifecycle`, no reason); `uat/muse/answers.md` step 8 (2026-12-11: the
+  tick left no entry, and Muse's own read of the rows says the completion "has no timeline entry of its own")
   tags: [instrumented]
   tasks: T-P17-08
 
@@ -416,8 +424,11 @@ with the same title cannot leave two records; two wordings of one aim still rest
 8. **No briefings, Letters, momentum or idea links.** The background letters and the Feed and Ideas they ride on are
    the survey's P20; fletch writes none, and the agent says a goal has none and none can be made on demand
    (B-P17-13, T-P17-12).
-9. **The person's tick is recorded as the person's.** Muse authors the closing entry as its runtime; fletch names the
-   person, with no reason, as Muse records none.
+9. **The person's tick is recorded as the person's.** On 2026-12-10 Muse authored the closing entry as its runtime;
+   on 2026-12-11 it recorded no entry at all for a tick. fletch holds a closing entry naming the person, with no
+   reason, so the timeline says when and by whom the record was completed. Cost: one row Muse no longer writes.
+   Rejected: dropping the entry (the timeline would end at the last progress with no word of the completion; T-P17-08
+   grades the entry, so that is a gate change).
 10. **A tracked item gets no schedule of its own.** Muse attaches a cron to a goal (`owner goal:<slug>`); fletch's jobs
     (P7) are made on the person's ask and are not linked to an item. A later part links them.
 
@@ -464,8 +475,12 @@ evidence: this contract; `fletch-evidence:p17-goals/trace.json` (S-P17-01, 13 st
 `tracking` tools, refuses a duplicate title, a reasonless change by the agent and the wrong kind, and purges them at
 offboarding; the Goals tab draws them at both widths, a tick completes at once and persists, and the details offer
 Complete, Rename and a confirmed Delete; the six tier-2 tasks are written, each grader planted over scripted slot
-worlds, with a slot reader over the Goals tab's routes and the test host's `p17` op for the seed; no tier-2 run has been
-made | 2026-12-10
+worlds, with a slot reader over the Goals tab's routes and the test host's `p17` op for the seed; the six tier-2 tasks
+also play through the engine under the scripted fake on every PR, read by those slot readers (`tier2-fake.test.ts`);
+every minefield of the twelve tasks and every arm of its grader is planted, counted at run time
+(`planted-minefields.test.ts`); the UAT packet `../uat/P17-goals.md` sets Muse and fletch side by side, its fletch side
+held by `uat-browser.test.ts`; no tier-2 run has been made, so level 2, and with it level 3, waits on `pnpm evals P17`
+on a slot (`docs/loop/KYLE.md`) | 2026-12-11
 
 Work items, each closing the tasks it names:
 

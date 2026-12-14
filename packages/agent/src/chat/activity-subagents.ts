@@ -11,6 +11,7 @@
 // read failed but reported is `Done, 1 step failed`, never `failed`.
 import type { Message } from "@earendil-works/pi-ai";
 import { rowWords } from "../obs/activity-words.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import type { SubAgentRow, SubAgentStore } from "../subagents/store.ts";
 import type { TaskRecord } from "./activity.ts";
 import { type StepRecord, stepsOf } from "./activity-steps.ts";
@@ -131,7 +132,8 @@ async function stepsOfRow(store: SubAgentRows, person: string, row: SubAgentRow)
   if (row.status === "queued") return [];
   try {
     return childSteps(row, await store.transcript(row.id));
-  } catch {
+  } catch (err) {
+    logCaughtFault("activity.subagent_transcript", SUBAGENT_STEPS_UNAVAILABLE, err);
     return { ok: false, code: SUBAGENT_STEPS_UNAVAILABLE };
   }
 }

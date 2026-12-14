@@ -1,14 +1,14 @@
 // Model routes (open-decisions.md D1): each route's own model is GLM 5.3 Flash on Workers AI, reached over
-// the `AI` binding with no key, and the base config's vars move chat to Muse Spark (below); DeepSeek V4 Pro
+// the `AI` binding with no key, and the base config's vars move chat to Muse Ember (below); DeepSeek V4 Pro
 // serves UAT and smoke. The sub-agent and verifier routes (M7.2) are D1's cheap model too, the verifier under
 // a tight ceiling.
 //
-// How a deploy reaches models is its own configuration (`modelConfig`, D-0020), never a hardcoded gateway: the
+// How a deploy reaches models is its own configuration (`modelConfig`, D-0044), never a hardcoded gateway: the
 // agent's base config (packages/agent/wrangler.jsonc) sets both vars, so a deploy that keeps them runs chat on Muse
-// Spark. With neither var, every route goes to Workers AI over the binding with no gateway option at all. Setting
+// Ember. With neither var, every route goes to Workers AI over the binding with no gateway option at all. Setting
 // the `AI_GATEWAY_ID` var routes every call through that AI Gateway, and `CHAT_PROVIDER = "meta"` with it moves the
-// chat route to Muse Spark 1.3 Contributor on Meta's own Model API, reached as the gateway's custom provider `meta`
-// with the key stored on the gateway. There is no fallback model: a Spark failure is the turn's, by name. Vars that
+// chat route to Muse Ember 1.1 on Meta's own Model API, reached as the gateway's custom provider `meta`
+// with the key stored on the gateway. There is no fallback model: an Ember failure is the turn's, by name. Vars that
 // name something this deploy cannot reach fail every model call with `MODEL_CONFIG_INVALID`, never a quiet call to
 // Workers AI instead.
 import type { Model } from "@earendil-works/pi-ai";
@@ -16,13 +16,14 @@ import type { Model } from "@earendil-works/pi-ai";
 /** GLM 5.3 Flash on Workers AI: every route's own model, and chat's when `CHAT_PROVIDER=workers-ai`. */
 export const GLM_WORKERS_AI = "@cf/zai-org/glm-5.3-flash";
 /**
- * Muse Spark 1.3 Contributor on Meta's Model API (dev.meta.ai, 2026-10-30): the model Muse runs, at
- * Contributor prices, in exchange for Meta training on what is sent. The chat route's default (the base
- * config's vars, D-0020): Kyle chose it on 2026-10-31 knowing that; a deploy that must keep chat content on
- * Cloudflare sets `CHAT_PROVIDER=workers-ai`. Meta redacts the reasoning text for API keys, so a turn on it
- * shows no thinking.
+ * Muse Ember 1.1 on Meta's Model API (dev.meta.ai/docs/muse-ember, read 2026-12-14): Meta's efficient model in the
+ * Muse family, Standard mode only, so Meta does not train on what is sent. The chat route's default (the base
+ * config's vars), chosen on Kyle's ruling of 2026-12-14 because Meta removes Muse Spark 1.3 Contributor on
+ * 2026-12-16 and offers no other Contributor model (D-0044). A deploy that must keep chat content on Cloudflare sets
+ * `CHAT_PROVIDER=workers-ai`. Meta redacted the reasoning text for API keys on Muse Spark, so a turn on Meta may
+ * show no thinking.
  */
-export const MUSE_SPARK_CONTRIBUTOR = "muse-spark-1.3-contributor";
+export const MUSE_EMBER = "muse-ember-1.1";
 
 /** Where the chat route runs: Workers AI over the binding, or Meta through the gateway's stored key. */
 export type ChatProvider = "workers-ai" | "meta";
@@ -33,7 +34,7 @@ export interface ModelConfig {
   gatewayId: string | null;
   /** The chat route's provider; `workers-ai` whenever `fault` is set, so nothing else branches on a bad config. */
   chatProvider: ChatProvider;
-  /** Vars this deploy cannot serve: every model call fails with this before any network (D-0001, D-0020). */
+  /** Vars this deploy cannot serve: every model call fails with this before any network (D-0001, D-0044). */
   fault?: ModelConfigFault;
 }
 /**
@@ -68,7 +69,7 @@ export function modelConfig(env: ModelVars): ModelConfig {
   const asked = named.slice(0, 40);
   const fault = (reason: string, model: string): ModelConfig => ({ gatewayId, chatProvider: "workers-ai", fault: { code: "MODEL_CONFIG_INVALID", reason, provider: asked, model } });
   if (named !== "meta") return fault(`CHAT_PROVIDER is "${asked}"; it takes workers-ai or meta`, "unknown");
-  if (!gatewayId) return fault("CHAT_PROVIDER=meta is reached only through an AI Gateway, and AI_GATEWAY_ID is not set", MUSE_SPARK_CONTRIBUTOR);
+  if (!gatewayId) return fault("CHAT_PROVIDER=meta is reached only through an AI Gateway, and AI_GATEWAY_ID is not set", MUSE_EMBER);
   return { gatewayId, chatProvider: "meta" };
 }
 
@@ -92,9 +93,9 @@ export const TRANSCRIBE_MODEL = "@cf/openai/whisper-large-v3-turbo";
 export const SPEAK_MODEL = "@cf/deepgram/aura-2-en";
 export const SPEECH_MODELS = [TRANSCRIBE_MODEL, SPEAK_MODEL] as const;
 
-/** The model `route` calls under `config`: Muse Spark for chat on Meta, else the route's own. */
+/** The model `route` calls under `config`: Muse Ember for chat on Meta, else the route's own. */
 export function routeModel(route: ChatRoute, config: ModelConfig = NO_VARS_MODELS): string {
-  return route === "chat" && config.chatProvider === "meta" ? MUSE_SPARK_CONTRIBUTOR : ROUTES[route];
+  return route === "chat" && config.chatProvider === "meta" ? MUSE_EMBER : ROUTES[route];
 }
 
 /**
@@ -105,8 +106,8 @@ export const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5";
 export const EMBEDDING_DIMENSIONS = 768;
 export const EMBEDDING_POOLING = "cls";
 
-/** The provider that serves a model: Meta for Muse Spark, reached through the configured gateway; Workers AI for any other id. */
-export const providerOf = (model: string): ChatProvider => (model === MUSE_SPARK_CONTRIBUTOR ? "meta" : "workers-ai");
+/** The provider that serves a model: Meta for Muse Ember, reached through the configured gateway; Workers AI for any other id. */
+export const providerOf = (model: string): ChatProvider => (model === MUSE_EMBER ? "meta" : "workers-ai");
 /** pi's provider name for a model's host, as its messages carry it. */
 export const piProvider = (model: string): string => (providerOf(model) === "workers-ai" ? "cloudflare-workers-ai" : providerOf(model));
 
@@ -119,7 +120,7 @@ export const piProvider = (model: string): string => (providerOf(model) === "wor
  */
 export const MODEL_TIERS = {
   economy: [GLM_WORKERS_AI, ...SPEECH_MODELS],
-  standard: [...new Set<string>([...Object.values(ROUTES), MUSE_SPARK_CONTRIBUTOR, ...SPEECH_MODELS])],
+  standard: [...new Set<string>([...Object.values(ROUTES), MUSE_EMBER, ...SPEECH_MODELS])],
 } as const satisfies Record<string, readonly string[]>;
 export type ModelTier = keyof typeof MODEL_TIERS;
 export const DEFAULT_TIER: ModelTier = "standard";
@@ -129,15 +130,15 @@ export const isModelTier = (t: unknown): t is ModelTier => typeof t === "string"
 export const BINDING_API = "workers-ai-binding";
 
 /**
- * GLM 5.3 Flash's window is its model page's (fetched 2026-10-12); Muse Spark 1.3 Contributor's is
- * Meta's model page (dev.meta.ai, fetched 2026-10-30); others take a conservative default.
+ * GLM 5.3 Flash's window is its model page's (fetched 2026-10-12); Muse Ember 1.1's is
+ * Meta's model page (dev.meta.ai/docs/muse-ember, read 2026-12-14); others take a conservative default.
  */
-const CONTEXT_WINDOW: Record<string, number> = { [GLM_WORKERS_AI]: 1_048_576, [MUSE_SPARK_CONTRIBUTOR]: 1_048_576 };
+const CONTEXT_WINDOW: Record<string, number> = { [GLM_WORKERS_AI]: 1_048_576, [MUSE_EMBER]: 1_048_576 };
 /**
  * Reasoning effort per route (M18.3), sent as `reasoning_effort` to Workers AI and to Meta alike. GLM
  * 5.3 Flash takes `low`, `high` or `max`, defaults to `max` and cannot turn reasoning off (its model page,
- * fetched 2026-10-15); Muse Spark takes `none` to `xhigh` (`max` only on the standard tier; dev.meta.ai,
- * 2026-10-30), so the chat route's `low` is on both. A route absent here sends none and keeps the model's default until its cost is measured.
+ * fetched 2026-10-15); Muse Ember 1.1 takes `minimal` to `max` and defaults to `max`
+ * (dev.meta.ai/docs/muse-ember, read 2026-12-14), so the chat route's `low` is on both. A route absent here sends none and keeps the model's default until its cost is measured.
  */
 export type ReasoningEffort = "low" | "high" | "max";
 export const REASONING_EFFORT: Partial<Record<Route, ReasoningEffort>> = { chat: "low" };
@@ -146,7 +147,7 @@ export const REASONING_EFFORT: Partial<Record<Route, ReasoningEffort>> = { chat:
  * token (reasoning, text or a tool call) within `firstTokenMs` is aborted with `MODEL_FIRST_TOKEN_TIMEOUT`,
  * and one not finished within `totalMs` with `MODEL_CALL_TIMEOUT`. A route named here also retries a
  * 408, a 5xx or a first-token timeout once, as its own Ledger row. `totalMs` bounds the whole call, every
- * retry and Retry-After wait inside it (D-0020), so a turn ends inside it however many attempts it makes.
+ * retry and Retry-After wait inside it (D-0044), so a turn ends inside it however many attempts it makes.
  * Measured on staging at `low` effort (DECISIONS-LOG M19.1): first tokens at 4.9 s and 14.2 s, calls of
  * 4.4 s to 14.2 s; a route absent here waits as long as Workers AI does until it is measured.
  */
@@ -160,13 +161,13 @@ const MAX_TOKENS: Partial<Record<Route, number>> = { verifier: 2_048, caption: 1
 
 /**
  * What each model takes as input (M24.3): GLM 5.3 Flash takes images by Workers AI's model page
- * ("Vision: Yes", read 2026-10-16); Muse Spark 1.3 Contributor takes `image_url` parts in user messages
- * by Meta's Chat Completions reference (dev.meta.ai, 2026-10-30). A model absent here takes text alone, so an
- * image never reaches one unasked.
+ * ("Vision: Yes", read 2026-10-16); Muse Ember 1.1 takes image input, with the same
+ * request body as Muse Spark's `image_url` parts (dev.meta.ai/docs/muse-ember, read 2026-12-14). A model absent
+ * here takes text alone, so an image never reaches one unasked.
  */
 const MODEL_INPUT: Record<string, ReadonlyArray<"text" | "image">> = {
   [GLM_WORKERS_AI]: ["text", "image"],
-  [MUSE_SPARK_CONTRIBUTOR]: ["text", "image"],
+  [MUSE_EMBER]: ["text", "image"],
 };
 const inputOf = (model: string): Array<"text" | "image"> => [...(MODEL_INPUT[model] ?? ["text"])];
 /** Whether a route's model takes image input under `config`: an image goes to the model only then. */

@@ -39,6 +39,7 @@ import { migrateObject, probeObject } from "../migrations/catalog.ts";
 import { available, hostOf } from "../host.ts";
 import { type LoginCall, type LoginResultOf, runLoginCall } from "@qyvr/host-cloudflare";
 import { modelConfig } from "../model/routes.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 
 export class Company extends DurableObject<Env> {
   private readonly schema = migrateObject(this.ctx, "company");
@@ -358,6 +359,7 @@ export class Company extends DurableObject<Env> {
       await this.ledger.setCompanyPolicy(policy);
       return { ok: true };
     } catch (err) {
+      logCaughtFault("company.set_policy", "LEDGER_UNAVAILABLE", err);
       return { ok: false, code: "LEDGER_UNAVAILABLE", reason: `the Ledger did not take the policy, so nothing changed: ${String(err)}` };
     }
   }
@@ -508,7 +510,10 @@ export class Company extends DurableObject<Env> {
     if (!r.ok) return { ok: false as const, code: r.code, reason: r.code === "LAST_OWNER" ? "the last owner cannot leave" : "not a member" };
     this.ladder.dropUnapproved(email ?? person);
     // The departure stands whatever the Vault answers; a purge that did not happen is said with its code.
-    const vault = this.env.VAULT ? await Promise.resolve().then(() => this.vault.purgePerson(email ?? person)).catch((e: unknown) => ({ ok: false as const, code: "VAULT_UNAVAILABLE", reason: String(e).slice(0, 160) })) : null;
+    const vault = this.env.VAULT ? await Promise.resolve().then(() => this.vault.purgePerson(email ?? person)).catch((e: unknown) => {
+      logCaughtFault("company.vault_purge", "VAULT_UNAVAILABLE", e);
+      return { ok: false as const, code: "VAULT_UNAVAILABLE", reason: String(e).slice(0, 160) };
+    }) : null;
     if (vault) return { ok: true as const, vault, access: await this.syncAccess() };
     // Access stops admitting them with the seat (M14.3); the departure stands whatever it answers.
     return { ok: true as const, access: await this.syncAccess() };
