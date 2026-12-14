@@ -35,9 +35,13 @@ create.
 second check is held by it. Kyle's notices go only to an issue the Actions bot opened with the title and marker,
 never to a look-alike another login wrote. That holds against other logins only: a workflow on any pushed branch runs
 as the same bot, so it could open a look-alike first, comment on or edit the real issue, or remove labels. The notice
-quotes the PR's title in a code span and the check's steps in a fence nothing in them can close, and links Kyle's link
-only when it holds no markup characters, so nothing a PR or its check says renders, links or mentions anyone; steps
-past 20,000 characters are cut so the notice always posts. Only a merge into main sends one, from main's own script,
+quotes the PR's title in a code span and the check's steps in a fence nothing in them can close, so nothing in them
+renders, links or mentions anyone. Kyle's link is the one live link from the check: which links count is
+`linkOf` in `scripts/gate-check.mjs` (https, a host with nothing written before it, no markup characters, a length
+cap), so the host it reads as is the host it opens. The title, link and steps are capped there so every notice
+fits in one GitHub comment. The notice says checked only on `secondCheck`'s verdict for the merged head, over the
+threads the pull request's own commits name, so a later self-check or an unnamed author is told to Kyle as not
+checked. Only a merge into main sends one, from main's own script,
 and gate-guard runs only on a pull request into main. The check reads the commits from the event's base to the head,
 and a base that lags the pull request's fork point brings main's own commits in: it fails closed, as
 `GATE_CHECK_AUTHOR_UNKNOWN` or `GATE_CHECK_SELF`, and a rebase clears it.

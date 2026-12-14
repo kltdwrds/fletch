@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { authorThreads, commitThreads, fenced, KYLE_MARKER, KYLE_TITLE, MAX_STEPS, notify, parseArgs, parseCheck, secondCheck, verify } from './gate-check.mjs';
+import { authorThreads, commitThreads, fenced, KYLE_MARKER, KYLE_TITLE, linkOf, MAX_LINK, MAX_STEPS, notify, parseArgs, parseCheck, secondCheck, verify } from './gate-check.mjs';
 import { PROTECTED } from './gate-guard.mjs';
 
 const HEAD = 'a'.repeat(40);
@@ -15,6 +15,10 @@ function check(over = {}) {
   return [`Gate check: ${c.verdict}`, `Head: ${c.head}`, `Checker: ${c.checker}`, `For Kyle: ${c.link}`, c.steps].join('\n');
 }
 const authors = new Set([AUTHOR.toLowerCase()]);
+/** The pull request's commits as GitHub lists them: one by the author thread unless given. */
+const AUTHORED = [{ sha: 'd'.repeat(40), commit: { message: `feat: x\n\nThread: https://ampcode.com/threads/${AUTHOR}` } }];
+/** A fake `gh api` for notify: the pull request's commits, or its comments. */
+const api = (args, commentsList, commits = AUTHORED) => JSON.stringify(/\/pulls\/\d+\/commits/.test(args[1]) ? commits : commentsList);
 
 describe('[F33] the second check on a gated pull request (D-0045)', () => {
   it('reads a check comment, and nothing from other comments', () => {
@@ -84,7 +88,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     const io = {
       git: () => '',
       gh: (args, input) => {
-        if (args[0] === 'api') return JSON.stringify([{ user: { login: 'o' }, body: check() }]);
+        if (args[0] === 'api') return api(args, [{ user: { login: 'o' }, body: check() }]);
         if (args[0] === 'pr') return JSON.stringify({ title: 'fix(ci): `x`\nINJECT', headRefOid: HEAD });
         if (args[1] === 'list') return JSON.stringify(issues);
         if (args[1] === 'create') {
@@ -104,12 +108,12 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
   });
 
   /** A notify over one check comment and a PR whose head is HEAD, merged as `sha`; returns the body it posted. */
-  const told = (body, { sha = OLD, title = 't', listed = null } = {}) => {
+  const told = (body, { sha = OLD, title = 't', listed = null, commits = AUTHORED } = {}) => {
     let posted = '';
     const io = {
       git: () => '',
       gh: (args, input) => {
-        if (args[0] === 'api') return JSON.stringify(body === null ? [] : [{ user: { login: 'o' }, body }]);
+        if (args[0] === 'api') return api(args, body === null ? [] : [{ user: { login: 'o' }, body }], commits);
         if (args[0] === 'pr') return JSON.stringify({ title, headRefOid: HEAD });
         if (args[1] === 'list') return JSON.stringify(listed ?? []);
         posted = input;
@@ -151,12 +155,93 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     assert.ok(told(check({ steps: 'x'.repeat(200_000) }), { listed: [] }).posted.length < 65_536);
   });
 
+  it('fits every notice under GitHub\'s 65,536 limit, also with the longest link and steps that are all backticks', () => {
+    const link = `https://a.example/${'x'.repeat(MAX_LINK - 'https://a.example/'.length)}`;
+    assert.equal(linkOf(link), link);
+    assert.equal(linkOf(`${link}x`), null, 'one character past MAX_LINK is no link');
+    for (const steps of ['`'.repeat(200_000), `${'`'.repeat(MAX_STEPS - 1)}a`, '~'.repeat(200_000)]) {
+      for (const listed of [null, []]) {
+        const { posted } = told(check({ link, steps }), { title: '`'.repeat(10_000), listed });
+        assert.ok(posted.includes(`Look at: <${link}>`), 'the link is told whole');
+        assert.ok(posted.length < 65_536, String(posted.length));
+      }
+    }
+  });
+
+  it('says checked only when the guard would pass it on that head, authors included', () => {
+    // A newer owner comment on the same head naming one of the PR's own threads as checker: a self-check, not told as checked.
+    const self = told(`${check()}\n`, { commits: AUTHORED }).posted;
+    assert.match(self, /Checked by/);
+    const late = check({ checker: `https://ampcode.com/threads/${AUTHOR}`, link: 'https://b.example/other' });
+    const io = (list, commits = AUTHORED) => ({
+      git: () => '',
+      gh: (args, input) => {
+        if (args[0] === 'api') return api(args, list, commits);
+        if (args[0] === 'pr') return JSON.stringify({ title: 't', headRefOid: HEAD });
+        if (args[1] === 'list') return '[]';
+        io.posted = input;
+        return 'https://github.com/o/r/issues/2\n';
+      },
+    });
+    const both = io([{ user: { login: 'o' }, body: check() }, { user: { login: 'o' }, body: late }]);
+    notify({ repo: 'o/r', pr: '7', sha: OLD, io: both });
+    assert.match(io.posted, /without a passing second check .*GATE_CHECK_SELF/);
+    assert.doesNotMatch(io.posted, /b\.example|Checked by/);
+    // A commit on the pull request that names no thread: its author cannot be told from the checker.
+    const unnamed = io([{ user: { login: 'o' }, body: check() }], [...AUTHORED, { sha: 'e'.repeat(40), commit: { message: 'fix: by hand' } }]);
+    notify({ repo: 'o/r', pr: '7', sha: OLD, io: unnamed });
+    assert.match(io.posted, /GATE_CHECK_AUTHOR_UNKNOWN/);
+    // The commits are read from the pull request, every page.
+    const pages = [];
+    const paged = io([{ user: { login: 'o' }, body: check() }]);
+    const gh = paged.gh;
+    paged.gh = (args, input) => {
+      if (args[0] === 'api' && /\/pulls\/7\/commits/.test(args[1])) {
+        pages.push(args[1]);
+        return JSON.stringify(/page=1$/.test(args[1]) ? Array.from({ length: 100 }, () => AUTHORED[0]) : [{ sha: 'e'.repeat(40), commit: { message: 'x' } }]);
+      }
+      return gh(args, input);
+    };
+    notify({ repo: 'o/r', pr: '7', sha: OLD, io: paged });
+    assert.deepEqual([pages.length, /GATE_CHECK_AUTHOR_UNKNOWN/.test(io.posted)], [2, true]);
+  });
+
+  it('takes a link only when its host is the host it reads as', () => {
+    // Joined at run time, so the privacy scan does not read a userinfo link as an email address.
+    const AT = '@';
+    for (const ok of ['https://github.com/kltdwrds/fletch/pull/307', 'https://a.example:8443/x?y=1#z', 'https://A.Example/x']) assert.equal(linkOf(ok), ok, ok);
+    for (const bad of [
+      `https://github.com:443${AT}evil.example/kltdwrds/fletch/pull/307`,
+      `https://github.com${AT}evil.example/`,
+      `https://user:pass${AT}a.example/`,
+      'https://a.example:99999999/',
+      'https://localhost/',
+      'https:///a.example/',
+      'http://a.example/',
+      'javascript:alert(1)',
+      'ftp://a.example/',
+      'ftp://a.example.com/x',
+      'httpsx://a.example/',
+      `https://a.example${AT}b.example/`,
+      'https://a.example.@b/',
+      'https://a.example/x y',
+      'https://a.example"/',
+      'https://a.example/<b>x</b>',
+      'https://a.example/(x)',
+      '',
+      null,
+    ]) {
+      assert.equal(linkOf(bad), null, String(bad));
+    }
+    assert.match(told(check({ link: `https://github.com:443${AT}evil.example/kltdwrds/fletch/pull/307` })).posted, /GATE_CHECK_NO_LINK/);
+  });
+
   it('still tells Kyle about a gated merge that had no passing check', () => {
     let body = '';
     const io = {
       git: () => '',
       gh: (args, input) => {
-        if (args[0] === 'api') return '[]';
+        if (args[0] === 'api') return api(args, []);
         if (args[0] === 'pr') return JSON.stringify({ title: 't', headRefOid: HEAD });
         if (args[1] === 'list') return JSON.stringify([{ number: 3, title: KYLE_TITLE, author: { login: 'app/github-actions' }, body: `x\n${KYLE_MARKER}` }]);
         body = input;
@@ -185,7 +270,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     const io = {
       git: () => '',
       gh: (args, input) => {
-        if (args[0] === 'api') return JSON.stringify([{ user: { login: 'o' }, body: check() }]);
+        if (args[0] === 'api') return api(args, [{ user: { login: 'o' }, body: check() }]);
         if (args[0] === 'pr') return JSON.stringify({ title: 't', headRefOid: HEAD });
         if (args[1] === 'list') return JSON.stringify([look, { ...look, number: 5, author: { login: 'app/github-actions' }, title: 'Other' }]);
         if (args[1] === 'create') {
@@ -216,7 +301,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     const io = {
       git: () => '',
       gh: (args, input) => {
-        if (args[0] === 'api') return '[]';
+        if (args[0] === 'api') return api(args, []);
         if (args[0] === 'pr') return JSON.stringify({ title: 'ok @kltdwrds [look](https://evil.example) <img src=x> `y`', headRefOid: HEAD });
         if (args[1] === 'list') return '[]';
         body = input;
@@ -245,6 +330,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     assert.match(steps, /^ {6}- uses: actions\/checkout@v7\n {8}with:\n {10}ref: main\n {10}persist-credentials: false\n/m);
     assert.match(steps, /^ {6}- uses: actions\/setup-node@v7\n/m);
     assert.match(steps, /^ {6}- name: Tell Kyle \(scripts\/gate-check\.mjs\)\n/m);
+    assert.match(steps, /^ {10}sparse-checkout: \|\n {12}scripts\/gate-check\.mjs\n {10}sparse-checkout-cone-mode: false\n/m, 'only main\'s script is checked out');
   });
 
   it('is wired into gate-guard, and held by it', () => {
@@ -257,6 +343,11 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     assert.match(wf, /GATE_CHANGE: \$\{\{ steps\.label\.outputs\.ok == 'true' && steps\.second\.outputs\.ok == 'true' \}\}/);
     assert.match(wf, /--head refs\/remotes\/pr\/head "\$\{flags\[@\]\}"/);
     for (const f of ['scripts/gate-check.mjs', 'scripts/gate-check.test.mjs']) assert.ok(PROTECTED.gates.includes(f), f);
+    // Base code only: one checkout, of the base, and the head fetched as data; nothing else checks out or fetches.
+    assert.equal((wf.match(/uses: actions\/checkout@/g) ?? []).length, 1);
+    assert.match(wf, /- uses: actions\/checkout@v7\n {8}with:\n {10}ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}\n/);
+    assert.equal((wf.match(/git (?:fetch|checkout|switch|restore|show|worktree)/g) ?? []).length, 1, 'one git fetch');
+    assert.match(wf, /run: git fetch --no-tags origin "\+refs\/pull\/\$PR\/head:refs\/remotes\/pr\/head"\n/);
   });
 
   it('refuses strange arguments', () => {

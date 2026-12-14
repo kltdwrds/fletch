@@ -15,8 +15,10 @@
 //     checker is none of them; else exit 1 naming why.
 //   node scripts/gate-check.mjs notify --repo R --pr N --sha MERGE_SHA
 //     after a gated merge into main: one comment on the open "Gated changes for Kyle" issue that the Actions bot
-//     opened (opened when missing), carrying the check's link and steps, so Kyle reads them when he likes. The PR's
-//     title is quoted in a code span, so nothing in it renders, links or mentions anyone.
+//     opened (opened when missing), carrying the check's link and steps, so Kyle reads them when he likes. It says
+//     checked only on secondCheck's verdict for the PR's head, over the threads the PR's own commits name, as verify
+//     judges. The PR's title is quoted in a code span and the steps fenced, so nothing in them renders, links or
+//     mentions anyone; the link is the one live link (linkOf), and every notice fits in one comment.
 //
 // The limit, plainly: every agent posts as the owner's login, so the checker is told apart only by the thread id its
 // comment names, set against the ids the commits' trailers name. Both are written by agents. It catches a self-check
@@ -28,12 +30,17 @@ import { fileURLToPath } from 'node:url';
 const THREAD = /T-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const SHA = /^[0-9a-f]{40}$/;
 /**
- * Kyle's link: https and URL characters only, none of `<>()[]"'` or a backtick, so as an autolink it can neither close
- * early nor carry markup.
+ * Kyle's link: https, then a host of dotted names with nothing before it (no `user@`), an optional port, and a path,
+ * query or fragment of URL characters only, none of `<>()[]"'` or a backtick. So the host a reader sees is the host
+ * it opens, and as an autolink it can neither close early nor carry markup.
  */
-const LINK = /^https:\/\/[A-Za-z0-9\-._~:/?#@!$&*+,;=%]+$/;
-/** Room for the steps in one notice: GitHub refuses a comment past 65,536 characters, and Kyle must always be told. */
-export const MAX_STEPS = 20_000;
+const LINK = /^https:\/\/[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?::\d{1,5})?(?:[/?#][A-Za-z0-9\-._~:/?#@!$&*+,;=%]*)?$/;
+/**
+ * The longest link and steps a notice carries: longer steps are cut, and a longer link is no link. With the title cut
+ * at 200, every notice stays under the 65,536 characters GitHub takes in an issue or comment, so Kyle is always told.
+ */
+export const MAX_LINK = 2_000;
+export const MAX_STEPS = 15_000;
 /** The marker on the last line of the issue that collects gated merges for Kyle. */
 export const KYLE_MARKER = '<!-- gate-check: merged for Kyle -->';
 export const KYLE_TITLE = 'Gated changes for Kyle to look at';
@@ -42,6 +49,11 @@ export const KYLE_TITLE = 'Gated changes for Kyle to look at';
  * Kyle's issue. No person can hold either: one has a slash, the other brackets.
  */
 const BOTS = new Set(['app/github-actions', 'github-actions[bot]']);
+
+/** Kyle's link, or null: at most MAX_LINK characters, in LINK's shape. */
+export function linkOf(v) {
+  return typeof v === 'string' && v.length <= MAX_LINK && LINK.test(v) ? v : null;
+}
 
 /** A comment read as a gate check, or null when it is not one. Fields are trimmed; a missing one is null. */
 export function parseCheck(body) {
@@ -58,7 +70,7 @@ export function parseCheck(body) {
     pass: first[1].toLowerCase() === 'pass',
     head: head && SHA.test(head) ? head : null,
     checker: THREAD.exec(field('checker').v ?? '')?.[0].toLowerCase() ?? null,
-    link: LINK.test(kyle.v ?? '') ? kyle.v : null,
+    link: linkOf(kyle.v),
     steps: kyle.i < 0 ? '' : lines.slice(kyle.i + 1).join('\n').trim(),
   };
 }
@@ -103,11 +115,10 @@ export function secondCheck({ comments, owner, head, authors, unmarked = [] }) {
   if (!check) return no('GATE_CHECK_MISSING', `no "Gate check:" comment names head ${head.slice(0, 12)}`);
   if (!check.pass) return no('GATE_CHECK_FAILED', 'the newest check of this head says fail');
   if (!check.checker) return no('GATE_CHECK_NO_CHECKER', 'the check names no checking thread on its Checker line');
-  // `authors` null: the authors are not judged here (notify, after gate-guard judged them before the merge).
-  if (authors && (unmarked.length > 0 || authors.size === 0)) {
+  if (unmarked.length > 0 || authors.size === 0) {
     return no('GATE_CHECK_AUTHOR_UNKNOWN', unmarked.length ? `commit ${unmarked.join(', ')} names no thread on a Thread: or Amp-Thread-ID: trailer` : 'no commit names its thread');
   }
-  if (authors?.has(check.checker)) return no('GATE_CHECK_SELF', `the checker ${check.checker} wrote commits on this pull request`);
+  if (authors.has(check.checker)) return no('GATE_CHECK_SELF', `the checker ${check.checker} wrote commits on this pull request`);
   if (!check.link) return no('GATE_CHECK_NO_LINK', 'the check gives Kyle no https link on its For Kyle line');
   if (!check.steps) return no('GATE_CHECK_NO_STEPS', 'the check gives Kyle no steps under its For Kyle line');
   return { ok: true, code: null, why: `checked by ${check.checker}`, check };
@@ -146,16 +157,32 @@ export function fenced(text) {
   return `${fence}text\n${text}\n${fence}`;
 }
 
+/** The pull request's own commits, in `git log --format=%H%x00%B%x1e` shape for commitThreads, read from GitHub. */
+function prCommits(io, repo, pr) {
+  const out = [];
+  for (let page = 1; ; page++) {
+    const batch = JSON.parse(io.gh(['api', `repos/${repo}/pulls/${pr}/commits?per_page=100&page=${page}`]));
+    out.push(...batch);
+    if (batch.length < 100) return out;
+  }
+}
+/** GitHub lists at most this many commits of a pull request; with that many, some may be unread. */
+const PR_COMMITS_LISTED = 250;
+
 /** Posts the merged pull request's check to Kyle's issue. Returns the issue number it commented on. */
 export function notify({ repo, pr, sha, io = realIo }) {
   const owner = repo.split('/')[0];
   const view = JSON.parse(io.gh(['pr', 'view', String(pr), '--repo', repo, '--json', 'title,headRefOid']));
-  // Who wrote the commits was judged by gate-guard before the merge; here only the check's own fields are read.
-  const found = secondCheck({ comments: comments(io, repo, pr), owner, head: view.headRefOid, authors: null });
+  // The verdict gate-guard's verify gives, authors included: the threads the pull request's own commits name, so a
+  // check by one of them, or a commit that names none, is never told to Kyle as checked.
+  const listed = prCommits(io, repo, pr);
+  const { authors, unmarked } = commitThreads(listed.map((c) => `${c.sha}\0${c.commit?.message ?? ''}\x1e`).join(''));
+  if (listed.length >= PR_COMMITS_LISTED) unmarked.push(`(more than ${PR_COMMITS_LISTED - 1} commits; GitHub lists no more)`);
+  const found = secondCheck({ comments: comments(io, repo, pr), owner, head: view.headRefOid, authors, unmarked });
   // A code span shows its text as it is: no mention, link or HTML in a title reaches Kyle live.
   const title = String(view.title).replace(/[\r\n`]/g, ' ').slice(0, 200);
+  // At most 200 title characters, MAX_LINK of link and MAX_STEPS of steps, fenced at most once over: under MAX_BODY.
   const lines = [`#${pr} merged as ${sha}: \`${title}\``, ''];
-  // The guard's own verdict on the check's fields; the authors were judged before the merge.
   if (found.ok) {
     const steps = found.check.steps.length > MAX_STEPS ? `${found.check.steps.slice(0, MAX_STEPS)}\n[cut at ${MAX_STEPS} characters: read the rest on the pull request]` : found.check.steps;
     lines.push(`Checked by the thread its check names, https://ampcode.com/threads/${found.check.checker}; every agent posts as your login, so that name is the thread's own word. Look at: <${found.check.link}>`, '', 'Steps, as the check gave them:', '', fenced(steps));

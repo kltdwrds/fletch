@@ -34,8 +34,9 @@ For Kyle: <a live preview link, or the run that proves it when the change serves
 <the exact steps to run or check>
 ```
 
-The `For Kyle:` line holds the https link and nothing else, with no note after it or brackets in it (a link with
-`<>()[]"'`, a backtick or a space fails as `GATE_CHECK_NO_LINK`); put any note in the steps below it. Kyle sees the
+The `For Kyle:` line holds the https link and nothing else, with no note after it; put any note in the steps below
+it. A link `linkOf` in `scripts/gate-check.mjs` refuses (for example one with brackets, a space, or `user@` before
+its host) fails as `GATE_CHECK_NO_LINK`. Kyle sees the
 steps as plain text in a code block, exactly as written.
 
 Then, on a pass, it applies the `gate-change` label; the label is what runs gate-guard again. A push takes the label
