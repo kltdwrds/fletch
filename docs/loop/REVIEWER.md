@@ -19,3 +19,20 @@ Answer, quoting the diff:
 
 Post one comment: numbered findings with file and line, each with a suggested fix, or "No findings."
 ```
+
+## The second check on a gated PR (D-0045)
+
+A PR that `scripts/gate-guard.mjs` holds merges only after a thread that wrote none of its commits checks its exact
+head. That thread answers the six questions above, runs the steps it will give Kyle, and then posts one comment whose
+first line is the verdict (`scripts/gate-check.mjs` reads it):
+
+```
+Gate check: pass
+Head: <the 40-character head commit checked>
+Checker: https://ampcode.com/threads/T-…   (this thread)
+For Kyle: <a live preview link, or the run that proves it when the change serves no page>
+<the exact steps to run or check>
+```
+
+Then, on a pass, it applies the `gate-change` label; the label is what runs gate-guard again. A push takes the label
+off and needs a new check. On a fail, post `Gate check: fail` with the findings and no label.

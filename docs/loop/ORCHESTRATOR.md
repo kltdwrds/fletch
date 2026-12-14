@@ -38,4 +38,4 @@ publish to real people; never put Muse captures or Kyle's data in the public rep
 ## Weekly digest
 
 Once a week, post to Kyle: what merged, the level per cluster, spend, the parked gaps, and the PRs `gate-guard` holds
-for his `gate-change` label. Nothing in it needs a tick.
+waiting for their second check (D-0045). Nothing in it needs a tick.

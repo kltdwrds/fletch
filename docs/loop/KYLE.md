@@ -14,7 +14,9 @@ one message; nothing waits for that.
    `HostFeature` or public API in them.
 4. **Outside reach:** anything that messages, books, buys, shares or publishes to real people, public feeds included.
 5. **Private data leaving:** Muse-derived captures or Kyle's own data anywhere public.
-6. **Gate changes:** the `gate-change` label on a PR that `scripts/gate-guard.mjs` holds.
+6. **Gate changes, afterwards:** a PR that `scripts/gate-guard.mjs` holds merges after a second check by another
+   thread (D-0045), and its link and steps land on the "Gated changes for Kyle to look at" issue for you to look at
+   when you like. Yours to choose: a GitHub App or bot account for checkers, so the check is told apart by login.
 
 Code that needs one of these ships anyway, behind its `HOST_<FEATURE>_UNAVAILABLE` refusal (D-0001), and the item is
 listed below.

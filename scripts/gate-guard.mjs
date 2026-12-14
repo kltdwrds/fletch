@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // gate-guard (D-0033): the one blocking check an unattended loop cannot talk its way past. A pull request may change the gates,
-// the graders and the test count only when Kyle has put the `gate-change` label on it; without the label this fails,
+// the graders and the test count only once the `gate-change` label is on it after a second check (D-0045); without the label this fails,
 // so such a PR never goes green and never auto-merges. It reads git alone (no install, no import of the tree under
 // test), so the workflow (.github/workflows/gate-guard.yml) runs the base branch's copy of this file against the diff.
 //
@@ -23,7 +23,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-/** The label Kyle applies to let a pull request change gates, graders or the test count. */
+/** The label that, after a second check by another thread (D-0045), lets a pull request change gates, graders or the test count. */
 export const LABEL = 'gate-change';
 
 /**
@@ -344,7 +344,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (reasons.length === 0) console.log(`gate-guard: PASS (${opts.base}...${opts.head}: no gate, grader or test-count change)`);
   else if (opts.gateChange) console.log(`gate-guard: PASS (${reasons.length} reason(s) above; the pull request carries the ${LABEL} label)`);
   else {
-    console.error(`gate-guard: FAIL (${reasons.length} reason(s) above). Only the ${LABEL} label, which Kyle applies, lets this merge.`);
+    console.error(`gate-guard: FAIL (${reasons.length} reason(s) above). Only the ${LABEL} label, after a second check by another thread (D-0045, docs/loop/REVIEWER.md), lets this merge.`);
     process.exit(1);
   }
 }

@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// The second check on a gated pull request (D-0045): a pull request that gate-guard holds merges once a thread other
+// than the ones that wrote it has checked it and passed it, and Kyle is told afterwards what to look at. Kyle does not
+// hold the merge. The check is one comment on the pull request, by the repository's owner, in this shape:
+//
+//   Gate check: pass                      (or: fail)
+//   Head: <the 40-character commit it checked>
+//   Checker: https://ampcode.com/threads/T-…   (the checking thread)
+//   For Kyle: <a live preview link, or the run that proves it when the change serves no page>
+//   <the exact steps to run or check, one or more lines>
+//
+//   node scripts/gate-check.mjs verify --repo R --pr N --base SHA --head SHA
+//     in gate-guard, once the label is trusted: exit 0 when the newest check of this head passed and its checker is
+//     not a thread named in a `Thread:` trailer of the pull request's commits; else exit 1 naming why.
+//   node scripts/gate-check.mjs notify --repo R --pr N --sha MERGE_SHA
+//     after a gated merge: one comment on the open "Gated changes for Kyle" issue (opened when missing) carrying the
+//     check's link and steps, so Kyle reads them when he likes.
+//
+// Every account here is the owner's, so the checker is told apart by thread, not by login: the record keeps an
+// honest checker honest and catches a self-check or a stale one by mistake; it does not stop a thread that lies.
+// Every gh and git call goes through `io`, so the tests (scripts/gate-check.test.mjs) see all of it.
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const THREAD = /T-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const SHA = /^[0-9a-f]{40}$/;
+/** The marker on the last line of the issue that collects gated merges for Kyle. */
+export const KYLE_MARKER = '<!-- gate-check: merged for Kyle -->';
+export const KYLE_TITLE = 'Gated changes for Kyle to look at';
+
+/** A comment read as a gate check, or null when it is not one. Fields are trimmed; a missing one is null. */
+export function parseCheck(body) {
+  const lines = String(body ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const first = /^gate check:\s*(pass|fail)\s*$/i.exec(lines[0]?.trim() ?? '');
+  if (!first) return null;
+  const field = (name) => {
+    const i = lines.findIndex((l) => l.trim().toLowerCase().startsWith(`${name}:`));
+    return i < 0 ? { i, v: null } : { i, v: lines[i].trim().slice(name.length + 1).trim() || null };
+  };
+  const head = field('head').v?.toLowerCase() ?? null;
+  const kyle = field('for kyle');
+  return {
+    pass: first[1].toLowerCase() === 'pass',
+    head: head && SHA.test(head) ? head : null,
+    checker: THREAD.exec(field('checker').v ?? '')?.[0].toLowerCase() ?? null,
+    link: /^https:\/\/\S+$/.test(kyle.v ?? '') ? kyle.v : null,
+    steps: kyle.i < 0 ? '' : lines.slice(kyle.i + 1).join('\n').trim(),
+  };
+}
+
+/** The threads that wrote the commits: every thread id on a `Thread:` or `Amp-Thread-ID:` trailer line. */
+export function authorThreads(log) {
+  const ids = new Set();
+  for (const line of String(log).split('\n')) {
+    if (!/^\s*(?:thread|amp-thread-id|amp-thread)\s*:/i.test(line)) continue;
+    const m = THREAD.exec(line);
+    if (m) ids.add(m[0].toLowerCase());
+  }
+  return ids;
+}
+
+/**
+ * Whether the pull request has its second check: `{ ok, code, why, check }`. Only the owner's comments count, and only
+ * the newest one that names this head, so a push needs a new check and a later fail undoes a pass.
+ */
+export function secondCheck({ comments, owner, head, authors }) {
+  const mine = comments.filter((c) => c.login === owner).map((c) => ({ ...c, check: parseCheck(c.body) }));
+  const check = mine.filter((c) => c.check?.head === head.toLowerCase()).at(-1)?.check ?? null;
+  const no = (code, why) => ({ ok: false, code, why, check });
+  if (!check) return no('GATE_CHECK_MISSING', `no "Gate check:" comment names head ${head.slice(0, 12)}`);
+  if (!check.pass) return no('GATE_CHECK_FAILED', 'the newest check of this head says fail');
+  if (!check.checker) return no('GATE_CHECK_NO_CHECKER', 'the check names no checking thread on its Checker line');
+  if (authors.has(check.checker)) return no('GATE_CHECK_SELF', `the checker ${check.checker} wrote commits on this pull request`);
+  if (!check.link) return no('GATE_CHECK_NO_LINK', 'the check gives Kyle no https link on its For Kyle line');
+  if (!check.steps) return no('GATE_CHECK_NO_STEPS', 'the check gives Kyle no steps under its For Kyle line');
+  return { ok: true, code: null, why: `checked by ${check.checker}`, check };
+}
+
+function sh(file, args, input) {
+  const r = spawnSync(file, args, { input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error(`${file} ${args.slice(0, 2).join(' ')} exited ${r.status}: ${(r.stderr ?? '').trim().slice(0, 300)}`);
+  return r.stdout;
+}
+const realIo = { gh: (args, input) => sh('gh', args, input), git: (args) => sh('git', args) };
+
+/** Every comment on the pull request, as `{ login, body }`, in order. */
+function comments(io, repo, pr) {
+  const out = [];
+  for (let page = 1; ; page++) {
+    const batch = JSON.parse(io.gh(['api', `repos/${repo}/issues/${pr}/comments?per_page=100&page=${page}`]));
+    out.push(...batch.map((c) => ({ login: c.user?.login ?? '', body: c.body ?? '' })));
+    if (batch.length < 100) return out;
+  }
+}
+
+export function verify({ repo, pr, base, head, io = realIo }) {
+  const owner = repo.split('/')[0];
+  const authors = authorThreads(io.git(['log', '--format=%B', `${base}..${head}`]));
+  return secondCheck({ comments: comments(io, repo, pr), owner, head, authors });
+}
+
+/** Posts the merged pull request's check to Kyle's issue. Returns the issue number it commented on. */
+export function notify({ repo, pr, sha, io = realIo }) {
+  const owner = repo.split('/')[0];
+  const view = JSON.parse(io.gh(['pr', 'view', String(pr), '--repo', repo, '--json', 'title,headRefOid']));
+  const found = secondCheck({ comments: comments(io, repo, pr), owner, head: view.headRefOid, authors: new Set() });
+  const title = String(view.title).replace(/[\r\n`]/g, ' ').slice(0, 200);
+  const lines = [`#${pr} merged as ${sha}: ${title}`, ''];
+  if (found.check?.pass && found.check.link) {
+    lines.push(`Checked by ${found.check.checker ?? 'an unnamed thread'}. Look at: ${found.check.link}`, '', found.check.steps);
+  } else lines.push(`It merged without a passing second check on its last head (${found.code}). Look at it first.`);
+  const open = JSON.parse(io.gh(['issue', 'list', '--repo', repo, '--state', 'open', '--limit', '500', '--json', 'number,body']));
+  const issue = open.find((i) => String(i.body ?? '').trimEnd().endsWith(KYLE_MARKER))?.number;
+  if (issue) {
+    io.gh(['issue', 'comment', String(issue), '--repo', repo, '--body-file', '-'], lines.join('\n'));
+    return issue;
+  }
+  const intro = `Each gated pull request that merged after its second check is listed here with what to look at. Nothing waits on you; read them when you like (D-0045).\n\n${lines.join('\n')}\n\n${KYLE_MARKER}`;
+  const url = io.gh(['issue', 'create', '--repo', repo, '--title', KYLE_TITLE, '--body-file', '-'], intro);
+  return Number(/\/issues\/(\d+)/.exec(url)?.[1] ?? 0);
+}
+
+/** `verify` or `notify`, then its flags once each; null when any is missing, repeated or strange. */
+export function parseArgs(argv) {
+  const [mode, ...rest] = argv;
+  const want = { verify: ['repo', 'pr', 'base', 'head'], notify: ['repo', 'pr', 'sha'] }[mode];
+  if (!want || rest.length !== want.length * 2) return null;
+  const out = { mode };
+  for (let i = 0; i < rest.length; i += 2) {
+    const key = /^--([a-z]+)$/.exec(rest[i])?.[1];
+    if (!key || !want.includes(key) || key in out || !rest[i + 1]) return null;
+    out[key] = rest[i + 1];
+  }
+  if (!/^[\w.-]+\/[\w.-]+$/.test(out.repo) || !/^\d+$/.test(out.pr)) return null;
+  for (const k of ['base', 'head', 'sha']) if (k in out && !SHA.test(out[k])) return null;
+  return out;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const args = parseArgs(process.argv.slice(2));
+  if (!args) {
+    console.error('usage: gate-check.mjs verify --repo R --pr N --base SHA --head SHA | notify --repo R --pr N --sha SHA');
+    process.exit(2);
+  }
+  try {
+    if (args.mode === 'verify') {
+      const r = verify(args);
+      console.log(`gate-check: ${r.ok ? 'PASS' : `FAIL ${r.code}`}: ${r.why}`);
+      process.exit(r.ok ? 0 : 1);
+    }
+    console.log(`gate-check: told Kyle on issue #${notify(args)}`);
+  } catch (e) {
+    console.error(`gate-check: ${e instanceof Error ? e.message : e}`);
+    process.exit(2);
+  }
+}
