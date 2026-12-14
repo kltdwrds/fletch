@@ -56,33 +56,35 @@ workflow. D-0015's monthly alerts and its 25 USD stop by hand cover this workflo
 
 ## What holds the limits
 
-Gated and frozen texts, and one test, hold them. Nothing here is a list of everything a run executes.
+Two things hold them: gate-guard's lists, and one test. Neither side below is a list of files; the files named are
+examples.
 
 **Held:**
 
-- The text of `.github/workflows/tier2.yml`, which is a gate (`scripts/gate-guard.mjs`): no edit to it merges without
-  the `gate-change` label. gate-guard checks only that the label is there. That it goes on after a second check by
+- Whatever `scripts/gate-guard.mjs` covers: no change to a path in its `PROTECTED.gates`, and no modification or
+  deletion of a path in its `PROTECTED.frozen`, merges without the `gate-change` label. Among them are
+  `.github/workflows/tier2.yml` and `scripts/tier2-workflow.test.mjs` (gates), and the runner, its command line, the
+  task cores and the existing task files (frozen). This holds while nobody uses the ruleset's owner bypass, which can
+  merge over a red gate-guard. gate-guard checks only that the label is there. That it goes on after a second check by
   another thread is Kyle's rule ("Merge after second check"), kept by the loop: every agent acts under one GitHub
-  login, so no code here tells a checker from an author.
-- The text of `scripts/tier2-workflow.test.mjs`, also a gate. It pins the workflow's sha256, so an edit to the workflow
-  fails the tests until the pin moves in the same pull request.
-- What that test asserts, in the environment it runs in (a checkout of the repository, with `PATH` and `HOME` only and
-  no secret): package.json's `evals` script is `node --conditions=development scripts/evals.ts`, and it has no
-  `preevals` or `postevals` script; loading every task file defines no task id twice and selects exactly one task for
-  `T-P11-16`; for every cluster, the workflow's task count equals the runner's selection.
-- The repository text of the frozen files: `scripts/evals.ts`, `scripts/evals/runner.ts` (three trials a task, the
-  tier-2 tasks of the named cluster or id) and the existing files under `test/evals/`. Frozen is the text in the
-  repository, not what runs: other code in the job can change the checkout before the runner starts.
+  login, so no code here tells a checker from an author. What a gate holds is the text in the repository, not what
+  runs: other code in a job can change the checkout before it runs.
+- What `scripts/tier2-workflow.test.mjs` asserts, in the environment it runs in (a checkout of the repository, with
+  `PATH` and `HOME` only and no secret): the workflow's text has the sha256 it pins, so an edit to the workflow fails
+  the tests until the pin moves in the same pull request; package.json's `evals` script is
+  `node --conditions=development scripts/evals.ts`, with no `preevals` or `postevals` script; loading every task file
+  defines no task id twice and selects exactly one task for `T-P11-16`; for every cluster, the workflow's task count
+  equals the runner's selection.
 
-**Not held here:** every other piece of code the playing jobs run, with the slot's secrets in reach, and anything that
-behaves differently in a job's environment than in the test's. Only review stands in front of a change to it; it can
-change what a run plays or how many model calls it makes without the label. Examples, not a complete list: install
-lifecycle scripts, `pnpm preview` and the scripts it imports, `scripts/evals/slot.ts` and its imports, files added
-under `test/evals/` (their top-level code runs on import, and can do something else when the slot's variables are
-set), pnpm's configuration, `scripts/trunk-watch-issue.mjs`, and the agent's own code, which decides how many model
-calls one trial makes. Also not held: another branch's copy of the workflow, which reads the same repository secrets,
-as D-0015 already says of any branch's workflow. The backstop for all of it is D-0015's monthly alerts and its 25 USD
-stop by hand.
+**Not held here:** any code the playing jobs run, with the slot's secrets in reach, that gate-guard's lists do not
+cover, and anything that behaves differently in a job's environment than in the test's. No gate here holds it, and
+some of it can change with no change to this repository at all. It can change what a run plays or how many model calls
+it makes. Examples: a dependency's install scripts, `pnpm preview` and the scripts it imports,
+`scripts/evals/slot.ts` and its imports, files added under `test/evals/` (their top-level code runs on import, and can
+do something else when the slot's variables are set), pnpm's configuration, `scripts/trunk-watch-issue.mjs`, the
+actions the jobs use (a tag can move upstream), and the agent's own code, which decides how many model calls one trial
+makes. Also not held: another branch's copy of the workflow, which reads the same repository secrets, as D-0015 already
+says of any branch's workflow. The backstop for all of it is D-0015's monthly alerts and its 25 USD stop by hand.
 
 The test's other cases show that the checked text keeps the caps on every path they try; they are evidence for the
 checker, not the guard.

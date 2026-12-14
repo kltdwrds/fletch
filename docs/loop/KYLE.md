@@ -31,8 +31,8 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   Confirm or reverse.
 - **Tier-2 on main** (money, credential; D-0046, proposed): setting `FLETCH_TIER2_CLOUDFLARE_API_TOKEN` to a copy of
   the slot token turns on a real-model smoke after each deploy of main (at most 4 a day) and a 12-task nightly;
-  deleting it turns it off. Accept or reject the record with its "Not held here" section: any code the jobs run
-  beyond the gated and frozen texts is held by review alone, backed by D-0015's alerts and stop by hand.
+  deleting it turns it off. Accept or reject the record with its "Not held here" section: code the jobs run that
+  gate-guard's lists do not cover is held by no gate, backed by D-0015's alerts and stop by hand.
 - **Chat on Muse Ember 1.1, set on your word** (money; D-0044, `decider: orchestrator`): on your 2026-12-14 ruling
   ("another contributor if available otherwise something cheap but useable") the orchestrator moved the meta chat
   route from `muse-spark-1.3-contributor`, which Meta removes on 2026-12-16, to `muse-ember-1.1`, about 1.3 times

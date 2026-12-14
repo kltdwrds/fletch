@@ -1,6 +1,7 @@
 // D-0046's tests of tier 2 on main. The first is the guard: it pins the workflow's text, as checked, by its digest,
 // and package.json's `evals` script with no pre or post script beside it. This file is a gate itself
-// (scripts/gate-guard.mjs), so a change to either fails here until this file moves too, under the gate-change label.
+// (scripts/gate-guard.mjs), so a change to either fails here until this file moves too, which gate-guard holds to the
+// gate-change label (D-0046).
 // The rest run the workflow's own step scripts in bash, as evidence that the checked text spends nothing until Kyle
 // sets its token, starts only from this repository's own deploy of a push to main, plays only commits on main and
 // counts its daily caps; they are not a claim to catch every edit. What holds and what does not: D-0046.
@@ -62,7 +63,7 @@ function runStep(id, env, cwd = root, bin = {}, from = wf) {
  * The sha256 of .github/workflows/tier2.yml as its second check read it. An edit to the workflow fails here until
  * this moves in the same pull request, under the gate-change label (D-0046).
  */
-const CHECKED_WORKFLOW = '00380b5889c661754e12035579776029cb259e3efc521a02818f40101221d168';
+const CHECKED_WORKFLOW = 'd37c492eacfc6ddb98a5a624367a3bb36562b020e00b68d5e115e0492f76cf7c';
 
 describe('[F19] tier2 on main (D-0046)', () => {
   it('pins the workflow text that was checked, and package.json\'s evals script with no pre or post script', () => {
