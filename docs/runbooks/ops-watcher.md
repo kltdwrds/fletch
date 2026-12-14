@@ -146,7 +146,8 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    refreshed (step 7), so the usual cost is one turn per refresh. Each try is recorded, counted against both caps,
    before its turn is sent, and only one check can claim it, so neither a crash nor overlapping checks pass a cap.
    A stored record with any field out of range (it does not parse, a negative or fractional count, a try count below
-   one, a time that is not a number, a day later than the clock's) claims nothing, is red on `/status` as
+   one, a time that is not a positive number of seconds, a day or time more than 15 minutes ahead of the clock, a
+   commit that is empty, digits alone or past 64 characters) claims nothing, is red on `/status` as
    `REPLY_RECORD_BROKEN` and keeps showing its last result when that part still reads. To repair it, read the row
    (`SELECT value FROM state WHERE key = 'uat_reply'`) and write it back whole, in this shape:
    `{"day":"2026-12-14","spent":1,"tries":{"<commit>":{"n":1,"ok":true}},"last":null,"flight":null}`, with `day` a

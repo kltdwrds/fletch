@@ -54,7 +54,7 @@ const num = (v) => Number(v) || null;
  * `last` is the last finished try (`{ commit, ok, code, model, provider, at, tried }`); `flight` is a try claimed and
  * not yet finished (`{ commit, tried }`). A flight older than PENDING_SECONDS ended without a result (a crash or a
  * lost write) and reads as a failed `last`, so it neither blocks the next try nor hides from the alerts. A stored
- * record with any field out of its range, or dated after the clock's day, is `broken`: nothing is claimed over it, so
+ * record with any field out of its range, or a day or time further ahead of the clock than AHEAD_SECONDS, is `broken`: nothing is claimed over it, so
  * no damaged record resets or lifts a count, and it is red on /status (REPLY_RECORD_BROKEN) with its last result kept
  * when that still reads, so a red never clears.
  */
@@ -67,7 +67,7 @@ const replyState = (v, now) => {
   } catch {
     s = null;
   }
-  const last = plain(s) && goodLast(s.last) ? s.last : null;
+  const last = plain(s) && goodLast(s.last, now) ? s.last : null;
   if (!goodReply(s, now)) return { ...empty, last, broken: true };
   if (s.flight && now - s.flight.tried > PENDING_SECONDS) {
     s = { ...s, flight: null, last: { commit: s.flight.commit, ok: false, code: 'REPLY_UNFINISHED', model: null, provider: null, at: null, tried: s.flight.tried } };
@@ -75,12 +75,20 @@ const replyState = (v, now) => {
   return s;
 };
 const utcDay = (t) => new Date(t * 1000).toISOString().slice(0, 10);
-const time = (x) => Number.isFinite(x) && x > 0;
-const sha = (x) => typeof x === 'string' && x.length > 0 && x.length <= 64;
+/**
+ * How far a stored time or day may run ahead of this check's clock: a check started just before another's claim (a
+ * reader's fresh check and the cron, around midnight UTC) reads a record written after its own start. Further ahead
+ * is a damaged record: a flight dated in the future would never go stale and would refuse every claim unseen.
+ */
+const AHEAD_SECONDS = 900;
+/** A stored time in epoch seconds: above 0 and at most this check's clock plus AHEAD_SECONDS, so iso() can read it. */
+const time = (x, now) => typeof x === 'number' && x > 0 && x <= now + AHEAD_SECONDS;
+/** A commit as a key of `tries`: never all digits, which an object orders first, out of its turn. */
+const sha = (x) => typeof x === 'string' && x.length > 0 && x.length <= 64 && !/^\d+$/.test(x);
 const word = (x) => x === null || (typeof x === 'string' && x.length <= 80);
 const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 /** A stored `last` that can be shown and judged: a commit, a verdict, its codes and its times. */
-const goodLast = (l) => l === null || (plain(l) && sha(l.commit) && typeof l.ok === 'boolean' && word(l.code) && word(l.model) && word(l.provider) && (l.at === null || time(l.at)) && time(l.tried));
+const goodLast = (l, now) => l === null || (plain(l) && sha(l.commit) && typeof l.ok === 'boolean' && word(l.code) && word(l.model) && word(l.provider) && (l.at === null || time(l.at, now)) && time(l.tried, now));
 /**
  * Every field of a stored record in range, so the caps read from it are the counts the watcher wrote: a whole-number
  * `spent` from 0, a `day` no later than the clock's, each try a whole `n` from 1 with a boolean `ok`, and a flight
@@ -88,11 +96,11 @@ const goodLast = (l) => l === null || (plain(l) && sha(l.commit) && typeof l.ok 
  */
 function goodReply(s, now) {
   if (!plain(s) || !plain(s.tries) || !Number.isInteger(s.spent) || s.spent < 0) return false;
-  if (s.day !== null && !(/^\d{4}-\d{2}-\d{2}$/.test(s.day) && s.day <= utcDay(now))) return false;
+  if (s.day !== null && !(/^\d{4}-\d{2}-\d{2}$/.test(s.day) && s.day <= utcDay(now + AHEAD_SECONDS))) return false;
   if (s.day === null && s.spent !== 0) return false;
   for (const [c, t] of Object.entries(s.tries)) if (!sha(c) || !plain(t) || !Number.isInteger(t.n) || t.n < 1 || typeof t.ok !== 'boolean') return false;
-  if (s.flight !== null && !(plain(s.flight) && sha(s.flight.commit) && time(s.flight.tried))) return false;
-  return goodLast(s.last);
+  if (s.flight !== null && !(plain(s.flight) && sha(s.flight.commit) && time(s.flight.tried, now))) return false;
+  return goodLast(s.last, now);
 }
 /**
  * The record with one more try claimed on `commit` at `at`, or null when a cap or a try in flight forbids it: a
@@ -101,12 +109,16 @@ function goodReply(s, now) {
  */
 function claimed(s, commit, at) {
   const t = s.tries[commit];
-  if (!commit || s.broken || s.flight || (t && (t.ok || t.n >= MAX_ATTEMPTS))) return null;
+  if (!sha(commit) || s.broken || s.flight || (t && (t.ok || t.n >= MAX_ATTEMPTS))) return null;
   const day = utcDay(at);
+  // A clock behind the record's day, within AHEAD_SECONDS, waits: it must not start a fresh count.
+  if (s.day && day < s.day) return null;
   const spent = s.day === day ? s.spent : 0;
   if (spent >= MAX_PER_DAY) return null;
-  // The newest KEEP_COMMITS commits by first try stay; one forgotten may be tried again, under the day's cap.
-  const tries = Object.fromEntries(Object.entries({ ...s.tries, [commit]: { n: (t?.n ?? 0) + 1, ok: false } }).slice(-KEEP_COMMITS));
+  // The commit tried now moves to the newest place before the oldest are dropped, so its own count is never the one
+  // cut; the newest KEEP_COMMITS stay, and one forgotten may be tried again, under the day's cap.
+  const rest = Object.entries(s.tries).filter(([c]) => c !== commit);
+  const tries = Object.fromEntries([...rest, [commit, { n: (t?.n ?? 0) + 1, ok: false }]].slice(-KEEP_COMMITS));
   return { ...s, day, spent: spent + 1, tries, flight: { commit, tried: at } };
 }
 /** Writes `next` as the reply record only if the stored one is still `prev` (null: none yet): the lock for a try. */
