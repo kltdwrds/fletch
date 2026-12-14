@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
 import { withEpisode } from './trunk-watch-issue.mjs';
 import { ERRORS_GRACE_MS, fileVerdict, GRACE_MS, judge, main, readVerdict, WATCHER_DOWN } from './ops-verdict.mjs';
@@ -261,5 +265,64 @@ describe('ops verdict: no fresh verdict judges nothing and files watcher_down', 
     const quiet = { wait: async () => {}, log: () => {}, error: () => {} };
     assert.equal(await main([], { ...quiet, env: { GITHUB_REPOSITORY: REPO }, io: fakeGh({ fail: ['issue list'] }).io, fetch: answer(503, {}) }), 1);
     assert.equal(await main([], { ...quiet, env: {}, io: fakeGh().io, fetch: answer(200, verdict()) }), 2);
+  });
+});
+
+// The workflow that runs this script: a read that hangs never stops the chain, the chain's token alone starts runs,
+// one variable turns both off, and a dispatch that keeps failing ends red so its issue is filed.
+describe('[F19] ops-verdict workflow: the chain and its off switch', () => {
+  const wf = readFileSync(new URL('../.github/workflows/ops-verdict.yml', import.meta.url), 'utf8');
+  const job = (name) => {
+    const at = wf.indexOf(`\n  ${name}:\n`);
+    assert.ok(at >= 0, name);
+    const rest = wf.slice(at + 1);
+    const end = rest.slice(1).search(/\n {2}(?:[a-z-]+:\n|#)/);
+    return end < 0 ? rest : rest.slice(0, end + 1);
+  };
+
+  it('turns the read and the chain off with one variable, on main alone', () => {
+    for (const name of ['read', 'chain']) {
+      assert.match(job(name), /^ {4}if: github\.ref == 'refs\/heads\/main' && vars\.OPS_VERDICT != 'off'$/m, name);
+    }
+    assert.match(job('chain-stopped'), /^ {4}needs: chain$/m);
+  });
+
+  it('keeps the read and the chain apart: no wait between them, and only the chain can start runs', () => {
+    const read = job('read');
+    const chain = job('chain');
+    assert.doesNotMatch(chain, /^ {4}needs:/m, 'the chain never waits on the read');
+    assert.doesNotMatch(read, /actions: write/);
+    assert.match(chain, /^ {4}permissions:\n {6}actions: write\n {4}steps:/m, 'the chain holds actions: write and nothing else');
+    assert.doesNotMatch(wf.split('\njobs:')[0], /actions: write|issues: write/, 'nothing is granted to every job');
+    const group = (j) => /^ {6}group: (.+)$/m.exec(j)?.[1];
+    assert.notEqual(group(read), group(chain));
+    assert.equal(group(read), 'ops-verdict-read');
+    assert.equal(group(chain), 'ops-verdict-chain');
+    const limit = (j, re) => Number(re.exec(j)?.[1]);
+    assert.ok(limit(read, /^ {8}timeout-minutes: (\d+)$/m) < limit(read, /^ {4}timeout-minutes: (\d+)$/m), 'a hung read ends on its own limit');
+  });
+
+  it('dispatches one successor, tries three times, and ends red when every try fails', () => {
+    const script = job('chain').split(/^ {8}run: \|\n/m)[1].split('\n').map((l) => l.slice(10)).join('\n');
+    const dir = mkdtempSync(path.join(tmpdir(), 'ops-verdict-'));
+    try {
+      const bin = path.join(dir, 'bin');
+      mkdirSync(bin);
+      // A sleep that returns at once, and a gh that fails its first `fails` calls, logging each.
+      writeFileSync(path.join(bin, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+      writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho "$*" >> "${dir}/calls"\nn=$(wc -l < "${dir}/calls")\n[ "$n" -gt "$FAILS" ]\n`, { mode: 0o755 });
+      const run = (fails) => {
+        rmSync(path.join(dir, 'calls'), { force: true });
+        const r = spawnSync('bash', ['-e', '-c', `PATH="${bin}:$PATH"\n${script}`], { encoding: 'utf8', env: { PATH: process.env.PATH, FAILS: String(fails), REPO: 'kltdwrds/fletch', GH_TOKEN: 'x' } });
+        if (r.error || r.status === null) throw r.error ?? new Error(r.stderr);
+        return { code: r.status, calls: readFileSync(path.join(dir, 'calls'), 'utf8').trim().split('\n') };
+      };
+      const once = run(0);
+      assert.deepEqual([once.code, once.calls], [0, ['workflow run ops-verdict.yml --repo kltdwrds/fletch --ref main']]);
+      assert.deepEqual([run(2).code, run(2).calls.length], [0, 3]);
+      assert.deepEqual([run(3).code, run(3).calls.length], [1, 3]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

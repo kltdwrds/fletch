@@ -1,17 +1,16 @@
 name: ops-verdict
-# The ops watcher's verdict as tracked work (docs/runbooks/ops-watcher.md, Issues): every ten minutes, read the
+# The ops watcher's verdict as tracked work (docs/runbooks/ops-watcher.md, Issues): about every ten minutes, read the
 # watcher's public /status and keep one trunk-watch issue per cause: filed once it has been listed longer than a deploy
 # takes, commented once per outage, closed when the verdict shows it off, reopened if it returns
 # (scripts/ops-verdict.mjs). A cause the verdict cannot judge is left as it is; no fresh verdict files watcher_down.
-# It holds no secret: /status is public and says counts, commits and times only. Dispatch it by hand to read the
-# verdict now (it queues behind a scheduled run, never beside it):
-#   gh workflow run ops-verdict.yml --ref main
-# GitHub's scheduler has run most public cron workflows only a few times a day since late November 2026, hours late,
-# and this one not once in its first two hours. So each run starts the next itself: it waits for the next ten-minute
-# mark and dispatches this workflow (a dispatch with the run's own token is one event that does start a run). The
-# concurrency group keeps at most one run waiting, so a late scheduled run or a second dispatch merges into the same
-# chain instead of starting another. The schedule stays as the backstop that restarts a chain that broke, and a
-# finished deploy-staging run starts a read at once.
+# GitHub's scheduler has run most public cron workflows only a few times a day since late November 2026, so the
+# chain job starts the next run itself: it waits for the next ten-minute mark and dispatches this workflow. Its own
+# concurrency group keeps one chain, so a late scheduled run, a deploy's run or a dispatch merges into it. The cron
+# and each finished deploy-staging run restart a chain that died; a dispatch that fails files a trunk-watch issue.
+# The read and the chain are separate jobs: a read that hangs ends on its own limit and never stops the chain, a
+# dispatch or a deploy reads at once instead of waiting for the chain, and only the chain's token can start runs.
+# Off switch: `gh variable set OPS_VERDICT --body off` stops both jobs from the next run on; any other value, or
+# none, is on. Read now: `gh workflow run ops-verdict.yml --ref main`.
 on:
   schedule:
     - cron: "*/10 * * * *"
@@ -21,21 +20,19 @@ on:
     types: [completed]
     branches: [main]
 
-# One reader at a time, so two runs never open the same issue twice.
-concurrency:
-  group: ops-verdict
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
 jobs:
-  verdict:
-    if: github.ref == 'refs/heads/main'
+  # One reader at a time on main, so two runs never open the same issue twice.
+  read:
+    if: github.ref == 'refs/heads/main' && vars.OPS_VERDICT != 'off'
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 8
+    concurrency:
+      group: ops-verdict-read
+      cancel-in-progress: false
     permissions:
-      actions: write
       contents: read
       issues: write
     steps:
@@ -52,20 +49,63 @@ jobs:
           node-version-file: .tool-versions
       # No install: the two scripts use node's own modules and gh, which the runner has.
       - name: File the watcher's verdict (scripts/ops-verdict.mjs)
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ops-verdict.mjs
-      # Runs whatever the read did, so a failed read never ends the chain. Every run re-arms, a deploy's read too (it
-      # may have replaced the chain's waiting run); all wake on the same ten-minute mark, so their dispatches collapse
-      # into the one waiting run the concurrency group allows.
+
+  # The next run, at the next ten-minute mark. It waits on nothing the read does. One chain runs and at most one
+  # waits: a newer waiting run replaces an older one, and each that runs dispatches exactly one successor.
+  chain:
+    if: github.ref == 'refs/heads/main' && vars.OPS_VERDICT != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    concurrency:
+      group: ops-verdict-chain
+      cancel-in-progress: false
+    permissions:
+      actions: write
+    steps:
       - name: Start the next read at the next ten-minute mark
-        if: always()
-        timeout-minutes: 11
+        timeout-minutes: 13
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           now=$(date -u +%s)
           sleep $(( 600 - now % 600 ))
-          gh workflow run ops-verdict.yml --repo "$REPO" --ref main
+          for i in 1 2 3; do
+            gh workflow run ops-verdict.yml --repo "$REPO" --ref main && exit 0
+            echo "ops-verdict: dispatch try $i failed"
+            sleep 20
+          done
+          exit 1
+
+  # A chain that could not start its successor has stopped until the cron or the next deploy restarts it: say so.
+  chain-stopped:
+    needs: chain
+    if: failure() && needs.chain.result == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/trunk-watch-issue.mjs
+            .tool-versions
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - name: Open or update the trunk-watch issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ""
+          STEP: Start the next read at the next ten-minute mark
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/trunk-watch-issue.mjs file --workflow ops-verdict --run "$RUN_URL" --sha "$GITHUB_SHA"

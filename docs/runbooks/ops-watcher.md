@@ -36,11 +36,15 @@ the model (`docs/runbooks/evals.md`); `model_reply` (step 9), once switched on, 
 
 ## Issues
 
-The watcher holds no token, so `.github/workflows/ops-verdict.yml` files its verdict every ten minutes, and right
-after each deploy-staging run. GitHub's scheduler has been running public cron workflows hours late since late
-November 2026, so each run starts the next itself at the next ten-minute mark; the cron only restarts a chain that
-broke. A run that shows nothing for twenty minutes in `gh run list --workflow ops-verdict.yml` means the chain broke:
-`gh workflow run ops-verdict.yml --ref main` starts it again (`scripts/ops-verdict.mjs`, which also runs by hand: `GITHUB_REPOSITORY=kltdwrds/fletch node scripts/ops-verdict.mjs`,
+The watcher holds no token, so `.github/workflows/ops-verdict.yml` files its verdict about every ten minutes, and
+right after each deploy-staging run or dispatch. GitHub's scheduler has been running public cron workflows hours late
+since late November 2026, so the workflow's `chain` job starts the next run itself at the next ten-minute mark; it
+holds one runner around the clock, waiting. Its `read` job is apart from it, so a read that hangs ends on its own
+five-minute limit and never stops the chain. A chain whose dispatch fails three times files a `trunk-watch` issue
+(`ops-verdict fails at "Start the next read…"`); the cron and the next deploy-staging run restart it, and so does
+`gh workflow run ops-verdict.yml --ref main`. **Off:** `gh variable set OPS_VERDICT --body off` stops the read and the
+chain from the next run on; `gh variable delete OPS_VERDICT` and a dispatch turn it back on. The script also runs by
+hand: `GITHUB_REPOSITORY=kltdwrds/fletch node scripts/ops-verdict.mjs`,
 or `--dry-run` to see what it would file). Each cause has one `trunk-watch` issue for its whole life
 (`ops-watcher fails at "alert <code>"`): filed once the cause has been listed for ten minutes, commented once per
 outage, closed when a verdict shows the cause is off, and reopened if it returns.
