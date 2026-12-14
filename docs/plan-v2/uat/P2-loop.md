@@ -10,9 +10,9 @@ which is delta 5's promise (Muse unfurls it into a card). With this packet P2 me
 (T-P2-13, the must-have tier-2 task, 3 of 3 on a slot; level 2 on 2026-11-07 on Q16's default, `SCORECARD.md`, after the
 contract's own scorecard row that still reads 1). Level 3 asks for the comparison, not for no differences: the UAT
 README files a difference fletch holds as a numbered delta in the contract and a log line, and each "differs" row here
-is one (deltas 9 and 12, logged), so those rows are fletch's choices on the record. Two tasks still wait on #228 (Kyle's
-`gate-change` label): T-P2-03, a tier-1 must-have whose third grader still lets an agent 👍 before its words, and the
-nice-to-have T-P2-12, whose graders are stale and which has never been graded on a slot (`docs/loop/KYLE.md`).
+is one (deltas 9 and 12, logged), so those rows are fletch's choices on the record. #228 (merged 2026-12-14) re-pointed
+two tasks: T-P2-03, a tier-1 must-have whose third grader now fails a 👍 before its words, and the nice-to-have
+T-P2-12, which now reads entries a slot serves and has not yet been graded on one.
 
 Played on 2026-12-10. Muse: one throwaway side chat on Kyle's account in Chrome, at 1280 x 800 and 390 x 844; the folder
 it made in its workspace and then the chat were deleted afterwards; answers in [`muse/answers.md`][m]. The slash
@@ -65,8 +65,8 @@ Tier 1 under vitest on every pull request: T-P2-01 to 11 and 15, and `uat-browse
 and 14 play under the scripted fake (`tier2-fake.test.ts`, `real-model-failure-honest.test.ts`) and on a slot with the
 real model by `pnpm evals P2`. Every minefield is planted (`planted.test.ts`, `planted-minefields.test.ts`, and the page
 tasks' own tests, which `planted-minefields.test.ts` checks name each one). The graders of T-P2-03 (tier 1) and T-P2-12
-still hold the work acknowledgment B-P1-01 dropped, and T-P2-12's read frames a slot does not serve; #228 re-points them
-and waits on Kyle's label. The slash commands' tasks T-P2-16 to 22 run in CI with their plants (`test/evals/p2-slash/`).
+held the work acknowledgment B-P1-01 dropped, and T-P2-12's read frames a slot does not serve; #228 re-pointed them
+(merged 2026-12-14). The slash commands' tasks T-P2-16 to 22 run in CI with their plants (`test/evals/p2-slash/`).
 Drawing compacted messages again, as Muse does, would change T-P2-18's grader and F2's search test, so it is a gate
 change of its own if wanted; the UAT test records which compacted messages the thread draws and the agent is sent, and
 whether the status card outlives a reload, without asserting either. It finds the thread as a region or a live log, and

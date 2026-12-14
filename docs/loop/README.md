@@ -20,7 +20,8 @@ whole method. It replaced the plan-v2 ledgers and prompts on 2026-12-09, after a
    pasted, because the repo is public (D-0014).
 5. **No human review of ordinary PRs.** A reviewer agent comments (`REVIEWER.md`). Only deterministic checks block:
    CI and `scripts/gate-guard.mjs`, which holds any PR that touches a gate, a grader, a workflow or the scans, or
-   lowers the test count, until Kyle labels it `gate-change`.
+   lowers the test count, until a thread that did not write it checks it, passes it and labels it `gate-change`
+   (D-0045, `REVIEWER.md`); Kyle is told afterwards what to look at.
 6. **Ship on green.** A PR auto-merges when its required checks pass. Staging redeploys on every merge
    (`.github/workflows/deploy-staging.yml`). The thread that shipped the change owns it there: it reads the watcher's
    verdict once staging serves its merge, and a break it caused is its to fix first (`AGENTS.md`, In an orb).

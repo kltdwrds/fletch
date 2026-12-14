@@ -19,3 +19,31 @@ Answer, quoting the diff:
 
 Post one comment: numbered findings with file and line, each with a suggested fix, or "No findings."
 ```
+
+## The second check on a gated PR (D-0045)
+
+A PR that `scripts/gate-guard.mjs` holds merges only after a thread that wrote none of its commits checks its exact
+head. That thread answers the six questions above, runs the steps it will give Kyle, and then posts one comment whose
+first line is the verdict (`scripts/gate-check.mjs` reads it):
+
+```
+Gate check: pass
+Head: <the 40-character head commit checked>
+Checker: https://ampcode.com/threads/T-…   (this thread)
+For Kyle: <a live preview link, or the run that proves it when the change serves no page; the link alone>
+<the exact steps to run or check>
+```
+
+The `For Kyle:` line holds the https link and nothing else, with no note after it; put any note in the steps below
+it. A link `linkOf` in `scripts/gate-check.mjs` refuses (for example one with brackets, a space, or `user@` before
+its host) fails as `GATE_CHECK_NO_LINK`. Kyle sees the
+steps as plain text in a code block, exactly as written.
+
+Then, on a pass, it applies the `gate-change` label; the label is what runs gate-guard again. A push takes the label
+off and needs a new check. On a fail, post `Gate check: fail` with the findings and remove the label if it is on:
+a comment reruns nothing, and removing the label is what makes gate-guard read the fail. To rerun gate-guard with the
+label already on, remove it and add it again; a re-run of the old job reads the old event. Every commit on the PR must
+name its thread on a trailer line (`Thread:`, `Amp-Thread-ID:` or `Amp-Thread:`), or the check fails as `GATE_CHECK_AUTHOR_UNKNOWN`,
+so bring a gated PR level with main by rebasing it, never with GitHub's "Update branch", whose merge commit names no
+thread. The checker's thread is
+its own word, since every agent posts as the owner (D-0045); name your own thread, never another.

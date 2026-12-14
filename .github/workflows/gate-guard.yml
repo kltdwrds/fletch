@@ -1,9 +1,12 @@
 name: gate-guard
 # A pull request that changes a gate, a grader or the test count fails here unless the repository's owner put the
-# `gate-change` label on it after its last push (scripts/gate-guard.mjs). It runs on pull_request_target, so the
-# workflow and the guard both come from the base branch: a pull request cannot rewrite the check that judges it. The
+# `gate-change` label on it after its last push and a second check passed that head (scripts/gate-guard.mjs, D-0045):
+# a "Gate check: pass" comment naming the head, by a thread that wrote none of its commits, with Kyle's link and steps
+# (scripts/gate-check.mjs). Post the check first, then the label: the label is what runs this again. It runs on pull_request_target, so the
+# workflow comes from the default branch and the guard from the base: a pull request cannot rewrite the check that judges it. The
 # job checks out the base, fetches the head's commits as data and runs nothing from them. A new push takes the label
-# off, so a label covers only the commits Kyle saw. The job's id and name are both gate-guard, to be a required check.
+# off, so a label covers only the head that was checked; the second check and the guard both judge that fetched head.
+# A later "Gate check: fail" reruns nothing by itself: whoever posts it also removes the label, which reruns this. The job's id and name are both gate-guard, to be a required check.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, labeled, unlabeled]
@@ -20,6 +23,9 @@ permissions:
 jobs:
   gate-guard:
     name: gate-guard
+    # Only a pull request into main: one into another branch would run that branch's guard and gate-check with
+    # pull-requests: write, and main's rulesets are what this check serves.
+    if: github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -62,10 +68,28 @@ jobs:
             if [ "$who" = "$OWNER" ]; then ok=true; else echo "gate-change was applied by ${who:-nobody known}, not $OWNER"; fi
           fi
           echo "ok=$ok" >> "$GITHUB_OUTPUT"
+      # The label counts only after a second check of this head by another thread (D-0045).
+      - name: Second check
+        id: second
+        if: steps.label.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        # The head the guard below judges, fetched above, so the check and the diff are of one commit.
+        run: |
+          set -uo pipefail
+          HEAD=$(git rev-parse refs/remotes/pr/head)
+          if node scripts/gate-check.mjs verify --repo "$REPO" --pr "$PR" --base "$BASE" --head "$HEAD"; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Gate guard
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          GATE_CHANGE: ${{ steps.label.outputs.ok }}
+          GATE_CHANGE: ${{ steps.label.outputs.ok == 'true' && steps.second.outputs.ok == 'true' }}
         run: |
           set -euo pipefail
           flags=()

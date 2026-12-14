@@ -148,8 +148,8 @@ conversation that made it. A gap's commits name it (`feat(agent): P7 …`).
 
 When review or CI finds the same defect class twice, fix the cause in the same PR: add a check under `scripts/`, a
 hook or a test that plants the defect, and a line in `docs/loop/FOOTGUNS.md`. A rule that must never be broken is a
-check, not a sentence. A change to an existing gate needs the `gate-change` label (`scripts/gate-guard.mjs`), which
-is Kyle's.
+check, not a sentence. A change to an existing gate needs a second check by another thread and then the `gate-change` label
+(`scripts/gate-guard.mjs`, D-0045).
 
 ## In an orb
 

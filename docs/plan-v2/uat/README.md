@@ -21,7 +21,7 @@ linked, never pasted.
    and asserts each clause's observable, so the packet's fletch column is held on every pull request. With
    `<CLUSTER>_UAT_OUT=<dir>` it writes a screenshot per step and a JSON of what each step read; those go to
    `fletch-evidence:<cluster>/uat/fletch/`. Like every file under `test/evals/`, it freezes once merged (a later edit
-   needs Kyle's gate-change label), so find its chips and controls by role and accessible name, not by class. The model's own judgement is the tier-2 tasks', named in the packet.
+   is a gate change: a second check by another thread, then the label, D-0045), so find its chips and controls by role and accessible name, not by class. The model's own judgement is the tier-2 tasks', named in the packet.
 4. **The packet.** A table with one row per clause: Muse (what was seen, its capture), fletch (the same, its capture
    and the test that holds it), and a verdict: same, same under a named delta, or different. A clause with nothing
    on the page (an envelope, a load, a row only the store holds) still gets a row: the task that holds it and the
