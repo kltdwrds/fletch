@@ -632,11 +632,13 @@ editions and ideas from two person loops that announce nothing, drops a unit wit
 already decided idea, ranks ideas by code from picks and dismissals, refuses sharing by name and purges it all at
 offboarding; the Feed page and the Ideas tab draw the store at 1280 and 390 px with their controls (T-P20-02,
 T-P20-06 in hermetic Chromium), and a build ask says when the editions are off or their budget spent; the four
-tier-2 tasks (T-P20-09 to T-P20-12) are written and graded over scripted worlds in vitest, with the slot reader over
-the feed and ideas routes and the test host's `p20` op, but have not run on a preview slot with the real model, as no
+tier-2 tasks (T-P20-09 to T-P20-12) play under the scripted fake on every PR through Sam's real chat, store and loops,
+read by the slot's own readers over the feed and ideas routes and the test host's `p20` op (`tier2-fake.test.ts`), and
+every P20 minefield fires in a planted run, counted at run time (`planted-minefields.test.ts`), but the four have not
+run on a preview slot with the real model, as no
 slot is reachable (the workers.dev subdomain is unknown); the UAT packet `../uat/P20-feed-ideas.md` sets Muse and
 fletch side by side, its fletch side held by `uat-browser.test.ts`, so level 2, and with it level 3, waits on
-`pnpm evals P20` on a slot (`docs/loop/KYLE.md`) | 2026-12-11
+`pnpm evals P20` on a slot (`docs/loop/KYLE.md`) | 2026-12-14
 
 Work items, each closing the tasks it names:
 
