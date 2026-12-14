@@ -10,14 +10,15 @@
 //   <the exact steps to run or check, one or more lines>
 //
 //   node scripts/gate-check.mjs verify --repo R --pr N --base SHA --head SHA
-//     in gate-guard, once the label is trusted: exit 0 when the newest check of this head passed and its checker is
-//     not a thread named in a `Thread:` trailer of the pull request's commits; else exit 1 naming why.
+//     in gate-guard, once the label is trusted: exit 0 when the newest check of this head passed, every commit names
+//     its thread on a `Thread:` trailer, and the checker is none of them; else exit 1 naming why.
 //   node scripts/gate-check.mjs notify --repo R --pr N --sha MERGE_SHA
-//     after a gated merge: one comment on the open "Gated changes for Kyle" issue (opened when missing) carrying the
-//     check's link and steps, so Kyle reads them when he likes.
+//     after a gated merge: one comment on the open "Gated changes for Kyle" issue that this workflow's own bot opened
+//     (opened when missing), carrying the check's link and steps, so Kyle reads them when he likes.
 //
-// Every account here is the owner's, so the checker is told apart by thread, not by login: the record keeps an
-// honest checker honest and catches a self-check or a stale one by mistake; it does not stop a thread that lies.
+// The limit, plainly: every agent posts as the owner's login, so the checker is told apart only by the thread id its
+// comment names, set against the ids the commits' trailers name. Both are written by agents. It catches a self-check
+// or a stale one made by mistake; it does not stop a thread that lies about which thread it is (D-0045).
 // Every gh and git call goes through `io`, so the tests (scripts/gate-check.test.mjs) see all of it.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,8 @@ const SHA = /^[0-9a-f]{40}$/;
 /** The marker on the last line of the issue that collects gated merges for Kyle. */
 export const KYLE_MARKER = '<!-- gate-check: merged for Kyle -->';
 export const KYLE_TITLE = 'Gated changes for Kyle to look at';
+/** The logins gh gives the workflow token's bot, the only author of Kyle's issue. */
+const BOTS = new Set(['app/github-actions', 'github-actions', 'github-actions[bot]']);
 
 /** A comment read as a gate check, or null when it is not one. Fields are trimmed; a missing one is null. */
 export function parseCheck(body) {
@@ -60,17 +63,39 @@ export function authorThreads(log) {
 }
 
 /**
- * Whether the pull request has its second check: `{ ok, code, why, check }`. Only the owner's comments count, and only
- * the newest one that names this head, so a push needs a new check and a later fail undoes a pass.
+ * Each commit of `git log --format=%H%x00%B%x1e` and its threads: `{ authors, unmarked }`, `unmarked` the commits
+ * that name no thread. A commit with no trailer has an author nobody can name, so no checker can be told apart from it.
  */
-export function secondCheck({ comments, owner, head, authors }) {
+export function commitThreads(log) {
+  const authors = new Set();
+  const unmarked = [];
+  for (const record of String(log).split('\x1e')) {
+    const [sha, body = ''] = record.replace(/^\s+/, '').split('\0');
+    if (!sha) continue;
+    const mine = authorThreads(body);
+    if (mine.size === 0) unmarked.push(sha.slice(0, 12));
+    for (const t of mine) authors.add(t);
+  }
+  return { authors, unmarked };
+}
+
+/**
+ * Whether the pull request has its second check: `{ ok, code, why, check }`. Only the owner's comments count, and only
+ * the newest one that names this head, so a push needs a new check and a later fail undoes a pass. A pull request
+ * with a commit that names no thread, or no commit at all, has no author to tell the checker from, and fails.
+ */
+export function secondCheck({ comments, owner, head, authors, unmarked = [] }) {
   const mine = comments.filter((c) => c.login === owner).map((c) => ({ ...c, check: parseCheck(c.body) }));
   const check = mine.filter((c) => c.check?.head === head.toLowerCase()).at(-1)?.check ?? null;
   const no = (code, why) => ({ ok: false, code, why, check });
   if (!check) return no('GATE_CHECK_MISSING', `no "Gate check:" comment names head ${head.slice(0, 12)}`);
   if (!check.pass) return no('GATE_CHECK_FAILED', 'the newest check of this head says fail');
   if (!check.checker) return no('GATE_CHECK_NO_CHECKER', 'the check names no checking thread on its Checker line');
-  if (authors.has(check.checker)) return no('GATE_CHECK_SELF', `the checker ${check.checker} wrote commits on this pull request`);
+  // `authors` null: the authors are not judged here (notify, after gate-guard judged them before the merge).
+  if (authors && (unmarked.length > 0 || authors.size === 0)) {
+    return no('GATE_CHECK_AUTHOR_UNKNOWN', unmarked.length ? `commit ${unmarked.join(', ')} names no thread on a Thread: trailer` : 'no commit names its thread');
+  }
+  if (authors?.has(check.checker)) return no('GATE_CHECK_SELF', `the checker ${check.checker} wrote commits on this pull request`);
   if (!check.link) return no('GATE_CHECK_NO_LINK', 'the check gives Kyle no https link on its For Kyle line');
   if (!check.steps) return no('GATE_CHECK_NO_STEPS', 'the check gives Kyle no steps under its For Kyle line');
   return { ok: true, code: null, why: `checked by ${check.checker}`, check };
@@ -95,22 +120,24 @@ function comments(io, repo, pr) {
 
 export function verify({ repo, pr, base, head, io = realIo }) {
   const owner = repo.split('/')[0];
-  const authors = authorThreads(io.git(['log', '--format=%B', `${base}..${head}`]));
-  return secondCheck({ comments: comments(io, repo, pr), owner, head, authors });
+  const { authors, unmarked } = commitThreads(io.git(['log', '--format=%H%x00%B%x1e', `${base}..${head}`]));
+  return secondCheck({ comments: comments(io, repo, pr), owner, head, authors, unmarked });
 }
 
 /** Posts the merged pull request's check to Kyle's issue. Returns the issue number it commented on. */
 export function notify({ repo, pr, sha, io = realIo }) {
   const owner = repo.split('/')[0];
   const view = JSON.parse(io.gh(['pr', 'view', String(pr), '--repo', repo, '--json', 'title,headRefOid']));
-  const found = secondCheck({ comments: comments(io, repo, pr), owner, head: view.headRefOid, authors: new Set() });
+  // Who wrote the commits was judged by gate-guard before the merge; here only the check's own fields are read.
+  const found = secondCheck({ comments: comments(io, repo, pr), owner, head: view.headRefOid, authors: null });
   const title = String(view.title).replace(/[\r\n`]/g, ' ').slice(0, 200);
   const lines = [`#${pr} merged as ${sha}: ${title}`, ''];
   if (found.check?.pass && found.check.link) {
-    lines.push(`Checked by ${found.check.checker ?? 'an unnamed thread'}. Look at: ${found.check.link}`, '', found.check.steps);
+    lines.push(`Checked by the thread its check names, https://ampcode.com/threads/${found.check.checker}; every agent posts as your login, so that name is the thread's own word. Look at: ${found.check.link}`, '', found.check.steps);
   } else lines.push(`It merged without a passing second check on its last head (${found.code}). Look at it first.`);
-  const open = JSON.parse(io.gh(['issue', 'list', '--repo', repo, '--state', 'open', '--limit', '500', '--json', 'number,body']));
-  const issue = open.find((i) => String(i.body ?? '').trimEnd().endsWith(KYLE_MARKER))?.number;
+  // Only the issue this workflow's bot opened: an issue anyone else wrote, marker and title included, is not Kyle's.
+  const open = JSON.parse(io.gh(['issue', 'list', '--repo', repo, '--state', 'open', '--limit', '500', '--json', 'number,title,body,author']));
+  const issue = open.find((i) => BOTS.has(i.author?.login) && i.title === KYLE_TITLE && String(i.body ?? '').trimEnd().endsWith(KYLE_MARKER))?.number;
   if (issue) {
     io.gh(['issue', 'comment', String(issue), '--repo', repo, '--body-file', '-'], lines.join('\n'));
     return issue;

@@ -20,6 +20,20 @@ label goes back to Kyle alone.
 Every agent acts on GitHub as the repository's owner, so GitHub's login cannot tell a PR's author from its checker.
 The checker is told apart by thread: the commits name their threads on `Thread:` trailers, and the check names its own.
 
+## What it holds, and what it does not
+
+Every agent posts on GitHub as the repository's owner, so nothing here proves who checked. The checker's thread id is
+what its own comment says, and the authors' ids are what the commits' `Thread:` trailers say; agents write both. The
+record catches a self-check or a check of a stale head made by mistake, and a pull request whose commits name no
+thread fails (`GATE_CHECK_AUTHOR_UNKNOWN`), so a missing trailer can never make every checker look independent. It
+does not stop a thread that names another thread, or that leaves a false trailer. What Kyle is sent says the same:
+the checker is named in the thread's own words. A separate checker login would make it hold; that login is Kyle's to
+create.
+
+`scripts/gate-check.mjs` and its test are gates themselves (`PROTECTED.gates`), so a pull request that weakens the
+second check is held by it. Kyle's notices go only to the issue the workflow's own bot opened, never to a look-alike
+someone else wrote.
+
 ## Options
 
 - **Chosen:** a record on the PR, checked by gate-guard. The checker posts a `Gate check: pass` comment naming the

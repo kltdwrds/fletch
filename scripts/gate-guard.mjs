@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// gate-guard (D-0033): the one blocking check an unattended loop cannot talk its way past. A pull request may change the gates,
+// gate-guard (D-0033): the blocking check that holds the gates. A pull request may change the gates,
 // the graders and the test count only once the `gate-change` label is on it after a second check (D-0045); without the label this fails,
 // so such a PR never goes green and never auto-merges. It reads git alone (no install, no import of the tree under
 // test), so the workflow (.github/workflows/gate-guard.yml) runs the base branch's copy of this file against the diff.
@@ -36,6 +36,9 @@ export const PROTECTED = {
     'scripts/check-*.mjs',
     'scripts/gate-guard.mjs',
     'scripts/gate-guard.test.mjs',
+    // The second check that lets the label count (D-0045), and the tests that hold it.
+    'scripts/gate-check.mjs',
+    'scripts/gate-check.test.mjs',
     'scripts/gates.test.mjs',
     // The secret and privacy scans, their patterns, the privacy denylist and identity list, and the only folder
     // where a fake secret may live.

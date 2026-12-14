@@ -35,4 +35,7 @@ For Kyle: <a live preview link, or the run that proves it when the change serves
 ```
 
 Then, on a pass, it applies the `gate-change` label; the label is what runs gate-guard again. A push takes the label
-off and needs a new check. On a fail, post `Gate check: fail` with the findings and no label.
+off and needs a new check. On a fail, post `Gate check: fail` with the findings and remove the label if it is on:
+a comment reruns nothing, and removing the label is what makes gate-guard read the fail. Every commit on the PR must
+name its thread on a `Thread:` trailer, or the check fails as `GATE_CHECK_AUTHOR_UNKNOWN`. The checker's thread is
+its own word, since every agent posts as the owner (D-0045); name your own thread, never another.

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { authorThreads, KYLE_MARKER, notify, parseArgs, parseCheck, secondCheck, verify } from './gate-check.mjs';
+import { authorThreads, commitThreads, KYLE_MARKER, KYLE_TITLE, notify, parseArgs, parseCheck, secondCheck, verify } from './gate-check.mjs';
+import { PROTECTED } from './gate-guard.mjs';
 
 const HEAD = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);
@@ -49,7 +51,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     const io = {
       git: (args) => {
         calls.push(['git', ...args]);
-        return `Thread: https://ampcode.com/threads/${AUTHOR}\n`;
+        return `${HEAD}\0feat: x\n\nThread: https://ampcode.com/threads/${AUTHOR}\n\x1e\n`;
       },
       gh: (args) => {
         calls.push(['gh', ...args]);
@@ -57,7 +59,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
       },
     };
     assert.equal(verify({ repo: 'o/r', pr: '7', base: BASE, head: HEAD, io }).ok, true);
-    assert.deepEqual(calls[0], ['git', 'log', '--format=%B', `${BASE}..${HEAD}`]);
+    assert.deepEqual(calls[0], ['git', 'log', '--format=%H%x00%B%x1e', `${BASE}..${HEAD}`]);
     assert.equal(calls.filter((c) => c[0] === 'gh').length, 2);
   });
 
@@ -71,7 +73,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
         if (args[0] === 'pr') return JSON.stringify({ title: 'fix(ci): `x`\nINJECT', headRefOid: HEAD });
         if (args[1] === 'list') return JSON.stringify(issues);
         if (args[1] === 'create') {
-          issues.push({ number: 9, body: input });
+          issues.push({ number: 9, title: KYLE_TITLE, author: { login: 'app/github-actions' }, body: input });
           return 'https://github.com/o/r/issues/9\n';
         }
         posted.push({ to: args[2], input });
@@ -93,13 +95,57 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
       gh: (args, input) => {
         if (args[0] === 'api') return '[]';
         if (args[0] === 'pr') return JSON.stringify({ title: 't', headRefOid: HEAD });
-        if (args[1] === 'list') return JSON.stringify([{ number: 3, body: `x\n${KYLE_MARKER}` }]);
+        if (args[1] === 'list') return JSON.stringify([{ number: 3, title: KYLE_TITLE, author: { login: 'app/github-actions' }, body: `x\n${KYLE_MARKER}` }]);
         body = input;
         return '';
       },
     };
     notify({ repo: 'o/r', pr: '7', sha: HEAD, io });
     assert.match(body, /without a passing second check .*GATE_CHECK_MISSING/);
+  });
+
+  it('fails when a commit names no thread, or none does: its author cannot be told from the checker', () => {
+    const log = (...bodies) => bodies.map((b, i) => `${String(i).repeat(40)}\0${b}\n\x1e\n`).join('');
+    const marked = `feat: x\n\nThread: https://ampcode.com/threads/${AUTHOR}`;
+    assert.deepEqual(commitThreads(log(marked, 'fix: y, written by hand')), { authors: new Set([AUTHOR.toLowerCase()]), unmarked: ['111111111111'] });
+    const run = (l) => secondCheck({ comments: [{ login: 'o', body: check() }], owner: 'o', head: HEAD, ...commitThreads(l) });
+    assert.equal(run(log(marked)).ok, true);
+    assert.equal(run(log(marked, 'fix: y')).code, 'GATE_CHECK_AUTHOR_UNKNOWN');
+    assert.equal(run(log('fix: y')).code, 'GATE_CHECK_AUTHOR_UNKNOWN');
+    assert.equal(run('').code, 'GATE_CHECK_AUTHOR_UNKNOWN', 'no commits at all');
+  });
+
+  it("tells Kyle only on the issue the workflow's bot opened, never on a look-alike someone else wrote", () => {
+    const made = [];
+    const commented = [];
+    const look = { number: 4, title: KYLE_TITLE, author: { login: 'someone' }, body: `capture\n${KYLE_MARKER}` };
+    const io = {
+      git: () => '',
+      gh: (args, input) => {
+        if (args[0] === 'api') return JSON.stringify([{ user: { login: 'o' }, body: check() }]);
+        if (args[0] === 'pr') return JSON.stringify({ title: 't', headRefOid: HEAD });
+        if (args[1] === 'list') return JSON.stringify([look, { ...look, number: 5, author: { login: 'app/github-actions' }, title: 'Other' }]);
+        if (args[1] === 'create') {
+          made.push(input);
+          return 'https://github.com/o/r/issues/12\n';
+        }
+        commented.push(args[2]);
+        return '';
+      },
+    };
+    assert.equal(notify({ repo: 'o/r', pr: '7', sha: HEAD, io }), 12);
+    assert.deepEqual([made.length, commented], [1, []]);
+  });
+
+  it('is wired into gate-guard, and held by it', () => {
+    const wf = readFileSync(new URL('../.github/workflows/gate-guard.yml', import.meta.url), 'utf8');
+    const second = wf.split('- name: Second check')[1]?.split('- name:')[0] ?? '';
+    assert.match(second, /if: steps\.label\.outputs\.ok == 'true'/);
+    assert.match(second, /HEAD=\$\(git rev-parse refs\/remotes\/pr\/head\)/, 'the check judges the head the guard judges');
+    assert.match(second, /if node scripts\/gate-check\.mjs verify --repo "\$REPO" --pr "\$PR" --base "\$BASE" --head "\$HEAD"; then\n\s+echo "ok=true" >> "\$GITHUB_OUTPUT"\n\s+else\n\s+echo "ok=false" >> "\$GITHUB_OUTPUT"\n\s+fi/);
+    assert.match(wf, /GATE_CHANGE: \$\{\{ steps\.label\.outputs\.ok == 'true' && steps\.second\.outputs\.ok == 'true' \}\}/);
+    assert.match(wf, /--head refs\/remotes\/pr\/head "\$\{flags\[@\]\}"/);
+    for (const f of ['scripts/gate-check.mjs', 'scripts/gate-check.test.mjs']) assert.ok(PROTECTED.gates.includes(f), f);
   });
 
   it('refuses strange arguments', () => {

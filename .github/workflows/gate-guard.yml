@@ -5,7 +5,8 @@ name: gate-guard
 # (scripts/gate-check.mjs). Post the check first, then the label: the label is what runs this again. It runs on pull_request_target, so the
 # workflow and the guard both come from the base branch: a pull request cannot rewrite the check that judges it. The
 # job checks out the base, fetches the head's commits as data and runs nothing from them. A new push takes the label
-# off, so a label covers only the commits Kyle saw. The job's id and name are both gate-guard, to be a required check.
+# off, so a label covers only the head that was checked; the second check and the guard both judge that fetched head.
+# A later "Gate check: fail" reruns nothing by itself: whoever posts it also removes the label, which reruns this. The job's id and name are both gate-guard, to be a required check.
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, labeled, unlabeled]
@@ -73,9 +74,10 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
+        # The head the guard below judges, fetched above, so the check and the diff are of one commit.
         run: |
           set -uo pipefail
+          HEAD=$(git rev-parse refs/remotes/pr/head)
           if node scripts/gate-check.mjs verify --repo "$REPO" --pr "$PR" --base "$BASE" --head "$HEAD"; then
             echo "ok=true" >> "$GITHUB_OUTPUT"
           else
