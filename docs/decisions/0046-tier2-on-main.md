@@ -39,9 +39,10 @@ This record adds main and leaves D-0015's ruling, secrets and spend cap as they 
 
 ## The spend, and what enforces it
 
-The workflow enforces a ceiling per UTC day: at most `MAX_SMOKES_PER_DAY` (4) smokes of 1 task x 3 trials, and one
-nightly of at most `MAX_NIGHTLY_TASKS` (12) tier-2 tasks x 3 trials, which is D-0015's per-run cap. So a day spends at
-most 16 tasks, 48 trials. Its first job counts that day's smokes and nightlies from the workflow's own runs before
+The workflow counts a ceiling per UTC day: at most `MAX_SMOKES_PER_DAY` (4) smokes of 1 task, and one nightly of at
+most `MAX_NIGHTLY_TASKS` (12) tier-2 tasks, which is D-0015's per-run cap, each task played three times as the frozen
+runner is written. So the runs that start on one UTC day play at most 16 tasks, 48 trials, as the code below is held;
+a nightly that starts before midnight can finish after it. Its first job counts that day's smokes and nightlies from the workflow's own runs before
 anything else starts, and stops the run when the cap is used or the count cannot be read. It reads every page of the
 last two days' runs and every attempt's jobs, and puts each run on the UTC day its first smoke or nightly job started,
 so a run made before midnight that plays after it counts on the day it played. A dispatch counts against the same
@@ -55,37 +56,36 @@ workflow. D-0015's monthly alerts and its 25 USD stop by hand cover this workflo
 
 ## What holds the limits
 
-The workflow's text exactly as it was checked, not tests of chosen lines. Three rounds of review each found a new
-one-line edit (a job `name:`, a matrix on the smoke, a literal cluster list, a dropped `pipefail`) that raised spend
-with every behaviour test green, so no set of those tests is claimed to catch every edit. What holds:
+Gated and frozen texts, and one test, hold them. Nothing here is a list of everything a run executes.
 
-- `.github/workflows/tier2.yml` is a gate (`scripts/gate-guard.mjs`), so no edit to it merges without the
-  `gate-change` label. gate-guard checks only that the label is there. That the label goes on only after another
-  thread has checked that exact change is Kyle's rule ("Merge after second check"), kept by the loop: every agent acts
-  under one GitHub login, so no code here tells a checker from an author.
-- `scripts/tier2-workflow.test.mjs` pins the workflow's sha256 and is itself a gate, so an edit to the workflow also
-  fails the tests until the pin moves in the same pull request, and the pin cannot be dropped without the label.
-- `pnpm evals` is pinned there to `scripts/evals.ts`, and package.json may hold no `preevals` or `postevals` script,
-  which pnpm would run with it. `scripts/evals.ts` is frozen with the runner (`scripts/evals/runner.ts`: three trials a
-  task, the tier-2 tasks of the named cluster or id only), so neither changes without the label.
-- Existing tasks under `test/evals/` are frozen. An added task file is allowed without the label, and the test holds
-  what it can add to a run: no task id may be defined twice, so the smoke selects exactly one task, and the workflow's
-  count of each cluster must equal the runner's selection, so the nightly's 12 count it.
+**Held:**
 
-Not held here, each a change that merges without the label and that only review stands in front of; D-0015's monthly
-alerts and its 25 USD stop by hand are the backstop for all of them:
+- The text of `.github/workflows/tier2.yml`, which is a gate (`scripts/gate-guard.mjs`): no edit to it merges without
+  the `gate-change` label. gate-guard checks only that the label is there. That it goes on after a second check by
+  another thread is Kyle's rule ("Merge after second check"), kept by the loop: every agent acts under one GitHub
+  login, so no code here tells a checker from an author.
+- The text of `scripts/tier2-workflow.test.mjs`, also a gate. It pins the workflow's sha256, so an edit to the workflow
+  fails the tests until the pin moves in the same pull request.
+- What that test asserts, in the environment it runs in (a checkout of the repository, with `PATH` and `HOME` only and
+  no secret): package.json's `evals` script is `node --conditions=development scripts/evals.ts`, and it has no
+  `preevals` or `postevals` script; loading every task file defines no task id twice and selects exactly one task for
+  `T-P11-16`; for every cluster, the workflow's task count equals the runner's selection.
+- The repository text of the frozen files: `scripts/evals.ts`, `scripts/evals/runner.ts` (three trials a task, the
+  tier-2 tasks of the named cluster or id) and the existing files under `test/evals/`. Frozen is the text in the
+  repository, not what runs: other code in the job can change the checkout before the runner starts.
 
-- How many model calls one trial makes: the agent's code and the task's graders and steps.
-- Code that runs in every `pnpm evals` call outside the frozen files: `scripts/evals/slot.ts` and what it imports
-  (the preview plan and pool scripts, the software passkey), and any added file under `test/evals/`, which the runner
-  imports, so its top-level code runs even when it defines no task.
-- pnpm's own configuration (`pnpm-workspace.yaml`, an `.npmrc`), which can change how `pnpm evals` runs.
-- Another branch's copy of the workflow. "Only this repository's own push to main" and the caps hold for main's copy;
-  a dispatch of an edited copy on another branch reads the same repository secrets, as D-0015 already says of any
-  branch's workflow.
+**Not held here:** every other piece of code the playing jobs run, with the slot's secrets in reach, and anything that
+behaves differently in a job's environment than in the test's. Only review stands in front of a change to it; it can
+change what a run plays or how many model calls it makes without the label. Examples, not a complete list: install
+lifecycle scripts, `pnpm preview` and the scripts it imports, `scripts/evals/slot.ts` and its imports, files added
+under `test/evals/` (their top-level code runs on import, and can do something else when the slot's variables are
+set), pnpm's configuration, `scripts/trunk-watch-issue.mjs`, and the agent's own code, which decides how many model
+calls one trial makes. Also not held: another branch's copy of the workflow, which reads the same repository secrets,
+as D-0015 already says of any branch's workflow. The backstop for all of it is D-0015's monthly alerts and its 25 USD
+stop by hand.
 
-The other tests in that file show that the checked text keeps the caps on every path they try; they are evidence for
-the checker, not the guard.
+The test's other cases show that the checked text keeps the caps on every path they try; they are evidence for the
+checker, not the guard.
 
 ## Slots
 

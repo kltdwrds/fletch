@@ -12,12 +12,12 @@ name: tier2
 # it on. Deleting it turns it off. Agents are given no Cloudflare token, but evals.yml hands the slot token to a
 # same-repository PR's own code, so the switch tells Kyle from an agent only while no agent lifts that token out of a
 # PR run on purpose (D-0046). Every run plays only a commit that is on main.
-# Spend, enforced here: per UTC day, by when a job started, at most MAX_SMOKES_PER_DAY smokes (1 task x 3 trials
-# each) and one nightly of at most MAX_NIGHTLY_TASKS tasks x 3 trials, D-0015's per-run cap (D-0046). A re-run spends
+# Spend, counted here: per UTC day, by when a job started, at most MAX_SMOKES_PER_DAY smokes of 1 task and one nightly
+# of at most MAX_NIGHTLY_TASKS tasks, D-0015's per-run cap, three trials a task as the runner is written (D-0046). A re-run spends
 # nothing: only a run's first attempt plays, so a red run is retried by a new dispatch, which counts. This file's
 # text as checked holds these limits for main's copy: it is a gate, and scripts/tier2-workflow.test.mjs, a gate too,
-# pins its sha256, so an edit fails the tests until the pin moves with it under the gate-change label. What else they
-# rest on, and what is not held here (calls per trial, code the runner imports), is in D-0046.
+# pins its sha256, so an edit fails the tests until the pin moves with it under the gate-change label. D-0046 says
+# exactly which other texts are held; any other code these jobs run is held by review alone.
 # Slots: the pool's two branch slots are shared with branch sessions and evals.yml. A job that finds none free waits a
 # minute between tries, then ends green saying so; busy is not a failure.
 on:

@@ -1,10 +1,9 @@
-// D-0046: tier 2 on main spends nothing until Kyle sets its own token, starts only from this repository's own deploy of
-// a push to main, plays only commits on main, and stays under its daily caps. The first test is the guard: it pins the
-// workflow's text, as checked, by its digest, and `pnpm evals` to the frozen runner; this file is a gate itself
-// (scripts/gate-guard.mjs), so neither moves without the gate-change label, which Kyle's rule puts on only after a second
-// check (D-0046 says what that does and does not hold). The rest run the
-// workflow's own step scripts in bash, as evidence that the checked text keeps the caps, not as a claim to catch every
-// edit.
+// D-0046's tests of tier 2 on main. The first is the guard: it pins the workflow's text, as checked, by its digest,
+// and package.json's `evals` script with no pre or post script beside it. This file is a gate itself
+// (scripts/gate-guard.mjs), so a change to either fails here until this file moves too, under the gate-change label.
+// The rest run the workflow's own step scripts in bash, as evidence that the checked text spends nothing until Kyle
+// sets its token, starts only from this repository's own deploy of a push to main, plays only commits on main and
+// counts its daily caps; they are not a claim to catch every edit. What holds and what does not: D-0046.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -63,10 +62,10 @@ function runStep(id, env, cwd = root, bin = {}, from = wf) {
  * The sha256 of .github/workflows/tier2.yml as its second check read it. An edit to the workflow fails here until
  * this moves in the same pull request, under the gate-change label (D-0046).
  */
-const CHECKED_WORKFLOW = '3a968f148c7f893749102c0df4275b84c752e4522e1de176daee17aa9d2a68ff';
+const CHECKED_WORKFLOW = '00380b5889c661754e12035579776029cb259e3efc521a02818f40101221d168';
 
 describe('[F19] tier2 on main (D-0046)', () => {
-  it('runs only the workflow text that was checked, and `pnpm evals` is the frozen runner\'s command line', () => {
+  it('pins the workflow text that was checked, and package.json\'s evals script with no pre or post script', () => {
     const digest = createHash('sha256').update(readFileSync(path.join(root, '.github/workflows/tier2.yml'))).digest('hex');
     assert.equal(digest, CHECKED_WORKFLOW, 'tier2.yml changed: its limits hold only as checked, so move this pin in the same PR, under the gate-change label (D-0046)');
     const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
@@ -227,7 +226,7 @@ describe('[F19] tier2 on main (D-0046)', () => {
     assert.equal(JSON.parse(runStep('list', { DAY: '0', MAX_NIGHTLY_TASKS: '3' }).outputs.list).length >= 1, true);
   });
 
-  it('plays nothing but T-P11-16 in a smoke and the listed clusters at night, and nothing else sets what plays or counts', () => {
+  it('calls the runner only for T-P11-16 in a smoke and the listed clusters at night, and nothing else in the workflow sets what plays or counts', () => {
     // Every run script in the file, a block or one line.
     const lines = wf.split('\n');
     const runs = [];
@@ -263,7 +262,7 @@ describe('[F19] tier2 on main (D-0046)', () => {
     assert.doesNotMatch(wf, /^\s+(NOW|DAY):/m, 'nothing sets the clock the budget and the list read');
     assert.ok(!wf.includes('GITHUB_ENV'), 'no step writes the env of the next');
     assert.equal(wf.split('\n          KIND:').length - 1, 1, 'one KIND');
-    // Only the actions named here run code in a job.
+    // The workflow uses only these actions.
     for (const [, uses] of wf.matchAll(/uses: (\S+)/g)) assert.match(uses, /^(actions\/(checkout|setup-node|cache|upload-artifact|download-artifact)|pnpm\/action-setup)@v\d+$/, uses);
     // The runner plays a cluster's tasks by each task's own cluster and tier fields; the list and the nightly count them
     // with grep over the cluster's folders. Both of the workflow's counting lines must give the runner's count for every
@@ -276,7 +275,8 @@ describe('[F19] tier2 on main (D-0046)', () => {
       }),
     );
     const runner = loaded.counts;
-    // The smoke plays one task: no file, added or not, defines a second task under its id (or any id twice).
+    // Loaded as this test loads them (PATH and HOME only, no secret): no task id twice, and one task for the smoke. A
+    // file that defines tasks differently under a job's environment is not seen here (D-0046, not held).
     assert.equal(loaded.smoke, 1, 'the smoke selects one task');
     assert.deepEqual(loaded.ids.filter((id, i) => loaded.ids.indexOf(id) !== i), [], 'a task id defined twice');
     const listCount = stepRun('list').split('\n').find((l) => l.trim().startsWith('t=$(grep'));
