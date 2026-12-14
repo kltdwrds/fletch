@@ -9,7 +9,7 @@ import { down, gc, loadLease, up } from './preview.mjs';
 import { fakeAccount, fakeSlot, fakeSlotsFetch } from './preview-fakes.mjs';
 import { leaseLabel, RENDERER_BINDING, RENDERER_CONTAINER, SECRETS, sha256Hex, slotPlan, stagingSlots } from './preview-plan.mjs';
 import { loadInventory, provision, saveInventory } from './preview-pool.mjs';
-import { convert, deployStaging, LEASE_CODE_READS, LEASE_CODE_WAIT_MS, stagingSlot, unstage } from './preview-staging.mjs';
+import { convert, deployStaging, LEASE_CODE_READS, LEASE_CODE_WAIT_MS, PROVE_READS, PROVE_WAIT_MS, proveStaging, stagingSlot, unstage } from './preview-staging.mjs';
 
 // The staging slot (scripts/preview-staging.mjs) against the fakes of scripts/preview-fakes.mjs: converting slot 1 in
 // place keeps its data and secrets, a staging deploy never rotates them, and no lease command takes, releases or wipes it.
@@ -303,6 +303,61 @@ describe('staging: the deploy on merge', () => {
     await convert(main());
     await rejectsWith(deployStaging(main({ branch: 'claude/x' })), 'PREVIEW_STAGING_NOT_MAIN');
     await rejectsWith(deployStaging(main({ treeClean: () => false })), 'PREVIEW_STAGING_DIRTY');
+  });
+});
+
+describe('staging: the deploy proves itself', () => {
+  it('passes once /health names the commit, reading again while the deploy propagates; no sleep but the injected one', async () => {
+    await heldByMergedBranch();
+    await convert(main());
+    await deployStaging(main({ mode: 'token' }));
+    const NEXT = 'e'.repeat(40);
+    // The workflow's commit reaches /health on the third read, as a new deploy reaches every location.
+    let reads = 0;
+    const real = main().fetch;
+    const fetch = async (url, init) => {
+      const r = await real(url, init);
+      if (!url.endsWith('/health') || ++reads < 3) return r;
+      return Response.json({ ...(await r.json()), deploy: NEXT });
+    };
+    const waits = [];
+    const { reads: took } = await proveStaging(main({ fetch, sleep: async (ms) => waits.push(ms) }), NEXT);
+    assert.equal(took, 3);
+    assert.deepEqual(waits, [PROVE_WAIT_MS, PROVE_WAIT_MS]);
+  });
+
+  it('refuses PREVIEW_STAGING_NOT_PROVEN when /health keeps naming another commit, and never names the host', async () => {
+    await heldByMergedBranch();
+    await convert(main());
+    await deployStaging(main({ mode: 'token' }));
+    const logs = [];
+    const ctx = main({ log: (l) => logs.push(l) });
+    const err = await proveStaging(ctx, 'e'.repeat(40)).catch((e) => e);
+    assert.equal(err.code, 'PREVIEW_STAGING_NOT_PROVEN');
+    assert.match(err.message, new RegExp(`deploy ${HEAD}`), 'the last answer names the commit staging serves');
+    assert.equal(logs.length, PROVE_READS);
+    const host = slotPlan(1, SUB).host;
+    for (const text of [err.message, ...logs]) assert.ok(!text.includes(host) && !text.includes(SUB), text);
+  });
+
+  it('refuses a slot that does not answer, and a commit that is not 40 hex, with the host hidden', async () => {
+    await heldByMergedBranch();
+    await convert(main());
+    const host = slotPlan(1, SUB).host;
+    const signals = [];
+    const down = main({
+      fetch: async (_url, init) => {
+        signals.push(init?.signal);
+        throw new Error(`getaddrinfo ENOTFOUND ${host}`);
+      },
+    });
+    const err = await proveStaging(down, HEAD).catch((e) => e);
+    assert.equal(err.code, 'PREVIEW_STAGING_NOT_PROVEN');
+    assert.equal(signals.length, PROVE_READS);
+    assert.ok(signals.every((s) => s instanceof AbortSignal), 'every read has a time limit, so a stalled answer cannot hold the job');
+    assert.ok(!err.message.includes(host), err.message);
+    await rejectsWith(proveStaging(main(), 'cfefd1a'), 'PREVIEW_STAGING_PROVE_USAGE');
+    await rejectsWith(proveStaging(main(), undefined), 'PREVIEW_STAGING_PROVE_USAGE');
   });
 });
 

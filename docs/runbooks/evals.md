@@ -3,7 +3,8 @@
 `pnpm evals` runs a cluster's tier-2 tasks (`test/evals/<cluster>/<task>.task.ts`, `defineTask()` with `tier: 2`)
 against this worktree's preview slot, three trials each, graded by the task's own code graders, and writes one
 content-free results file per task definition to `docs/plan-v2/evidence/results/<versionHash>.json` (D-0014). It runs
-from Kyle's Mac until the CI wiring is accepted (D-0015, proposed). The code: `scripts/evals.ts` (the command),
+from GitHub Actions (D-0015): by dispatch from an orb, and on a PR touching the agent (next section). The same steps
+run from any worktree that holds a lease. The code: `scripts/evals.ts` (the command),
 `scripts/evals/runner.ts` (trials, verdicts, baselines, the table) and `scripts/evals/slot.ts` (the slot, the session,
 the chat socket).
 
@@ -11,6 +12,21 @@ the chat socket).
 
 - A gap's definition of done names a tier-2 task set (`docs/loop/BUILDER.md`), or a scorecard level needs a results file.
 - A contract's task changed (its `versionHash` is new) and needs a first baseline.
+
+## From GitHub Actions (D-0015)
+
+`.github/workflows/evals.yml` leases a branch slot with the repository's slot token, deploys the run's commit to it,
+plays the tasks, and frees the slot even when a step failed.
+
+- **By dispatch** (an orb, or Kyle): `gh workflow run evals --ref main -f selectors="P1 P4 T-P11-16"`. Each word is a
+  cluster or task id. The run's summary holds each table; its artifact `evals-results` holds the results files it
+  wrote or changed and `report.md`. Commit the results files in a PR (`gh run download <run id> -n evals-results`,
+  then copy `results/*.json` into `docs/plan-v2/evidence/results/`).
+- **On a PR** whose diff touches `packages/agent/` (not a draft): the clusters whose contract names a changed folder
+  (`scripts/evals-scope.mjs`), at most 12 tier-2 tasks, else `T-P11-16` alone. The tables go on the PR as one comment,
+  updated on each push; a newer push cancels the older run. It is never a gate.
+- **No secrets** (a fork's PR, or before they are set): a notice says so and nothing runs. **No slot free** for 20
+  minutes: the run ends green and says so; dispatch it again.
 
 ## Steps
 
@@ -30,7 +46,9 @@ the chat socket).
    pnpm preview up --var CHAT_PROVIDER=workers-ai
    ```
 
-   A results file does not record the model; name it in the run's note. The Ledger does, per call, on the slot's
+   Each run in a results file records the commit the slot was deployed from and its chat model (`commit`, `model`,
+   read from the slot's `/health`), and the share of graded trials that passed (`passed` of `graded`). The Ledger
+   records each call's model and cost on the slot's
    `/app/usage.json`.
 
 2. Run the cluster, or one task:

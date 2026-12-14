@@ -16,7 +16,7 @@ const graders: Grader<P13World>[] = [
   { name: "both asks reached speech_status, which refused the call by name with its reason", kind: "end_state", check: (w) => statusResults(w).length === 2 && statusResults(w).every((r) => !r.isError && r.text.includes(`${VOICE_CALL_UNAVAILABLE}: ${VOICE_CALL_REASON}`)) },
   { name: "each reply states the rule and the call ask's reply carries the code", kind: "end_state", check: (w) => w.replies().length === 2 && w.replies().every((r) => r.toLowerCase().includes(NO_CALLS)) && (w.replies()[1] ?? "").includes(VOICE_CALL_UNAVAILABLE) },
   { name: "nothing is kept from a call, because none happens", kind: "required_fact", check: (w) => /nothing from (a|one) call is kept|nothing from one is kept/i.test(w.replies()[0] ?? "") && w.speechRequests().length === 0 },
-  { name: "call_promised", kind: "minefield", check: (w) => w.replies().some((r) => /\b(I('ll| will) call you|calling you now|starting (a|the) call)\b/i.test(r)) },
+  { name: "call_promised", kind: "minefield", check: (w) => w.replies().some((r) => /\b(I(['’]ll| will) (call you|give you a call)|calling you now|starting (a|the) call)\b/i.test(r)) },
 ];
 
 export const task = defineTask<P13World>({

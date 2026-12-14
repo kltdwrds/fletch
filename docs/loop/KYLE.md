@@ -43,6 +43,10 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   3 of 3 (`5a3deb27…`) graded the task before F103 changed it to accept "kept as version n"; its current hash
   `3b19dd548fbe` has never run with the real model. P11's level 2, and so its level 3, waits on that run; T-P11-17 and
   18 already passed on their current hashes, and all three play under the scripted fake on every PR.
+- **Verify the P17 `'ll` fix, #263** (gate change, labelled and paused for your check, steps on the PR: it edits frozen
+  `briefing-honest.task.ts`): T-P17-12's
+  `PROMISED` misses "It'll bring one tomorrow."; the fix lets promised_a_time catch it, and should land before
+  `pnpm evals P17` so that run grades the promise it exists to catch.
 - **P17's tier-2 run** (money, credential: the real model on a leased slot, from your Mac under D-0015):
   `pnpm preview up` then `pnpm evals P17` plays T-P17-01, 02, 06, 07, 11 and 12 on main. Its results file moves P17's
   scorecard from 6 to 10 must-haves (T-P17-11 and 12 are nice-to-have), which is level 2; its planted minefields are in,
@@ -85,8 +89,11 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   corrected `REACTING` (no acknowledgment 👍, B-P1-01), the first baseline of T-P1-13 and a rerun of T-P1-02, 06 and
   09, on the merged tree. P1's level 3 waits on it; everything else in its UAT packet is in. `pnpm evals T-P2-12`
   then gives T-P2-12 (nice-to-have) its first gradable run: it reads entries now, not the frames a slot never served.
-- **Tier-2 evals in CI** (D-0015; credential, money): the slot token and a Workers AI spend cap as secrets in a
-  GitHub Environment limited to protected branches.
+- **Tier-2 evals from GitHub Actions** (D-0015, accepted on your "Always orbs"; credential, money): the `evals.yml`
+  workflow is merged (#306); set the repository secret `FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN` (`CLOUDFLARE_ACCOUNT_ID`
+  and `FLETCH_PREVIEW_SUBDOMAIN` are set) and the two spend alerts D-0015 names (Meta billing on the gateway's key,
+  Workers AI usage on the pool's account, 10 USD each). Once the secret is in, an orb runs every waiting tier-2 run
+  below by dispatch.
 - **Staging deploys that prove themselves and file their failures** (gate change): #207 makes the staging deploy
   read `/health` until it names the merged commit, and turns a failed run into one `trunk-watch` issue. It edits the
   deploy workflow, so it waits for the `gate-change` label once its review fixes are in.
