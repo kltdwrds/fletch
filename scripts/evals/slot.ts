@@ -398,12 +398,19 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
   let failure: InfraError | null = null;
   const slot = {
     name: "none",
+    commit: null as string | null,
+    model: null as string | null,
     async resolve() {
       if (resolved || failure) return;
       try {
         resolved = await resolveLease(cwd, env);
         slot.name = resolved.name;
-        log(`evals: slot ${resolved.lease.slot} (${resolved.name}) is this worktree's; owner ${OWNER}`);
+        // What the slot runs, from its /health: the commit it was deployed from and its chat model (D-0015), so each
+        // result ties to code and a model. A slot that names neither (an older deploy) leaves them null.
+        const health = await http(resolved.base, "GET", "/health").catch(() => null);
+        slot.commit = typeof health?.body.deploy === "string" ? health.body.deploy : null;
+        slot.model = typeof health?.body.chat === "string" ? health.body.chat : null;
+        log(`evals: slot ${resolved.lease.slot} (${resolved.name}) is this worktree's; owner ${OWNER}; commit ${slot.commit ?? "unknown"}, chat model ${slot.model ?? "unknown"}`);
       } catch (error) {
         if (!(error instanceof InfraError)) throw error;
         failure = error;

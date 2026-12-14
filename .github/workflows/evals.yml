@@ -1,0 +1,218 @@
+name: evals
+# Tier-2 evals on a leased preview slot with the real model (D-0015): `pnpm evals` from GitHub Actions, never a gate.
+# - workflow_dispatch (an orb or Kyle starts it): `selectors` is one or more cluster or task ids (`P1 P4 T-P11-16`), run
+#   on the dispatched ref. Its results files go up as an artifact for the dispatcher to commit.
+# - pull_request touching packages/agent/: the clusters whose contract names a changed folder (scripts/evals-scope.mjs),
+#   at most 12 tier-2 tasks, else the smoke task T-P11-16; the table goes on the PR as one comment, updated per push.
+# The chat model is the slot's default, Muse Ember 1.1 through the AI Gateway (D-0044); each result records the commit
+# and the model its slot named. Spend per run: the selected tasks x 3 trials, at most 12 tasks on a PR (D-0015's cap).
+# Secrets are the repository's: FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN (the slot token, D-0008), CLOUDFLARE_ACCOUNT_ID and
+# FLETCH_PREVIEW_SUBDOMAIN. A run without them (a fork's PR, or before Kyle sets them) says so in a notice and plays
+# nothing. Slots: two branch slots, shared with branch sessions and tier2.yml; a run waits up to 20 minutes for one,
+# then ends green saying no slot was free.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: ["packages/agent/**"]
+  workflow_dispatch:
+    inputs:
+      selectors:
+        description: cluster or task ids, space-separated (P1 P4 T-P11-16)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# One run per PR, the newest push winning (a cancelled run still frees its slot); every dispatch runs.
+concurrency:
+  group: evals-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    if: github.event_name == 'workflow_dispatch' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.ready.outputs.ok }}
+      selectors: ${{ steps.select.outputs.selectors }}
+    steps:
+      # Each secret is read here only to test that it is set.
+      - id: ready
+        env:
+          TOKEN_SET: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN != '' }}
+          ACCOUNT_SET: ${{ secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+          SUBDOMAIN_SET: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN != '' }}
+        run: |
+          if [ "$TOKEN_SET$ACCOUNT_SET$SUBDOMAIN_SET" = truetruetrue ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+          msg="Tier-2 evals did not run: the repository's slot secrets are not set here (a fork's PR never sees them). See docs/runbooks/evals.md."
+          echo "::notice title=evals not set up::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v7
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          ASKED: ${{ inputs.selectors }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = workflow_dispatch ]; then
+            # Each word must be a cluster or task id, so nothing else reaches a shell or the runner.
+            for s in $ASKED; do [[ "$s" =~ ^(P[0-9]+|T-P[0-9]+-[0-9]{2,})$ ]] || { echo "::error::not a cluster or task id: $s"; exit 1; }; done
+            list=$(printf '%s\n' $ASKED | jq -Rsc 'split("\n") | map(select(. != ""))')
+          else
+            list=$(git diff --name-only "$BASE...$HEAD" | node scripts/evals-scope.mjs)
+          fi
+          [ "$list" != "[]" ] || { echo "::error::no selector"; exit 1; }
+          echo "selectors=$list" >> "$GITHUB_OUTPUT"
+          echo "Tier-2 selection: $list" >> "$GITHUB_STEP_SUMMARY"
+
+  evals:
+    needs: plan
+    if: needs.plan.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    # Above the steps' own limits together: the slot wait (20 minutes), the deploy, and the tasks at a 4-minute turn.
+    timeout-minutes: 320
+    steps:
+      # A PR's head commit, not GitHub's merge commit, so the commit each result names is one that can be checked out.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        timeout-minutes: 10
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(pnpm exec playwright-core --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      # The page readers (P3, P5, P7, P9, P12, P14, P16) read the app in headless Chromium.
+      - name: Install Chromium for the page readers
+        timeout-minutes: 10
+        run: pnpm exec playwright-core install --with-deps chromium
+      # A lease (five hours) outlasts the deploy and the tasks together, and a slot this job could not free (a runner lost
+      # mid-run) comes back to the pool when it lapses.
+      - name: Lease a slot and deploy this commit (pnpm preview up)
+        id: up
+        shell: bash
+        timeout-minutes: 45
+        env:
+          FLETCH_PREVIEW_AUTH: token
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
+          WAITS: 20
+        run: |
+          for i in $(seq 1 "$WAITS"); do
+            if pnpm preview up --ttl 5 > "$RUNNER_TEMP/up.out" 2>&1; then ok=1; else ok=0; fi
+            # The setup link carries the slot's one-time token: never in a log.
+            grep -v '/login?setup=' "$RUNNER_TEMP/up.out"
+            if [ "$ok" = 1 ]; then echo "leased=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+            grep -q 'no slot is free' "$RUNNER_TEMP/up.out" || exit 1
+            echo "evals: no branch slot is free (try $i of $WAITS); trying again in a minute"
+            sleep 60
+          done
+          # No slot was claimed, so the free step has nothing to release.
+          echo "leased=false" >> "$GITHUB_OUTPUT"
+          echo "::notice title=no slot free::Every branch slot stayed leased for $WAITS minutes; nothing ran. Dispatch the run again."
+          echo "No branch slot was free for $WAITS minutes, so nothing ran." > "$RUNNER_TEMP/report.md"
+      - name: Run the tasks (pnpm evals)
+        id: evals
+        if: steps.up.outputs.leased == 'true'
+        shell: bash
+        timeout-minutes: 230
+        env:
+          SELECTORS: ${{ needs.plan.outputs.selectors }}
+          FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
+        run: |
+          # GitHub runs bash with -e: a failed task (exit 1) must not end the loop before its table is kept.
+          set +e -uo pipefail
+          : > "$RUNNER_TEMP/report.md"
+          for s in $(jq -r '.[]' <<<"$SELECTORS"); do
+            pnpm evals "$s" 2>&1 | tee "$RUNNER_TEMP/evals-$s.log"
+            rc=${PIPESTATUS[0]}
+            # The table and the line under it that names the commit and the model; the verdicts are its. Exit 1 is a
+            # failed task, which the table shows; any other exit with no table is the runner's own, said as such.
+            { echo "### $s"; echo; sed -n '/^| Task |/,/^Ran on /p' "$RUNNER_TEMP/evals-$s.log"
+              grep -q '^| Task |' "$RUNNER_TEMP/evals-$s.log" || echo "No table: \`pnpm evals $s\` exited $rc before any task ran (see the run's log)."
+              echo; } >> "$RUNNER_TEMP/report.md"
+          done
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      # Also after a failed, timed-out or cancelled deploy: `up` claims the slot before it deploys.
+      - name: Free the slot (pnpm preview down)
+        if: always() && steps.up.outcome != 'skipped' && steps.up.outputs.leased != 'false'
+        shell: bash
+        timeout-minutes: 10
+        env:
+          FLETCH_PREVIEW_AUTH: token
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
+        # An `up` that failed before claiming anything left no slot: that is not a second failure.
+        run: |
+          pnpm preview down 2>&1 | tee "$RUNNER_TEMP/down.out"
+          rc=${PIPESTATUS[0]}
+          [ "$rc" = 0 ] || grep -q 'holds no slot' "$RUNNER_TEMP/down.out"
+      # The results files this run wrote or changed (content-free, D-0014), and the report.
+      - name: Collect the results
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/out/results"
+          git ls-files -z --modified --others --exclude-standard -- docs/plan-v2/evidence/results | xargs -0 -r cp -t "$RUNNER_TEMP/out/results"
+          [ -f "$RUNNER_TEMP/report.md" ] && cp "$RUNNER_TEMP/report.md" "$RUNNER_TEMP/out/report.md" || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: evals-results
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: ignore
+
+  # The table on the PR, as one comment updated on each run. Holds no secret; the only job whose token writes.
+  comment:
+    needs: evals
+    if: >-
+      always() && github.event_name == 'pull_request' && needs.evals.result != 'skipped' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      # A run that ended before any report uploads nothing; the comment then says so.
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: evals-results
+          path: ${{ runner.temp }}/in
+      - name: Post or update the comment
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          marker='<!-- fletch-evals -->'
+          report="$RUNNER_TEMP/in/report.md"
+          mkdir -p "$RUNNER_TEMP/in"
+          [ -s "$report" ] || echo "The run ended before any table (see the run)." > "$report"
+          body=$(printf '%s\n**Tier-2 evals on `%s`** (real model, never a gate; D-0015). [Run](%s)\n\n%s\n' "$marker" "${SHA:0:7}" "$RUN_URL" "$(cat "$report")")
+          id=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --paginate --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | tail -1)
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" > /dev/null
+          else gh api "repos/$REPO/issues/$PR/comments" -f body="$body" > /dev/null; fi
