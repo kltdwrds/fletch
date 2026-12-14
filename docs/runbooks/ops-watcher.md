@@ -26,7 +26,9 @@ the model (`docs/runbooks/evals.md`); `model_reply` (step 9), once switched on, 
 - A merge to main should be live on staging and you want proof: `merges` in `/status` lists each head the watcher
   saw, when staging first served it, and the seconds between.
 - An alert is listed: `staging_down`, `front_door`, `signed_in` and `deploy_late` (main's head not live 20 minutes
-  after the watcher saw it) turn `ok` false, as does `model_reply` on staging's commit while that check is on; `errors`, `tail_silent`, `twin_behind` and `github_unreachable` warn.
+  after the watcher saw it) turn `ok` false, as do `model_reply` on staging's commit while that check is on and
+  `route_model` on staging's commit (step 10); `errors`, `tail_silent`, `twin_behind`, `github_unreachable` and
+  `route_retiring` warn.
   `signed_in` is red only when the twin serves the commit staging serves. On another commit, or when the twin
   cannot say which commit it serves (it is gone, or a refresh stopped before its proof), the failure says nothing
   certain about staging and only warns; the clock behind `twin_behind` runs meanwhile.
@@ -60,6 +62,11 @@ outage, closed when a verdict shows the cause is off, and reopened if it returns
   it listed for an hour, so a single failed tool call stays a warning on the page. `watcher_down` is the script's own:
   the watcher gave no fresh verdict after three tries (no answer, not a 200, no verdict in it, or state `stale` or
   `unknown`). It is reported once per outage and closed by the next fresh verdict.
+- **Filed too:** `route_model`, red when a lookup of staging's commit found a route's model gone, and a warning when
+  no lookup of staging's commit in the last twelve hours judged the routes (staging moved on and the lookup fails, the
+  lookups keep failing, or `/health` names no models). `route_retiring`, a warning, while a route's model on staging's
+  commit has a retirement date ahead; the issue names the route, the model and the date. Both are left as they are
+  while `staging_down` is listed.
 - **Never filed:** `deploying` and `twin_behind`.
 - **Left as it is, neither filed nor closed,** while the verdict cannot judge it: `front_door` and `deploy_late` while
   `staging_down` is listed, `deploy_late` while `github_unreachable` is, and `signed_in` whenever the signed-in run is
@@ -97,7 +104,8 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    (`tail_consumers: [{ "service": "fletch-ops" }]`).
 5. Deploy the watcher: create the D1 database `fletch-ops`, apply `scripts/ops-watcher/schema.sql` (again before
    every later deploy too: it only adds what is missing), put the database id in
-   `scripts/ops-watcher/wrangler.jsonc`, deploy from that folder with wrangler, then set it as the staging Worker's
+   `scripts/ops-watcher/wrangler.jsonc`, deploy from that folder with wrangler (the config binds Workers AI as `AI`
+   for step 10's catalog read; without it `routes` is null), then set it as the staging Worker's
    tail consumer (the next staging deploy sets it too). It must stay on the account: a staging deploy names it, and
    Cloudflare refuses an upload naming a Worker the account lacks, so the deploy fails with `PREVIEW_STAGING_TAIL`
    and the slot keeps serving the main it had. Its rules are tested by `node --test scripts/ops-watcher.test.mjs`, which
@@ -183,3 +191,21 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    ledger for it. `REPLY_UNFINISHED` is a try with no result fifteen minutes after its claim, `REPLY_TWIN_CHANGED` a twin
    refreshed during the turn, `REPLY_HEALTH_UNREAD` a twin whose `/health` could not be read after it, and
    `REPLY_NOT_SENT` a walk that stopped before it could send.
+10. `route_model`: whether each route's model is still served, at no cost. Staging's `/health` names the model every
+    route calls under its vars (`models`, from `packages/agent/src/model/routes.ts`). The watcher looks each Workers AI
+    model there up in Workers AI's model catalog through its `AI` binding (`models()`, a catalog read that runs no
+    model), once for each commit staging serves and again every six hours. A model the catalog no longer lists, or one
+    whose `planned_deprecation_date` (a property Workers AI publishes ahead of time and keeps on a retired model, which
+    the catalog may still list) is today or earlier in UTC, is one Cloudflare retired, which fails every call on its
+    route: `route_model` is red. The date is judged on the watcher's clock, so the day it comes turns red even while
+    lookups fail. A date ahead raises `route_retiring`, a warning: move the route before that day. `/status` shows
+    `routes`: each route's model, `listed` (true, false when gone or past its date, null for a model on another
+    provider, such as chat on Meta, which `model_reply` proves instead) and `retires` (the date, `unknown` when the
+    catalog gives one in another shape, or null), the commit and when (`checked_at`).
+    A lookup that fails keeps the last result, is tried again at the next check, and shows as `last_failed_at`.
+    `checked` is true only for a lookup of staging's commit from the last twelve hours; without one `ok` is null and
+    `route_model` warns, so lookups that keep failing, or a staging whose `/health` has no `models`, show within half a
+    day and are never shown as fine. A model found gone on staging's commit stays red however old that lookup is: a
+    retired model does not come back. `ok` is true only when a recent lookup listed every Workers AI model; with no
+    route on Workers AI it is null and nothing is raised. Listed is not answering: a model can be listed and still
+    fail, which only a paid call or the twin's own failures show.

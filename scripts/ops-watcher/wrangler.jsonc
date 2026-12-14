@@ -11,6 +11,8 @@
   "triggers": { "crons": ["*/5 * * * *"] },
   "workers_dev": false,
   "d1_databases": [{ "binding": "DB", "database_name": "fletch-ops", "database_id": "<the deploy's database id>" }],
+  // Read only to look route models up in Workers AI's catalog (`models()`), which runs no model and costs nothing.
+  "ai": { "binding": "AI" },
   "services": [
     { "binding": "STAGING", "service": "fletch-pv-1" },
     { "binding": "UAT", "service": "fletch-uat" }

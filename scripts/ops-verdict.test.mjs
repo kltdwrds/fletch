@@ -87,6 +87,56 @@ describe('ops verdict: what is a failure, and when', () => {
     assert.deepEqual(judge(onStaging).due.map((c) => c.code), ['signed_in']);
   });
 
+  it('files a route whose model is gone as red, and a lookup not of staging\'s code as a warning that is never worded as fine', () => {
+    const since = at(0);
+    const models = { job: { model: 'x', listed: false }, chat: { model: 'y', listed: null }, '@kyle': { model: 'z', listed: false } };
+    const routes = (r) => ({ ok: null, checked: false, checked_at: at(0), commit: MAIN, same_code_as_staging: true, last_failed_at: null, models, ...r });
+    const late = { now: 3 * GRACE_MS, alerts: [{ code: 'route_model', since }] };
+    const due = (r) => judge(verdict({ ...late, routes: r })).due;
+    assert.deepEqual(judge(verdict({ ...late })).listed, [], 'a watcher without the lookup is not judged');
+    assert.deepEqual(judge(verdict({ ...late, alerts: [...late.alerts, { code: 'staging_down', since }], routes: routes({ ok: false, checked: true }) })).due.map((c) => c.code), ['staging_down'], 'staging down says nothing about its routes');
+
+    const [gone] = due(routes({ ok: false, checked: true }));
+    assert.equal(gone.lines[0], `OPS_ROUTE_MODEL: the ops watcher has listed route_model (red) since ${since}`);
+    assert.ok(gone.lines.includes(`route models looked up at ${at(0)} on ${MAIN.slice(0, 12)}: retired or gone from Workers AI's catalog for job`), gone.lines.join('\n'));
+    assert.ok(!gone.lines.join('\n').includes('@'));
+
+    // Not checked: an older commit's lookup, lookups that keep failing, or none at all. A warning, said as such.
+    for (const r of [routes({ commit: OLD, same_code_as_staging: false }), routes({ last_failed_at: at(GRACE_MS) }), { ok: null, checked: false, checked_at: null, commit: null, last_failed_at: at(GRACE_MS), models: null }]) {
+      const [c] = due(r);
+      assert.equal(c.lines[0], `OPS_ROUTE_MODEL: the ops watcher has listed route_model (warn) since ${since}`, JSON.stringify(r));
+      const line = c.lines.find((l) => l.startsWith('route models'));
+      assert.ok(line.startsWith("route models not checked on staging's code: last lookup at "), line);
+      assert.ok(line.endsWith(`last failed try at ${r.last_failed_at ?? 'unknown'}`), line);
+      assert.ok(!line.includes('listed'), line);
+    }
+    // Checked and fine, or checked with nothing to judge: each says which.
+    const fine = { ok: true, checked: true, checked_at: at(0), commit: MAIN, models: { job: { model: 'x', listed: true } } };
+    assert.ok(judge(verdict({ now: 0, routes: fine })).due.length === 0);
+    const words = (r) => judge(verdict({ now: GRACE_MS, alerts: [{ code: 'staging_down', since }], routes: r })).due[0].lines.find((l) => l.startsWith('route models'));
+    assert.equal(words(fine), `route models looked up at ${at(0)} on ${MAIN.slice(0, 12)}: every Workers AI model listed`);
+    assert.equal(words({ ...fine, ok: null, models: { chat: { model: 'y', listed: null } } }), `route models looked up at ${at(0)} on ${MAIN.slice(0, 12)}: no route calls a Workers AI model, nothing judged`);
+  });
+
+  it('files a retirement date ahead as a warning naming the route, the model and the date', () => {
+    const since = at(0);
+    const models = {
+      job: { model: '@cf/zai-org/glm-5.3-flash', listed: true, retires: '2026-11-20' },
+      caption: { model: '@cf/x/y', listed: true, retires: 'unknown' },
+      chat: { model: 'muse-ember-1.1', listed: null, retires: null },
+      embedding: { model: '@cf/b/e', listed: true, retires: null },
+      '@kyle': { model: '@cf/z', listed: true, retires: '2026-11-20' },
+      verifier: { model: '[x](y)', listed: true, retires: '2026-11-20' },
+      subagent: { model: '@cf/s', listed: true, retires: '<b>soon</b>' },
+    };
+    const routes = { ok: true, checked: true, checked_at: at(0), commit: MAIN, same_code_as_staging: true, models };
+    const late = { now: 3 * GRACE_MS, alerts: [{ code: 'route_retiring', since }], routes };
+    const [c] = judge(verdict(late)).due;
+    assert.equal(c.lines[0], `OPS_ROUTE_RETIRING: the ops watcher has listed route_retiring (warn) since ${since}`);
+    assert.ok(c.lines.includes(`route models looked up at ${at(0)} on ${MAIN.slice(0, 12)}: every Workers AI model listed; retiring: job (@cf/zai-org/glm-5.3-flash) on 2026-11-20, caption (@cf/x/y) on unknown`), c.lines.join('\n'));
+    assert.deepEqual(judge(verdict({ ...late, routes: undefined })).listed, [], 'a watcher without the lookup is not judged');
+  });
+
   it('quotes only what has the shape of a time, a commit or a count', () => {
     const odd = verdict({ now: GRACE_MS, alerts: down(at(0)), main: { commit: '**@kyle** [x](y)' }, failures: { last_hour: '@everyone' } });
     const [c] = judge(odd).due;
