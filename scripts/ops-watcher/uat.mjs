@@ -3,6 +3,7 @@
 // watcher reaches it through the `UAT` service binding, so the host below is never resolved. Each step records a
 // name, a status and a refusal code only: a response body can carry a recovery code, and none is ever kept.
 import { authenticate, loadPasskey, register } from './passkey.mjs';
+import { modelTurn, REPLY_MS, replyOn } from './reply.mjs';
 
 export const ORIGIN = 'https://fletch-uat.invalid';
 const RP_ID = new URL(ORIGIN).hostname;
@@ -36,13 +37,17 @@ const wrote = (steps) => steps.some((s) => s.name === 'opens_a_chat' && s.ok);
 /**
  * One signed-in run. `deep(commit)` says whether to add the step that writes (opening a chat), which the watcher
  * asks for once per commit the twin serves; a run that registers the twin's first passkey adds it unasked.
- * Returns `{ ok, commit, failed, steps, deep }`; the first step that fails ends the run and names itself in
- * `failed`, and `deep` says whether the step that writes ran and passed.
+ * `reply(commit)` says whether to send one real model turn in that chat (reply.mjs); it is asked only while
+ * UAT_MODEL_TURN is "on", and off no turn is sent and no chat socket is opened whatever it says.
+ * Returns `{ ok, commit, failed, steps, deep, reply }`; the first step that fails ends the run and names itself in
+ * `failed`, `deep` says whether the step that writes ran and passed, and `reply` is the turn's
+ * `{ ok, code, model, provider, at }`, or null when none was sent. A failed turn does not fail the walk.
  */
-export async function signedInRun(env, { deep = () => false } = {}) {
+export async function signedInRun(env, { deep = () => false, reply = () => false, replyMs = REPLY_MS } = {}) {
   const steps = [];
   let commit = null;
   let session = null;
+  let answer = null;
   // A twin this run registered on is new: the step that writes runs on it whatever ran on that commit before.
   let fresh = false;
   const step = (name, ok, r) => {
@@ -96,9 +101,14 @@ export async function signedInRun(env, { deep = () => false } = {}) {
     const ledger = await call(env, 'GET', '/ledger/calls', { cookie });
     step('ledger_reads', ledger.status === 200 && Array.isArray(ledger.json?.calls), ledger);
 
-    if (fresh || deep(commit)) {
+    // The model turn needs a chat of its own, so asking for one adds the step that writes.
+    const turn = replyOn(env) && reply(commit) === true;
+    if (fresh || turn || deep(commit)) {
       const chat = await call(env, 'POST', '/chats', { cookie });
       step('opens_a_chat', chat.status === 201 && typeof chat.json?.chatId === 'string', chat);
+      if (turn) {
+        answer = await modelTurn(env, { origin: ORIGIN, cookie, chatId: chat.json.chatId, call, ms: replyMs }).catch((e) => ({ ok: false, code: `REPLY_${String(e?.name ?? 'ERROR').toUpperCase()}`.slice(0, 60), model: null, provider: null, at: null }));
+      }
     }
 
     const out = await call(env, 'POST', '/logout', { cookie });
@@ -106,12 +116,12 @@ export async function signedInRun(env, { deep = () => false } = {}) {
     step('sign_out', out.status === 204, out);
     const after = await call(env, 'GET', '/me', { cookie });
     step('old_session_is_refused', refused(after), after);
-    return { ok: true, commit, failed: null, steps, deep: wrote(steps) };
+    return { ok: true, commit, failed: null, steps, deep: wrote(steps), reply: answer };
   } catch (e) {
     const failed = steps.find((s) => !s.ok)?.name ?? 'error';
     if (failed === 'error') steps.push({ name: 'error', ok: false, status: null, code: String(e?.name ?? 'Error').slice(0, 60) });
     // A run that stops while signed in still signs out, so a failure leaves no session behind.
     if (session) await call(env, 'POST', '/logout', { cookie: session }).catch(() => null);
-    return { ok: false, commit, failed, steps, deep: wrote(steps) };
+    return { ok: false, commit, failed, steps, deep: wrote(steps), reply: answer };
   }
 }

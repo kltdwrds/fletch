@@ -1,6 +1,7 @@
 // The watcher's two jobs over its D1 database: run one check and write what it found, and read the verdict back.
 // Everything that touches the network comes in through `env` or `deps`, so node --test drives it against SQLite.
 import { failuresOf, isHeartbeat, mainFromRefs, readFrontDoor, readHealth, verdict } from './logic.mjs';
+import { MAX_ATTEMPTS, replyOn } from './reply.mjs';
 import { signedInRun } from './uat.mjs';
 
 const KEEP_DAYS = 14;
@@ -46,6 +47,15 @@ async function get(env, key) {
 }
 const put = (env, key, value) => env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, String(value));
 const num = (v) => Number(v) || null;
+/** The last model turn the watcher sent (reply.mjs), as stored: `{ commit, attempts, ok, code, model, provider, at, tried }`. */
+const replyRecord = (v) => {
+  try {
+    const r = JSON.parse(v ?? 'null');
+    return r && typeof r.commit === 'string' ? r : null;
+  } catch {
+    return null;
+  }
+};
 
 /** One check: read main and staging, judge, and write the row, the alerts and the merge timings. */
 export async function check(env, trigger, deps = {}) {
@@ -85,7 +95,7 @@ export async function check(env, trigger, deps = {}) {
   const signedIn = await signedInCheck(env, now, health, writes, deps);
   const errors = await env.DB.prepare('SELECT COUNT(*) AS n FROM failures WHERE at > ?').bind(now - 3600).first();
   const tailSince = num(await get(env, 'tail_last_at')) ?? startedAt;
-  const v = verdict({ now, main, behindSince, health, frontDoor, errorsLastHour: errors?.n ?? 0, tailSince, githubReachable: fetched !== null, signedIn });
+  const v = verdict({ now, main, behindSince, health, frontDoor, errorsLastHour: errors?.n ?? 0, tailSince, githubReachable: fetched !== null, signedIn, reply: signedIn?.reply ?? null });
 
   writes.push(
     env.DB.prepare('INSERT INTO checks (at, trigger, main, staging, health_ok, front_door_ok, state, alerts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(now, trigger, main, health.deploy, health.ok ? 1 : 0, frontDoor.ok ? 1 : 0, v.state, v.alerts.map((a) => a.code).join(',')),
@@ -112,6 +122,8 @@ const twinBound = (env) => !!env.UAT && !!env.UAT_PASSKEY;
  * staging's. The step that writes runs once per commit the twin serves, also when a later step of that run failed.
  * `stale` marks a run not known to be on the commit staging serves (another commit, or none it could read), which
  * says nothing certain about staging. Null with no twin bound.
+ * With UAT_MODEL_TURN "on", the run also sends one real model turn on each commit the twin serves until one passes,
+ * at most MAX_ATTEMPTS times a commit; `reply` is the last one's `{ ok, stale }`, null while the switch is off.
  */
 async function signedInCheck(env, now, health, writes, deps) {
   if (!twinBound(env)) {
@@ -119,8 +131,16 @@ async function signedInCheck(env, now, health, writes, deps) {
     return null;
   }
   const passed = await get(env, 'uat_passed_commit');
-  const run = await (deps.signedInRun ?? signedInRun)(env, { deep: (commit) => !!commit && commit !== passed }).catch(() => ({ ok: false, commit: null, failed: 'error', steps: [] }));
+  const on = replyOn(env);
+  let last = on ? replyRecord(await get(env, 'uat_reply')) : null;
+  const wants = (commit) => on && !!commit && (!last || last.commit !== commit || (!last.ok && last.attempts < MAX_ATTEMPTS));
+  const run = await (deps.signedInRun ?? signedInRun)(env, { deep: (commit) => !!commit && commit !== passed, reply: wants }).catch(() => ({ ok: false, commit: null, failed: 'error', steps: [], reply: null }));
   if (run.deep && run.commit) writes.push(put(env, 'uat_passed_commit', run.commit));
+  if (on && run.reply && run.commit) {
+    const r = run.reply;
+    last = { commit: run.commit, attempts: last?.commit === run.commit ? last.attempts + 1 : 1, ok: r.ok === true, code: r.code ?? null, model: r.model ?? null, provider: r.provider ?? null, at: r.at ?? null, tried: now };
+    writes.push(put(env, 'uat_reply', JSON.stringify(last)));
+  }
   writes.push(env.DB.prepare('INSERT OR REPLACE INTO uat (at, commit_sha, ok, failed, steps) VALUES (?, ?, ?, ?, ?)').bind(now, run.commit, run.ok ? 1 : 0, run.failed, JSON.stringify(run.steps)));
   let behindSince = num(await get(env, 'twin_behind_since'));
   // Only a twin known to serve staging's commit speaks for staging; an unknown commit on either side does not.
@@ -132,7 +152,7 @@ async function signedInCheck(env, now, health, writes, deps) {
     behindSince = now;
     writes.push(put(env, 'twin_behind_since', now));
   }
-  return { ok: run.ok, stale: !same, behindSince };
+  return { ok: run.ok, stale: !same, behindSince, reply: on && last ? { ok: last.ok, stale: last.commit !== health.deploy } : null };
 }
 
 /** A check on a reader's ask, at most one a minute however many readers ask at once: the row update is the lock. */
@@ -164,7 +184,7 @@ export async function recordTail(env, items, deps = {}) {
 /** The verdict as `/status` publishes it: counts, commits and times, and nothing a failure said. */
 export async function status(env, deps = {}) {
   const now = deps.now ?? nowS();
-  const [last, alerts, deploys, hour, day, kinds, tailLastAt, mainSeenAt, uat] = await Promise.all([
+  const [last, alerts, deploys, hour, day, kinds, tailLastAt, mainSeenAt, uat, replied] = await Promise.all([
     env.DB.prepare('SELECT * FROM checks ORDER BY at DESC LIMIT 1').first(),
     env.DB.prepare('SELECT code, since FROM alerts ORDER BY since').all(),
     env.DB.prepare('SELECT sha, seen_at, live_at, lag_s FROM deploys ORDER BY seen_at DESC LIMIT 10').all(),
@@ -175,6 +195,7 @@ export async function status(env, deps = {}) {
     get(env, 'main_seen_at'),
     // No twin, no signed-in verdict: an old row would read as today's, and an old database has no such table.
     twinBound(env) ? env.DB.prepare('SELECT at, commit_sha, ok, failed, steps FROM uat ORDER BY at DESC LIMIT 1').first().catch(() => null) : null,
+    twinBound(env) && replyOn(env) ? get(env, 'uat_reply').then(replyRecord) : null,
   ]);
   if (!last) return { ok: false, state: 'unknown', note: 'no check has run yet' };
   const codes = last.alerts ? last.alerts.split(',') : [];
@@ -189,6 +210,8 @@ export async function status(env, deps = {}) {
     failures: { last_hour: hour?.n ?? 0, last_24h: day?.n ?? 0, by_kind_24h: Object.fromEntries(kinds.results.map((k) => [k.kind, k.n])) },
     tail: { last_event_at: iso(num(tailLastAt)) },
     signed_in: uat ? { ok: uat.ok === 1, checked_at: iso(uat.at), commit: uat.commit_sha, same_code_as_staging: !!uat.commit_sha && uat.commit_sha === last.staging, failed_step: uat.failed, steps_passed: JSON.parse(uat.steps).filter((s) => s.ok).length } : null,
+    // Which model answered the last real turn on the twin, and when; `on: false` while UAT_MODEL_TURN is off.
+    model_reply: !twinBound(env) ? null : !replyOn(env) ? { on: false } : replied ? { on: true, ok: replied.ok, commit: replied.commit, same_code_as_staging: replied.commit === last.staging, model: replied.model, provider: replied.provider, answered_at: iso(replied.at), tried_at: iso(replied.tried), attempts: replied.attempts, code: replied.code } : { on: true, ok: null },
     merges: deploys.results.map((d) => ({ commit: d.sha, seen_at: iso(d.seen_at), live_at: iso(d.live_at), seconds_to_live: d.lag_s })),
   };
 }

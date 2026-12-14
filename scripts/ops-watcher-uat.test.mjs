@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 import { authenticate, b64u, derSignature, loadPasskey, register } from './ops-watcher/passkey.mjs';
 import { modulesOf, syncTwin, UNPROVEN } from './ops-watcher/twin.mjs';
+import { modelTurn, REPLY_TEXT } from './ops-watcher/reply.mjs';
 import { ORIGIN, signedInRun } from './ops-watcher/uat.mjs';
 
 // The verifier fletch's own login routes use, so a pass here is a pass there.
@@ -46,8 +47,43 @@ describe('the software passkey', () => {
 });
 
 /** A twin's login and private routes over the real verifier: one owner, one setup token, sessions in a set. */
-function fakeTwin({ setup, commit = 'a'.repeat(40), broken = null }) {
-  const twin = { passkey: null, sessions: new Set(), challenges: new Map(), chats: 0, seen: [] };
+function fakeTwin({ setup, commit = 'a'.repeat(40), broken = null, reply = 'done' }) {
+  const twin = { passkey: null, sessions: new Set(), challenges: new Map(), chats: 0, seen: [], sends: [], ledger: [], closed: 0 };
+  // The chat socket: a `send` starts a turn that ends as `reply` says. Every turn first sees another turn's end, which
+  // a check must not take for its own. A turn that ends `done` leaves its ok chat call in the ledger, unless unrecorded.
+  const socket = () => {
+    const on = {};
+    const fire = (frame) => {
+      for (const cb of on.message ?? []) cb({ data: JSON.stringify(frame) });
+    };
+    return {
+      accept() {},
+      addEventListener(type, cb) {
+        on[type] = [...(on[type] ?? []), cb];
+      },
+      close() {
+        twin.closed += 1;
+      },
+      send(raw) {
+        const f = JSON.parse(raw);
+        twin.sends.push(f.text);
+        const turn = crypto.randomUUID();
+        queueMicrotask(() => {
+          fire({ type: 'turn_done', turn: 'another-turn', chars: 9 });
+          fire({ type: 'turn_started', turn, id: f.id, text: f.text });
+          if (reply === 'silent') return;
+          if (reply === 'closes') {
+            for (const cb of on.close ?? []) cb({});
+            return;
+          }
+          if (reply === 'failed') return fire({ type: 'turn_failed', turn, code: 'MODEL_CALL_FAILED', reason: 'r', text: 't' });
+          twin.ledger.push({ runId: turn, route: 'chat', status: 'rate_limited', model: 'x', provider: 'meta', outputTokens: 0, at: 1 });
+          if (reply !== 'unrecorded') twin.ledger.push({ runId: turn, route: 'chat', status: 'ok', model: 'muse-ember-1.1', provider: 'meta', outputTokens: 2, at: 1765700000000, finishedAt: 1765700001000 });
+          fire({ type: 'turn_done', turn, chars: reply === 'empty' ? 0 : 4 });
+        });
+      },
+    };
+  };
   const json = (body, status = 200, headers = {}) => Response.json(body, { status, headers });
   const cookieOf = (token) => ({ 'set-cookie': `fletch_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600` });
   const mint = () => {
@@ -91,7 +127,11 @@ function fakeTwin({ setup, commit = 'a'.repeat(40), broken = null }) {
     if (!signedIn) return (init.headers?.accept ?? '').includes('text/html') ? new Response(null, { status: 302, headers: { location: '/login' } }) : json({ code: 'NO_SESSION' }, 401);
     if (path === '/me') return json({ tenant: 'fletch-uat', shape: 'standalone', person: 'sam@solo-sam.example', role: null });
     if (path === '/') return new Response('<!doctype html>', { headers: { 'content-type': 'text/html; charset=utf-8' } });
-    if (path === '/ledger/calls') return json({ calls: [] });
+    if (path === '/ledger/calls') {
+      const run = new URL(url).searchParams.get('run');
+      return json({ calls: run ? twin.ledger.filter((c) => c.runId === run) : [] });
+    }
+    if (/^\/chats\/[^/]+\/ws$/.test(path) && method === 'GET') return init.headers?.upgrade === 'websocket' ? { status: 101, webSocket: socket() } : json({ code: 'WEBSOCKET_REQUIRED' }, 426);
     if (path === '/chats' && method === 'POST') {
       twin.chats += 1;
       return json({ chatId: crypto.randomUUID() }, 201);
@@ -578,5 +618,47 @@ describe('the twin of staging', () => {
   it('reads the modules out of the multipart content the API returns', () => {
     assert.deepEqual(modulesOf(content('a\r\n\r\nb')), [{ name: 'app.js', type: 'application/javascript+module', source: 'a\r\n\r\nb' }]);
     assert.throws(() => modulesOf('not multipart'), /not multipart/);
+  });
+});
+
+describe('one real model turn on the twin', () => {
+  const env = async (twin, extra = {}) => ({ UAT: twin, UAT_PASSKEY: await newKey(), UAT_SETUP: 's', ...extra });
+  const socketCalls = (twin) => twin.seen.filter((l) => / \/chats\/[^/]+\/ws$/.test(l)).length;
+
+  it('sends nothing to the model while UAT_MODEL_TURN is not exactly "on", whatever the caller asks', async () => {
+    for (const value of [undefined, '', 'true', 'ON', 'on ', 'yes']) {
+      const twin = fakeTwin({ setup: 's' });
+      const run = await signedInRun(await env(twin, value === undefined ? {} : { UAT_MODEL_TURN: value }), { deep: () => true, reply: () => true });
+      assert.deepEqual([run.ok, run.reply, twin.sends.length, socketCalls(twin)], [true, null, 0, 0], `UAT_MODEL_TURN=${JSON.stringify(value)}`);
+    }
+    const twin = fakeTwin({ setup: 's' });
+    assert.equal((await modelTurn({ UAT: twin }, { origin: ORIGIN, cookie: 'c', chatId: 'x', call: () => assert.fail('no call') })).code, 'REPLY_OFF');
+    assert.deepEqual(twin.seen, [], 'off, it opens no socket at all');
+  });
+
+  it('switched on, sends one turn when asked and passes on a reply the ledger shows, keeping the model and never the words', async () => {
+    const twin = fakeTwin({ setup: 's' });
+    const on = await env(twin, { UAT_MODEL_TURN: 'on' });
+    await signedInRun(on);
+    const asked = [];
+    const run = await signedInRun(on, { reply: (commit) => asked.push(commit) > 0 });
+    assert.deepEqual(asked, ['a'.repeat(40)]);
+    assert.deepEqual(run.reply, { ok: true, code: null, model: 'muse-ember-1.1', provider: 'meta', at: 1765700001 });
+    assert.deepEqual([run.ok, run.failed, twin.sends, twin.closed], [true, null, [REPLY_TEXT], 1]);
+    assert.ok(run.steps.some((s) => s.name === 'opens_a_chat'), 'a chat is opened for the turn even when the writing step was not asked for');
+    assert.equal(twin.sessions.size, 0);
+    assert.doesNotMatch(JSON.stringify(run), /pong|ops watcher checking/);
+    const unasked = await signedInRun(on, { reply: () => false });
+    assert.deepEqual([unasked.reply, twin.sends.length], [null, 1]);
+  });
+
+  it('fails a turn that fails, ends empty, leaves no ok call, closes or never ends, and the walk still signs out', async () => {
+    const cases = { failed: 'MODEL_CALL_FAILED', empty: 'REPLY_EMPTY', unrecorded: 'REPLY_NOT_IN_LEDGER', closes: 'REPLY_SOCKET_CLOSED', silent: 'REPLY_TIMEOUT' };
+    for (const [reply, code] of Object.entries(cases)) {
+      const twin = fakeTwin({ setup: 's', reply });
+      const run = await signedInRun(await env(twin, { UAT_MODEL_TURN: 'on' }), { reply: () => true, replyMs: 50 });
+      assert.deepEqual([run.reply.ok, run.reply.code, run.reply.model], [false, code, null], reply);
+      assert.deepEqual([run.ok, run.steps.at(-1).name, twin.sessions.size], [true, 'old_session_is_refused', 0], reply);
+    }
   });
 });

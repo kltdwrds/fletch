@@ -14,18 +14,19 @@ UAT twin instead: `fletch-uat`, a Worker holding the code staging ran when the t
 uploaded module, byte for byte) and a tenant of its own, with its own bucket, index, objects and secrets, no
 workers.dev address and no custom domain. The watcher reaches it through a service binding and signs in with a software passkey (`scripts/ops-watcher/passkey.mjs`)
 whose key is a secret of the watcher's. Every check it walks the signed-out refusal, sign-in, `/me`, the home page,
-the ledger, sign-out and the refusal of the old session; once per commit it also opens a chat. It calls no model.
+the ledger, sign-out and the refusal of the old session; once per commit it also opens a chat. It calls no model
+unless the watcher's `UAT_MODEL_TURN` var is exactly `on` (step 9), which nothing sets and which is Kyle's yes.
 This proves the signed-in product on the commit the twin serves, with fixture data: not staging's own data, not a
 browser, and not staging's commit until the twin is refreshed (step 7). `signed_in.same_code_as_staging` in
 `/status` says which it is, so a pass on an older commit is not read as a pass on main. The tier-2 runner covers
-the model (`docs/runbooks/evals.md`).
+the model (`docs/runbooks/evals.md`); `model_reply` (step 9), once switched on, proves one real reply per commit.
 
 ## When
 
 - A merge to main should be live on staging and you want proof: `merges` in `/status` lists each head the watcher
   saw, when staging first served it, and the seconds between.
 - An alert is listed: `staging_down`, `front_door`, `signed_in` and `deploy_late` (main's head not live 20 minutes
-  after the watcher saw it) turn `ok` false; `errors`, `tail_silent`, `twin_behind` and `github_unreachable` warn.
+  after the watcher saw it) turn `ok` false, as does `model_reply` on staging's commit while that check is on; `errors`, `tail_silent`, `twin_behind` and `github_unreachable` warn.
   `signed_in` is red only when the twin serves the commit staging serves. On another commit, or when the twin
   cannot say which commit it serves (it is gone, or a refresh stopped before its proof), the failure says nothing
   certain about staging and only warns; the clock behind `twin_behind` runs meanwhile.
@@ -111,3 +112,15 @@ the model (`docs/runbooks/evals.md`).
    watcher's two secrets (`UAT_SETUP`, `UAT_PASSKEY`); the next check registers the passkey with the setup token.
    No secret is returned or logged. While the twin is gone `signed_in` warns. If a first run throws after its
    upload, delete the Worker before running it again, so the keys it minted are not left on a twin nobody proved.
+9. `model_reply`: one real chat turn on the twin (`scripts/ops-watcher/reply.mjs`). It is off unless the watcher's
+   var `UAT_MODEL_TURN` is exactly `on`; any other value, or none, sends nothing and opens no chat socket, and
+   `/status` shows `model_reply: { on: false }`. Turning it on spends on the chat provider's key (Muse Ember through
+   Meta), so it waits for Kyle's yes: set the var on `fletch-ops` in the dashboard or with `wrangler deploy --var
+   UAT_MODEL_TURN:on`, and remove it to stop. While on, each check sends one short message in the chat it opens on a
+   commit the twin serves, until one passes, at most three tries a commit: about one short turn per merge, three when
+   it fails. A turn passes only when it ends `turn_done` with reply text and the twin's ledger holds an ok `chat` call
+   for it with output tokens. `/status` gives the model and provider that answered, when, the commit, the tries and
+   a refusal code; never a word of the reply. A failure on staging's commit is red, on another commit a warning.
+   `REPLY_TIMEOUT` (no end in 90 s) and `REPLY_SOCKET_*` point at the twin or the socket; `REPLY_NOT_IN_LEDGER` means
+   text came back but no ok model call was recorded; a model code such as `MODEL_CALL_FAILED` comes from the turn
+   itself, so read the twin's ledger for it. A commit that used its three tries is not tried again; the next commit is.

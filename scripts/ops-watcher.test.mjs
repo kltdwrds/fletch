@@ -244,6 +244,70 @@ describe('fletch-ops watcher over its database', () => {
     assert.equal((await status(w.env, { now: T + 2100 + 2 * TWIN_BEHIND_SECONDS })).signed_in, null);
   });
 
+  it('sends no model turn while the switch is off, and one per commit, at most three tries, once it is on', async () => {
+    const w = world({ main: A, live: A });
+    w.env.UAT = {};
+    w.env.UAT_PASSKEY = 'key';
+    const twin = { commit: A, answer: { ok: true, code: null, model: 'ember-1.1', provider: 'meta', at: T }, sent: [] };
+    const at = (now) => ({
+      ...w.at(now),
+      signedInRun: async (_env, { deep, reply }) => {
+        deep(twin.commit);
+        const send = reply(twin.commit) === true;
+        if (send) twin.sent.push(twin.commit);
+        return { ok: true, commit: twin.commit, failed: null, deep: false, steps: [{ name: 'sign_in', ok: true }], reply: send ? { ...twin.answer } : null };
+      },
+    });
+
+    // Off (unset, or anything but exactly "on"): no turn is ever asked for, and the page says the check is off.
+    for (const value of [undefined, '', 'true', 'ON', 'on ', 'yes']) {
+      w.env.UAT_MODEL_TURN = value;
+      const v = await check(w.env, 'cron', at(T));
+      assert.ok(!v.alerts.some((a) => a.code === 'model_reply'));
+      assert.deepEqual((await status(w.env, { now: T })).model_reply, { on: false });
+    }
+    assert.deepEqual(twin.sent, []);
+
+    // On: one turn on A, and none again once it passed.
+    w.env.UAT_MODEL_TURN = 'on';
+    assert.deepEqual((await status(w.env, { now: T })).model_reply, { on: true, ok: null });
+    await check(w.env, 'cron', at(T + 300));
+    await check(w.env, 'cron', at(T + 600));
+    assert.deepEqual(twin.sent, [A]);
+    const read = (await status(w.env, { now: T + 600 })).model_reply;
+    assert.deepEqual(read, { on: true, ok: true, commit: A, same_code_as_staging: true, model: 'ember-1.1', provider: 'meta', answered_at: new Date(T * 1000).toISOString(), tried_at: new Date((T + 300) * 1000).toISOString(), attempts: 1, code: null });
+
+    // A new commit on the twin and staging that fails: red on staging's own commit, retried until the third try.
+    w.main = B;
+    w.live = B;
+    twin.commit = B;
+    twin.answer = { ok: false, code: 'REPLY_TIMEOUT', model: null, provider: null, at: null };
+    const red = await check(w.env, 'cron', at(T + 900));
+    assert.deepEqual([red.ok, red.state], [false, 'red']);
+    assert.ok(red.alerts.some((a) => a.code === 'model_reply'));
+    await check(w.env, 'cron', at(T + 1200));
+    await check(w.env, 'cron', at(T + 1500));
+    await check(w.env, 'cron', at(T + 1800));
+    assert.deepEqual(twin.sent, [A, B, B, B]);
+    assert.deepEqual(((s) => [s.ok, s.attempts, s.code])((await status(w.env, { now: T + 1800 })).model_reply), [false, 3, 'REPLY_TIMEOUT']);
+
+    // Staging moves on while the twin still holds B: the old failure only warns.
+    w.main = C;
+    w.live = C;
+    const stale = await check(w.env, 'cron', at(T + 2100));
+    assert.equal(stale.state, 'green');
+    assert.ok(stale.alerts.some((a) => a.code === 'model_reply'));
+    assert.equal((await status(w.env, { now: T + 2100 })).model_reply.same_code_as_staging, false);
+    assert.deepEqual(twin.sent, [A, B, B, B]);
+
+    // Switched off again: no turn, and no alert from the old record.
+    w.env.UAT_MODEL_TURN = undefined;
+    twin.commit = C;
+    const off = await check(w.env, 'cron', at(T + 2400));
+    assert.ok(!off.alerts.some((a) => a.code === 'model_reply'));
+    assert.deepEqual(twin.sent, [A, B, B, B]);
+  });
+
   it('opens a chat once per commit also when a later step of that run failed', async () => {
     const w = world({ main: A, live: A });
     w.env.UAT = {};
