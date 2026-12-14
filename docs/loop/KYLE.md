@@ -29,7 +29,8 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   (`FLETCH_PREVIEW_SUBDOMAIN` is unset). Three limits for the first run (#291): an edition still being written when a
   trial resets its seed fails that trial loudly rather than passing it; the editions loop's daily budget is not cleared
   by a reset, so many trials in one day can fail T-P20-09 and 10's build count; and `hashOf` hashes each grader's own
-  source but not the module-level regexes it calls.
+  source but not the module-level regexes it calls. None of the three stops a task under the fake: the four tasks
+  already play under the scripted fake on every PR, read by the slot's own readers.
 - **Sharing an idea for P20** (outside reach, KYLE.md item 4): Muse's `idea.share` publishes an idea at a link anyone
   signed in can open. fletch's `idea_share` refuses with `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9); deciding whether
   and to whom an idea may be published lets it work.
