@@ -23,6 +23,9 @@ permissions:
 jobs:
   gate-guard:
     name: gate-guard
+    # Only a pull request into main: one into another branch would run that branch's guard and gate-check with
+    # pull-requests: write, and main's rulesets are what this check serves.
+    if: github.event.pull_request.base.ref == 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

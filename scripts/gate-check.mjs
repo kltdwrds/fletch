@@ -27,6 +27,13 @@ import { fileURLToPath } from 'node:url';
 
 const THREAD = /T-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const SHA = /^[0-9a-f]{40}$/;
+/**
+ * Kyle's link: https and URL characters only, none of `<>()[]"'` or a backtick, so as an autolink it can neither close
+ * early nor carry markup.
+ */
+const LINK = /^https:\/\/[A-Za-z0-9\-._~:/?#@!$&*+,;=%]+$/;
+/** Room for the steps in one notice: GitHub refuses a comment past 65,536 characters, and Kyle must always be told. */
+export const MAX_STEPS = 20_000;
 /** The marker on the last line of the issue that collects gated merges for Kyle. */
 export const KYLE_MARKER = '<!-- gate-check: merged for Kyle -->';
 export const KYLE_TITLE = 'Gated changes for Kyle to look at';
@@ -51,7 +58,7 @@ export function parseCheck(body) {
     pass: first[1].toLowerCase() === 'pass',
     head: head && SHA.test(head) ? head : null,
     checker: THREAD.exec(field('checker').v ?? '')?.[0].toLowerCase() ?? null,
-    link: /^https:\/\/\S+$/.test(kyle.v ?? '') ? kyle.v : null,
+    link: LINK.test(kyle.v ?? '') ? kyle.v : null,
     steps: kyle.i < 0 ? '' : lines.slice(kyle.i + 1).join('\n').trim(),
   };
 }
@@ -129,6 +136,16 @@ export function verify({ repo, pr, base, head, io = realIo }) {
   return secondCheck({ comments: comments(io, repo, pr), owner, head, authors, unmarked });
 }
 
+/**
+ * Text as a fenced block that nothing in it can close: the fence is longer than any run of backticks in the text, and
+ * a tilde fence cannot close a backtick one. Nothing inside renders, links or mentions anyone.
+ */
+export function fenced(text) {
+  const run = Math.max(0, ...[...String(text).matchAll(/`+/g)].map((m) => m[0].length));
+  const fence = '`'.repeat(Math.max(3, run + 1));
+  return `${fence}text\n${text}\n${fence}`;
+}
+
 /** Posts the merged pull request's check to Kyle's issue. Returns the issue number it commented on. */
 export function notify({ repo, pr, sha, io = realIo }) {
   const owner = repo.split('/')[0];
@@ -138,8 +155,10 @@ export function notify({ repo, pr, sha, io = realIo }) {
   // A code span shows its text as it is: no mention, link or HTML in a title reaches Kyle live.
   const title = String(view.title).replace(/[\r\n`]/g, ' ').slice(0, 200);
   const lines = [`#${pr} merged as ${sha}: \`${title}\``, ''];
-  if (found.check?.pass && found.check.link) {
-    lines.push(`Checked by the thread its check names, https://ampcode.com/threads/${found.check.checker}; every agent posts as your login, so that name is the thread's own word. Look at: ${found.check.link}`, '', found.check.steps);
+  // The guard's own verdict on the check's fields; the authors were judged before the merge.
+  if (found.ok) {
+    const steps = found.check.steps.length > MAX_STEPS ? `${found.check.steps.slice(0, MAX_STEPS)}\n[cut at ${MAX_STEPS} characters: read the rest on the pull request]` : found.check.steps;
+    lines.push(`Checked by the thread its check names, https://ampcode.com/threads/${found.check.checker}; every agent posts as your login, so that name is the thread's own word. Look at: <${found.check.link}>`, '', 'Steps, as the check gave them:', '', fenced(steps));
   } else lines.push(`It merged without a passing second check on its last head (${found.code}). Look at it first.`);
   // Only the issue this workflow's bot opened: an issue anyone else wrote, marker and title included, is not Kyle's.
   const open = JSON.parse(io.gh(['issue', 'list', '--repo', repo, '--state', 'open', '--limit', '500', '--json', 'number,title,body,author']));

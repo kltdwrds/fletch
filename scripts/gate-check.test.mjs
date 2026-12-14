@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { authorThreads, commitThreads, KYLE_MARKER, KYLE_TITLE, notify, parseArgs, parseCheck, secondCheck, verify } from './gate-check.mjs';
+import { authorThreads, commitThreads, fenced, KYLE_MARKER, KYLE_TITLE, MAX_STEPS, notify, parseArgs, parseCheck, secondCheck, verify } from './gate-check.mjs';
 import { PROTECTED } from './gate-guard.mjs';
 
 const HEAD = 'a'.repeat(40);
@@ -22,6 +22,10 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     assert.equal(parseCheck(`Looks good.\n${check()}`), null, 'the verdict must be the first line');
     assert.equal(parseCheck(check({ head: 'abc' })).head, null);
     assert.equal(parseCheck(check({ link: 'javascript:alert(1)' })).link, null);
+    for (const link of ['https://a.example/<b>x</b>', 'https://a.example/x)', 'https://a.example/[x]', 'https://a.example/"x', "https://a.example/'x", 'https://a.example/`x', 'https://a.example/ x']) {
+      assert.equal(parseCheck(check({ link })).link, null, link);
+    }
+    assert.equal(parseCheck(check({ link: 'https://a.example/p?q=1&r=%20#s' })).link, 'https://a.example/p?q=1&r=%20#s');
   });
 
   it('passes only the owner\'s newest check of this head, by a thread that wrote none of the commits', () => {
@@ -94,9 +98,57 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     assert.equal(notify({ repo: 'o/r', pr: '7', sha: HEAD, io }), 9);
     assert.ok(issues[0].body.trimEnd().endsWith(KYLE_MARKER));
     assert.match(issues[0].body, /#7 merged as a{40}: `fix\(ci\): {2}x {2}INJECT`\n/);
-    assert.match(issues[0].body, /Look at: https:\/\/github\.com\/o\/r\/actions\/runs\/1\n\n1\. Open the run\./);
+    assert.ok(issues[0].body.includes('Look at: <https://github.com/o/r/actions/runs/1>\n\nSteps, as the check gave them:\n\n```text\n1. Open the run.\n2. See the prove step pass.\n```'), issues[0].body);
     assert.equal(notify({ repo: 'o/r', pr: '8', sha: HEAD, io }), 9);
     assert.deepEqual([issues.length, posted.length, posted[0].to], [1, 1, '9']);
+  });
+
+  /** A notify over one check comment and a PR whose head is HEAD, merged as `sha`; returns the body it posted. */
+  const told = (body, { sha = OLD, title = 't', listed = null } = {}) => {
+    let posted = '';
+    const io = {
+      git: () => '',
+      gh: (args, input) => {
+        if (args[0] === 'api') return JSON.stringify(body === null ? [] : [{ user: { login: 'o' }, body }]);
+        if (args[0] === 'pr') return JSON.stringify({ title, headRefOid: HEAD });
+        if (args[1] === 'list') return JSON.stringify(listed ?? []);
+        posted = input;
+        return 'https://github.com/o/r/issues/2\n';
+      },
+    };
+    const n = notify({ repo: 'o/r', pr: '7', sha, io });
+    return { posted, n };
+  };
+
+  it('judges the check on the PR head, not the merge commit, with the guard\'s own verdict', () => {
+    assert.match(told(check(), { sha: OLD }).posted, /Checked by the thread its check names/, 'the merge commit is not the head the check named');
+    const noChecker = told(check({ checker: 'me' })).posted;
+    assert.match(noChecker, /without a passing second check .*GATE_CHECK_NO_CHECKER/);
+    assert.doesNotMatch(noChecker, /threads\/null|Checked by/);
+    assert.match(told(check({ steps: '' })).posted, /GATE_CHECK_NO_STEPS/);
+  });
+
+  it('shows the check\'s steps and link inert: no mention, image, link, HTML, fake line or broken fence renders', () => {
+    const hostile = ['@kltdwrds look', '![x](https://evil.example/i.png)', '[#12 merged](https://evil.example)', '<details><summary>x</summary>', '````', '~~~', '#7 merged as abc: fake', '`````` inside'].join('\n');
+    const { posted } = told(check({ steps: hostile }));
+    const fence = '```````';
+    assert.ok(posted.includes(`${fence}text\n${hostile}\n${fence}`), posted);
+    const outside = posted.replace(`${fence}text\n${hostile}\n${fence}`, '');
+    assert.equal(outside.split('\n').filter((l) => l.startsWith('#7 merged')).length, 1, 'outside the fence, only the real line opens with it');
+    assert.equal(fenced('a ``` b'), '````text\na ``` b\n````');
+    assert.equal(fenced('plain'), '```text\nplain\n```');
+    // A link with markup in it is no link at all, so the notice says the check did not pass.
+    assert.match(told(check({ link: 'https://a.example/<b>x</b>' })).posted, /GATE_CHECK_NO_LINK/);
+  });
+
+  it('keeps the whole notice under GitHub\'s comment limit, however long the steps or the title', () => {
+    const { posted } = told(check({ steps: 'x'.repeat(200_000) }), { title: 'y'.repeat(10_000) });
+    assert.ok(posted.length < 65_536, String(posted.length));
+    assert.match(posted, new RegExp(`cut at ${MAX_STEPS} characters`));
+    assert.ok(posted.includes(`: \`${'y'.repeat(200)}\`\n`), 'the title is cut at 200');
+    assert.ok(!posted.includes('y'.repeat(201)));
+    // A new issue carries the same notice inside its intro, still under the limit.
+    assert.ok(told(check({ steps: 'x'.repeat(200_000) }), { listed: [] }).posted.length < 65_536);
   });
 
   it('still tells Kyle about a gated merge that had no passing check', () => {
@@ -155,6 +207,7 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     assert.equal(found(bot), 6);
     assert.equal(found({ ...bot, author: { login: 'github-actions[bot]' } }), 6);
     assert.equal(found({ ...bot, body: 'x' }), 12, 'no marker');
+    assert.equal(found({ ...bot, body: `${KYLE_MARKER}\nmore` }), 12, 'the marker not last');
     assert.equal(found({ ...bot, author: { login: 'github-actions' } }), 12, 'a login a person could hold');
   });
 
@@ -186,12 +239,19 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     assert.match(wf, /^ {4}permissions:\n {6}contents: read\n {6}issues: write\n {6}pull-requests: read\n {4}steps:/m);
     assert.equal((wf.match(/: write/g) ?? []).length, 1, 'issues: write is the only write');
     assert.match(wf, /run: node scripts\/gate-check\.mjs notify --repo "\$REPO" --pr "\$PR" --sha "\$SHA"$/m);
+    // Exactly three steps: main's checkout without credentials, node, the notice; nothing else runs as the bot.
+    const steps = wf.split(/^ {4}steps:\n/m)[1];
+    assert.equal((steps.match(/^ {6}- /gm) ?? []).length, 3);
+    assert.match(steps, /^ {6}- uses: actions\/checkout@v7\n {8}with:\n {10}ref: main\n {10}persist-credentials: false\n/m);
+    assert.match(steps, /^ {6}- uses: actions\/setup-node@v7\n/m);
+    assert.match(steps, /^ {6}- name: Tell Kyle \(scripts\/gate-check\.mjs\)\n/m);
   });
 
   it('is wired into gate-guard, and held by it', () => {
     const wf = readFileSync(new URL('../.github/workflows/gate-guard.yml', import.meta.url), 'utf8');
     const second = wf.split('- name: Second check')[1]?.split('- name:')[0] ?? '';
     assert.match(second, /if: steps\.label\.outputs\.ok == 'true'/);
+    assert.match(wf, /^ {4}name: gate-guard\n(?: {4}#.*\n)* {4}if: github\.event\.pull_request\.base\.ref == 'main'\n/m, 'only a pull request into main');
     assert.match(second, /HEAD=\$\(git rev-parse refs\/remotes\/pr\/head\)/, 'the check judges the head the guard judges');
     assert.match(second, /if node scripts\/gate-check\.mjs verify --repo "\$REPO" --pr "\$PR" --base "\$BASE" --head "\$HEAD"; then\n\s+echo "ok=true" >> "\$GITHUB_OUTPUT"\n\s+else\n\s+echo "ok=false" >> "\$GITHUB_OUTPUT"\n\s+fi/);
     assert.match(wf, /GATE_CHANGE: \$\{\{ steps\.label\.outputs\.ok == 'true' && steps\.second\.outputs\.ok == 'true' \}\}/);

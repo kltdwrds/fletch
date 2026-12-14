@@ -34,8 +34,13 @@ create.
 `scripts/gate-check.mjs` and its test are gates themselves (`PROTECTED.gates`), so a pull request that weakens the
 second check is held by it. Kyle's notices go only to an issue the Actions bot opened with the title and marker,
 never to a look-alike another login wrote. That holds against other logins only: a workflow on any pushed branch runs
-as the same bot and could open a look-alike first. The notice quotes the PR's title in a code span, so a title cannot
-mention anyone or show a link of its own, and only a merge into main sends one, from main's own script.
+as the same bot, so it could open a look-alike first, comment on or edit the real issue, or remove labels. The notice
+quotes the PR's title in a code span and the check's steps in a fence nothing in them can close, and links Kyle's link
+only when it holds no markup characters, so nothing a PR or its check says renders, links or mentions anyone; steps
+past 20,000 characters are cut so the notice always posts. Only a merge into main sends one, from main's own script,
+and gate-guard runs only on a pull request into main. The check reads the commits from the event's base to the head,
+and a base that lags the pull request's fork point brings main's own commits in: it fails closed, as
+`GATE_CHECK_AUTHOR_UNKNOWN` or `GATE_CHECK_SELF`, and a rebase clears it.
 
 A gated PR that was labelled and green before this record's guard landed keeps that green until something reruns
 gate-guard, since a rerun reuses the old event. None was open when it landed, and a label put on since 2026-12-14
