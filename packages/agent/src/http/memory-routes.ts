@@ -4,6 +4,7 @@
 // session (the caller passes it), reach only that person's own `Person`, and are writes from the app's own page (the
 // origin check `appRoutes` runs first). The chat has no route here and no forget tool (T-P6-07): only the owner's
 // signed-in page starts or confirms a forget.
+import { logCaughtFault } from "../obs/fault.ts";
 
 type Refusal = { ok: false; code: string; reason?: string };
 
@@ -36,6 +37,7 @@ const part = async (f: () => Promise<unknown>): Promise<unknown> => {
   try {
     return await f();
   } catch (e) {
+    logCaughtFault("memory.page", "MEMORY_UNAVAILABLE", e);
     return { ok: false, code: "MEMORY_UNAVAILABLE", reason: String(e instanceof Error ? e.message : e).slice(0, 160) };
   }
 };

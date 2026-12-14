@@ -1,4 +1,4 @@
-// How a model is reached (D1, AD-11; D-0020). Every path is the tenant's `AI` binding, so no token or
+// How a model is reached (D1, AD-11; D-0044). Every path is the tenant's `AI` binding, so no token or
 // provider key is in a tenant script:
 // - Workers AI: `ai.run(model, inputs, { returnRawResponse })`, plus `{ gateway }` with the gateway's
 //   log collection off only when the deploy configures `AI_GATEWAY_ID` (the base config does).

@@ -1,7 +1,9 @@
 // The feed record and its two loops as the Person object builds them (P20, D-0041), kept here so `objects/person.ts`
 // stays under its size cap: the store over the object's SQLite, the loops reading the person's memory synthesis and
-// active goals, and a call that starts a build arming the editions loop at once (B-P20-02).
+// active goals, and a call that starts a build arming the editions loop at once (B-P20-02), unless its daily budget is
+// spent, which the call then says rather than "started".
 import type { PersonGoals } from "../goals/store.ts";
+import { dayStart } from "../ledger/budget.ts";
 import { FEED_LOOPS, type FeedLoop, type LoopLedger, type LoopSettings } from "../loops/registry.ts";
 import { SYNTHESIS_PATH } from "../memory/home.ts";
 import type { PersonMemory } from "../memory/store.ts";
@@ -21,6 +23,8 @@ export interface PersonFeedWiring {
 export function personFeed(o: { sql: SqlStorage; owner: string; state: LoopSettings; model: { ai: Ai; ledger: unknown; tenant: string; wait: (ms: number) => Promise<void> }; memory: PersonMemory; goals: PersonGoals; now?: () => number }): PersonFeedWiring {
   const now = o.now ?? (() => Date.now());
   const store = new PersonFeed(o.sql, o.owner, now, () => o.state.get("feed-editions").enabled);
+  /** Whether the editions loop has spent its day, as the run would read it before its call (`LoopRun.admit`). */
+  const spent = async () => (await (o.model.ledger as LoopLedger).loopSpend(o.owner, "feed-editions", dayStart(now()))) >= o.state.get("feed-editions").budget;
   const loops = new FeedLoops({
     feed: store, state: o.state, now,
     model: { ai: o.model.ai, ledger: o.model.ledger as LoopLedger, tenant: o.model.tenant, wait: o.model.wait },
@@ -35,7 +39,8 @@ export function personFeed(o: { sql: SqlStorage; owner: string; state: LoopSetti
   return {
     store,
     call: async (c, requester, by, arm) => {
-      const r = await store.call(c, requester, by);
+      // Only an ask that could start a build reads the Ledger.
+      const r = await store.call(c, requester, by, c?.op === "generate" || c?.op === "brief-set" ? { spent: await spent() } : {});
       if (r.ok && "build" in r && r.build === "started") await arm();
       return r;
     },

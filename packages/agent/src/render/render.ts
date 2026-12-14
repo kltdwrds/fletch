@@ -2,6 +2,7 @@
 // script (M15.6's verify item chose the sidecar). This module is the pure half: what may be asked,
 // the request pandoc's server takes, and what its answer must be before it is called a render.
 // `renderer.ts` is the Durable Object that holds the container and only delegates here.
+import { logCaughtFault } from "../obs/fault.ts";
 
 /** The public image the container runs, by exact tag; `generate.ts` holds the deployed config to it. */
 export const RENDER_IMAGE = "docker.io/pandoc/minimal:3.11.0";
@@ -83,22 +84,28 @@ export async function readRenderResponse(res: Response, to: RenderFormat): Promi
   return { ok: true, to, bytes: bytes.length, base64: parsed.output, mediaType: MEDIA[to] };
 }
 
-/** Waits for the container's port: a fetch that fails while pandoc starts is retried until the deadline. */
-export async function untilReady(fetchOnce: () => Promise<Response>, opts: { attempts: number; pause: (ms: number) => Promise<void>; pauseMs: number }): Promise<Response | null> {
+/**
+ * Waits for the container's port: a fetch that fails while pandoc starts is retried until the deadline. Null once it
+ * gives up, which the caller refuses `RENDER_UNAVAILABLE`; the last fetch's fault is logged then, once, as `site`.
+ */
+export async function untilReady(fetchOnce: () => Promise<Response>, opts: { site: string; attempts: number; pause: (ms: number) => Promise<void>; pauseMs: number }): Promise<Response | null> {
+  let last: unknown;
   for (let i = 0; i < opts.attempts; i++) {
     try {
       return await fetchOnce();
-    } catch {
+    } catch (err) {
+      last = err;
       if (i < opts.attempts - 1) await opts.pause(opts.pauseMs);
     }
   }
+  logCaughtFault(opts.site, "RENDER_UNAVAILABLE", last);
   return null;
 }
 
 export async function render(raw: unknown, port: { fetch(req: Request): Promise<Response> }, pause: (ms: number) => Promise<void>): Promise<RenderResult> {
   const parsed = parseRenderInput(raw);
   if (!parsed.ok) return parsed;
-  const res = await untilReady(() => port.fetch(renderRequest(parsed.input)), { attempts: 40, pause, pauseMs: 500 });
+  const res = await untilReady(() => port.fetch(renderRequest(parsed.input)), { site: "render.ready", attempts: 40, pause, pauseMs: 500 });
   if (!res) return refuse("RENDER_UNAVAILABLE", "the render container did not answer within 20 s");
   return readRenderResponse(res, parsed.input.to);
 }

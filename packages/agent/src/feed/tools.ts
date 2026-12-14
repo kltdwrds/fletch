@@ -23,6 +23,7 @@ const BUILD: Record<BuildWord, string> = {
   running: "A build is already running, so no second one started; its posts land when it finishes. Say it is on its way, not that it is live.",
   none: "The text is the same as the stored brief, so nothing changed and no build started.",
   off: "The feed's editions are switched off in Settings (Background work), so no build started and none will. Say so, and that the person can switch them back on there.",
+  spent: "The feed's model budget for today is spent, so no build started; scheduled editions resume once it renews. Say so, and promise no time.",
 };
 
 export function feedNamespaces(api: FeedApi, person: string): Namespace[] {

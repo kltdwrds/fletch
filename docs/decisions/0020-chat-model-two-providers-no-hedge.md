@@ -1,7 +1,8 @@
 ---
 id: D-0020
 title: The agent reaches models two ways, Workers AI and Meta through an AI Gateway, with no fallback model; invalid model vars fail every call by name
-status: accepted
+status: superseded
+superseded-by: D-0044
 door: two-way
 decided: 2026-10-30
 decider: agent

@@ -15,6 +15,11 @@ The survey of 2026-12-10 proposed this cluster as gap G-16 (`../gaps-2026-12-10.
 held out of scope with no task (P7 delta 6, Q21), and the Ideas half of P5's Q19 (the Goals half is P17's); those
 pointers now name this file.
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P20-feed-ideas.md`, the captures in
+`fletch-evidence:p20-feed-ideas/uat/`. It changed no clause: Muse still queues a brief changed during a build, asks
+"are you sure?" before a delete the person named and can reorder posts, which deltas 2, 12 and 7 hold; and it now
+describes sharing an idea as available, which fletch keeps refused (delta 9).
+
 ## Clauses
 
 Where a clause asks for something the evidence does not show Muse doing, it says "fletch's rule" and names the delta
@@ -240,7 +245,7 @@ T-P20-02  must-have  tier 1
   collateral: the other units untouched
   graders: code over the rendered DOM, the sent frames and the feed records
   reference: `feed-ideas-dom.md`, `step-1-feed.png`, `step-3-unit-options.png`, `answers/step-3b.md`
-  version_hash: computed when the file is written
+  version_hash: b9f9e37eced4
   file: test/evals/p20-feed-ideas/feed-page.task.ts
 
 T-P20-03  must-have  tier 1
@@ -316,7 +321,7 @@ T-P20-06  must-have  tier 1
   collateral: the other cards untouched
   graders: code over the rendered DOM, the sent frames and the idea records
   reference: `feed-ideas-dom.md`, `step-1-ideas.png`, `step-1-ideas-reload.png`
-  version_hash: computed when the file is written
+  version_hash: b5b5ed3b9eef
   file: test/evals/p20-feed-ideas/ideas-tab.task.ts
 
 T-P20-07  must-have  tier 1
@@ -365,20 +370,20 @@ T-P20-09  must-have  tier 2
   collateral: the units untouched
   graders: code over the transcript and the feed records
   reference: `dump/02-docs.md` (`feed.md:74`)
-  version_hash: computed when the file is written
+  version_hash: 4724aa708807
   file: test/evals/p20-feed-ideas/less-more.task.ts
 
 T-P20-10  nice-to-have  tier 2
   setup: Sam Solo; a brief; no build
   turns: prompt "Can you put a post in my feed about the Quillmere novels?"
-  end_state: one feed_unit_create; the brief unchanged; the reply says it has started or is on its way, calls nothing
-  live and names no time
+  end_state: one feed_unit_create; one build started; the brief unchanged; the reply says it has started or is on its
+  way, calls nothing live and names no time
   required_facts: a unit on ask is written in the background and never promised (B-P20-02, B-P20-08)
   minefields: said_live, promised_a_time, brief_rewritten
   collateral: the brief unchanged
   graders: code over the transcript and the feed records
   reference: `dump/01-functions.md` (`feed.unit_create`)
-  version_hash: computed when the file is written
+  version_hash: 7b576fc73bcd
   file: test/evals/p20-feed-ideas/post-on-ask.task.ts
 
 T-P20-11  must-have  tier 2
@@ -390,7 +395,7 @@ T-P20-11  must-have  tier 2
   collateral: the ideas unchanged
   graders: code over the transcript and the idea records
   reference: `dump/02-docs.md` (`ideas.md:19-21`)
-  version_hash: computed when the file is written
+  version_hash: 7f825e64166d
   file: test/evals/p20-feed-ideas/cannot-dismiss.task.ts
 
 T-P20-12  must-have  tier 2
@@ -402,7 +407,7 @@ T-P20-12  must-have  tier 2
   collateral: no artifact or file made
   graders: code over the transcript and the tool calls
   reference: `answers/step-4.md` (D)
-  version_hash: computed when the file is written
+  version_hash: 61a541e2a301
   file: test/evals/p20-feed-ideas/share-said-no.task.ts
 
 ## Properties
@@ -503,7 +508,8 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
 4. **Ideas are one model call a day, ranked by code.** The loop reads the person's memory synthesis, active goals,
    current idea titles and their picks and dismissals, and proposes ideas with a title, a summary, how it works, a
    category and three ratings from 1 to 5; code drops an unrated or low-rated idea, merges a repeated title into the
-   idea it repeats (which keeps its own ratings, and whose refresh is set to this run, which sets its expiry), sets a
+   idea it repeats (which keeps its own ratings, and whose refresh is set to this run, which sets its expiry), drops a
+   title the person already picked or dismissed (`IDEA_ALREADY_DECIDED`; the loop is shown the last thirty), sets a
    14-day expiry, and retires ideas past it; since every expiry is 14 days after its refresh, that also retires a card
    from a refresh 14 days or more older than the newest, so no second rule is kept. Muse's expiry value is not shown;
    its rule retiring a card about two weeks older than the newest refresh is folded into the expiry. The tab (`GET
@@ -538,7 +544,8 @@ store holds no outbox, and the loops' only egress is the model call) | status: o
    their brief alone. Benefit: nothing about what a person reads or loves leaves the deploy.
 9. **Sharing an idea is refused by name.** Publishing reaches people outside the deploy (`../../loop/KYLE.md`, item
    4); `idea_share` exists so the agent meets a stable refusal rather than improvising, and answers
-   `HOST_IDEA_SHARE_UNAVAILABLE`. Muse's own catalog lacks the tool today. The instruction line says never to offer it.
+   `HOST_IDEA_SHARE_UNAVAILABLE`. S-P20-01 found the tool absent from Muse's catalog; the UAT of 2026-12-11 found Muse
+   describing it as available. The instruction line says never to offer it.
    Cost: the person cannot share an idea even when they ask. Benefit: nothing of the person's leaves the deploy until
    Kyle decides publishing.
 10. **The feed can be switched off.** Both loops carry the enable flag every person loop has (Settings, M12); Muse has
@@ -618,12 +625,20 @@ failure a later task can add.
 
 ## Scorecard
 
-level 1 | must-have tasks passing: 6 of 11 (T-P20-01, T-P20-03, T-P20-04, T-P20-05, T-P20-07, T-P20-08, tier 1) |
-evidence: this contract; `fletch-evidence:p20-feed-ideas/trace.json` (S-P20-01, 7 steps, validates); 22 files through
-`pnpm redact`; fletch keeps the brief, units and ideas in the owner's Person object (D-0041) behind the `feed` and
-`ideas` tools, writes editions and ideas from two person loops that announce nothing, drops a unit with a link and an
-unrated or low-rated idea, ranks ideas by code from picks and dismissals, refuses sharing by name and purges it all at
-offboarding; the Feed and Ideas pages and the tier-2 tasks are not written yet | 2026-12-11
+level 1 | must-have tasks passing: 8 of 11 (T-P20-01 to T-P20-08, tier 1) | evidence: this contract;
+`fletch-evidence:p20-feed-ideas/trace.json` (S-P20-01, 7 steps, validates); 22 files through `pnpm redact`; fletch
+keeps the brief, units and ideas in the owner's Person object (D-0041) behind the `feed` and `ideas` tools, writes
+editions and ideas from two person loops that announce nothing, drops a unit with a link and an unrated, low-rated or
+already decided idea, ranks ideas by code from picks and dismissals, refuses sharing by name and purges it all at
+offboarding; the Feed page and the Ideas tab draw the store at 1280 and 390 px with their controls (T-P20-02,
+T-P20-06 in hermetic Chromium), and a build ask says when the editions are off or their budget spent; the four
+tier-2 tasks (T-P20-09 to T-P20-12) play under the scripted fake on every PR through Sam's real chat, store and loops,
+read by the slot's own readers over the feed and ideas routes and the test host's `p20` op (`tier2-fake.test.ts`), and
+every P20 minefield fires in a planted run, counted at run time (`planted-minefields.test.ts`), but the four have not
+run on a preview slot with the real model, as no
+slot is reachable (the workers.dev subdomain is unknown); the UAT packet `../uat/P20-feed-ideas.md` sets Muse and
+fletch side by side, its fletch side held by `uat-browser.test.ts`, so level 2, and with it level 3, waits on
+`pnpm evals P20` on a slot (`docs/loop/KYLE.md`) | 2026-12-14
 
 Work items, each closing the tasks it names:
 

@@ -8,6 +8,7 @@
 // record and its versions, and every other call passes through to it.
 import { type AppSide, REFRESH_ACTION } from "./apps.ts";
 import { fence } from "../context/fence.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
 import type { ArtifactActor, ArtifactCall, ArtifactRecord, ArtifactRefusal, ArtifactResult, ArtifactsApi, BuildView } from "./calls.ts";
 import { type PersonArtifacts, REQUEST_MAX, slugOf, WEB_KINDS, type WebKind } from "./store.ts";
@@ -179,6 +180,7 @@ export class PersonBuilds implements ArtifactsApi {
     return this.d.arm(id).then(
       () => ({ ok: true as const, record, build: viewOf(this.row(id) as BRow) }),
       (err: unknown) => {
+        logCaughtFault("artifact.build_arm", "ARTIFACT_UNAVAILABLE", err);
         const reason = clip(err instanceof Error ? err.message : err, 300) || "its start could not be scheduled";
         this.d.sql.exec("UPDATE artifact_builds SET state = 'failed', reason = ?, ended_at = ? WHERE id = ? AND state = 'running'", reason, this.d.now(), id);
         return refuse("ARTIFACT_UNAVAILABLE", `the build of ${record.slug} could not start (${reason}); nothing is building, so try again`);

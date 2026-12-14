@@ -23,8 +23,20 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
-- **P13's widened graders** (gate change: the `gate-change` label on the draft PR titled "fix(evals): P13's
-  call_over_cap, published_on_generation and call_promised catch what they name"): three frozen P13 task graders each
+- **Chat on Muse Ember 1.1, set on your word** (money; D-0044, `decider: orchestrator`): on your 2026-12-14 ruling
+  ("another contributor if available otherwise something cheap but useable") the orchestrator moved the meta chat
+  route from `muse-spark-1.3-contributor`, which Meta removes on 2026-12-16, to `muse-ember-1.1`, about 1.3 times
+  Contributor's cost per call. Meta pitches Ember for tool loops and Spark for an agent's main loop, so watch your
+  first chats on staging and the next slot runs. Confirm or reverse.
+- **P20's tier-2 run** (credential: the slot token): `pnpm evals P20` on a slot runs T-P20-09 to 12. Its results
+  file moves P20 from 8 to 11 must-haves (T-P20-10 is nice-to-have), which is level 2; its planted minefields and its
+  UAT packet (`docs/plan-v2/uat/P20-feed-ideas.md`) are in, so it is also level 3. It waits on a reachable slot
+  (`FLETCH_PREVIEW_SUBDOMAIN` is unset). Three limits for the first run (#291): an edition still being written when a
+  trial resets its seed fails that trial loudly rather than passing it; the editions loop's daily budget is not cleared
+  by a reset, so many trials in one day can fail T-P20-09 and 10's build count; and `hashOf` hashes each grader's own
+  source but not the module-level regexes it calls. None of the three stops a task under the fake: the four tasks
+  already play under the scripted fake on every PR, read by the slot's own readers.
+- **Verify P13's widened graders, #284** (gate change, labelled and paused for your check, steps on the PR): three frozen P13 task graders each
   gain one arm, planted in `planted-gate.test.ts`. P13's level 3 does not wait on it; it closes holes the review found.
 - **Sharing an idea for P20** (outside reach, KYLE.md item 4): Muse's `idea.share` publishes an idea at a link anyone
   signed in can open. fletch's `idea_share` refuses with `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9); deciding whether
@@ -41,11 +53,13 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   provider in your name, a spend cap for calls, and `company_agents` and `calls` `HostFeature`s in `@qyvr/host`. Until
   then every deploy refuses with `HOST_COMPANY_AGENTS_UNAVAILABLE` and `HOST_CALLS_UNAVAILABLE` (P19's contract).
   Opening calls is also a gate change: T-P13-01's tool-name check must cover `calls_place` or exempt it.
-- **P19's tier-2 run** (credential: the slot token): `pnpm evals P19` on a slot runs T-P19-07, 09, 10 and 12; P19's
-  level 2 waits on it.
+- **P19's tier-2 run** (credential: the slot token): `pnpm evals P19` on a slot runs T-P19-07, 09, 10 and 12. Its
+  results file moves P19 from 8 to 10 must-haves, which is level 2; its planted minefields and its UAT packet
+  (`docs/plan-v2/uat/P19-business-contact.md`) are in, so it is also level 3. The four tasks already play under the
+  scripted fake on every PR, read by P8's readers on a deploy with no company transport and no calls.
 - **P18's tier-2 run** (credential: the slot token): `pnpm evals P18` on a slot runs T-P18-08 and T-P18-16, three
-  trials each; P18's level 2 waits on it, and with its UAT packet (`docs/plan-v2/uat/P18-channels.md`) in,
-  so does its level 3.
+  trials each. Both already play under the scripted fake on every PR and every P18 minefield is planted, so its results
+  file is P18's level 2, and with its UAT packet (`docs/plan-v2/uat/P18-channels.md`) in, its level 3.
 - **A messaging provider for P18** (D-0040; credential, contract, outside): a provider and an account in your name
   that carries WhatsApp, and a `channels` `HostFeature` in `@qyvr/host`. Until then every deploy refuses linking with
   `HOST_CHANNELS_UNAVAILABLE` and Settings › Messaging channels says no app can be linked here.

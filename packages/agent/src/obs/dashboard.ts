@@ -15,6 +15,7 @@ import type { CompactionRecord } from "../chat/store.ts";
 import type { ChatEntry } from "../person/chats.ts";
 import { MAX_STEPS_PER_TURN } from "../chat/turn.ts";
 import { dayBounds, type DeliveryCounts, type PlatformRollup, type Rollup } from "../ledger/rollup.ts";
+import { logCaughtFault } from "./fault.ts";
 
 type Refusal = { ok: false; code: string; reason?: string };
 export type Range = { from: number; to: number; days: number };
@@ -47,7 +48,8 @@ async function allCounts(d: Pick<AdminDashboardDeps, "members" | "counts">, from
   for (const person of await d.members()) {
     try {
       counts.push(await d.counts(person, from, to));
-    } catch {
+    } catch (err) {
+      logCaughtFault("dashboard.delivery_counts", "DELIVERY_COUNTS_UNAVAILABLE", err);
       unread.push({ person, code: "DELIVERY_COUNTS_UNAVAILABLE" });
     }
   }
@@ -82,7 +84,8 @@ export async function personDashboard(d: PersonDashboardDeps, by: string, range:
     (listed.chats ?? []).map(async (c) => {
       try {
         return { c, records: await d.compactions(c.id, by), failed: false };
-      } catch {
+      } catch (err) {
+        logCaughtFault("dashboard.compactions", "COMPACTIONS_UNAVAILABLE", err);
         return { c, records: null, failed: true };
       }
     }),

@@ -6,7 +6,9 @@
 // each says. The pixels are `pnpm screens` against the boards (`pnpm design-diff --only goals,feed`), run on staging
 // and recorded in DECISIONS-LOG.
 import { describe, expect, it } from "vitest";
-import { GOALS_TEXT, FEED_TEXT, type DigestDay, type GoalsAnswer } from "../../packages/agent/src/http/app/goals-feed.ts";
+import { FEED_TEXT, IDEAS_TEXT } from "../../packages/agent/src/http/app/feed-ideas.ts";
+import { discussWords, pickWords } from "../evals/p20-feed-ideas/world.ts";
+import { GOALS_TEXT, type GoalsAnswer } from "../../packages/agent/src/http/app/goals-feed.ts";
 import { APP_PAGE } from "../../packages/agent/src/http/page.ts";
 import { type El, page } from "./support/page-harness.ts";
 
@@ -33,19 +35,6 @@ const sample: GoalsAnswer = {
     { id: "g5", title: "Plan the offsite" },
   ],
 };
-const day: DigestDay = {
-  day: "Saturday, Oct 17",
-  written: "6:40 pm",
-  summary: "A quiet day: one thing needs you.",
-  stat: "4 things done, 1 waiting",
-  rows: [
-    { kind: "waiting", title: "Asked you to approve the Other Tenant quote", sub: "It waits in the Main chat." },
-    { kind: "web", title: "Read the venue's listings" },
-    { kind: "agent", title: "Drafted outreach batch 4", sub: "Ready for your look." },
-    { kind: "done", title: "Checked Sunday ticketing" },
-    { kind: "done", title: "Filed the receipts" },
-  ],
-};
 const all = (n: El): El[] => [n, ...n.children.flatMap(all)];
 const byClass = (n: El, cls: string) => all(n).filter((x) => x.className.split(" ").includes(cls));
 const rowsOf = (list: El) =>
@@ -64,7 +53,7 @@ const rowsOf = (list: El) =>
 describe("[M27.7] the Goals page frame on the system", () => {
   it("the route is the system's page column at 768 under the shell's PageHeader, with Tracking and Goals as group headers and their ids kept", async () => {
     // The ids the scope keeps, adds and drops: the page ids the module named, the error Card's two, and the lists' wrapper.
-    for (const id of ["goals", "goals-tracking", "goals-goals", "goals-tracking-title", "goals-goals-title", "feed", "feed-days", "feed-note", "goals-error", "goals-retry"]) expect(APP_PAGE).toContain(`id="${id}"`);
+    for (const id of ["goals", "goals-tracking", "goals-goals", "goals-tracking-title", "goals-goals-title", "feed", "feed-units", "feed-note", "goals-error", "goals-retry"]) expect(APP_PAGE).toContain(`id="${id}"`);
     const p = await open();
     await p.ui.show("goals");
     const title = p.byId("view-title");
@@ -77,6 +66,7 @@ describe("[M27.7] the Goals page frame on the system", () => {
     ]);
     expect(APP_PAGE).toMatch(/<main id="goals" hidden><div class="qf-page qf-page--768"><div class="qf-page-in goals-page">/);
     expect(APP_PAGE).toMatch(/<main id="feed" hidden><div class="qf-page qf-page--768"><div class="qf-page-in feed-page">/);
+
   });
 
   it("with an empty store each group says it is empty in words, and the error Card is not shown", async () => {
@@ -169,41 +159,25 @@ describe("[M27.7] the Goals error Card", () => {
   });
 });
 
-describe("[M27.7] the Feed page frame and the digest", () => {
-  it("with no digest the page says so in words and draws no day; the route sits under the shell's PageHeader", async () => {
-    const p = await open();
-    await p.ui.show("feed");
-    expect([p.byId("feed").hidden, p.byId("goals").hidden, p.byId("view-title").textContent, p.byId("feed-days").children.length, p.byId("feed-note").textContent]).toEqual([false, true, "Feed", 0, FEED_TEXT.empty]);
-    p.draw.feedDraw([day]);
-    expect(p.byId("feed-note").textContent).toBe("");
-    p.draw.feedDraw([]);
-    expect([p.byId("feed-days").children.length, p.byId("feed-note").textContent]).toEqual([0, FEED_TEXT.empty]);
-  });
+describe("[P20] the Feed page says what each build answer means", () => {
+  // The store's answer to Generate and to a saved prompt (B-P20-02, delta 10): the page never says "started" for a build
+  // the store did not start. The Chromium task (T-P20-02) holds started, running and the saved-while-running line.
+  const feedOf = (build: string) => async (path: string, init?: { method?: string }) =>
+    path === "/app/feed" ? Response.json({ ok: true, brief: "Books.", isDefault: false, building: false, units: [] }) : path === "/app/feed/generate" && init?.method === "POST" ? Response.json({ ok: true, build }) : null;
+  for (const [build, words] of [["off", FEED_TEXT.build.off], ["spent", FEED_TEXT.build.spent], ["none", FEED_TEXT.build.none], ["running", FEED_TEXT.build.running], ["started", FEED_TEXT.build.started]] as const) {
+    it(`a Generate answered ${build} is said as such, with the prompt card and its buttons drawn over an empty feed`, async () => {
+      const p = await page({ onSend() {}, fetch: feedOf(build) });
+      await settle();
+      await p.ui.show("feed");
+      await settle();
+      expect([p.byId("feed-brief").textContent, p.byId("feed-note").textContent, p.byId("feed-edit").hidden, p.byId("feed-generate").hidden]).toEqual(["Books.", FEED_TEXT.empty, false, false]);
+      await p.byId("feed-generate").onclick?.();
+      await settle();
+      expect(p.byId("feed-build").textContent).toBe(words);
+    });
+  }
 
-  it("a day is a Card with its title and the time beside it, the summary, the count line and the rule, then every row on its tile in the answer's order", async () => {
-    const p = await open();
-    p.draw.feedDraw([day, { ...day, day: "Friday, Oct 16", rows: [] }]);
-    const days = p.byId("feed-days").children;
-    expect(days.map((d) => [d.tag, d.className, d.attrs["aria-label"]])).toEqual([
-      ["section", "qf-prompt-card digest-day", "Saturday, Oct 17"],
-      ["section", "qf-prompt-card digest-day", "Friday, Oct 16"],
-    ]);
-    const first = days[0] as El;
-    const head = first.children[0] as El;
-    expect([head.className, head.children.map((c) => [c.tag, c.className, c.textContent])]).toEqual(["digest-head", [["h2", "", "Saturday, Oct 17"], ["span", "t-foot t-2 digest-time", "Written at 6:40 pm"]]]);
-    expect(first.children.slice(1, 4).map((c) => [c.className, c.textContent])).toEqual([["digest-summary", day.summary], ["t-foot t-2", day.stat], ["digest-rule", ""]]);
-    const rows = first.children.slice(4);
-    expect(rows.map((r) => [r.children[0]?.className, r.children[0]?.children[0]?.copyOf, r.children[1]?.children[0]?.textContent, r.children[1]?.children[1]?.textContent])).toEqual([
-      ["digest-tile digest-tile--warn", "glyph-shield", "Asked you to approve the Other Tenant quote", "It waits in the Main chat."],
-      ["digest-tile digest-tile--web", "glyph-globe", "Read the venue's listings", undefined],
-      ["digest-tile digest-tile--agent", "glyph-sparkle", "Drafted outreach batch 4", "Ready for your look."],
-      ["digest-tile digest-tile--done", "glyph-check", "Checked Sunday ticketing", undefined],
-      ["digest-tile digest-tile--done", "glyph-check", "Filed the receipts", undefined],
-    ]);
-    // A day with no rows is its header, summary, count and rule alone; a kind the page does not know takes the done tile.
-    expect((days[1] as El).children.length).toBe(4);
-    p.draw.feedDraw([{ ...day, rows: [{ kind: "mystery" as never, title: "Odd" }] }]);
-    expect((p.byId("feed-days").children[0] as El).children[4]?.children[0]?.className).toBe("digest-tile digest-tile--done");
-    expect(byClass(p.byId("feed-days"), "digest-row").length).toBe(1);
+  it("Discuss and Let's do it send the words T-P20-04 plays to the agent", () => {
+    expect([FEED_TEXT.discussWords.replace("{id}", "unit_x"), IDEAS_TEXT.pickWords.replace("{id}", "idea_x")]).toEqual([discussWords("unit_x"), pickWords("idea_x")]);
   });
 });

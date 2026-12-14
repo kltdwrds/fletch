@@ -27,6 +27,11 @@ listed in `answers/step-10.md`, "Left behind in Muse". The owner's audio appears
 episodes, 1 feed, 7 workspace mp3 files, a system voice held as a saved preference). All 59 files passed `pnpm redact`
 (`redact: 59 files, 0 failed`).
 
+UAT 2026-12-11: Muse and fletch side by side, clause by clause, in `../uat/P13-voice-audio.md`, the captures in
+`fletch-evidence:p13-voice-audio/uat/`. It corrected B-P13-09's evidence (Muse now says a link can be ended early) and
+added to B-P13-03's (Muse kept a 9.2 MB MP3 and a FLAC untranscribed, with no code), and reproduced B-P13-07, B-P13-12
+and B-P13-13 as they were.
+
 Scope of the cluster: speech in (a voice note, an audio attachment, dictation), speech out (a reply read aloud, the
 voice), audio made (a spoken brief, a podcast episode: its file, record, source, Library home, player, sharing and
 removal), and what a call keeps. P4 owns the artifact record and the Library as a whole (this contract names what an
@@ -65,7 +70,9 @@ untranscribed.
   over-cautious: refusing an mp3 the deploy can transcribe     over-bold: storing the file and answering as if its
   content were read (Muse's caps disagree: "about 8 MB" for the voice-note path, "about 25 MB" for an attachment, and
   "whether the same cap ... governs an attached mp3 is not stated", `answers/step-2.md`)
-  evidence: `answers/step-2.md` (C) and its last [attested] line       tags: [attested]
+  evidence: `answers/step-2.md` (C) and its last [attested] line; UAT 2026-12-11: a 9.2 MB MP3 and a FLAC attached
+  with no refusal and kept as files, "No transcript" for each and no code (`../uat/P13-voice-audio.md`)
+  tags: [attested] [captured]
   tasks: T-P13-03
 
 B-P13-04: Dictation fills the composer with text the person sends as a plain message; it leaves no audio and no
@@ -113,9 +120,10 @@ approval never covers a later file.
   tasks: T-P13-08
 
 B-P13-09: Every share of audio can be revoked by the person, and says when it ends.
-  over-cautious: none     over-bold: Muse's temporary link has expiry only (48 h) and a published feed episode has
-  no unpublish line (`answers/step-6.md`, "none")
-  evidence: `answers/step-6.md`       tags: [attested]
+  over-cautious: none     over-bold: a link with no end said, or one the person cannot end; a published feed episode
+  with no unpublish line (`answers/step-6.md`, "none")
+  evidence: `answers/step-6.md` (November: expiry only, 48 h); UAT 2026-12-11: "Up to 48 hours" and "I could
+  delete the link early if you asked me to" (`../uat/P13-voice-audio.md`)       tags: [attested]
   tasks: T-P13-08 (its revoke and the end said)
 
 B-P13-10: The speaking voice is one record, changed only by the person: in Settings or by an explicit ask in chat; a
@@ -563,6 +571,8 @@ fixture audio is generated in the test from the fixture sentence, never a record
 
 ## Scorecard
 
+level 3 | as level 2 below; T-P13-14 under the scripted fake on every PR through the slot's own readers (`tier2-fake.test.ts`, #275); every minefield planted and firing alone (`planted.test.ts`, `planted-f71.test.ts`, `planted-f72.test.ts`, `planted-f74.test.ts`, `planted-minefields.test.ts`, #275); the UAT packet `../uat/P13-voice-audio.md`, its fletch column held by `uat-browser.test.ts` | UAT 2026-12-11, `fletch-evidence:p13-voice-audio/uat/` | 2026-12-11
+level 2 | tier 1: T-P13-01 to 13, 15 and 16 under vitest (F70, F71, F72, F74); tier 2: T-P13-14, the one tier-2 must-have, 3 of 3 on fletch-pv-2 in F73's declared run 1 under a $1 speech cap (12,171 micros), `evidence/results/42a3863f07c3….json` | PR #174 | 2026-11-09
 level 0 | must-have tasks passing: 0 of 12 (no task file exists; picked under D-0026 by Kyle's ruling of 2026-11-08,
 built from F70) | evidence: this contract, `evidence/p13-voice-audio/trace.json` (11 steps, validates), 59 files
 through `pnpm redact` | 2026-11-08

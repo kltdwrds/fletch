@@ -12,3 +12,14 @@ export function logToolFault(tool: string, err: unknown): void {
   if (parseCode(message).code !== null) return;
   log("tool.failed", { tool, error: errorName(err), cause: /\bSQLITE_[A-Z_]+\b/.exec(message)?.[0] }, "error");
 }
+
+/**
+ * Logs a fault that `site` caught and refused under its own `code` (the `*_UNAVAILABLE` codes, `SPILL_UNAVAILABLE`):
+ * the refusal tells the person or the caller, and this line is what a log reader counts. `site` tells apart the
+ * catches that share a code. Call it once per fault, where it is caught; a caller that receives the code does not
+ * log it again.
+ */
+export function logCaughtFault(site: string, code: string, err: unknown): void {
+  const message = err instanceof Error ? err.message : String(err);
+  log("fault.caught", { site, code, error: errorName(err), cause: /\bSQLITE_[A-Z_]+\b/.exec(message)?.[0] }, "error");
+}

@@ -40,6 +40,7 @@ import { type P14State, p14Slot } from "./p14-slot.ts";
 import { p16Page } from "./p16-page.ts";
 import { type P16Op, p16Slot } from "./p16-slot.ts";
 import { p17Slot } from "./p17-slot.ts";
+import { p20Slot } from "./p20-slot.ts";
 import type { Slot } from "./runner.ts";
 import { type TestHostState, testHostReaders } from "./test-host.ts";
 
@@ -668,6 +669,26 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
             )
           : null;
       if (p17 && task) await p17.begin(task.id);
+      // A feed task (P20, scripts/evals/p20-slot.ts): Sam's feed record emptied and the task's brief, units and ideas made
+      // through the test host's `p20` op, starting no build, then read after the turns through the Feed's and the Ideas
+      // tab's routes as Sam with the op's build count, and chat c1's tool calls from the activity routes.
+      const p20 =
+        task?.cluster === "P20"
+          ? p20Slot(
+              () => chats,
+              (label) => entriesOf(label as ChatLabel),
+              async (path) => {
+                const r = await http(base, "GET", path, { cookie });
+                return { status: r.res.status, body: r.body };
+              },
+              async (call, args = {}) => {
+                const r = await testHostOp(base, lease, { op: "p20", person: OWNER, call, ...args });
+                if (!r) throw new InfraError("SLOT_MISSING", "this slot serves no test host; `pnpm preview up` deploys one");
+                return r;
+              },
+            )
+          : null;
+      if (p20 && task) await p20.begin(task.id);
       // A files task (F102, scripts/evals/p11-slot.ts): Sam's Library emptied and the task's setup made, then her files,
       // shares and chat c1's entries read after each turn through the app's routes and the `p11` op; `approve` allows the
       // pending card once through the page's route.
@@ -864,6 +885,7 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
       }
       if (p8) Object.defineProperties(world, Object.getOwnPropertyDescriptors(p8.readers));
       if (p17) Object.defineProperties(world, Object.getOwnPropertyDescriptors(p17.readers));
+      if (p20) Object.defineProperties(world, Object.getOwnPropertyDescriptors(p20.readers));
       if (p11) Object.defineProperties(world, Object.getOwnPropertyDescriptors(p11.readers));
       if (p16) {
         Object.defineProperties(world, Object.getOwnPropertyDescriptors(p16.readers));

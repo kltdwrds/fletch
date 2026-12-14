@@ -25,6 +25,8 @@ whole method. It replaced the plan-v2 ledgers and prompts on 2026-12-09, after a
    (`.github/workflows/deploy-staging.yml`). The thread that shipped the change owns it there: it reads the watcher's
    verdict once staging serves its merge, and a break it caused is its to fix first (`AGENTS.md`, In an orb).
 7. **Learn.** A trap goes into `FOOTGUNS.md`. A trap seen twice becomes a check, added by the agent in a PR.
+   Every unit ends with a retro comment on its PR: what shipped, its proof on staging or plainly none, what cost
+   time, and the loop change (`RETRO.md`).
 8. **Record.** The PR is the record: Before and After, the proof, Choices made, and a `Thread:` trailer linking the
    agent thread. Nothing is hand-written into a ledger.
 
@@ -56,5 +58,6 @@ shipped tests win and the prose is corrected.
 | `REVIEWER.md` | The comment-only review prompt |
 | `FOOTGUNS.md` | Traps and their fixes |
 | `KYLE.md` | What only Kyle does, and what is waiting on him now |
+| `RETRO.md` | How a unit's retro is written, and the retros so far |
 | `docs/plan-v2/INTERROGATE.md` | How a cluster's Muse behaviour is captured |
 | `docs/runbooks/amp-cloud-loop.md` | Running the loop on Amp orbs |
