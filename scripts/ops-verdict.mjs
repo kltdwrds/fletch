@@ -9,7 +9,8 @@
 //
 // What is filed: a red alert (`staging_down`, `front_door`, `deploy_late`, `signed_in` when the signed-in run failed
 // on the commit staging serves, and `route_model` when a route's model is gone from Workers AI's catalog on it) and a
-// warn alert (`errors`, `tail_silent`, `github_unreachable`), each once it has been
+// warn alert (`errors`, `tail_silent`, `github_unreachable`, and `route_model` when no lookup of staging's commit in
+// the last twelve hours judged the routes), each once it has been
 // listed for its grace; and `watcher_down`, its own cause, when the watcher gives no fresh verdict. Never filed:
 // `deploying` (a deploy in flight) and `twin_behind` (the signed-in copy lags staging after every deploy until it is
 // refreshed: information, not a failure).
@@ -17,7 +18,7 @@
 // An issue closes only when a verdict shows its cause is off. A cause the verdict cannot judge keeps its issue as it is,
 // neither filed nor closed: `front_door` and `deploy_late` while `staging_down` hides them, `deploy_late` while
 // `github_unreachable` does, `signed_in` whenever the signed-in run is not on staging's commit, and `route_model`
-// whenever the route lookup is not. A verdict that is
+// while `staging_down` is listed or the watcher has no route lookup at all. A verdict that is
 // stale, unknown, malformed or not a 200 judges nothing. The issue quotes counts, commits and times only, which is all
 // `/status` holds, checked for shape on the way in and redacted again on the way out.
 // Exits 0 when every issue call it made worked (filed or not), 1 when one failed, 2 on a usage error.
@@ -35,7 +36,10 @@ export const GRACE_MS = 10 * 60_000;
  * when failures kept coming past that hour; one failed tool call is a warning on the page, not an issue.
  */
 export const ERRORS_GRACE_MS = 75 * 60_000;
-/** The alerts that are failures, and their level as the watcher judges them (scripts/ops-watcher/logic.mjs). */
+/**
+ * The alerts that are failures, and their level as the watcher judges them (scripts/ops-watcher/logic.mjs);
+ * `route_model` is red only for a lookup that judged staging's commit (levelOf).
+ */
 export const FILED = { staging_down: 'red', front_door: 'red', deploy_late: 'red', signed_in: 'red', route_model: 'red', errors: 'warn', tail_silent: 'warn', github_unreachable: 'warn' };
 /** This script's own cause: the watcher gave no fresh verdict. */
 export const WATCHER_DOWN = 'watcher_down';
@@ -64,9 +68,28 @@ export function unknowns(status) {
   if (on.has('staging_down')) out.add('front_door').add('deploy_late');
   if (on.has('github_unreachable')) out.add('deploy_late');
   if (status?.signed_in?.same_code_as_staging !== true) out.add('signed_in');
-  // A lookup of an older commit's route models says nothing certain about what staging calls now.
-  if (status?.routes?.same_code_as_staging !== true) out.add('route_model');
+  // A watcher without the route lookup, or a staging that is down, says nothing about the routes. A lookup that is
+  // not of staging's code is judged: the watcher lists it as a warning (not checked).
+  if (on.has('staging_down') || !status?.routes || typeof status.routes !== 'object') out.add('route_model');
   return out;
+}
+
+/** An alert's level: FILED's, except `route_model`, red only when a lookup of staging's code found a model gone. */
+const levelOf = (code, s) => (code === 'route_model' ? (s.routes?.ok === false ? 'red' : 'warn') : FILED[code]);
+
+/**
+ * The route lookup as one line. A model gone on staging's code is worded as gone; otherwise only a lookup the watcher
+ * calls `checked` (of staging's code, recent) is worded as a result, and only `ok` true as fine.
+ */
+function routesFact(r) {
+  const on = `at ${when(r.checked_at)} on ${short(r.commit)}`;
+  if (r.ok === false) {
+    const gone = Object.entries(r.models ?? {}).filter(([route, m]) => ROUTE.test(route) && m?.listed === false).map(([route]) => route);
+    return `route models looked up ${on}: gone from Workers AI's catalog for ${gone.length ? gone.join(', ') : 'a route'}`;
+  }
+  if (r.checked !== true) return `route models not checked on staging's code: last lookup ${on}, last failed try at ${when(r.last_failed_at)}`;
+  if (r.ok === true) return `route models looked up ${on}: every Workers AI model listed`;
+  return `route models looked up ${on}: no route calls a Workers AI model, nothing judged`;
 }
 
 /**
@@ -88,13 +111,10 @@ export function judge(status, now = Date.parse(status?.checked_at ?? '') || Date
     `failures from staging's tail: ${count(s.failures?.last_hour)} in the last hour, ${count(s.failures?.last_24h)} in 24 h; last tail event ${when(s.tail?.last_event_at)}`,
     `signed-in run at ${when(s.signed_in?.checked_at)}: ok ${s.signed_in?.ok === true}, on ${short(s.signed_in?.commit)} (staging's code: ${s.signed_in?.same_code_as_staging === true})`,
   ];
-  if (s.routes && typeof s.routes === 'object') {
-    const gone = Object.entries(s.routes.models ?? {}).filter(([r, m]) => ROUTE.test(r) && m?.listed === false).map(([r]) => r);
-    facts.push(`route models looked up at ${when(s.routes.checked_at)} on ${short(s.routes.commit)}: ${gone.length ? `gone from Workers AI's catalog for ${gone.join(', ')}` : 'every Workers AI model listed'}`);
-  }
+  if (s.routes && typeof s.routes === 'object') facts.push(routesFact(s.routes));
   const due = listed
     .filter((c) => c.since !== null && now - Date.parse(c.since) >= grace(c.code))
-    .map((c) => ({ ...c, lines: [`${codeOf(c.code)}: the ops watcher has listed ${c.code} (${FILED[c.code]}) since ${c.since}`, ...facts] }));
+    .map((c) => ({ ...c, lines: [`${codeOf(c.code)}: the ops watcher has listed ${c.code} (${levelOf(c.code, s)}) since ${c.since}`, ...facts] }));
   return { listed, unknown, due };
 }
 

@@ -58,7 +58,9 @@ outage, closed when a verdict shows the cause is off, and reopened if it returns
   it listed for an hour, so a single failed tool call stays a warning on the page. `watcher_down` is the script's own:
   the watcher gave no fresh verdict after three tries (no answer, not a 200, no verdict in it, or state `stale` or
   `unknown`). It is reported once per outage and closed by the next fresh verdict.
-- **Filed too:** `route_model` when the lookup was of staging's commit; one of an older commit is left as it is.
+- **Filed too:** `route_model`, red when a lookup of staging's commit found a route's model gone, and a warning when
+  no lookup of staging's commit in the last twelve hours judged the routes (staging moved on and the lookup fails, the
+  lookups keep failing, or `/health` names no models). Left as it is while `staging_down` is listed.
 - **Never filed:** `deploying` and `twin_behind`.
 - **Left as it is, neither filed nor closed,** while the verdict cannot judge it: `front_door` and `deploy_late` while
   `staging_down` is listed, `deploy_late` while `github_unreachable` is, and `signed_in` whenever the signed-in run is
@@ -96,7 +98,8 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    (`tail_consumers: [{ "service": "fletch-ops" }]`).
 5. Deploy the watcher: create the D1 database `fletch-ops`, apply `scripts/ops-watcher/schema.sql` (again before
    every later deploy too: it only adds what is missing), put the database id in
-   `scripts/ops-watcher/wrangler.jsonc`, deploy from that folder with wrangler, then set it as the staging Worker's
+   `scripts/ops-watcher/wrangler.jsonc`, deploy from that folder with wrangler (the config binds Workers AI as `AI`
+   for step 10's catalog read; without it `routes` is null), then set it as the staging Worker's
    tail consumer (the next staging deploy sets it too). It must stay on the account: a staging deploy names it, and
    Cloudflare refuses an upload naming a Worker the account lacks, so the deploy fails with `PREVIEW_STAGING_TAIL`
    and the slot keeps serving the main it had. Its rules are tested by `node --test scripts/ops-watcher.test.mjs`, which
@@ -176,6 +179,11 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
     model), once for each commit staging serves and again every six hours. A model the catalog no longer lists is one
     Cloudflare retired, which fails every call on its route: `route_model` is red on staging's commit and a warning on
     an older one. `/status` shows `routes`: each route's model and `listed` (true, false when gone, null for a model on
-    another provider, such as chat on Meta, which `model_reply` proves instead), the commit and when. A lookup that
-    fails keeps the last one. Listed is not answering: a model can be listed and still fail, which only a paid call or
-    the twin's own failures show. A staging whose `/health` has no `models` is not judged (`routes: { checked_at: null }`).
+    another provider, such as chat on Meta, which `model_reply` proves instead), the commit and when (`checked_at`).
+    A lookup that fails keeps the last result, is tried again at the next check, and shows as `last_failed_at`.
+    `checked` is true only for a lookup of staging's commit from the last twelve hours; without one `ok` is null and
+    `route_model` warns, so lookups that keep failing, or a staging whose `/health` has no `models`, show within half a
+    day and are never shown as fine. A model found gone on staging's commit stays red however old that lookup is: a
+    retired model does not come back. `ok` is true only when a recent lookup listed every Workers AI model; with no
+    route on Workers AI it is null and nothing is raised. Listed is not answering: a model can be listed and still
+    fail, which only a paid call or the twin's own failures show.

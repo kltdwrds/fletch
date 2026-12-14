@@ -25,6 +25,10 @@ describe('fletch-ops watcher rules', () => {
     for (const bad of [[], {}, { chat: 5 }, { 'Bad Route': 'm' }, { chat: 'has space' }, 'x']) {
       assert.equal(readHealth(200, JSON.stringify({ ok: true, deploy: A, models: bad })).models, null, JSON.stringify(bad));
     }
+    // At most 20 routes, so one check makes at most 20 catalog searches.
+    const routes = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`r${i}`, `@cf/m/${i}`]));
+    assert.deepEqual(readHealth(200, JSON.stringify({ ok: true, deploy: A, models: routes(20) })).models, routes(20));
+    assert.equal(readHealth(200, JSON.stringify({ ok: true, deploy: A, models: routes(21) })).models, null);
     assert.equal(readHealth(200, '<html>').ok, false);
     assert.equal(readHealth(500, JSON.stringify({ ok: true, deploy: A })).ok, false);
     assert.equal(readHealth(200, JSON.stringify({ ok: true, deploy: 'main' })).deploy, null);
@@ -490,6 +494,11 @@ describe('fletch-ops watcher over its database', () => {
     assert.equal(deepRuns, 1);
   });
 
+  /** `/status`'s route lookup as [ok, checked, when it last succeeded, when it last failed]. */
+  const pick = (r) => [r.ok, r.checked, r.checked_at, r.last_failed_at];
+  /** A verdict's route_model alerts as [code, level]; a long quiet clock also raises tail_silent, which is not these tests'. */
+  const routeAlerts = (v) => v.alerts.filter((a) => a.code === 'route_model').map((a) => [a.code, a.level]);
+
   /** A watcher with an `AI` binding whose catalog lists `w.catalog`, logging each search, over staging's `w.models`. */
   function routeWorld() {
     const w = world({ main: A, live: A });
@@ -515,9 +524,11 @@ describe('fletch-ops watcher over its database', () => {
     const r = (await status(w.env, { now: T })).routes;
     assert.deepEqual(r, {
       ok: false,
+      checked: true,
       checked_at: new Date(T * 1000).toISOString(),
       commit: A,
       same_code_as_staging: true,
+      last_failed_at: null,
       models: {
         chat: { model: 'muse-ember-1.1', listed: null },
         job: { model: '@cf/zai-org/glm-5.3-flash', listed: false },
@@ -539,30 +550,90 @@ describe('fletch-ops watcher over its database', () => {
     assert.equal((await status(w.env, { now: T + ROUTES_RECHECK_SECONDS + 300 })).routes.ok, true);
   });
 
-  it('keeps the last lookup when the catalog fails, a warning once staging has moved on', async () => {
+  it('reads lookups that keep failing as not checked, a warning, and never as fine; a gone model stays red', async () => {
+    const iso = (t) => new Date(t * 1000).toISOString();
     const w = routeWorld();
+    w.catalog.push('@cf/zai-org/glm-5.3-flash');
     await check(w.env, 'cron', w.at(T));
+    // Every lookup from here on fails, staging still on the same commit: each check tries again and says when it failed.
     w.catalogDown = true;
-    w.live = B;
-    w.main = B;
-    const v = await check(w.env, 'cron', w.at(T + 300));
-    assert.deepEqual(v.alerts.filter((a) => a.code === 'route_model').map((a) => a.level), ['warn']);
-    const r = (await status(w.env, { now: T + 300 })).routes;
-    assert.deepEqual([r.commit, r.same_code_as_staging, r.ok], [A, false, false]);
+    const recheck = T + ROUTES_RECHECK_SECONDS;
+    assert.deepEqual(routeAlerts(await check(w.env, 'cron', w.at(recheck))), []);
+    assert.deepEqual(pick((await status(w.env, { now: recheck })).routes), [true, true, iso(T), iso(recheck)]);
+    // Half a day, as the runbook says.
+    const late = T + 12 * 60 * 60 + 300;
+    const v = await check(w.env, 'cron', w.at(late));
+    assert.deepEqual(routeAlerts(v), [['route_model', 'warn']]);
+    const r = (await status(w.env, { now: late })).routes;
+    assert.deepEqual(pick(r), [null, false, iso(T), iso(late)]);
+    assert.equal(r.same_code_as_staging, true);
+    // The catalog answers again: the next check looks up and clears the warning.
+    w.catalogDown = false;
+    assert.deepEqual(routeAlerts(await check(w.env, 'cron', w.at(late + 300))), []);
+    assert.deepEqual(pick((await status(w.env, { now: late + 300 })).routes), [true, true, iso(late + 300), iso(late)]);
+
+    // A model found gone stays red however long the lookups fail after it: it does not come back.
+    const gone = routeWorld();
+    await check(gone.env, 'cron', gone.at(T));
+    gone.catalogDown = true;
+    assert.deepEqual(routeAlerts(await check(gone.env, 'cron', gone.at(late))), [['route_model', 'red']]);
+    assert.deepEqual(pick((await status(gone.env, { now: late })).routes), [false, false, iso(T), iso(late)]);
+
+    // Staging moved on and the lookup fails: the old commit's result is no check, and its gone model is not this one's.
+    gone.live = B;
+    gone.main = B;
+    assert.deepEqual(routeAlerts(await check(gone.env, 'cron', gone.at(late + 300))), [['route_model', 'warn']]);
+    const moved = (await status(gone.env, { now: late + 300 })).routes;
+    assert.deepEqual([moved.ok, moved.checked, moved.commit, moved.same_code_as_staging], [null, false, A, false]);
   });
 
-  it('judges no route without an AI binding, without models on /health, or with every model listed', async () => {
+  it('counts a catalog that throws at once, answers without a list or never answers as a failed lookup', { timeout: 5000 }, async (t) => {
+    const at = (w) => [(w.alerts ?? []).map((a) => a.code)];
+    for (const answer of [
+      () => {
+        throw new Error('binding gone');
+      },
+      async () => ({ result: [] }),
+      () => {
+        // A search that never answers: the lookup gives up at its own limit, which the mocked clock reaches just after
+        // the lookup starts its timer.
+        queueMicrotask(() => t.mock.timers.tick(10_000));
+        return new Promise(() => {});
+      },
+    ]) {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const w = routeWorld();
+      w.env.AI.models = answer;
+      const v = await check(w.env, 'cron', w.at(T));
+      t.mock.timers.reset();
+      assert.deepEqual(at(v), [['route_model']]);
+      const r = (await status(w.env, { now: T })).routes;
+      assert.deepEqual(pick(r), [null, false, null, new Date(T * 1000).toISOString()]);
+    }
+  });
+
+  it('warns without models on /health, judges no route without an AI binding, and is fine only with every model listed', async () => {
     const none = world({ main: A, live: A });
     assert.deepEqual((await check(none.env, 'cron', none.at(T))).alerts, []);
     assert.equal((await status(none.env, { now: T })).routes, null);
+    // A staging whose /health names no models cannot be judged: a warning, never fine.
     const old = routeWorld();
     old.models = null;
-    assert.deepEqual((await check(old.env, 'cron', old.at(T))).alerts, []);
-    assert.deepEqual([(await status(old.env, { now: T })).routes, old.searched], [{ checked_at: null }, []]);
+    assert.deepEqual((await check(old.env, 'cron', old.at(T))).alerts.map((a) => [a.code, a.level]), [['route_model', 'warn']]);
+    assert.deepEqual([(await status(old.env, { now: T })).routes, old.searched], [{ ok: null, checked: false, checked_at: null, commit: null, same_code_as_staging: false, last_failed_at: null, models: null }, []]);
+    // Staging down says nothing about its routes; staging_down covers it.
+    old.live = null;
+    assert.deepEqual((await check(old.env, 'cron', old.at(T + 300))).alerts.map((a) => a.code), ['staging_down']);
     const fine = routeWorld();
     fine.catalog.push('@cf/zai-org/glm-5.3-flash');
     assert.deepEqual((await check(fine.env, 'cron', fine.at(T))).alerts, []);
     assert.equal((await status(fine.env, { now: T })).routes.ok, true);
+    // Every route on another provider: checked, nothing judged, so neither fine nor an alert.
+    const meta = routeWorld();
+    meta.models = { chat: 'muse-ember-1.1', job: 'constructor' };
+    assert.deepEqual((await check(meta.env, 'cron', meta.at(T))).alerts, []);
+    const m = (await status(meta.env, { now: T })).routes;
+    assert.deepEqual([m.ok, m.checked, m.models.job, meta.searched], [null, true, { model: 'constructor', listed: null }, []]);
     // One route alone on a retired model is enough.
     const one = routeWorld();
     one.models = { ...one.models, job: '@cf/zai-org/glm-5.3', verifier: '@cf/zai-org/glm-5.3-flash' };

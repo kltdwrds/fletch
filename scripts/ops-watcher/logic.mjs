@@ -12,6 +12,24 @@ const ROUTE = /^[a-z][a-z0-9_]{0,31}$/;
 const MODEL = /^[@\w][\w.@/-]{0,99}$/;
 /** How often the route models are looked up again on a commit already read, so a model retired mid-day shows within a day. */
 export const ROUTES_RECHECK_SECONDS = 6 * 60 * 60;
+/** A lookup older than this is no check: twice the recheck, so lookups that keep failing show within half a day. */
+export const ROUTES_STALE_SECONDS = 2 * ROUTES_RECHECK_SECONDS;
+
+/**
+ * What a stored route lookup (`{ commit, at, models, failed_at }`, watch.mjs) says about the commit staging serves at
+ * `now`. `missing`, the routes whose model a lookup of that commit did not list; `checked`, a lookup of that commit
+ * younger than ROUTES_STALE_SECONDS. `ok` is false when a route is missing (a retired model does not come back, so
+ * however old that lookup is), true only when checked with nothing missing and at least one model judged, and null
+ * when nothing was judged.
+ */
+export function routesJudged(r, staging, now) {
+  const models = r && typeof r.models === 'object' && r.models !== null && !Array.isArray(r.models) ? r.models : null;
+  const same = !!models && typeof staging === 'string' && r.commit === staging && Number.isFinite(r.at);
+  const checked = same && now - r.at <= ROUTES_STALE_SECONDS;
+  const missing = same ? Object.entries(models).filter(([, m]) => m?.listed === false).map(([route]) => route) : [];
+  const ok = missing.length > 0 ? false : checked && Object.values(models).some((m) => m?.listed === true) ? true : null;
+  return { checked, missing, ok };
+}
 
 /** The model each route calls, from `/health`'s `models` (packages/agent/src/http/serve.ts), or null without one in that shape. */
 function readModels(m) {
@@ -55,8 +73,9 @@ export function readFrontDoor(root, login) {
  * red when the twin serves the commit staging serves; on other or unknown code (`stale`) it only warns.
  * `reply` is the last real model turn on the twin (`{ ok, stale }`), or null while that check is switched off; it is
  * judged the same way: red on staging's commit, a warning on other code.
- * `routes` is the last lookup of the route models in Workers AI's catalog (`{ missing, stale }`, `missing` the routes
- * whose model is not listed), or null while there is none; red on staging's commit, a warning on an older one.
+ * `routes` is the last lookup of the route models in Workers AI's catalog as routesJudged reads it, or null with no
+ * `AI` binding: red when a route's model is missing on a lookup of staging's commit, and a warning when no recent
+ * lookup of it judged the routes (staging moved on, lookups keep failing, or `/health` names no models).
  * Alerts are codes a reader can act on; `ok` is true when none of them is red.
  */
 export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable, signedIn = null, reply = null, routes = null }) {
@@ -75,8 +94,9 @@ export function verdict({ now, main, behindSince, health, frontDoor, errorsLastH
   if (signedIn?.behindSince && now - signedIn.behindSince > TWIN_BEHIND_SECONDS) alerts.push({ code: 'twin_behind', level: 'warn' });
   // The last real model turn (reply.mjs) failed: red on the commit staging serves, a warning on other code.
   if (reply && !reply.ok) alerts.push({ code: 'model_reply', level: reply.stale ? 'warn' : 'red' });
-  // A route whose model Workers AI no longer lists fails every call on that route (watch.mjs, routeModels).
-  if (routes && routes.missing.length > 0) alerts.push({ code: 'route_model', level: routes.stale ? 'warn' : 'red' });
+  // A route whose model Workers AI no longer lists fails every call on that route (watch.mjs, routeModels). Staging
+  // down says nothing about its routes, and staging_down covers it.
+  if (routes && health.ok && (routes.ok === false || !routes.checked)) alerts.push({ code: 'route_model', level: routes.ok === false ? 'red' : 'warn' });
   const red = alerts.some((a) => a.level === 'red');
   const state = red ? 'red' : alerts.some((a) => a.code === 'deploying') ? 'deploying' : 'green';
   return { ok: !red, state, alerts };

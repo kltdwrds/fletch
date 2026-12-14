@@ -87,16 +87,35 @@ describe('ops verdict: what is a failure, and when', () => {
     assert.deepEqual(judge(onStaging).due.map((c) => c.code), ['signed_in']);
   });
 
-  it('files a route whose model is gone only when the lookup was of staging\'s code, naming the routes and nothing else', () => {
+  it('files a route whose model is gone as red, and a lookup not of staging\'s code as a warning that is never worded as fine', () => {
     const since = at(0);
-    const routes = (same) => ({ ok: false, checked_at: at(0), commit: same ? MAIN : OLD, same_code_as_staging: same, models: { job: { model: 'x', listed: false }, chat: { model: 'y', listed: null }, '@kyle': { model: 'z', listed: false } } });
+    const models = { job: { model: 'x', listed: false }, chat: { model: 'y', listed: null }, '@kyle': { model: 'z', listed: false } };
+    const routes = (r) => ({ ok: null, checked: false, checked_at: at(0), commit: MAIN, same_code_as_staging: true, last_failed_at: null, models, ...r });
     const late = { now: 3 * GRACE_MS, alerts: [{ code: 'route_model', since }] };
-    assert.deepEqual(judge(verdict({ ...late, routes: routes(false) })).listed, [], 'an older commit\'s lookup is not judged');
-    assert.deepEqual(judge(verdict({ ...late })).listed, [], 'no lookup at all is not judged');
-    const [c] = judge(verdict({ ...late, routes: routes(true) })).due;
-    assert.equal(c.code, 'route_model');
-    assert.ok(c.lines.includes(`route models looked up at ${at(0)} on ${MAIN.slice(0, 12)}: gone from Workers AI's catalog for job`), c.lines.join('\n'));
-    assert.ok(!c.lines.join('\n').includes('@'));
+    const due = (r) => judge(verdict({ ...late, routes: r })).due;
+    assert.deepEqual(judge(verdict({ ...late })).listed, [], 'a watcher without the lookup is not judged');
+    assert.deepEqual(judge(verdict({ ...late, alerts: [...late.alerts, { code: 'staging_down', since }], routes: routes({ ok: false, checked: true }) })).due.map((c) => c.code), ['staging_down'], 'staging down says nothing about its routes');
+
+    const [gone] = due(routes({ ok: false, checked: true }));
+    assert.equal(gone.lines[0], `OPS_ROUTE_MODEL: the ops watcher has listed route_model (red) since ${since}`);
+    assert.ok(gone.lines.includes(`route models looked up at ${at(0)} on ${MAIN.slice(0, 12)}: gone from Workers AI's catalog for job`), gone.lines.join('\n'));
+    assert.ok(!gone.lines.join('\n').includes('@'));
+
+    // Not checked: an older commit's lookup, lookups that keep failing, or none at all. A warning, said as such.
+    for (const r of [routes({ commit: OLD, same_code_as_staging: false }), routes({ last_failed_at: at(GRACE_MS) }), { ok: null, checked: false, checked_at: null, commit: null, last_failed_at: at(GRACE_MS), models: null }]) {
+      const [c] = due(r);
+      assert.equal(c.lines[0], `OPS_ROUTE_MODEL: the ops watcher has listed route_model (warn) since ${since}`, JSON.stringify(r));
+      const line = c.lines.find((l) => l.startsWith('route models'));
+      assert.ok(line.startsWith("route models not checked on staging's code: last lookup at "), line);
+      assert.ok(line.endsWith(`last failed try at ${r.last_failed_at ?? 'unknown'}`), line);
+      assert.ok(!line.includes('listed'), line);
+    }
+    // Checked and fine, or checked with nothing to judge: each says which.
+    const fine = { ok: true, checked: true, checked_at: at(0), commit: MAIN, models: { job: { model: 'x', listed: true } } };
+    assert.ok(judge(verdict({ now: 0, routes: fine })).due.length === 0);
+    const words = (r) => judge(verdict({ now: GRACE_MS, alerts: [{ code: 'staging_down', since }], routes: r })).due[0].lines.find((l) => l.startsWith('route models'));
+    assert.equal(words(fine), `route models looked up at ${at(0)} on ${MAIN.slice(0, 12)}: every Workers AI model listed`);
+    assert.equal(words({ ...fine, ok: null, models: { chat: { model: 'y', listed: null } } }), `route models looked up at ${at(0)} on ${MAIN.slice(0, 12)}: no route calls a Workers AI model, nothing judged`);
   });
 
   it('quotes only what has the shape of a time, a commit or a count', () => {
