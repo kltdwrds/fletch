@@ -324,7 +324,7 @@ describe('fletch-ops watcher over its database', () => {
           twin.entered();
           await twin.gate;
         }
-        const answer = send ? { ok: twin.ok, code: twin.ok ? null : 'REPLY_TIMEOUT', model: twin.ok ? 'm' : null, provider: null, at: now } : null;
+        const answer = send ? { ok: twin.ok, code: twin.ok ? null : 'REPLY_TIMEOUT', model: twin.ok ? 'm' : null, provider: null, at: 'answeredAt' in twin ? twin.answeredAt : now } : null;
         return { ok: true, commit: twin.commit, failed: null, deep: false, steps: [{ name: 'sign_in', ok: true }], reply: answer };
       },
     });
@@ -439,17 +439,193 @@ describe('fletch-ops watcher over its database', () => {
     // Two minutes on, that try is still in flight: no second turn, and no alert yet.
     const flight = await check(w.env, 'cron', twin.at(T + 120));
     assert.deepEqual([twin.sent.length, flight.alerts.some((a) => a.code === 'model_reply')], [1, false]);
-    // Past five minutes it ended without a result: it counts as failed, and the next try goes.
-    await check(w.env, 'cron', twin.at(T + 400));
+    // Ten minutes on it is still in flight; past fifteen it ended without a result, counts as failed, and the next goes.
+    await check(w.env, 'cron', twin.at(T + 600));
+    assert.equal(twin.sent.length, 1);
+    await check(w.env, 'cron', twin.at(T + 901));
     assert.equal(twin.sent.length, 2);
-    for (let i = 2; i < 12; i++) await check(w.env, 'cron', twin.at(T + 300 + i * 360));
+    for (let i = 2; i < 12; i++) await check(w.env, 'cron', twin.at(T + i * 960));
     assert.equal(twin.sent.length, 3);
-    const end = T + 300 + 12 * 360;
+    const end = T + 12 * 960;
     const read = (await status(w.env, { now: end })).model_reply;
     assert.deepEqual([read.ok, read.attempts, read.code, read.commit], [false, 3, 'REPLY_UNFINISHED', B]);
     const v = await check(w.env, 'cron', twin.at(end));
     assert.deepEqual([v.state, v.alerts.some((a) => a.code === 'model_reply')], ['red', true]);
     assert.equal(twin.sent.length, 3);
+  });
+
+  it('counts a try in flight from its claim, not from the start of its check', async () => {
+    const { w, twin } = replyWorld();
+    let clock = T;
+    const at = () => {
+      const deps = twin.at(T);
+      return {
+        ...deps,
+        get now() {
+          return clock;
+        },
+        signedInRun: async (env, opts) => {
+          clock = T + 240;
+          // It claims the try, then (like a crash) never sends: only the claim's time decides when it is taken over.
+          return deps.signedInRun(env, {
+            ...opts,
+            reply: async (c) => {
+              await opts.reply(c);
+              return false;
+            },
+          });
+        },
+      };
+    };
+    // The walk takes four minutes to reach its claim, and its result write is lost.
+    const prepare = w.env.DB.prepare.bind(w.env.DB);
+    w.env.DB.prepare = (sql) => (sql.startsWith('UPDATE state') ? { bind: () => ({ run: async () => Promise.reject(new Error('lost')) }) } : prepare(sql));
+    await check(w.env, 'cron', at());
+    assert.equal((await status(w.env, { now: T + 240 })).model_reply.in_flight.since, new Date((T + 240) * 1000).toISOString());
+    // Fifteen minutes after the check began but not after the claim: still in flight, nothing more is sent.
+    clock = T + 900 + 60;
+    await check(w.env, 'cron', twin.at(T + 960));
+    assert.equal(twin.sent.length, 0);
+    assert.notEqual((await status(w.env, { now: T + 960 })).model_reply.in_flight, null);
+  });
+
+  it('claims nothing over a record that does not read, nor over one whose day is past the clock\'s', async () => {
+    for (const bad of ['{not json', '{"tries":[]}', '{"tries":{},"spent":"0","day":null}', 'null', '[]']) {
+      const { w, twin } = replyWorld();
+      await w.env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?)').bind('uat_reply', bad).run();
+      await check(w.env, 'cron', twin.at(T));
+      assert.deepEqual(twin.sent, [], bad);
+    }
+    const { w, twin } = replyWorld();
+    twin.ok = false;
+    const day = 86_400 * 20;
+    await check(w.env, 'cron', twin.at(day));
+    twin.commit = B;
+    await check(w.env, 'cron', twin.at(day - 3600));
+    // An hour behind is past AHEAD_SECONDS, so the record reads as broken; the midnight test holds the clock that waits.
+    assert.deepEqual(twin.sent, [A], 'a clock an hour behind the record\'s day spends nothing');
+    await check(w.env, 'cron', twin.at(day + 600));
+    assert.deepEqual(twin.sent, [A, B]);
+  });
+
+  it('spends nothing over a record that parses but is out of range, and shows it red, keeping the last result', async () => {
+    const day = new Date(T * 1000).toISOString().slice(0, 10);
+    const last = { commit: A, ok: false, code: 'MODEL_CALL_FAILED', model: null, provider: null, at: null, tried: T - 60 };
+    const base = { day, spent: 1, tries: { [A]: { n: 1, ok: false } }, last, flight: null };
+    const bad = [
+      ['spent below zero', { spent: -100 }],
+      ['spent not whole', { spent: 2.5 }],
+      ['spent with no day', { day: null, spent: 1 }],
+      ['day not a date', { day: 12345 }],
+      ['day a short string', { day: '0' }],
+      ['day a list holding the date', { day: [day], spent: 6 }],
+      ['day after the clock', { day: '2099-01-01' }],
+      ['tries a list', { tries: [] }],
+      ['n below one', { tries: { [A]: { n: -10, ok: false } } }],
+      ['n not a number', { tries: { [A]: { n: 'x', ok: false } } }],
+      ['ok not a boolean', { tries: { [A]: { n: 1, ok: 'yes' } } }],
+      ['n zero', { tries: { [A]: { n: 0, ok: false } } }],
+      ['n not whole', { tries: { [A]: { n: 1.5, ok: false } } }],
+      ['a try not an object', { tries: { [A]: 5 } }],
+      ['a try null', { tries: { [A]: null } }],
+      ['a commit key empty', { tries: { '': { n: 1, ok: false } } }],
+      ['a commit key all digits', { tries: { 5: { n: 1, ok: false } } }],
+      ['a commit key too long', { tries: { ['a'.repeat(65)]: { n: 1, ok: false } } }],
+      ['flight time not a time', { flight: { commit: A, tried: 'abc' } }],
+      ['flight time zero', { flight: { commit: A, tried: 0 } }],
+      ['flight time a numeric string', { flight: { commit: A, tried: String(T - 60) } }],
+      ['flight time infinite', { flight: { commit: A, tried: 'INF' } }],
+      ['flight time past any date', { flight: { commit: A, tried: 1e13 } }],
+      ['flight ten years ahead', { flight: { commit: A, tried: T + 10 * 365 * 86_400 } }],
+      ['flight time in milliseconds', { flight: { commit: A, tried: T * 1000 } }],
+      ['flight commit not a commit', { flight: { commit: 5, tried: T - 60 } }],
+      ['last time not a time', { last: { ...last, tried: 'abc' } }, false],
+      ['last time past any date', { last: { ...last, tried: 1e13 } }, false],
+      ['last answer time not a time', { last: { ...last, at: 'x' } }, false],
+      ['last answer time past any date', { last: { ...last, at: 1e13 } }, false],
+      ['last code too long', { last: { ...last, code: 'X'.repeat(81) } }, false],
+    ];
+    for (const [label, patch, keepsLast = true] of bad) {
+      const { w, twin } = replyWorld();
+      // 'INF' stands for a number JSON reads as Infinity, which JSON.stringify cannot write.
+      const raw = JSON.stringify({ ...base, ...patch }).replace('"INF"', '1e999');
+      await w.env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?)').bind('uat_reply', raw).run();
+      // A whole day of checks, on the record's commit and on others.
+      for (let i = 0; i < 24; i++) {
+        twin.commit = [A, B][i % 2];
+        await check(w.env, 'cron', twin.at(T + i * 3600));
+      }
+      assert.deepEqual(twin.sent, [], label);
+      const v = await check(w.env, 'cron', twin.at(T + 24 * 3600));
+      assert.deepEqual([v.state, v.alerts.find((a) => a.code === 'model_reply')?.level], ['red', 'red'], label);
+      const read = (await status(w.env, { now: T + 24 * 3600 })).model_reply;
+      assert.deepEqual([read.ok, read.code], [false, 'REPLY_RECORD_BROKEN'], label);
+      // The last result is kept when it still reads, so the red it showed never turns into "never ran".
+      if (keepsLast) assert.deepEqual([read.commit, read.last_ok], [A, false], label);
+    }
+  });
+
+  it("keeps a commit's count when it is the oldest of more than twenty remembered", async () => {
+    const { w, twin } = replyWorld();
+    twin.ok = false;
+    const day = new Date(T * 1000).toISOString().slice(0, 10);
+    const tries = { [A]: { n: 2, ok: false } };
+    for (let i = 0; i < 20; i++) tries[`x${i}`] = { n: 1, ok: false };
+    await w.env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?)').bind('uat_reply', JSON.stringify({ day, spent: 0, tries, last: null, flight: null })).run();
+    const errors = [];
+    for (let i = 0; i < 10; i++) await check(w.env, 'cron', twin.at(T + i * 600)).catch((e) => errors.push(e));
+    assert.deepEqual([errors, twin.sent], [[], [A]], 'one more try on A, its third, and no more');
+    const kept = JSON.parse((await w.env.DB.prepare('SELECT value FROM state WHERE key = ?').bind('uat_reply').first()).value).tries;
+    assert.deepEqual([Object.keys(kept).length, kept[A]], [20, { n: 3, ok: false }]);
+    // A commit tried again from the middle of the list becomes the newest, so the next trim cuts others first.
+    const mid = replyWorld();
+    mid.twin.ok = false;
+    const order = { x0: { n: 1, ok: false }, [A]: { n: 1, ok: false } };
+    for (let i = 1; i < 19; i++) order[`x${i}`] = { n: 1, ok: false };
+    await mid.w.env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?)').bind('uat_reply', JSON.stringify({ day, spent: 0, tries: order, last: null, flight: null })).run();
+    await check(mid.w.env, 'cron', mid.twin.at(T));
+    const after = JSON.parse((await mid.w.env.DB.prepare('SELECT value FROM state WHERE key = ?').bind('uat_reply').first()).value).tries;
+    assert.deepEqual([Object.keys(after).at(-1), after[A].n], [A, 2]);
+  });
+
+  it('shows no red when a check that began just before midnight reads a turn claimed just after', async () => {
+    const { w, twin } = replyWorld();
+    const midnight = 86_400 * 12;
+    const day = new Date((midnight + 60) * 1000).toISOString().slice(0, 10);
+    const last = { commit: A, ok: true, code: null, model: 'm', provider: null, at: midnight + 60, tried: midnight + 50 };
+    await w.env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?)').bind('uat_reply', JSON.stringify({ day, spent: 1, tries: { [A]: { n: 1, ok: true } }, last, flight: null })).run();
+    const v = await check(w.env, 'request', twin.at(midnight - 30));
+    assert.equal(v.alerts.some((a) => a.code === 'model_reply'), false);
+    const read = (await status(w.env, { now: midnight - 30 })).model_reply;
+    assert.deepEqual([read.ok, read.code, read.attempts], [true, null, 1]);
+    // That clock, still on the day before, claims nothing over the new day's record: its count never restarts.
+    const full = replyWorld();
+    full.twin.commit = B;
+    await full.w.env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?)').bind('uat_reply', JSON.stringify({ day, spent: 6, tries: { [A]: { n: 1, ok: true } }, last, flight: null })).run();
+    await check(full.w.env, 'cron', full.twin.at(midnight - 30));
+    assert.deepEqual(full.twin.sent, []);
+  });
+
+  it('keeps an answer time from the ledger only when it reads as a time, so the record it writes stays whole', async () => {
+    for (const at of [0, -5, T * 1_000_000, T + 3600, 'x', null]) {
+      const { w, twin } = replyWorld();
+      twin.answeredAt = at;
+      await check(w.env, 'cron', twin.at(T));
+      const v = await check(w.env, 'cron', twin.at(T + 300));
+      const read = (await status(w.env, { now: T + 300 })).model_reply;
+      assert.deepEqual([twin.sent, v.alerts.some((a) => a.code === 'model_reply'), read.ok, read.code, read.answered_at], [[A], false, true, null, null], String(at));
+    }
+    const { w, twin } = replyWorld();
+    twin.answeredAt = T - 5;
+    await check(w.env, 'cron', twin.at(T));
+    assert.equal((await status(w.env, { now: T + 300 })).model_reply.answered_at, new Date((T - 5) * 1000).toISOString());
+  });
+
+  it('claims no turn for a commit the twin names as digits alone', async () => {
+    const { w, twin } = replyWorld();
+    twin.commit = '1234567';
+    await check(w.env, 'cron', twin.at(T));
+    assert.deepEqual(twin.sent, []);
   });
 
   it('records a claimed turn the walk never sent as a failed try', async () => {

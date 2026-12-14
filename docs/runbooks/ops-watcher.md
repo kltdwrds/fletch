@@ -156,15 +156,27 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    While on, each scheduled check sends one short message in the chat it opens on a commit the twin serves, until one
    passes; a reader's `?fresh=1` check never sends one. The caps: three tries a commit, counted across every commit
    the twin has served lately (a twin whose commit flips back and forth starts no count again), and six tries a UTC
-   day whatever the commits, so at most six short paid turns a day. The twin's commit changes only when it is
+   day whatever the commits, so at most six short paid turns a day. The record keeps the twenty commits tried most
+   recently; one dropped from it may be tried again, under the day's cap. A commit made of digits alone is never
+   tried, and `/status` says nothing of it (about 1 in 10^8 commits). The twin's commit changes only when it is
    refreshed (step 7), so the usual cost is one turn per refresh. Each try is recorded, counted against both caps,
    before its turn is sent, and only one check can claim it, so neither a crash nor overlapping checks pass a cap.
+   A stored record with any field out of range (it does not parse, a negative or fractional count, a try count below
+   one, a time that is not a positive number of seconds, a day or time more than 15 minutes ahead of the clock, a
+   day that is not a plain date string, a commit that is empty, digits alone or past 64 characters) claims nothing, is red on `/status` as
+   `REPLY_RECORD_BROKEN` and keeps showing its last result when that part still reads. To repair it, read the row
+   (`SELECT value FROM state WHERE key = 'uat_reply'`) and write it back whole, in this shape:
+   `{"day":"2026-12-14","spent":1,"tries":{"<commit>":{"n":1,"ok":true}},"last":null,"flight":null}`, with `day` a
+   UTC date no later than today, `spent` today's tries from 0, each try's `n` from 1, and `last` either null or the
+   last result as it was. Deleting the row instead (`DELETE FROM state WHERE key = 'uat_reply'`) also resumes the
+   check, but it forgets today's count and every commit's tries, so up to six more turns can go out that day.
    A turn passes only when it ends `turn_done` with reply text and the twin's ledger holds an ok `chat` call for it
-   with output tokens. `/status` gives the last finished turn (the model and provider that answered, when, the commit,
+   with output tokens. `/status` gives the last finished turn (the model and provider that answered, shown only when
+   a plain name such as `muse-ember-1.1`, else null; when, the commit,
    its tries and a refusal code; never a word of the reply), a try in flight (`in_flight`) and today's count
    (`tries_today`). A failure on staging's commit is red, on another commit a warning. `REPLY_TIMEOUT` (no end in
    90 s) and `REPLY_SOCKET_*` point at the twin or the socket; `REPLY_NOT_IN_LEDGER` means text came back but no ok
    model call was recorded; a model code such as `MODEL_CALL_FAILED` comes from the turn itself, so read the twin's
-   ledger for it. `REPLY_UNFINISHED` is a try with no result after five minutes, `REPLY_TWIN_CHANGED` a twin
+   ledger for it. `REPLY_UNFINISHED` is a try with no result fifteen minutes after its claim, `REPLY_TWIN_CHANGED` a twin
    refreshed during the turn, `REPLY_HEALTH_UNREAD` a twin whose `/health` could not be read after it, and
    `REPLY_NOT_SENT` a walk that stopped before it could send.

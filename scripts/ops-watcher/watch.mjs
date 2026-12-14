@@ -53,16 +53,22 @@ const num = (v) => Number(v) || null;
  * commit's `{ n, ok }`, kept across commits, so a twin whose commit flips back and forth never restarts a count;
  * `last` is the last finished try (`{ commit, ok, code, model, provider, at, tried }`); `flight` is a try claimed and
  * not yet finished (`{ commit, tried }`). A flight older than PENDING_SECONDS ended without a result (a crash or a
- * lost write) and reads as a failed `last`, so it neither blocks the next try nor hides from the alerts.
+ * lost write) and reads as a failed `last`, so it neither blocks the next try nor hides from the alerts. A stored
+ * record with any field out of its range, or a day or time further ahead of the clock than AHEAD_SECONDS, is `broken`: nothing is claimed over it, so
+ * no damaged record resets or lifts a count, and it is red on /status (REPLY_RECORD_BROKEN) with its last result kept
+ * when that still reads, so a red never clears.
  */
 const replyState = (v, now) => {
+  const empty = { day: null, spent: 0, tries: {}, last: null, flight: null };
+  if (v === null || v === undefined) return empty;
   let s = null;
   try {
-    s = JSON.parse(v ?? 'null');
+    s = JSON.parse(v);
   } catch {
     s = null;
   }
-  if (!s || typeof s.tries !== 'object' || s.tries === null) s = { day: null, spent: 0, tries: {}, last: null, flight: null };
+  const last = plain(s) && goodLast(s.last, now) ? s.last : null;
+  if (!goodReply(s, now)) return { ...empty, last, broken: true };
   if (s.flight && now - s.flight.tried > PENDING_SECONDS) {
     s = { ...s, flight: null, last: { commit: s.flight.commit, ok: false, code: 'REPLY_UNFINISHED', model: null, provider: null, at: null, tried: s.flight.tried } };
   }
@@ -70,17 +76,53 @@ const replyState = (v, now) => {
 };
 const utcDay = (t) => new Date(t * 1000).toISOString().slice(0, 10);
 /**
+ * How far a stored time or day may run ahead of this check's clock: a check started just before another's claim (a
+ * reader's fresh check and the cron, around midnight UTC) reads a record written after its own start. Further ahead
+ * is a damaged record: a flight dated in the future would never go stale and would refuse every claim unseen.
+ */
+const AHEAD_SECONDS = 900;
+/** A stored time in epoch seconds: above 0 and at most this check's clock plus AHEAD_SECONDS, so iso() can read it. */
+const time = (x, now) => typeof x === 'number' && x > 0 && x <= now + AHEAD_SECONDS;
+/**
+ * A commit as a key of `tries`: never all digits, which an object orders first, out of its turn. A real 40-hex commit
+ * made of digits alone (odds about 1 in 10^8) is never tried and /status says nothing of it; the next refresh moves on.
+ */
+const sha = (x) => typeof x === 'string' && x.length > 0 && x.length <= 64 && !/^\d+$/.test(x);
+const word = (x) => x === null || (typeof x === 'string' && x.length <= 80);
+const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+/** A stored `last` that can be shown and judged: a commit, a verdict, its codes and its times. */
+const goodLast = (l, now) => l === null || (plain(l) && sha(l.commit) && typeof l.ok === 'boolean' && word(l.code) && word(l.model) && word(l.provider) && (l.at === null || time(l.at, now)) && time(l.tried, now));
+/**
+ * Every field of a stored record in range, so the caps read from it are the counts the watcher wrote: a whole-number
+ * `spent` from 0, a `day` no later than the clock's, each try a whole `n` from 1 with a boolean `ok`, and a flight
+ * with a commit and a time.
+ */
+function goodReply(s, now) {
+  if (!plain(s) || !plain(s.tries) || !Number.isInteger(s.spent) || s.spent < 0) return false;
+  // A string only: a list holding the date would pass the pattern as its text and then never equal the clock's day.
+  if (s.day !== null && !(typeof s.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.day) && s.day <= utcDay(now + AHEAD_SECONDS))) return false;
+  if (s.day === null && s.spent !== 0) return false;
+  for (const [c, t] of Object.entries(s.tries)) if (!sha(c) || !plain(t) || !Number.isInteger(t.n) || t.n < 1 || typeof t.ok !== 'boolean') return false;
+  if (s.flight !== null && !(plain(s.flight) && sha(s.flight.commit) && time(s.flight.tried, now))) return false;
+  return goodLast(s.last, now);
+}
+/**
  * The record with one more try claimed on `commit` at `at`, or null when a cap or a try in flight forbids it: a
- * commit that passed or used MAX_ATTEMPTS, a day that spent MAX_PER_DAY, or another try still in flight.
+ * commit that passed or used MAX_ATTEMPTS, a day that spent MAX_PER_DAY, another try still in flight, or a broken
+ * record (a clock behind the record's day included: a day going backwards must not start a fresh count).
  */
 function claimed(s, commit, at) {
   const t = s.tries[commit];
-  if (!commit || s.flight || (t && (t.ok || t.n >= MAX_ATTEMPTS))) return null;
+  if (!sha(commit) || s.broken || s.flight || (t && (t.ok || t.n >= MAX_ATTEMPTS))) return null;
   const day = utcDay(at);
+  // A clock behind the record's day, within AHEAD_SECONDS, waits: it must not start a fresh count.
+  if (s.day && day < s.day) return null;
   const spent = s.day === day ? s.spent : 0;
   if (spent >= MAX_PER_DAY) return null;
-  // The newest KEEP_COMMITS commits by first try stay; one forgotten may be tried again, under the day's cap.
-  const tries = Object.fromEntries(Object.entries({ ...s.tries, [commit]: { n: (t?.n ?? 0) + 1, ok: false } }).slice(-KEEP_COMMITS));
+  // The commit tried now moves to the newest place before the oldest are dropped, so its own count is never the one
+  // cut; the newest KEEP_COMMITS stay, and one forgotten may be tried again, under the day's cap.
+  const rest = Object.entries(s.tries).filter(([c]) => c !== commit);
+  const tries = Object.fromEntries([...rest, [commit, { n: (t?.n ?? 0) + 1, ok: false }]].slice(-KEEP_COMMITS));
   return { ...s, day, spent: spent + 1, tries, flight: { commit, tried: at } };
 }
 /** Writes `next` as the reply record only if the stored one is still `prev` (null: none yet): the lock for a try. */
@@ -188,7 +230,10 @@ async function signedInCheck(env, now, health, writes, deps, trigger) {
     // Claimed but never sent (the walk stopped before the chat) still used the try: nothing is left in flight.
     const r = run.reply ?? { ok: false, code: 'REPLY_NOT_SENT' };
     const { commit, tried } = mine.next.flight;
-    const last = { commit, ok: r.ok === true, code: r.code ?? null, model: r.model ?? null, provider: r.provider ?? null, at: r.at ?? null, tried };
+    // The answer's time comes from the twin's ledger: kept only when it reads as a time now, so the record written
+    // here is never one the next read calls broken.
+    const at = time(r.at, deps.now ?? nowS()) ? r.at : null;
+    const last = { commit, ok: r.ok === true, code: r.code ?? null, model: r.model ?? null, provider: r.provider ?? null, at, tried };
     state = { ...mine.next, flight: null, last, tries: { ...mine.next.tries, [commit]: { n: mine.next.tries[commit].n, ok: last.ok } } };
     // Written at once, over this check's own claim only; a lost write leaves the claim, which goes stale as failed.
     await swapReply(env, mine.raw, JSON.stringify(state)).catch(() => false);
@@ -205,12 +250,18 @@ async function signedInCheck(env, now, health, writes, deps, trigger) {
     writes.push(put(env, 'twin_behind_since', now));
   }
   const last = on ? state.last : null;
-  return { ok: run.ok, stale: !same, behindSince, reply: last ? { ok: last.ok, stale: last.commit !== health.deploy } : null };
+  // A record that does not read is red whatever its last result: the check can spend nothing until it is repaired.
+  const reply = on && state.broken ? { ok: false, stale: false } : last ? { ok: last.ok, stale: last.commit !== health.deploy } : null;
+  return { ok: run.ok, stale: !same, behindSince, reply };
 }
 
 /** The status page's view of the model turns: the last finished one, the try in flight, and today's spend. */
 function modelReply(s, staging, now) {
   const r = s.last;
+  if (s.broken) {
+    const kept = r ? { commit: r.commit, same_code_as_staging: r.commit === staging, model: r.model, provider: r.provider, answered_at: iso(r.at), tried_at: iso(r.tried), last_ok: r.ok } : {};
+    return { on: true, ok: false, code: 'REPLY_RECORD_BROKEN', ...kept, in_flight: null, tries_today: null };
+  }
   const head = r ? { ok: r.ok, commit: r.commit, same_code_as_staging: r.commit === staging, model: r.model, provider: r.provider, answered_at: iso(r.at), tried_at: iso(r.tried), attempts: s.tries[r.commit]?.n ?? null, code: r.code } : { ok: null };
   return { on: true, ...head, in_flight: s.flight ? { commit: s.flight.commit, since: iso(s.flight.tried) } : null, tries_today: s.day === utcDay(now) ? s.spent : 0 };
 }

@@ -14,8 +14,14 @@ export const MAX_ATTEMPTS = 3;
 export const MAX_PER_DAY = 6;
 /** Commits whose tries are remembered, newest last; an older one could be tried again, under the day's cap. */
 export const KEEP_COMMITS = 20;
-/** A claimed try with no result after this long ended without one (a crash, a lost write): it counts as failed. */
-export const PENDING_SECONDS = 300;
+/**
+ * A claimed try with no result after this long ended without one (a crash, a lost write): it counts as failed. Counted
+ * from the claim. The slowest walk after a claim (a chat opened, the socket upgrade, REPLY_MS, the ledger, /health,
+ * sign-out, each on its own limit) is under five minutes, so a live turn is never taken over.
+ */
+export const PENDING_SECONDS = 900;
+/** A model or provider name as the status page may show it; anything else is kept as null. */
+const NAME = /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/;
 
 /** Whether the watcher may send a model turn at all: only on the exact word, so a typo or a leftover var stays off. */
 export const replyOn = (env) => env?.UAT_MODEL_TURN === 'on';
@@ -69,6 +75,6 @@ export async function modelTurn(env, { origin, cookie, chatId, call, ms = REPLY_
   const answered = calls.filter((c) => c?.route === 'chat' && c.status === 'ok' && c.outputTokens > 0).at(-1);
   if (!answered) return failed('REPLY_NOT_IN_LEDGER');
   const at = Number(answered.finishedAt ?? answered.at);
-  const name = (v, n) => (typeof v === 'string' && v ? v.slice(0, n) : null);
+  const name = (v, n) => (typeof v === 'string' && v.length <= n && NAME.test(v) ? v : null);
   return { ok: true, code: null, model: name(answered.model, 80), provider: name(answered.provider, 40), at: Number.isFinite(at) ? Math.floor(at > 1e12 ? at / 1000 : at) : null };
 }
