@@ -72,7 +72,7 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0017](0017-no-payment-instrument.md) | fletch holds no payment instrument and submits no payment; the person pays in a live page they take over | accepted | one-way | 2026-11-08 | 2026-12-31 |
 | [D-0018](0018-agent-name-is-the-owners-setting.md) | The agent's name and avatar are the owner's settings, written only by the owner through the app; until that setting exists the agent has no name and says so | accepted | one-way | 2026-11-08 | 2026-12-31 |
 | [D-0019](0019-operating-block-cap-6-kib.md) | The operating block's cap is 6 KiB, held by a test, so P14's identity section fits | accepted | two-way | 2026-10-30 |  |
-| [D-0020](0020-chat-model-two-providers-no-hedge.md) | The agent reaches models two ways, Workers AI and Meta through an AI Gateway, with no fallback model; invalid model vars fail every call by name | accepted | two-way | 2026-10-30 |  |
+| [D-0020](0020-chat-model-two-providers-no-hedge.md) | The agent reaches models two ways, Workers AI and Meta through an AI Gateway, with no fallback model; invalid model vars fail every call by name | superseded | two-way | 2026-10-30 |  |
 | [D-0021](0021-paid-bindings-opt-in-self-host.md) | Code Mode and Images are not in the base config; pnpm self-host --paid adds them | accepted | two-way | 2026-10-30 |  |
 | [D-0022](0022-self-host-deploys-from-a-checkout.md) | pnpm self-host deploys the agent from a fletch checkout on the owner's wrangler login; there is no setup package | accepted | two-way | 2026-10-30 |  |
 | [D-0023](0023-setup-token-minted-by-self-host.md) | The first passkey on a deploy needs a one-time setup token minted by pnpm self-host | accepted | one-way | 2026-10-31 | 2026-12-31 |
@@ -96,5 +96,5 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0041](0041-feed-and-ideas-storage.md) | The person's feed brief, units and ideas are rows in the owner's Person object, written by two person loops | accepted | one-way | 2026-12-11 | 2027-03-11 |
 | [D-0042](0042-contact-with-businesses.md) | The agent talks with a company's own agent and calls a business only through a provider Kyle names; until then every deploy refuses both by name, and the rules are built on fletch's side | proposed | one-way | 2026-12-11 | 2027-03-11 |
 | [D-0043](0043-the-owners-memory-page-forgets.md) | The owner forgets a remembered line on their own signed-in memory page, by plan then confirm; the chat still has no forget | accepted | two-way | 2026-12-11 | 2027-03-11 |
-| [D-0044](0044-muse-ember-chat.md) | The meta chat route runs Muse Ember 1.1, because Meta removes Muse Spark's Contributor variant on 2026-12-16 and Kyle chose a cheap usable model over Spark's standard price | accepted | two-way | 2026-12-14 |  |
+| [D-0044](0044-muse-ember-chat.md) | The agent reaches models two ways, Workers AI and Meta through an AI Gateway, with chat on Meta's Muse Ember 1.1 and no fallback model; invalid model vars fail every call by name | accepted | two-way | 2026-12-14 |  |
 <!-- index:end -->

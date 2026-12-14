@@ -22,7 +22,7 @@ describe("[M10.2] admin pages", () => {
     expect(w.ledger().budgets()).toEqual({ personDailyMicros: 40_000, tenantDailyMicros: 20_000_000, tenantSpeechMonthlyMicros: 5_000_000 });
     expect(w.ledger().budgetsSet()).toEqual({ personDailyMicros: 40_000 });
     // The economy tier admits D1's default model, GLM 5.3 Flash on Workers AI, and refuses the smoke route's and
-    // Muse Ember (a deploy's chat on Meta, D-0020), before the call. The two speech models are in every tier (F71): speech
+    // Muse Ember (a deploy's chat on Meta, D-0044), before the call. The two speech models are in every tier (F71): speech
     // has its own monthly cap.
     expect(MODEL_TIERS.economy).toEqual([GLM_WORKERS_AI, ...SPEECH_MODELS]);
     expect(ROUTES.chat).toBe(GLM_WORKERS_AI);

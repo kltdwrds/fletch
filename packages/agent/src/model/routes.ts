@@ -3,7 +3,7 @@
 // serves UAT and smoke. The sub-agent and verifier routes (M7.2) are D1's cheap model too, the verifier under
 // a tight ceiling.
 //
-// How a deploy reaches models is its own configuration (`modelConfig`, D-0020), never a hardcoded gateway: the
+// How a deploy reaches models is its own configuration (`modelConfig`, D-0044), never a hardcoded gateway: the
 // agent's base config (packages/agent/wrangler.jsonc) sets both vars, so a deploy that keeps them runs chat on Muse
 // Ember. With neither var, every route goes to Workers AI over the binding with no gateway option at all. Setting
 // the `AI_GATEWAY_ID` var routes every call through that AI Gateway, and `CHAT_PROVIDER = "meta"` with it moves the
@@ -18,7 +18,7 @@ export const GLM_WORKERS_AI = "@cf/zai-org/glm-5.3-flash";
 /**
  * Muse Ember 1.1 on Meta's Model API (dev.meta.ai/docs/muse-ember, read 2026-12-14): Meta's efficient model in the
  * Muse family, Standard mode only, so Meta does not train on what is sent. The chat route's default (the base
- * config's vars, D-0020): Kyle chose it on 2026-12-14, because Meta removes Muse Spark 1.3 Contributor on
+ * config's vars), chosen on Kyle's ruling of 2026-12-14 because Meta removes Muse Spark 1.3 Contributor on
  * 2026-12-16 and offers no other Contributor model (D-0044). A deploy that must keep chat content on Cloudflare sets
  * `CHAT_PROVIDER=workers-ai`. Meta redacted the reasoning text for API keys on Muse Spark, so a turn on Meta may
  * show no thinking.
@@ -34,7 +34,7 @@ export interface ModelConfig {
   gatewayId: string | null;
   /** The chat route's provider; `workers-ai` whenever `fault` is set, so nothing else branches on a bad config. */
   chatProvider: ChatProvider;
-  /** Vars this deploy cannot serve: every model call fails with this before any network (D-0001, D-0020). */
+  /** Vars this deploy cannot serve: every model call fails with this before any network (D-0001, D-0044). */
   fault?: ModelConfigFault;
 }
 /**
@@ -147,7 +147,7 @@ export const REASONING_EFFORT: Partial<Record<Route, ReasoningEffort>> = { chat:
  * token (reasoning, text or a tool call) within `firstTokenMs` is aborted with `MODEL_FIRST_TOKEN_TIMEOUT`,
  * and one not finished within `totalMs` with `MODEL_CALL_TIMEOUT`. A route named here also retries a
  * 408, a 5xx or a first-token timeout once, as its own Ledger row. `totalMs` bounds the whole call, every
- * retry and Retry-After wait inside it (D-0020), so a turn ends inside it however many attempts it makes.
+ * retry and Retry-After wait inside it (D-0044), so a turn ends inside it however many attempts it makes.
  * Measured on staging at `low` effort (DECISIONS-LOG M19.1): first tokens at 4.9 s and 14.2 s, calls of
  * 4.4 s to 14.2 s; a route absent here waits as long as Workers AI does until it is measured.
  */

@@ -1,4 +1,4 @@
-// F1, D-0020: how a deploy reaches models. The agent's own `packages/agent/wrangler.jsonc` ships
+// F1, D-0044: how a deploy reaches models. The agent's own `packages/agent/wrangler.jsonc` ships
 // `AI_GATEWAY_ID=qyvr` and `CHAT_PROVIDER=meta`, so a deploy that keeps its vars runs chat on Meta's Muse Ember
 // (BYOK through that gateway, as its custom provider `meta`) and every other route on Workers AI through the same
 // gateway; `CHAT_PROVIDER=workers-ai` is the alternative, GLM 5.3 Flash. With neither var every route goes to
@@ -289,7 +289,7 @@ describe("[F1] model vars this deploy cannot serve are refused by name (D-0001)"
   });
 });
 
-describe("[F1] with no fallback model, the chat route's total bound holds the whole call (D-0020)", () => {
+describe("[F1] with no fallback model, the chat route's total bound holds the whole call (D-0044)", () => {
   /** A chat call on `vars` whose clock moves only by the adapter's Retry-After waits (each `overrun` ms longer than asked); the test fires the bounds. */
   function chatCall(vars: Record<string, string>, script: FakeStep[], overrun = 0) {
     const fake = new FakeModel(script);

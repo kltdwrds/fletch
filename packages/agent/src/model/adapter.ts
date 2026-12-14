@@ -7,10 +7,10 @@
 // From M19.1 (QYVR-169) a route with bounds in `CALL_BOUNDS` is aborted when its first token or its
 // end is late, and a 408, 5xx or first-token timeout before any token is retried once, each attempt
 // its own Ledger row; a route without bounds waits as long as Workers AI does. A route's total bound
-// holds the whole call, retries and Retry-After waits included (D-0020).
+// holds the whole call, retries and Retry-After waits included (D-0044).
 //
 // A model is reached through `transport.ts`: Workers AI over the binding, or Meta through the configured
-// gateway with its stored BYOK key. There is no second model behind either (D-0020), and a deploy whose
+// gateway with its stored BYOK key. There is no second model behind either (D-0044), and a deploy whose
 // model vars are invalid has every call fail with `MODEL_CONFIG_INVALID` before any network.
 import {
   type AssistantMessage,

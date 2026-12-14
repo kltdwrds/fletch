@@ -78,7 +78,7 @@ export function speechMicros(model: string, units: { ms?: number; chars?: number
 
 export const isPriced = (model: string): boolean => Object.hasOwn(PRICES, model) || Object.hasOwn(SPEECH_PRICES, model);
 /**
- * The model a Ledger row is priced by (D-0020): the one that answered when the table lists it, else the one
+ * The model a Ledger row is priced by (D-0044): the one that answered when the table lists it, else the one
  * asked for, so a provider that names its answer by a dated id is charged its own price, not the fallback.
  */
 export const pricedModel = (served: string, asked?: string): string => (isPriced(served) || asked === undefined ? served : asked);

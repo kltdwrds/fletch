@@ -61,7 +61,7 @@ export class Ledger extends DurableObject<Env> implements LedgerSink {
   }
 
   async record(row: ModelCallRow): Promise<void> {
-    // The price table's for the served model, else the asked one (D-0020), else the unpriced fallback (M28.1).
+    // The price table's for the served model, else the asked one (D-0044), else the unpriced fallback (M28.1).
     // A speech call (F71, D-0026) is priced by its units at `SPEECH_PRICES`; one that did not answer costs nothing.
     const cost =
       row.route === "speech"

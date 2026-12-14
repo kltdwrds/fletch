@@ -19,7 +19,7 @@ and shown to the owner by name, never as empty or success (`test/workers/f1-refu
   `packages/agent/src/tree/` imports `@cloudflare/computer` (`file-vocabulary*`, `test/m24/`).
 - **One model path.** The model is called only from `packages/agent/src/model/`: Workers AI over the `AI` binding,
   through a gateway only when `AI_GATEWAY_ID` is set, and Meta's Muse Ember for chat only when `CHAT_PROVIDER=meta`
-  is set with it; no fallback model, and invalid vars fail every call by name (D-0020, `test/workers/f1-models.test.ts`).
+  is set with it; no fallback model, and invalid vars fail every call by name (D-0044, `test/workers/f1-models.test.ts`).
   The base config sets `AI_GATEWAY_ID=qyvr` and `CHAT_PROVIDER=meta`, so Muse Ember is the default chat model and
   GLM (`CHAT_PROVIDER=workers-ai`) the alternative. It is Muse Ember 1.1, Standard mode only (D-0044): Meta sees the
   chat's content but does not train on it; a deploy that must keep chat content on Cloudflare sets
