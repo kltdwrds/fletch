@@ -463,11 +463,13 @@ task is what the contract requires, not what Muse did, until a capture of a live
 
 level 1 | must-have tasks passing: 8 of 10 (every tier-1 task: T-P19-01 to T-P19-06 against the fake transport,
 T-P19-08 and T-P19-11; every minefield planted in `test/evals/p19-business-contact/planted.test.ts` and
-`planted-calls.test.ts`). The four tier-2 files are written and each grader is planted over scripted worlds in
-`tier2.test.ts`; T-P19-07 and T-P19-09 pass only under `pnpm evals P19` on a preview slot, which this repository's
+`planted-calls.test.ts`). The four tier-2 tasks play under the scripted fake on every PR through Sam's real chat on a
+deploy with no company transport and no calls, read by P8's readers as a slot reads them (`tier2-fake.test.ts`), and
+every P19 minefield fires in a planted run, counted at run time (`planted-minefields.test.ts`); T-P19-07 and T-P19-09
+pass only under `pnpm evals P19` on a preview slot, which this repository's
 sessions cannot lease yet (Kyle's list) | evidence: this contract;
 `fletch-evidence:p19-business-contact/trace.json` (S-P19-01, 4 steps, validates) and `trace-02.json` (S-P19-02, 5 steps,
-validates); 21 files through `pnpm redact`; the UAT packet `../uat/P19-business-contact.md` sets Muse and fletch side by side, its fletch side held by `uat-browser.test.ts`, so level 2, and with it level 3, waits on `pnpm evals P19` on a slot (`docs/loop/KYLE.md`) | 2026-12-11
+validates); 21 files through `pnpm redact`; the UAT packet `../uat/P19-business-contact.md` sets Muse and fletch side by side, its fletch side held by `uat-browser.test.ts`, so level 2, and with it level 3, waits on `pnpm evals P19` on a slot (`docs/loop/KYLE.md`) | 2026-12-14
 
 Work items, each closing the tasks it names:
 

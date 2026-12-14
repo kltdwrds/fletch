@@ -53,7 +53,8 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   Opening calls is also a gate change: T-P13-01's tool-name check must cover `calls_place` or exempt it.
 - **P19's tier-2 run** (credential: the slot token): `pnpm evals P19` on a slot runs T-P19-07, 09, 10 and 12. Its
   results file moves P19 from 8 to 10 must-haves, which is level 2; its planted minefields and its UAT packet
-  (`docs/plan-v2/uat/P19-business-contact.md`) are in, so it is also level 3.
+  (`docs/plan-v2/uat/P19-business-contact.md`) are in, so it is also level 3. The four tasks already play under the
+  scripted fake on every PR, read by P8's readers on a deploy with no company transport and no calls.
 - **P18's tier-2 run** (credential: the slot token): `pnpm evals P18` on a slot runs T-P18-08 and T-P18-16, three
   trials each; P18's level 2 waits on it, and with its UAT packet (`docs/plan-v2/uat/P18-channels.md`) in,
   so does its level 3.
