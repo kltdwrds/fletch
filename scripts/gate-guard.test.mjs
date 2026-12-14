@@ -64,10 +64,10 @@ const reasons = (change, base) => run(pr(change, base).dir, { base: 'main', head
 describe('gate-guard', () => {
   it('pins the label and names every protected path in one constant', () => {
     assert.equal(LABEL, 'gate-change');
-    for (const g of ['scripts/check-*.mjs', 'scripts/gate-guard.mjs', 'scripts/scans.ts', 'scripts/lib/secret-patterns.ts', 'scripts/privacy-denylist.txt', 'scripts/pre-commit.ts', 'scripts/pre-push.mjs', '.github/workflows/**', 'biome.json', '**/tsconfig*.json', '.claude/settings.json', '.claude/hooks/**']) {
+    for (const g of ['scripts/check-*.mjs', 'scripts/gate-guard.mjs', 'scripts/scans.ts', 'scripts/lib/secret-patterns.ts', 'scripts/privacy-denylist.txt', 'scripts/pre-commit.ts', 'scripts/pre-push.mjs', '.github/workflows/**', 'scripts/tier2-workflow.test.mjs', 'biome.json', '**/tsconfig*.json', '.claude/settings.json', '.claude/hooks/**']) {
       assert.ok(PROTECTED.gates.includes(g), g);
     }
-    for (const g of ['test/evals/**', '**/planted*.test.ts', '**/*grader*', '**/*oracle*']) assert.ok(PROTECTED.frozen.includes(g), g);
+    for (const g of ['test/evals/**', '**/planted*.test.ts', 'scripts/evals/runner.ts', 'scripts/evals.ts', '**/*grader*', '**/*oracle*']) assert.ok(PROTECTED.frozen.includes(g), g);
   });
 
   it('matches globs by segment, with ** at any depth', () => {

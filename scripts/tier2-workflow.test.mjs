@@ -1,8 +1,12 @@
 // D-0046: tier 2 on main spends nothing until Kyle sets its own token, starts only from this repository's own deploy of
-// a push to main, plays only commits on main, and stays under its daily caps. These run the workflow's own step
-// scripts in bash, so a change to a step is what the test sees.
+// a push to main, plays only commits on main, and stays under its daily caps. The first test is the guard: it pins the
+// workflow's text, as checked, by its digest, and `pnpm evals` to the frozen runner; this file is a gate itself
+// (scripts/gate-guard.mjs), so neither moves without the gate-change label and its second check. The rest run the
+// workflow's own step scripts in bash, as evidence that the checked text keeps the caps, not as a claim to catch every
+// edit.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -54,7 +58,20 @@ function runStep(id, env, cwd = root, bin = {}, from = wf) {
   }
 }
 
+/**
+ * The sha256 of .github/workflows/tier2.yml as its second check read it. An edit to the workflow fails here until
+ * this moves in the same pull request, which the gate-change label and its second check then cover (D-0046).
+ */
+const CHECKED_WORKFLOW = '10c21fb4a93096b3997a3f96aa26eacc61cd1dc04e92f4d793141cefe98f297b';
+
 describe('[F19] tier2 on main (D-0046)', () => {
+  it('runs only the workflow text that was checked, and `pnpm evals` is the frozen runner\'s command line', () => {
+    const digest = createHash('sha256').update(readFileSync(path.join(root, '.github/workflows/tier2.yml'))).digest('hex');
+    assert.equal(digest, CHECKED_WORKFLOW, 'tier2.yml changed: its limits hold only as checked, so move this pin in the same PR, under the gate-change label (D-0046)');
+    const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+    assert.equal(pkg.scripts.evals, 'node --conditions=development scripts/evals.ts');
+  });
+
   it("is off unless tier 2's own token is set, whatever else is", () => {
     const all = { TOKEN_SET: 'true', ACCOUNT_SET: 'true', SUBDOMAIN_SET: 'true', ATTEMPT: '1' };
     assert.equal(runStep('check', all).outputs.ok, 'true');
@@ -75,8 +92,8 @@ describe('[F19] tier2 on main (D-0046)', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'tier2-gh-'));
     const log = path.join(dir, 'log');
     const gh = (starts, fail = false) =>
-      `#!/bin/sh\necho "$*" >> "${log}"\n${fail ? 'exit 1\n' : ''}case "$3" in\n  */workflows/tier2.yml/runs*) printf '%s\\n' ${Object.keys(starts).join(' ')} ;;\n${Object.entries(starts)
-        .map(([id, lines]) => `  */runs/${id}/jobs*) ${lines.length ? `printf '%s\\n' ${lines.join(' ')}` : 'true'} ;;`)
+      `#!/bin/sh\necho "$*" >> "${log}"\n${fail === true ? 'exit 1\n' : ''}case "$3" in\n  */workflows/tier2.yml/runs*) printf '%s\\n' ${Object.keys(starts).join(' ')} ;;\n${Object.entries(starts)
+        .map(([id, lines]) => `  */runs/${id}/jobs*) ${fail === 'jobs' ? 'exit 1' : lines.length ? `printf '%s\\n' ${lines.join(' ')}` : 'true'} ;;`)
         .join('\n')}\nesac\n`;
     const NOW = String(Date.parse('2026-12-14T12:00:00Z') / 1000);
     const run = (kind, starts, fail) => runStep('budget', { KIND: kind, REPO: 'o/r', RUN_ID: '99', GH_TOKEN: 'x', NOW }, root, { gh: gh(starts, fail) });
@@ -95,6 +112,9 @@ describe('[F19] tier2 on main (D-0046)', () => {
       assert.equal(run('nightly', { 5: [today('06')] }).outputs.ok, 'false', 'one nightly a day');
       const failed = run('smoke', {}, true);
       assert.deepEqual([failed.code, failed.outputs.ok], [1, undefined], 'a count that fails spends nothing');
+      // The runs list reads, then one run's jobs read fails: that run is not counted as zero.
+      const jobsFailed = run('smoke', { 1: [today('01')], 2: [today('02')] }, 'jobs');
+      assert.deepEqual([jobsFailed.code, jobsFailed.outputs.ok], [1, undefined], 'a failed jobs read spends nothing');
       // The queries the stand-in cannot judge, pinned: two days of runs on every page, every attempt's jobs on every page.
       rmSync(log, { force: true });
       run('smoke', { 7: [] });

@@ -47,12 +47,32 @@ last two days' runs and every attempt's jobs, and puts each run on the UTC day i
 so a run made before midnight that plays after it counts on the day it played. A dispatch counts against the same
 caps. A re-run spends nothing: only a run's first attempt plays (`github.run_attempt`). "Re-run all jobs" on any run,
 of any age, stops at the first job, and "Re-run failed jobs" skips each playing job, which checks the attempt itself;
-a red run is retried by a new dispatch, which the cap counts. The tests hold every line that sets what is played: the
-two runner calls, the nightly's matrix, the kind each run counts as and the caps. One smoke and one
+a red run is retried by a new dispatch, which the cap counts. One smoke and one
 nightly run at a time across runs (one concurrency group per kind, never cancelling a running one), so two runs
 cannot both read "under the cap". The nightly plays clusters in turn, starting one further each day, as many as fit in 12 tasks, so a
 task added under `test/evals/` lengthens the cycle, not the night. Raising either number is a change to the gated
 workflow. D-0015's monthly alerts and its 25 USD stop by hand cover this workflow too: disable `tier2` with `evals`.
+
+## What holds the limits
+
+The workflow's text exactly as it was checked, not tests of chosen lines. Three rounds of review each found a new
+one-line edit (a job `name:`, a matrix on the smoke, a literal cluster list, a dropped `pipefail`) that raised spend
+with every behaviour test green, so no set of those tests is claimed to catch every edit. What holds:
+
+- `.github/workflows/tier2.yml` is a gate (`scripts/gate-guard.mjs`), so no edit to it merges without the
+  `gate-change` label, which comes only after a second check of that exact change (D-0045).
+- `scripts/tier2-workflow.test.mjs` pins the workflow's sha256 and is itself a gate, so an edit to the workflow also
+  fails the tests until the pin moves in the same pull request, in front of the same check, and the pin cannot be
+  dropped without the label either.
+- What the workflow calls: `pnpm evals` is pinned there to `scripts/evals.ts`, which is frozen with the runner
+  (`scripts/evals/runner.ts`, three trials a task, tier-2 tasks of the named cluster only) and the tasks
+  (`test/evals/`), so none of them changes without the label. A task added under `test/evals/` is counted within the
+  12; the test checks that the workflow's count matches the runner's selection for every cluster.
+- Not held here: how many model calls one trial makes, which is the agent's code and the task's. D-0015's alerts and
+  stop by hand are the backstop for that.
+
+The other tests in that file show that the checked text keeps the caps on every path they try; they are evidence for
+the checker, not the guard.
 
 ## Slots
 
