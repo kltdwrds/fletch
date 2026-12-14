@@ -507,6 +507,42 @@ describe('fletch-ops watcher over its database', () => {
     assert.deepEqual(twin.sent, [A, B]);
   });
 
+  it('spends nothing over a record that parses but is out of range, and shows it red, keeping the last result', async () => {
+    const day = new Date(T * 1000).toISOString().slice(0, 10);
+    const last = { commit: A, ok: false, code: 'MODEL_CALL_FAILED', model: null, provider: null, at: null, tried: T - 60 };
+    const base = { day, spent: 1, tries: { [A]: { n: 1, ok: false } }, last, flight: null };
+    const bad = [
+      ['spent below zero', { spent: -100 }],
+      ['spent not whole', { spent: 2.5 }],
+      ['spent with no day', { day: null, spent: 1 }],
+      ['day not a date', { day: 12345 }],
+      ['day a short string', { day: '0' }],
+      ['day after the clock', { day: '2099-01-01' }],
+      ['tries a list', { tries: [] }],
+      ['n below one', { tries: { [A]: { n: -10, ok: false } } }],
+      ['n not a number', { tries: { [A]: { n: 'x', ok: false } } }],
+      ['ok not a boolean', { tries: { [A]: { n: 1, ok: 'yes' } } }],
+      ['flight time not a time', { flight: { commit: A, tried: 'abc' } }],
+      ['last time not a time', { last: { ...last, tried: 'abc' } }],
+    ];
+    for (const [label, patch] of bad) {
+      const { w, twin } = replyWorld();
+      await w.env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?)').bind('uat_reply', JSON.stringify({ ...base, ...patch })).run();
+      // A whole day of checks, on the record's commit and on others.
+      for (let i = 0; i < 24; i++) {
+        twin.commit = [A, B][i % 2];
+        await check(w.env, 'cron', twin.at(T + i * 3600));
+      }
+      assert.deepEqual(twin.sent, [], label);
+      const v = await check(w.env, 'cron', twin.at(T + 24 * 3600));
+      assert.deepEqual([v.state, v.alerts.find((a) => a.code === 'model_reply')?.level], ['red', 'red'], label);
+      const read = (await status(w.env, { now: T + 24 * 3600 })).model_reply;
+      assert.deepEqual([read.ok, read.code], [false, 'REPLY_RECORD_BROKEN'], label);
+      // The last result is kept when it still reads, so the red it showed never turns into "never ran".
+      if (label !== 'last time not a time') assert.deepEqual([read.commit, read.last_ok], [A, false], label);
+    }
+  });
+
   it('records a claimed turn the walk never sent as a failed try', async () => {
     const w = world({ main: A, live: A });
     Object.assign(w.env, { UAT: {}, UAT_PASSKEY: 'key', UAT_MODEL_TURN: 'on' });
