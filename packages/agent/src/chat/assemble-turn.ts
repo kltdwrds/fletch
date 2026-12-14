@@ -5,6 +5,7 @@ import type { StreamFn } from "@earendil-works/pi-agent-core";
 import type { Message, Model } from "@earendil-works/pi-ai";
 import { assemble, type Envelope, envelopeMessage, envelopeText } from "../context/assemble.ts";
 import type { Route } from "../model/routes.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import { toolReference } from "../tools/reference.ts";
 import type { ToolSession } from "../tools/registry.ts";
 import { summaryMessage } from "./compaction.ts";
@@ -82,6 +83,7 @@ export async function assembleTurn(d: AssembleDeps, turnId: string, person: stri
     try {
       shortlist = (await hooks.skills.shortlist(person)).map((s) => ({ name: s.name, description: `[${s.scope}] ${s.description}` }));
     } catch (err) {
+      logCaughtFault("turn.skills_shortlist", "SKILLS_UNAVAILABLE", err);
       return { ok: false, code: "SKILLS_UNAVAILABLE", detail: String(err instanceof Error ? err.message : err) };
     }
   }

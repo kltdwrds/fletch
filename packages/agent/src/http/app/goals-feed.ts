@@ -1,7 +1,6 @@
-// The Goals and Feed routes (M23.1's pages, drawn on the Fletch system at M27.7: the canvas's PageHeader sits in
-// the shell, so a route here is the page body: ListRow's group headers and goal rows with the Checkbox, the error
-// Card, and the digest day on a Card). Goals reads the person's goal record (P17, D-0039) from `GET /app/goals`; no
-// store holds digests yet, so the Feed draws what it has, which is nothing, in words. A view decides nothing: a row
+// The Goals route (M23.1's page, drawn on the Fletch system at M27.7: the canvas's PageHeader sits in the shell, so the
+// route here is the page body: ListRow's group headers and goal rows with the Checkbox, and the error Card). Goals reads
+// the person's goal record (P17, D-0039) from `GET /app/goals`; the Feed is `feed-ideas.ts` (P20). A view decides nothing: a row
 // says what the answer says. A row the store answered (it names its kind) is live (B-P17-11): its checkbox completes it
 // at once with no reason asked (delta 9), and the row opens its details, the description and the entries by day with
 // Complete, Rename and Delete, which asks first on the ConfirmDialog; Completed goals lists what is done. A row with no
@@ -26,22 +25,6 @@ export interface GoalsAnswer {
   goals: GoalItem[];
   /** Completed goals and tracked items, the latest first; absent until the store answers. */
   completed?: GoalItem[];
-}
-
-/** One thing a digest says the agent did, by the tile it takes. */
-export interface DigestRow {
-  kind: "waiting" | "web" | "agent" | "done";
-  title: string;
-  sub?: string;
-}
-
-/** One day of the Feed: the agent's summary, the count line and the rows. `written` is the time, said in words. */
-export interface DigestDay {
-  day: string;
-  written: string;
-  summary: string;
-  stat: string;
-  rows: DigestRow[];
 }
 
 export const GOALS_TEXT = {
@@ -72,29 +55,11 @@ export const GOALS_TEXT = {
   record: "this goal",
 };
 
-export const FEED_TEXT = {
-  title: "Feed",
-  empty: "Your agent writes a digest at the end of each day.",
-  written: "Written at {time}",
-};
-
-/** The glyph each digest row takes, and the tile class that colours it: warn for what waits on the person, web, the agent's own, done. */
-export const DIGEST_TILES: Record<DigestRow["kind"], { mod: string; glyph: string }> = {
-  waiting: { mod: "digest-tile--warn", glyph: "shield" },
-  web: { mod: "digest-tile--web", glyph: "globe" },
-  agent: { mod: "digest-tile--agent", glyph: "sparkle" },
-  done: { mod: "digest-tile--done", glyph: "check" },
-};
-
 const groupHead = (key: "tracking" | "goals", blue: boolean) =>
   `<div class="qf-dotlbl${blue ? " qf-dotlbl--blue" : ""}"><span class="halo"></span><h2 id="goals-${key}-title">${GOALS_TEXT[key]}</h2></div>`;
 
-/** The two routes' pages: the PageHeader is the shell's, so each is the system's page column at 768 and its body. */
-export const GOALS_FEED_MARKUP = `<main id="feed" hidden><div class="qf-page qf-page--768"><div class="qf-page-in feed-page">
-  <div id="feed-days" class="feed-days"></div>
-  <p id="feed-note" class="t-sub t-2 feed-note"></p>
-</div></div></main>
-<main id="goals" hidden><div class="qf-page qf-page--768"><div class="qf-page-in goals-page">
+/** The route's page: the PageHeader is the shell's, so it is the system's page column at 768 and its body. */
+export const GOALS_FEED_MARKUP = `<main id="goals" hidden><div class="qf-page qf-page--768"><div class="qf-page-in goals-page">
   <div id="goals-lists" class="goals-lists">
     <section aria-labelledby="goals-tracking-title">${groupHead("tracking", false)}<div id="goals-tracking"></div></section>
     <section aria-labelledby="goals-goals-title">${groupHead("goals", true)}<div id="goals-goals"></div></section>
@@ -144,26 +109,9 @@ export const GOALS_FEED_CSS = `
 .qf-goalrow.is-done .goal-text { opacity: 0.5; }
 .goal-text { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .goal-waiting { align-self: flex-start; margin-top: 6px; background: var(--status-attention-tint); color: var(--text-warning); }
-.feed-page { gap: 16px; }
-.feed-days { display: flex; flex-direction: column; gap: 16px; }
-.feed-days:empty, .feed-note:empty { display: none; }
-.feed-note { margin: 0; text-align: center; }
-.digest-day { max-width: none; }
-.digest-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.digest-head h2 { margin: 0; font: 500 18px/26px var(--font-sans); min-width: 0; }
-.digest-head .digest-time { flex-shrink: 0; }
-.digest-summary { margin: 0; white-space: pre-line; }
-.digest-rule { height: 1px; background: var(--fill-divider); }
-.digest-row { display: flex; gap: 12px; align-items: flex-start; }
-.digest-tile { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 24px; height: 24px; border-radius: var(--radius-8); background: var(--fill-secondary-elevated); color: var(--text-primary); }
-.digest-tile--warn { background: var(--status-attention-tint); color: var(--text-warning); }
-.digest-tile--web { background: var(--status-working-tint); color: var(--status-working); }
-.digest-tile--done { background: var(--status-success-tint); color: var(--status-success); }
-.digest-body { min-width: 0; flex: 1; }
-.digest-body .digest-title { font-weight: 500; }
 `;
 
-export const GOALS_FEED_SCRIPT = `const GOALS = ${JSON.stringify(GOALS_TEXT)}, FEED = ${JSON.stringify(FEED_TEXT)}, DIGEST_TILES = ${JSON.stringify(DIGEST_TILES)};
+export const GOALS_FEED_SCRIPT = `const GOALS = ${JSON.stringify(GOALS_TEXT)};
 // A goal row (ListRow's goal row): the Checkbox, the title on one line, the line under it clamped to two, and the pill when
 // the next step is the person's. A row the store answered (it names its kind) is live: an active one's checkbox completes
 // it, and the row opens its details. Its words are text, never markup.
@@ -266,35 +214,5 @@ async function goalsLoad(read) {
   try { goalsDraw(answer); } catch (e) { goalsFail(e); }
 }
 $("goals-retry").onclick = () => goalsLoad(goalsRead);
-// A digest row (ListRow on a Card): the tile by what it was, the event in the past tense and its line; it carries no button.
-function digestRow(r) {
-  const row = el("div"); row.className = "digest-row";
-  const tile = DIGEST_TILES[r.kind] || DIGEST_TILES.done;
-  const span = el("span"); span.className = "digest-tile " + tile.mod; span.append(icon(tile.glyph, "sm"));
-  const body = el("div"); body.className = "digest-body";
-  const t = el("div", r.title); t.className = "t-sub digest-title"; body.append(t);
-  if (r.sub) { const s = el("div", r.sub); s.className = "t-sub t-2"; body.append(s); }
-  row.append(span, body);
-  return row;
-}
-// A day (the prompt Card): the day with the time written beside it, the summary, the count line and the rule, then its rows.
-function digestCard(d) {
-  const card = el("section"); card.className = "qf-prompt-card digest-day"; card.setAttribute("aria-label", d.day);
-  const head = el("div"); head.className = "digest-head";
-  const time = el("span", FEED.written.replace("{time}", d.written)); time.className = "t-foot t-2 digest-time";
-  head.append(el("h2", d.day), time);
-  const para = el("p", d.summary); para.className = "digest-summary";
-  const stat = el("div", d.stat); stat.className = "t-foot t-2";
-  const rule = el("div"); rule.className = "digest-rule";
-  card.append(head, para, stat, rule);
-  for (const r of d.rows) card.append(digestRow(r));
-  return card;
-}
-function feedDraw(days) {
-  $("feed-days").replaceChildren();
-  $("feed-note").textContent = days.length ? "" : FEED.empty;
-  for (const d of days) $("feed-days").append(digestCard(d));
-}
-// Goals reads the person's record (P17); no store holds digests yet, so the Feed draws its empty answer.
-function goals() { return goalsLoad(() => getJson("/app/goals")); }
-function feed() { feedDraw([]); }`;
+// Goals reads the person's record (P17).
+function goals() { return goalsLoad(() => getJson("/app/goals")); }`;

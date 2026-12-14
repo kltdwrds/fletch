@@ -136,7 +136,7 @@ describe("[M3.1] tool registry", () => {
     ]);
     const sending = chat.instance.send({ person: ada.email, text: "post it" });
     await fake.reached("posting");
-    // A drop after the first token is the step's: nothing is re-sent (D-0020).
+    // A drop after the first token is the step's: nothing is re-sent (D-0044).
     fake.drop("posting");
     expect(await sending).toMatchObject({ status: "failed" });
     expect(log).toEqual([]);

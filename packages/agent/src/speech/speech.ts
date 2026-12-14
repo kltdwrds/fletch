@@ -10,6 +10,7 @@
 // `VOICE_CALL_UNAVAILABLE`, and nothing from a call is kept because none happens (B-P13-12).
 import type { LedgerSink, ModelCallRow } from "../ledger/types.ts";
 import { SPEAK_MODEL, TRANSCRIBE_MODEL } from "../model/routes.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import { mp3Duration } from "./mp3.ts";
 
 export const SPEECH_UNAVAILABLE = "SPEECH_UNAVAILABLE";
@@ -92,9 +93,12 @@ export function speechService(ai: AiRun, wire: SpeechWire): Speech {
       inputTokens: 0, outputTokens: 0, reasoningTokens: 0, cachedTokens: 0, units, at: wire.now(),
       startedAt, firstTokenAt: null, finishedAt: startedAt === null ? null : wire.now(),
     });
-    const record = (r: ModelCallRow) => wire.ledger.record(r).then(() => true, () => false);
+    const record = (r: ModelCallRow) => wire.ledger.record(r).then(() => true, (e: unknown) => { logCaughtFault("speech.ledger_record", "LEDGER_UNAVAILABLE", e); return false; });
     if (!wire.ledger.admit) return { ok: false, code: SPEECH_UNAVAILABLE, reason: "no Ledger admits speech on this deploy" };
-    const admitted = await wire.ledger.admit({ person, runId, model, route: "speech" }).catch((e: unknown) => ({ ok: false as const, code: "BUDGET_UNAVAILABLE" as const, reason: String(e) }));
+    const admitted = await wire.ledger.admit({ person, runId, model, route: "speech" }).catch((e: unknown) => {
+      logCaughtFault("speech.admit", "BUDGET_UNAVAILABLE", e);
+      return { ok: false as const, code: "BUDGET_UNAVAILABLE" as const, reason: String(e) };
+    });
     if (!admitted.ok) {
       await record(row("refused", admitted.code, null));
       return { ok: false, code: admitted.code, reason: admitted.reason };

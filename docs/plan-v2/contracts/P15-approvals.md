@@ -767,4 +767,5 @@ three n/a properties stand. No gap remains that is not a task or a named delta.
 ## Scorecard
 
 level | must-have tasks passing | evidence (PR, accept line, verifier line) | last verified
+3 | the must-haves as at level 2 (T-P15-13 and T-P15-15 3 of 3 on a slot, their current hashes, `SCORECARD.md`'s history row); tier 1 and `uat-browser.test.ts` under vitest in CI, the tier-2 tasks under the scripted fake (`tier2-fake.test.ts`, #231); every minefield planted (`planted-minefields.test.ts`, #231) | `../uat/P15-approvals.md` (#236, #238) | 2026-12-10
 1 | translated: 15 clauses (one attested, B-P15-15), 16 tasks (12 tier 1, 4 tier 2), 8 deltas, no one-way door; the fresh-session check's D1–D24 each landed; no task built yet | this file; interrogation 2026-10-30Z, `../evidence/p15-approvals/trace.json` validates (13 steps); the P15 slice (`dump/diff-vs-p2.md`: wording only) | 2026-10-29

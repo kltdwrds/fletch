@@ -116,7 +116,7 @@ describe("[M28.1] an unpriced model is never free", () => {
     const ledger = w.ledger();
     await ledger.setBudgets({ personDailyMicros: 18_000 });
     await ledger.record(call(ada.email, 0, T0, { model: "vendor/answered-as-another", inputTokens: 1_000, outputTokens: 1_000 }));
-    // Answered under another name for a priced model: the asked model's price (D-0020), 150 + 500 micros.
+    // Answered under another name for a priced model: the asked model's price (D-0044), 150 + 500 micros.
     await ledger.record(call(other.email, 0, T0, { model: "vendor/answered-as-another", asked: ROUTES.chat, inputTokens: 1_000, outputTokens: 1_000 }));
     expect((await ledger.modelCalls()).map((r) => [r.person, r.costMicros])).toEqual([[ada.email, 18_000], [other.email, 650]]);
     expect(chargeMicros("vendor/answered-as-another", { input: 1_000, output: 1_000, cached: 0 })).toBe(18_000);

@@ -843,8 +843,8 @@ it; emptying the trash or its 30 days purge it, leaving a content-free tombstone
 T-P4-01, T-P4-02 and T-P4-18 (tier 2) are written and pass under the scripted fake, and `pnpm evals P4` plays them on a
 preview slot with the real model, but no slot run is recorded yet | 2026-12-09
 
-This row is the cluster's scorecard entry. `docs/plan-v2/SCORECARD.md` is frozen and nothing is hand-written into a
-ledger (`docs/loop/README.md`, "Record"), so P4 appears there only when the generated scorecard reads this file.
+This row is the cluster's scorecard entry; `docs/plan-v2/SCORECARD.md`'s Current levels names it until the generated
+scorecard reads this file.
 
 Work items, each closing the tasks it names:
 
