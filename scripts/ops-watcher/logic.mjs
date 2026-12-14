@@ -41,9 +41,11 @@ export function readFrontDoor(root, login) {
  * `tailSince` is the last tail event, or the watcher's first check when none has come yet. `signedIn` is the
  * signed-in run on the UAT twin (`{ ok, stale, behindSince }`), or null when the watcher has no twin. A failed run is
  * red when the twin serves the commit staging serves; on other or unknown code (`stale`) it only warns.
+ * `reply` is the last real model turn on the twin (`{ ok, stale }`), or null while that check is switched off; it is
+ * judged the same way: red on staging's commit, a warning on other code.
  * Alerts are codes a reader can act on; `ok` is true when none of them is red.
  */
-export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable, signedIn = null }) {
+export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable, signedIn = null, reply = null }) {
   const alerts = [];
   if (!health.ok) alerts.push({ code: 'staging_down', level: 'red' });
   else if (main && health.deploy !== main && githubReachable) {
@@ -57,6 +59,8 @@ export function verdict({ now, main, behindSince, health, frontDoor, errorsLastH
   if (!githubReachable) alerts.push({ code: 'github_unreachable', level: 'warn' });
   if (signedIn && !signedIn.ok) alerts.push({ code: 'signed_in', level: signedIn.stale ? 'warn' : 'red' });
   if (signedIn?.behindSince && now - signedIn.behindSince > TWIN_BEHIND_SECONDS) alerts.push({ code: 'twin_behind', level: 'warn' });
+  // The last real model turn (reply.mjs) failed: red on the commit staging serves, a warning on other code.
+  if (reply && !reply.ok) alerts.push({ code: 'model_reply', level: reply.stale ? 'warn' : 'red' });
   const red = alerts.some((a) => a.level === 'red');
   const state = red ? 'red' : alerts.some((a) => a.code === 'deploying') ? 'deploying' : 'green';
   return { ok: !red, state, alerts };
