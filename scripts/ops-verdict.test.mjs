@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { withEpisode } from './trunk-watch-issue.mjs';
 import { ERRORS_GRACE_MS, fileVerdict, GRACE_MS, judge, main, readVerdict, WATCHER_DOWN } from './ops-verdict.mjs';
 
 // The ops watcher's verdict as trunk-watch issues, against a fake gh that keeps its issues (open and closed), comments,
@@ -28,7 +29,7 @@ function verdict({ now = 0, alerts = [], signedIn = { ok: true, commit: MAIN, sa
 }
 
 function fakeGh({ fail = [] } = {}) {
-  const s = { issues: [], next: 300, calls: [] };
+  const s = { issues: [], next: 300, calls: [], fail };
   s.io = {
     exec: (_file, args, { input } = {}) => {
       const what = args.slice(0, 2).join(' ');
@@ -37,12 +38,14 @@ function fakeGh({ fail = [] } = {}) {
       if (fail.includes(what) || fail.includes(`${what} ${n}`)) return { status: 1, stdout: '', stderr: 'boom' };
       if (a === 'issue' && b === 'list') {
         const state = args[args.indexOf('--state') + 1];
-        // As gh does: an issue's comments are listed up to its first 100 only.
-        const listed = s.issues.filter((i) => state === 'all' || i.state === 'OPEN').map((i) => ({ ...i, comments: i.comments.slice(0, 100) }));
-        return { status: 0, stdout: JSON.stringify(listed), stderr: '' };
+        // As gh does: only the fields --json names, and an issue's comments up to its first 100.
+        const fields = args[args.indexOf('--json') + 1].split(',');
+        const pick = (i) => Object.fromEntries(fields.map((f) => [f, f === 'comments' ? i.comments.slice(0, 100) : i[f]]));
+        return { status: 0, stdout: JSON.stringify(s.issues.filter((i) => state === 'all' || i.state === 'OPEN').map(pick)), stderr: '' };
       }
       if (a === 'issue' && b === 'create') s.issues.push({ number: s.next++, state: 'OPEN', author: { login: BOT }, title: args[args.indexOf('--title') + 1], body: input, comments: [] });
       const issue = s.issues.find((i) => String(i.number) === n);
+      if (a === 'issue' && b === 'view') return { status: 0, stdout: JSON.stringify({ body: issue.body }), stderr: '' };
       if (a === 'issue' && b === 'comment') issue.comments.push({ author: { login: BOT }, body: input });
       if (a === 'issue' && b === 'edit') issue.body = input;
       if (a === 'issue' && b === 'close') issue.state = 'CLOSED';
@@ -148,6 +151,49 @@ describe('ops verdict: one issue a cause for its whole life, closed only when a 
     assert.ok(gh.issues[0].body.startsWith('Seen by hand.') && gh.issues[0].body.endsWith(marker), "the person's words and the marker stay where they were");
   });
 
+  it('an outage whose recording fails on every run is never reported twice, and each run says what it did', () => {
+    const gh = fakeGh({ fail: ['issue edit'] });
+    run(gh, verdict({ now: GRACE_MS, alerts: down(at(0)) }));
+    gh.issues[0].state = 'CLOSED';
+    const next = down(at(2 * GRACE_MS));
+    const lines = [3, 4, 5, 6].map((k) => run(gh, verdict({ now: k * GRACE_MS, alerts: next })));
+    assert.deepEqual(gh.issues[0].comments, [], 'no comment while the outage cannot be recorded');
+    assert.equal(gh.calls.filter((c) => c === 'issue reopen').length, 1, 'reopened once');
+    assert.match(lines[0][0], /^staging_down: failed \(reopened #300; then `gh issue edit` exited 1\)$/);
+    assert.match(lines[1][0], /^staging_down: failed \(`gh issue edit` exited 1\)$/);
+    // The edit works again: the outage is reported once, and only once.
+    gh.fail.length = 0;
+    assert.deepEqual(run(gh, verdict({ now: 7 * GRACE_MS, alerts: next })), ['staging_down: commented #300']);
+    assert.deepEqual(run(gh, verdict({ now: 8 * GRACE_MS, alerts: next })), ['staging_down: unchanged #300']);
+    assert.equal(gh.issues[0].comments.length, 1);
+  });
+
+  it('a comment that fails after the outage is recorded is logged as recorded, and not posted again', () => {
+    const gh = fakeGh();
+    run(gh, verdict({ now: GRACE_MS, alerts: down(at(0)) }));
+    gh.fail.push('issue comment');
+    const next = down(at(2 * GRACE_MS));
+    assert.deepEqual(run(gh, verdict({ now: 3 * GRACE_MS, alerts: next })), ['staging_down: failed (recorded the outage in #300; then `gh issue comment` exited 1)']);
+    gh.fail.length = 0;
+    assert.deepEqual(run(gh, verdict({ now: 4 * GRACE_MS, alerts: next })), ['staging_down: unchanged #300']);
+  });
+
+  it("the record keeps a person's edit made since the listing, and a person's line that looks like a record", () => {
+    const gh = fakeGh();
+    run(gh, verdict({ now: GRACE_MS, alerts: down(at(0)) }));
+    const issue = gh.issues[0];
+    const exec = gh.io.exec;
+    gh.io.exec = (file, args, o) => {
+      // A person edits the body between the listing and the record, in CRLF, quoting a record line of their own.
+      if (args[1] === 'view') issue.body = issue.body.replace('ops-watcher` failed on main.', 'ops-watcher` failed on main.\r\nKyle: looking.\r\n<!-- trunk-watch-episode: mine -->\r\n');
+      return exec(file, args, o);
+    };
+    run(gh, verdict({ now: 3 * GRACE_MS, alerts: down(at(2 * GRACE_MS)) }));
+    assert.match(issue.body, /Kyle: looking\.\n<!-- trunk-watch-episode: mine -->/);
+    assert.equal(withEpisode(issue.body, 'x').match(/trunk-watch-episode: mine/g).length, 1);
+    assert.deepEqual(run(gh, verdict({ now: 4 * GRACE_MS, alerts: down(at(2 * GRACE_MS)) })), ['staging_down: unchanged #300']);
+  });
+
   it('a cause listed again, still inside its grace, keeps its open issue: only a cause shown off is closed', () => {
     const gh = fakeGh();
     run(gh, verdict({ now: GRACE_MS, alerts: down(at(0)) }));
@@ -188,6 +234,8 @@ describe('ops verdict: no fresh verdict judges nothing and files watcher_down', 
     assert.match(notJson, /something other than JSON/);
     assert.doesNotMatch(notJson, /html|page/, "nothing of the answer's body reaches the issue");
     assert.match((await read(async () => Promise.reject(new Error('getaddrinfo ENOTFOUND <b>x</b>')))).problem, /\(could not be reached\)$/);
+    const slow = async () => ({ ok: true, status: 200, json: async () => Promise.reject(new DOMException('timed out', 'TimeoutError')) });
+    assert.match((await read(slow)).problem, /no whole answer in 30 s/);
     let tries = 0;
     const flaky = async (...a) => (++tries < 3 ? Promise.reject(new Error('reset')) : answer(200, verdict())(...a));
     assert.ok((await read(flaky)).status, 'a blip is asked again');

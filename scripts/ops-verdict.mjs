@@ -103,8 +103,8 @@ export async function readVerdict(url, { fetch: get = fetch, wait = sleep } = {}
     try {
       const r = await get(url, { signal: AbortSignal.timeout(30_000) });
       if (!r.ok) throw said(`answered ${r.status}`);
-      const s = await r.json().catch(() => {
-        throw said('answered with something other than JSON');
+      const s = await r.json().catch((e) => {
+        throw said(e?.name === 'TimeoutError' || e?.name === 'AbortError' ? 'no whole answer in 30 s' : 'answered with something other than JSON');
       });
       if (!Array.isArray(s?.alerts) || typeof s?.state !== 'string') throw said('answered without a verdict');
       // The watcher's own clock says its last check is over 15 minutes old, or it has none: nothing in it is current.

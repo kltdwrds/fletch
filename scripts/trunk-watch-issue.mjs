@@ -149,21 +149,32 @@ function gh(io, args, input) {
 /** The marker of an episode: one outage of a standing cause (scripts/ops-verdict.mjs), so it is reported once. */
 const episodeMarker = (episode) => `<!-- trunk-watch-episode: ${String(episode).replace(/[^\w:.+-]/g, '')} -->`;
 const EPISODE_LINE = /^<!-- trunk-watch-episode: [\w:.+-]* -->$/;
+/** A body's lines, CRLF or LF, with trailing space trimmed. */
+const linesOf = (body) => (body ?? '').trimEnd().split(/\r?\n/);
 /**
- * The body with `episode` as the one episode it records, on the line before the marker: the body is the only place an
- * episode counts as reported, since only the issue's author or a maintainer can edit it, never a commenter, and gh
- * lists a body whole where it lists only an issue's first 100 comments.
+ * The episode a body records: the line this script writes two above the marker, never a line elsewhere, so a person's
+ * words that happen to match one count for nothing. The body is the only place an episode counts as reported: only
+ * the issue's author or a maintainer can edit it, never a commenter, and gh lists a body whole, where it lists an
+ * issue's first 100 comments only.
  */
+export function episodeIn(body) {
+  const l = linesOf(body);
+  const at = l.length - 3;
+  return at >= 0 && MARKER.test(l.at(-1).trim()) && l[at + 1].trim() === '' && EPISODE_LINE.test(l[at].trim()) ? l[at].trim() : null;
+}
+/** The body with `episode` recorded in that one place, replacing the one recorded before, and the rest kept as it was. */
 export function withEpisode(body, episode) {
-  const lines = (body ?? '').trimEnd().split('\n');
-  const marker = lines.pop();
-  return [...lines.filter((l) => !EPISODE_LINE.test(l.trim())), episodeMarker(episode), '', marker].join('\n');
+  const l = linesOf(body);
+  const marker = MARKER.test(l.at(-1)?.trim() ?? '') ? l.pop().trim() : null;
+  if (episodeIn([...l, marker ?? ''].join('\n')) !== null && marker !== null) l.splice(-2, 2);
+  while (l.length && l.at(-1).trim() === '') l.pop();
+  return [...l, '', episodeMarker(episode), '', ...(marker === null ? [] : [marker])].join('\n').replace(/^\n/, '');
 }
 /** How many trunk-watch issues are read, open and closed alike, by both reportFailure and closeResolved. */
 export const ISSUE_LIMIT = 1000;
 /** The marker's parts: workflow, step and code, as failureKey writes them on the body's last line. */
 const MARKER = /^<!-- trunk-watch: (.+?) \| (.+?) \| (.+?) -->$/;
-const lastLine = (body) => (body ?? '').trimEnd().split('\n').at(-1).trim();
+const lastLine = (body) => linesOf(body).at(-1).trim();
 /** gh says OPEN or CLOSED; a listing that names no state lists open issues. */
 const isOpen = (i) => String(i.state ?? 'OPEN').toUpperCase() === 'OPEN';
 
@@ -180,31 +191,48 @@ export function reportFailure({ repo, workflow, step, lines = [], run, sha, epis
   const named = cap(redact(step)).replace(/[`\n]/g, "'").replaceAll('<!--', '<!- -');
   const key = failureKey(workflow, named, clean);
   const quoted = clean.length ? fenced(clean) : `(no lines quoted: the job failed before it could quote the step's log, or GitHub withheld the quote; the run's log has it)`;
-  const mark = episode === null ? '' : `\n\n${episodeMarker(episode)}`;
-  const what = `**Failing step:** \`${named}\`\n**Run:** ${run}\n**Commit:** \`${sha}\`\n\n${quoted}${mark}`;
+  const what = `**Failing step:** \`${named}\`\n**Run:** ${run}\n**Commit:** \`${sha}\`\n\n${quoted}`;
   const issues = JSON.parse(gh(io, ['issue', 'list', '--repo', repo, '--label', LABEL, '--state', 'all', '--limit', String(ISSUE_LIMIT), '--json', 'number,state,body']) || '[]');
   // The marker counts only as the body's last line, where this script writes it. One cause keeps one issue for its
   // whole life: the open one, or else the latest closed one, reopened.
   const mine = issues.filter((i) => lastLine(i.body) === key.marker).sort((a, b) => b.number - a.number);
   const tracked = mine.find(isOpen) ?? mine[0];
-  // An episode counts as reported only in the issue's body (withEpisode), whoever opened the issue and however many
-  // comments it has; after the comment that reports a new one, the body records it. A body edit that fails leaves the
-  // next run to report the same episode again: a second comment, never a missed one.
-  const record = () => episode !== null && gh(io, ['issue', 'edit', String(tracked.number), '--repo', repo, '--body-file', '-'], withEpisode(tracked.body, episode));
+  if (tracked && isOpen(tracked) && episode !== null && episodeIn(tracked.body) === episodeMarker(episode)) return { action: 'unchanged', number: tracked.number, key };
+  // What this call did so far, said when a later gh call fails, so a partial report is logged as what it is.
+  const done = [];
+  const call = (what, args, input) => {
+    try {
+      const out = gh(io, args, input);
+      if (what) done.push(what);
+      return out;
+    } catch (e) {
+      const why = e.message.replace(/^trunk-watch: /, '');
+      throw new Error(done.length ? `${done.join(', ')}; then ${why}` : why);
+    }
+  };
+  const n = tracked && String(tracked.number);
+  // An outage is recorded in the body before it is reported, and reported only once recorded, so an edit that keeps
+  // failing posts nothing at all (the run goes red, saying what it did): never a second report. The body is read again
+  // just before the edit, so a person's edit in the meantime is kept.
+  const record = () => {
+    if (episode === null) return;
+    const now = JSON.parse(call(null, ['issue', 'view', n, '--repo', repo, '--json', 'body']) || '{}').body ?? tracked.body;
+    call(`recorded the outage in #${n}`, ['issue', 'edit', n, '--repo', repo, '--body-file', '-'], withEpisode(now, episode));
+  };
   if (tracked && !isOpen(tracked)) {
-    gh(io, ['issue', 'reopen', String(tracked.number), '--repo', repo]);
-    gh(io, ['issue', 'comment', String(tracked.number), '--repo', repo, '--body-file', '-'], `Failed again, so reopened.\n\n${what}`);
+    call(`reopened #${n}`, ['issue', 'reopen', n, '--repo', repo]);
     record();
+    call(null, ['issue', 'comment', n, '--repo', repo, '--body-file', '-'], `Failed again, so reopened.\n\n${what}`);
     return { action: 'reopened', number: tracked.number, key };
   }
-  if (tracked && episode !== null && (tracked.body ?? '').includes(episodeMarker(episode))) return { action: 'unchanged', number: tracked.number, key };
   if (tracked) {
-    gh(io, ['issue', 'comment', String(tracked.number), '--repo', repo, '--body-file', '-'], `Failed again.\n\n${what}`);
     record();
+    call(null, ['issue', 'comment', n, '--repo', repo, '--body-file', '-'], `Failed again.\n\n${what}`);
     return { action: 'commented', number: tracked.number, key };
   }
   const title = `${workflow} fails at "${named}"${key.code ? `: ${key.code}` : ''}`;
-  const body = `\`${workflow}\` failed on main.\n\n${what}\n\nOpened by the workflow's failure job (\`scripts/trunk-watch-issue.mjs\`). A later failure with the same step and code comments here, reopening this issue if it was closed, instead of opening another.\n\n${key.marker}`;
+  const opened = `\`${workflow}\` failed on main.\n\n${what}\n\nOpened by the workflow's failure job (\`scripts/trunk-watch-issue.mjs\`). A later failure with the same step and code comments here, reopening this issue if it was closed, instead of opening another.\n\n${key.marker}`;
+  const body = episode === null ? opened : withEpisode(opened, episode);
   gh(io, ['issue', 'create', '--repo', repo, '--label', LABEL, '--title', title, '--body-file', '-'], body);
   return { action: 'created', key };
 }
