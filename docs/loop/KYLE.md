@@ -25,7 +25,9 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
 
 - **The watcher's real reply check, on by your yes** (money; D-0047, `decider: orchestrator`): since 2026-12-14
   the watcher sends one short chat turn on the twin per commit it serves, at most 3 a commit and 6 a UTC day, on Meta's
-  key. The caps count turns, not calls. To stop it, one line in `scripts/ops-watcher/wrangler.jsonc` (D-0047).
+  key. The caps count turns, not calls. To stop it now: set `UAT_MODEL_TURN` to `off` on the `fletch-ops` Worker in
+  the dashboard. To keep it stopped, also set it to `off` in `scripts/ops-watcher/wrangler.jsonc` and deploy the
+  watcher, since a later deploy from the config reads that line (D-0047; `docs/runbooks/ops-watcher.md`, step 9).
   Confirm or reverse.
 - **Chat on Muse Ember 1.1, set on your word** (money; D-0044, `decider: orchestrator`): on your 2026-12-14 ruling
   ("another contributor if available otherwise something cheap but useable") the orchestrator moved the meta chat

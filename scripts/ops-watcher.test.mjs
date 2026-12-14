@@ -497,8 +497,9 @@ describe('fletch-ops watcher over its database', () => {
   });
 });
 
-// D-0047: Kyle's yes to the real reply check lives in the watcher's config, so a deploy from it keeps the check on,
-// and the caps the code enforces are the ones the record names, so raising one means changing an accepted record.
+// D-0047: Kyle's yes to the real reply check lives in the watcher's config, so a deploy from it keeps the switch as
+// set (on or off), and the caps the code enforces are the ones the record names: raising one means a record that
+// supersedes D-0047, and this test edited to read it.
 describe('[F19] the real reply switch and its caps (D-0047)', () => {
   const text = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   it("keeps the switch written in the watcher's config, and the caps at the record's numbers", async () => {

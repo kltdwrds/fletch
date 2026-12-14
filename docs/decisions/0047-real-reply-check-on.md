@@ -25,9 +25,11 @@ attempt). This record carries that yes into the repository, so a deploy of the w
 The caps count turns, not model calls. Each try is one chat turn of `REPLY_TEXT` on the twin, whose chat route is
 Muse Ember 1.1 through Meta (D-0044); the other routes (sub-agents, the verifier) run on Workers AI. A one-word reply
 is usually one call, but nothing here bounds the calls inside a turn beyond the agent's own limits: up to 8 steps
-(`MAX_STEPS_PER_TURN`), a retry on some failed calls (`packages/agent/src/model/adapter.ts`), and whatever the turn
-starts. A passing commit is never tried again, and the twin moves only when it is refreshed, so the usual cost is one
-turn per refresh.
+(`MAX_STEPS_PER_TURN`), each step's call retried up to 3 times after a 429 and once after a transient failure
+(`packages/agent/src/model/adapter.ts`), and whatever the turn starts. A turn the watcher gives up on after 90 s
+(`REPLY_MS`) can keep running on the twin; it is counted as one try all the same. Beyond the caps, the twin's own
+Ledger budgets stop its spend per person and per tenant per day (`packages/agent/src/ledger/budget.ts`). A passing
+commit is never tried again, and the twin moves only when it is refreshed, so the usual cost is one turn per refresh.
 
 ## What holds it
 
@@ -36,7 +38,8 @@ by accident), and when either cap in `reply.mjs` differs from 3 and 6 or from th
 needs a record that supersedes this one, since an accepted ruling is never edited. What holds that is review, not a
 check: `scripts/check-decisions.mjs` refuses an accepted money record only when it says `decider: agent`, and none of
 the files involved is held by gate-guard. The orchestrator merges, so a raised cap reaches main only through a PR it
-reads.
+reads. The test reads this record by path and expects 3 and 6, so a superseding record also edits the test to read
+the new record and its numbers.
 
 ## Turning it off
 
