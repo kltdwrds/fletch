@@ -1,6 +1,6 @@
 // The watcher's two jobs over its D1 database: run one check and write what it found, and read the verdict back.
 // Everything that touches the network comes in through `env` or `deps`, so node --test drives it against SQLite.
-import { failuresOf, isHeartbeat, mainFromRefs, readFrontDoor, readHealth, verdict } from './logic.mjs';
+import { failuresOf, isHeartbeat, mainFromRefs, ROUTES_RECHECK_SECONDS, readFrontDoor, readHealth, verdict } from './logic.mjs';
 import { KEEP_COMMITS, MAX_ATTEMPTS, MAX_PER_DAY, PENDING_SECONDS, replyOn } from './reply.mjs';
 import { signedInRun } from './uat.mjs';
 
@@ -127,9 +127,10 @@ export async function check(env, trigger, deps = {}) {
     }
   }
   const signedIn = await signedInCheck(env, now, health, writes, deps, trigger);
+  const routes = await routeModels(env, now, health, writes);
   const errors = await env.DB.prepare('SELECT COUNT(*) AS n FROM failures WHERE at > ?').bind(now - 3600).first();
   const tailSince = num(await get(env, 'tail_last_at')) ?? startedAt;
-  const v = verdict({ now, main, behindSince, health, frontDoor, errorsLastHour: errors?.n ?? 0, tailSince, githubReachable: fetched !== null, signedIn, reply: signedIn?.reply ?? null });
+  const v = verdict({ now, main, behindSince, health, frontDoor, errorsLastHour: errors?.n ?? 0, tailSince, githubReachable: fetched !== null, signedIn, reply: signedIn?.reply ?? null, routes });
 
   writes.push(
     env.DB.prepare('INSERT INTO checks (at, trigger, main, staging, health_ok, front_door_ok, state, alerts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(now, trigger, main, health.deploy, health.ok ? 1 : 0, frontDoor.ok ? 1 : 0, v.state, v.alerts.map((a) => a.code).join(',')),
@@ -208,6 +209,49 @@ async function signedInCheck(env, now, health, writes, deps, trigger) {
   return { ok: run.ok, stale: !same, behindSince, reply: last ? { ok: last.ok, stale: last.commit !== health.deploy } : null };
 }
 
+/**
+ * Whether each route's model is still served, at no cost: every Workers AI model staging's `/health` names
+ * (`models`) is looked up in Workers AI's model catalog through the watcher's `AI` binding (`models()`, a catalog
+ * read that runs no model), once per commit staging serves and again after ROUTES_RECHECK_SECONDS. A model the
+ * catalog no longer lists is one Cloudflare retired, which fails every call on its route. A model on another
+ * provider (Muse Ember on Meta) is not judged here: `model_reply` proves chat. A lookup that fails keeps the last
+ * result, which reads as stale once staging moves on. The result, `{ commit, at, models: { route: { model, listed } } }`,
+ * is one state row. Returns `{ missing, stale }` for the verdict, or null with no `AI` binding or no result yet.
+ */
+async function routeModels(env, now, health, writes) {
+  if (!env.AI) return null;
+  let stored = null;
+  try {
+    stored = JSON.parse((await get(env, 'route_models')) ?? 'null');
+  } catch {
+    stored = null;
+  }
+  const due = health.models && health.deploy && (!stored || stored.commit !== health.deploy || now - stored.at >= ROUTES_RECHECK_SECONDS);
+  if (due) {
+    try {
+      const listed = {};
+      for (const model of new Set(Object.values(health.models))) {
+        if (!model.startsWith('@cf/')) continue;
+        let timer;
+        const late = new Promise((_, no) => {
+          timer = setTimeout(() => no(new Error('the catalog gave no answer in 10 s')), 10_000);
+        });
+        const found = await Promise.race([env.AI.models({ search: model, per_page: 100 }), late]).finally(() => clearTimeout(timer));
+        if (!Array.isArray(found)) throw new Error('the catalog answered without a list');
+        listed[model] = found.some((m) => m?.name === model);
+      }
+      const models = Object.fromEntries(Object.entries(health.models).map(([route, model]) => [route, { model, listed: listed[model] ?? null }]));
+      stored = { commit: health.deploy, at: now, models };
+      writes.push(put(env, 'route_models', JSON.stringify(stored)));
+    } catch (e) {
+      say('routes.lookup_failed', { error: String(e).slice(0, 200) });
+    }
+  }
+  if (!stored?.models) return null;
+  const missing = Object.entries(stored.models).filter(([, m]) => m?.listed === false).map(([route]) => route);
+  return { missing, stale: stored.commit !== health.deploy };
+}
+
 /** The status page's view of the model turns: the last finished one, the try in flight, and today's spend. */
 function modelReply(s, staging, now) {
   const r = s.last;
@@ -241,10 +285,22 @@ export async function recordTail(env, items, deps = {}) {
   return rows.length;
 }
 
+/** The route lookup as `/status` shows it: `listed` is true, false (retired), or null (another provider, not judged). */
+function routesView(raw, staging) {
+  let r = null;
+  try {
+    r = JSON.parse(raw ?? 'null');
+  } catch {
+    r = null;
+  }
+  if (!r?.models) return { checked_at: null };
+  return { ok: Object.values(r.models).every((m) => m?.listed !== false), checked_at: iso(r.at), commit: r.commit, same_code_as_staging: r.commit === staging, models: r.models };
+}
+
 /** The verdict as `/status` publishes it: counts, commits and times, and nothing a failure said. */
 export async function status(env, deps = {}) {
   const now = deps.now ?? nowS();
-  const [last, alerts, deploys, hour, day, kinds, tailLastAt, mainSeenAt, uat, replied] = await Promise.all([
+  const [last, alerts, deploys, hour, day, kinds, tailLastAt, mainSeenAt, uat, replied, routeRow] = await Promise.all([
     env.DB.prepare('SELECT * FROM checks ORDER BY at DESC LIMIT 1').first(),
     env.DB.prepare('SELECT code, since FROM alerts ORDER BY since').all(),
     env.DB.prepare('SELECT sha, seen_at, live_at, lag_s FROM deploys ORDER BY seen_at DESC LIMIT 10').all(),
@@ -256,6 +312,7 @@ export async function status(env, deps = {}) {
     // No twin, no signed-in verdict: an old row would read as today's, and an old database has no such table.
     twinBound(env) ? env.DB.prepare('SELECT at, commit_sha, ok, failed, steps FROM uat ORDER BY at DESC LIMIT 1').first().catch(() => null) : null,
     twinBound(env) && replyOn(env) ? get(env, 'uat_reply').then((v) => replyState(v, now)) : null,
+    env.AI ? get(env, 'route_models') : null,
   ]);
   if (!last) return { ok: false, state: 'unknown', note: 'no check has run yet' };
   const codes = last.alerts ? last.alerts.split(',') : [];
@@ -272,6 +329,8 @@ export async function status(env, deps = {}) {
     signed_in: uat ? { ok: uat.ok === 1, checked_at: iso(uat.at), commit: uat.commit_sha, same_code_as_staging: !!uat.commit_sha && uat.commit_sha === last.staging, failed_step: uat.failed, steps_passed: JSON.parse(uat.steps).filter((s) => s.ok).length } : null,
     // Which model answered the last real turn on the twin, and when; `on: false` while UAT_MODEL_TURN is off.
     model_reply: !twinBound(env) ? null : !replyOn(env) ? { on: false } : modelReply(replied, last.staging, now),
+    // Whether each route's model is still in Workers AI's catalog, on which commit and when; null with no `AI` binding.
+    routes: !env.AI ? null : routesView(routeRow, last.staging),
     merges: deploys.results.map((d) => ({ commit: d.sha, seen_at: iso(d.seen_at), live_at: iso(d.live_at), seconds_to_live: d.lag_s })),
   };
 }

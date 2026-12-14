@@ -87,6 +87,18 @@ describe('ops verdict: what is a failure, and when', () => {
     assert.deepEqual(judge(onStaging).due.map((c) => c.code), ['signed_in']);
   });
 
+  it('files a route whose model is gone only when the lookup was of staging\'s code, naming the routes and nothing else', () => {
+    const since = at(0);
+    const routes = (same) => ({ ok: false, checked_at: at(0), commit: same ? MAIN : OLD, same_code_as_staging: same, models: { job: { model: 'x', listed: false }, chat: { model: 'y', listed: null }, '@kyle': { model: 'z', listed: false } } });
+    const late = { now: 3 * GRACE_MS, alerts: [{ code: 'route_model', since }] };
+    assert.deepEqual(judge(verdict({ ...late, routes: routes(false) })).listed, [], 'an older commit\'s lookup is not judged');
+    assert.deepEqual(judge(verdict({ ...late })).listed, [], 'no lookup at all is not judged');
+    const [c] = judge(verdict({ ...late, routes: routes(true) })).due;
+    assert.equal(c.code, 'route_model');
+    assert.ok(c.lines.includes(`route models looked up at ${at(0)} on ${MAIN.slice(0, 12)}: gone from Workers AI's catalog for job`), c.lines.join('\n'));
+    assert.ok(!c.lines.join('\n').includes('@'));
+  });
+
   it('quotes only what has the shape of a time, a commit or a count', () => {
     const odd = verdict({ now: GRACE_MS, alerts: down(at(0)), main: { commit: '**@kyle** [x](y)' }, failures: { last_hour: '@everyone' } });
     const [c] = judge(odd).due;

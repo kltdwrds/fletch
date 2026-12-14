@@ -26,7 +26,8 @@ the model (`docs/runbooks/evals.md`); `model_reply` (step 9), once switched on, 
 - A merge to main should be live on staging and you want proof: `merges` in `/status` lists each head the watcher
   saw, when staging first served it, and the seconds between.
 - An alert is listed: `staging_down`, `front_door`, `signed_in` and `deploy_late` (main's head not live 20 minutes
-  after the watcher saw it) turn `ok` false, as does `model_reply` on staging's commit while that check is on; `errors`, `tail_silent`, `twin_behind` and `github_unreachable` warn.
+  after the watcher saw it) turn `ok` false, as do `model_reply` on staging's commit while that check is on and
+  `route_model` on staging's commit (step 10); `errors`, `tail_silent`, `twin_behind` and `github_unreachable` warn.
   `signed_in` is red only when the twin serves the commit staging serves. On another commit, or when the twin
   cannot say which commit it serves (it is gone, or a refresh stopped before its proof), the failure says nothing
   certain about staging and only warns; the clock behind `twin_behind` runs meanwhile.
@@ -57,6 +58,7 @@ outage, closed when a verdict shows the cause is off, and reopened if it returns
   it listed for an hour, so a single failed tool call stays a warning on the page. `watcher_down` is the script's own:
   the watcher gave no fresh verdict after three tries (no answer, not a 200, no verdict in it, or state `stale` or
   `unknown`). It is reported once per outage and closed by the next fresh verdict.
+- **Filed too:** `route_model` when the lookup was of staging's commit; one of an older commit is left as it is.
 - **Never filed:** `deploying` and `twin_behind`.
 - **Left as it is, neither filed nor closed,** while the verdict cannot judge it: `front_door` and `deploy_late` while
   `staging_down` is listed, `deploy_late` while `github_unreachable` is, and `signed_in` whenever the signed-in run is
@@ -168,3 +170,12 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    ledger for it. `REPLY_UNFINISHED` is a try with no result after five minutes, `REPLY_TWIN_CHANGED` a twin
    refreshed during the turn, `REPLY_HEALTH_UNREAD` a twin whose `/health` could not be read after it, and
    `REPLY_NOT_SENT` a walk that stopped before it could send.
+10. `route_model`: whether each route's model is still served, at no cost. Staging's `/health` names the model every
+    route calls under its vars (`models`, from `packages/agent/src/model/routes.ts`). The watcher looks each Workers AI
+    model there up in Workers AI's model catalog through its `AI` binding (`models()`, a catalog read that runs no
+    model), once for each commit staging serves and again every six hours. A model the catalog no longer lists is one
+    Cloudflare retired, which fails every call on its route: `route_model` is red on staging's commit and a warning on
+    an older one. `/status` shows `routes`: each route's model and `listed` (true, false when gone, null for a model on
+    another provider, such as chat on Meta, which `model_reply` proves instead), the commit and when. A lookup that
+    fails keeps the last one. Listed is not answering: a model can be listed and still fail, which only a paid call or
+    the twin's own failures show. A staging whose `/health` has no `models` is not judged (`routes: { checked_at: null }`).

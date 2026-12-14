@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { failuresOf, isHeartbeat, LAG_RED_SECONDS, mainFromRefs, readFrontDoor, readHealth, TAIL_SILENT_SECONDS, TWIN_BEHIND_SECONDS, verdict } from './ops-watcher/logic.mjs';
+import { failuresOf, isHeartbeat, LAG_RED_SECONDS, mainFromRefs, ROUTES_RECHECK_SECONDS, readFrontDoor, readHealth, TAIL_SILENT_SECONDS, TWIN_BEHIND_SECONDS, verdict } from './ops-watcher/logic.mjs';
 import { check, checkIfStale, recordTail, status } from './ops-watcher/watch.mjs';
 
 const A = 'a'.repeat(40);
@@ -19,7 +19,12 @@ describe('fletch-ops watcher rules', () => {
   });
 
   it('reads a health answer, and survives one that is not JSON', () => {
-    assert.deepEqual(healthy(A), { ok: true, status: 200, deploy: A, render: true, objects: 1 });
+    assert.deepEqual(healthy(A), { ok: true, status: 200, deploy: A, render: true, objects: 1, models: null });
+    const models = { chat: 'muse-ember-1.1', job: '@cf/zai-org/glm-5.3-flash' };
+    assert.deepEqual(readHealth(200, JSON.stringify({ ok: true, deploy: A, models })).models, models);
+    for (const bad of [[], {}, { chat: 5 }, { 'Bad Route': 'm' }, { chat: 'has space' }, 'x']) {
+      assert.equal(readHealth(200, JSON.stringify({ ok: true, deploy: A, models: bad })).models, null, JSON.stringify(bad));
+    }
     assert.equal(readHealth(200, '<html>').ok, false);
     assert.equal(readHealth(500, JSON.stringify({ ok: true, deploy: A })).ok, false);
     assert.equal(readHealth(200, JSON.stringify({ ok: true, deploy: 'main' })).deploy, null);
@@ -93,7 +98,7 @@ function world(start) {
   const STAGING = {
     fetch: async (url) => {
       const path = new URL(url).pathname;
-      if (path === '/health') return w.live ? Response.json({ ok: true, deploy: w.live, render: true, objects: [] }) : new Response('down', { status: 503 });
+      if (path === '/health') return w.live ? Response.json({ ok: true, deploy: w.live, render: true, objects: [], ...(w.models ? { models: w.models } : {}) }) : new Response('down', { status: 503 });
       if (path === '/') return new Response(null, { status: 302, headers: { location: '/login' } });
       return new Response('<h1>Sign in</h1>', { headers: { 'content-type': 'text/html' } });
     },
@@ -483,6 +488,85 @@ describe('fletch-ops watcher over its database', () => {
     assert.equal((await check(w.env, 'cron', at(T))).state, 'red');
     await check(w.env, 'cron', at(T + 300));
     assert.equal(deepRuns, 1);
+  });
+
+  /** A watcher with an `AI` binding whose catalog lists `w.catalog`, logging each search, over staging's `w.models`. */
+  function routeWorld() {
+    const w = world({ main: A, live: A });
+    w.models = { chat: 'muse-ember-1.1', job: '@cf/zai-org/glm-5.3-flash', verifier: '@cf/zai-org/glm-5.3-flash', embedding: '@cf/baai/bge-base-en-v1.5' };
+    w.catalog = ['@cf/baai/bge-base-en-v1.5', '@cf/zai-org/glm-5.3', '@cf/zai-org/glm-5.3-flash-next'];
+    w.searched = [];
+    w.env.AI = {
+      models: async ({ search }) => {
+        w.searched.push(search);
+        if (w.catalogDown) throw new Error('catalog down');
+        return w.catalog.filter((n) => n.includes(search)).map((name) => ({ name }));
+      },
+    };
+    return w;
+  }
+
+  it('looks each route\'s Workers AI model up in the catalog, red when one is gone, at no cost and once a commit', async () => {
+    const w = routeWorld();
+    const v = await check(w.env, 'cron', w.at(T));
+    assert.deepEqual([v.state, v.alerts.map((a) => [a.code, a.level])], ['red', [['route_model', 'red']]]);
+    // Each distinct Workers AI model once; the Meta model is not looked up; a name that only contains it is no match.
+    assert.deepEqual(w.searched.sort(), ['@cf/baai/bge-base-en-v1.5', '@cf/zai-org/glm-5.3-flash']);
+    const r = (await status(w.env, { now: T })).routes;
+    assert.deepEqual(r, {
+      ok: false,
+      checked_at: new Date(T * 1000).toISOString(),
+      commit: A,
+      same_code_as_staging: true,
+      models: {
+        chat: { model: 'muse-ember-1.1', listed: null },
+        job: { model: '@cf/zai-org/glm-5.3-flash', listed: false },
+        verifier: { model: '@cf/zai-org/glm-5.3-flash', listed: false },
+        embedding: { model: '@cf/baai/bge-base-en-v1.5', listed: true },
+      },
+    });
+    // The next checks on the same commit read the stored result, until the recheck is due.
+    await check(w.env, 'cron', w.at(T + 300));
+    assert.equal(w.searched.length, 2);
+    await check(w.env, 'cron', w.at(T + ROUTES_RECHECK_SECONDS));
+    assert.equal(w.searched.length, 4);
+    // A deploy that moves the routes to listed models is looked up at once and clears the alert.
+    w.models = { ...w.models, job: '@cf/zai-org/glm-5.3', verifier: '@cf/zai-org/glm-5.3' };
+    w.live = B;
+    w.main = B;
+    const fixed = await check(w.env, 'cron', w.at(T + ROUTES_RECHECK_SECONDS + 300));
+    assert.equal(fixed.alerts.some((a) => a.code === 'route_model'), false);
+    assert.equal((await status(w.env, { now: T + ROUTES_RECHECK_SECONDS + 300 })).routes.ok, true);
+  });
+
+  it('keeps the last lookup when the catalog fails, a warning once staging has moved on', async () => {
+    const w = routeWorld();
+    await check(w.env, 'cron', w.at(T));
+    w.catalogDown = true;
+    w.live = B;
+    w.main = B;
+    const v = await check(w.env, 'cron', w.at(T + 300));
+    assert.deepEqual(v.alerts.filter((a) => a.code === 'route_model').map((a) => a.level), ['warn']);
+    const r = (await status(w.env, { now: T + 300 })).routes;
+    assert.deepEqual([r.commit, r.same_code_as_staging, r.ok], [A, false, false]);
+  });
+
+  it('judges no route without an AI binding, without models on /health, or with every model listed', async () => {
+    const none = world({ main: A, live: A });
+    assert.deepEqual((await check(none.env, 'cron', none.at(T))).alerts, []);
+    assert.equal((await status(none.env, { now: T })).routes, null);
+    const old = routeWorld();
+    old.models = null;
+    assert.deepEqual((await check(old.env, 'cron', old.at(T))).alerts, []);
+    assert.deepEqual([(await status(old.env, { now: T })).routes, old.searched], [{ checked_at: null }, []]);
+    const fine = routeWorld();
+    fine.catalog.push('@cf/zai-org/glm-5.3-flash');
+    assert.deepEqual((await check(fine.env, 'cron', fine.at(T))).alerts, []);
+    assert.equal((await status(fine.env, { now: T })).routes.ok, true);
+    // One route alone on a retired model is enough.
+    const one = routeWorld();
+    one.models = { ...one.models, job: '@cf/zai-org/glm-5.3', verifier: '@cf/zai-org/glm-5.3-flash' };
+    assert.deepEqual((await check(one.env, 'cron', one.at(T))).alerts.map((a) => [a.code, a.level]), [['route_model', 'red']]);
   });
 
   it('runs on a database made before the signed-in table while it has no twin', async () => {

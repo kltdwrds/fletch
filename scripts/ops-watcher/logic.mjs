@@ -8,6 +8,18 @@ export const TAIL_SILENT_SECONDS = 20 * 60;
 export const TWIN_BEHIND_SECONDS = 2 * 60 * 60;
 
 const SHA = /^[0-9a-f]{40}$/;
+const ROUTE = /^[a-z][a-z0-9_]{0,31}$/;
+const MODEL = /^[@\w][\w.@/-]{0,99}$/;
+/** How often the route models are looked up again on a commit already read, so a model retired mid-day shows within a day. */
+export const ROUTES_RECHECK_SECONDS = 6 * 60 * 60;
+
+/** The model each route calls, from `/health`'s `models` (packages/agent/src/http/serve.ts), or null without one in that shape. */
+function readModels(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+  const entries = Object.entries(m);
+  if (entries.length === 0 || entries.length > 20 || !entries.every(([r, v]) => ROUTE.test(r) && typeof v === 'string' && MODEL.test(v))) return null;
+  return Object.fromEntries(entries);
+}
 
 /** main's head from git's smart-HTTP ref advertisement (`info/refs?service=git-upload-pack`), or null. */
 export function mainFromRefs(text) {
@@ -25,7 +37,7 @@ export function readHealth(status, body) {
   }
   const ok = status === 200 && !!parsed && parsed.ok === true;
   const deploy = parsed && typeof parsed.deploy === 'string' && SHA.test(parsed.deploy) ? parsed.deploy : null;
-  return { ok, status, deploy, render: !!(parsed && parsed.render === true), objects: Array.isArray(parsed?.objects) ? parsed.objects.length : 0 };
+  return { ok, status, deploy, render: !!(parsed && parsed.render === true), objects: Array.isArray(parsed?.objects) ? parsed.objects.length : 0, models: readModels(parsed?.models) };
 }
 
 /** The signed-out front door: `/` sends a browser to `/login`, and `/login` is a page that offers sign-in. */
@@ -43,9 +55,11 @@ export function readFrontDoor(root, login) {
  * red when the twin serves the commit staging serves; on other or unknown code (`stale`) it only warns.
  * `reply` is the last real model turn on the twin (`{ ok, stale }`), or null while that check is switched off; it is
  * judged the same way: red on staging's commit, a warning on other code.
+ * `routes` is the last lookup of the route models in Workers AI's catalog (`{ missing, stale }`, `missing` the routes
+ * whose model is not listed), or null while there is none; red on staging's commit, a warning on an older one.
  * Alerts are codes a reader can act on; `ok` is true when none of them is red.
  */
-export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable, signedIn = null, reply = null }) {
+export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable, signedIn = null, reply = null, routes = null }) {
   const alerts = [];
   if (!health.ok) alerts.push({ code: 'staging_down', level: 'red' });
   else if (main && health.deploy !== main && githubReachable) {
@@ -61,6 +75,8 @@ export function verdict({ now, main, behindSince, health, frontDoor, errorsLastH
   if (signedIn?.behindSince && now - signedIn.behindSince > TWIN_BEHIND_SECONDS) alerts.push({ code: 'twin_behind', level: 'warn' });
   // The last real model turn (reply.mjs) failed: red on the commit staging serves, a warning on other code.
   if (reply && !reply.ok) alerts.push({ code: 'model_reply', level: reply.stale ? 'warn' : 'red' });
+  // A route whose model Workers AI no longer lists fails every call on that route (watch.mjs, routeModels).
+  if (routes && routes.missing.length > 0) alerts.push({ code: 'route_model', level: routes.stale ? 'warn' : 'red' });
   const red = alerts.some((a) => a.level === 'red');
   const state = red ? 'red' : alerts.some((a) => a.code === 'deploying') ? 'deploying' : 'green';
   return { ok: !red, state, alerts };
