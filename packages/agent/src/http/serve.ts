@@ -13,6 +13,7 @@ import { wantsPage } from "./pages.ts";
 import { type Directory, route } from "./routes.ts";
 import { log } from "../obs/log.ts";
 import { available, hostOf } from "../host.ts";
+import { modelConfig, routeModel } from "../model/routes.ts";
 
 export interface ServeDeps {
   dir: Directory;
@@ -26,7 +27,10 @@ export async function serve(request: Request, env: Env, props: DispatchProps | n
   if (url.pathname === "/health" && request.method === "GET") {
     // `deploy` is the commit the deploy was made from (DEPLOY_COMMIT, set by `pnpm preview`), so a live check ties to a tree; null where nothing set it.
     // `render` says the deploy's host offers render (the binding is there), not that its container answers.
-    return json({ ok: true, tenant: env.TENANT_ID, objects: OBJECT_CLASSES, deploy: env.DEPLOY_COMMIT ?? null, render: available(hostOf(env).render) });
+    // `chat` is the model the chat route calls under the deploy's vars (D-0044), so a tier-2 result names what it ran
+    // on (D-0015); null when the vars are invalid and every call fails `MODEL_CONFIG_INVALID`.
+    const models = modelConfig(env);
+    return json({ ok: true, tenant: env.TENANT_ID, objects: OBJECT_CLASSES, deploy: env.DEPLOY_COMMIT ?? null, render: available(hostOf(env).render), chat: models.fault ? null : routeModel("chat", models) });
   }
   // The script serves only its own tenant: props that name another are a platform fault.
   if (!props || props.tenant !== env.TENANT_ID) return json({ code: "TENANT_MISMATCH" }, 403);

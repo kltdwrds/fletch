@@ -191,21 +191,35 @@ describe("[F19] the tier-2 runner", () => {
     expect(readResults(resultsPath(dir, other.versionHash()))?.runs).toHaveLength(1);
   });
 
-  it("summarises a run as one Markdown table: task, version, each trial, verdict, note", async () => {
+  it("summarises a run as one Markdown table: task, version, each trial, the share passed, verdict, note", async () => {
     const dir = resultsDir();
     const task = defineTask(pong());
     const r1 = await runTask(task, deps(fakeSlot([{ reply: "pong" }, { reply: "pong" }, { reply: "pong" }]), dir));
     const r2 = await runTask(task, deps(fakeSlot([{ reply: "pong" }, { reply: "nope" }, { infra: new InfraError("SLOT_5XX", "503") }]), dir));
     const md = table([r1, r2]);
     const lines = md.trimEnd().split("\n");
-    expect(lines[0]).toBe("| Task | Version | Trial 1 | Trial 2 | Trial 3 | Verdict | Note |");
-    expect(lines[1]).toBe("|---|---|---|---|---|---|---|");
-    expect(lines).toHaveLength(4);
-    expect(lines[2]).toBe(`| T-P0-11 | \`${task.versionHash().slice(0, 12)}\` | pass | pass | pass | **pass** |  |`);
-    expect(lines[3]).toBe(`| T-P0-11 | \`${task.versionHash().slice(0, 12)}\` | pass | fail (GRADER_FAILED) | infra (SLOT_5XX) | **fail** | regressed |`);
+    expect(lines[0]).toBe("| Task | Version | Trial 1 | Trial 2 | Trial 3 | Passed | Verdict | Note |");
+    expect(lines[1]).toBe("|---|---|---|---|---|---|---|---|");
+    expect(lines).toHaveLength(6);
+    expect(lines[2]).toBe(`| T-P0-11 | \`${task.versionHash().slice(0, 12)}\` | pass | pass | pass | 3 of 3 (100%) | **pass** |  |`);
+    // The infra trial is graded neither way: 1 of the 2 graded trials passed.
+    expect(lines[3]).toBe(`| T-P0-11 | \`${task.versionHash().slice(0, 12)}\` | pass | fail (GRADER_FAILED) | infra (SLOT_5XX) | 1 of 2 (50%) | **fail** | regressed |`);
+    expect(lines[5]).toBe("Ran on commit `unknown`, chat model `unknown`, slot fletch-pv-9.");
     // A task that stopped on its first infra trial shows what did not run.
     const r3 = await runTask(task, deps(fakeSlot([{ infra: new InfraError("SLOT_MISSING", "no slot") }]), dir));
-    expect(table([r3]).trimEnd().split("\n")[2]).toBe(`| T-P0-11 | \`${task.versionHash().slice(0, 12)}\` | infra (SLOT_MISSING) | not run | not run | **infra** |  |`);
+    expect(table([r3]).trimEnd().split("\n")[2]).toBe(`| T-P0-11 | \`${task.versionHash().slice(0, 12)}\` | infra (SLOT_MISSING) | not run | not run | none graded | **infra** |  |`);
+  });
+
+  it("ties each run to the commit and chat model the slot named, and stores the share of trials that passed (D-0015)", async () => {
+    const dir = resultsDir();
+    const task = defineTask(pong());
+    const slot = Object.assign(fakeSlot([{ reply: "pong" }, { reply: "nope" }, { reply: "pong" }]), { commit: "0123456789abcdef0123456789abcdef01234567", model: "muse-ember-1.1" });
+    const r = await runTask(task, deps(slot, dir));
+    const stored = readResults(resultsPath(dir, task.versionHash()))?.runs[0];
+    expect(stored).toMatchObject({ commit: "0123456789abcdef0123456789abcdef01234567", model: "muse-ember-1.1", passed: 2, graded: 3, status: "fail" });
+    expect(redactValue(stored)).toEqual(stored);
+    expect(table([r])).toContain("| 2 of 3 (67%) | **fail** |");
+    expect(table([r])).toContain("Ran on commit `0123456789abcdef0123456789abcdef01234567`, chat model `muse-ember-1.1`, slot fletch-pv-9.");
   });
 
   it("refuses, before any trial, a task the slot cannot drive: a prompt by anyone but the slot's owner, or a turn that is not a prompt", async () => {

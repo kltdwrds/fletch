@@ -86,8 +86,11 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   09, on the merged tree. P1's level 3 waits on it; everything else in its UAT packet is in. T-P2-12 (nice-to-have)
   still ends `GRADER_THREW` under `pnpm evals P2`: the slot serves no frames, and its 👍 graders are stale, as are
   T-P1-01 and T-P2-03's third end-state grader (one gate-change PR re-points the four).
-- **Tier-2 evals in CI** (D-0015; credential, money): the slot token and a Workers AI spend cap as secrets in a
-  GitHub Environment limited to protected branches.
+- **Tier-2 evals from GitHub Actions** (D-0015, accepted on your "Always orbs"; credential, money): verify and merge
+  the `evals.yml` PR (gate change, labelled and paused for your check, steps on the PR); set the repository secret
+  `FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN` (`CLOUDFLARE_ACCOUNT_ID` and `FLETCH_PREVIEW_SUBDOMAIN` are set); and set the two
+  spend alerts D-0015 names (Meta billing on the gateway's key, Workers AI usage on the pool's account, 10 USD each).
+  Once the first two are in, an orb runs every waiting tier-2 run below by dispatch.
 - **Staging deploys that prove themselves and file their failures** (gate change): #207 makes the staging deploy
   read `/health` until it names the merged commit, and turns a failed run into one `trunk-watch` issue. It edits the
   deploy workflow, so it waits for the `gate-change` label once its review fixes are in.

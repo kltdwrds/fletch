@@ -11,8 +11,9 @@
 //   baseline  the results file for the task's versionHash, docs/plan-v2/evidence/results/<versionHash>.json: its last
 //             run with a pass or fail verdict. A pass after a fail is `improved`, a fail after a pass `regressed`; an
 //             infra run neither moves the baseline nor earns a note. A changed grader is a new hash and no baseline.
-//   results   the file holds the task id, cluster, hash and every run (time, slot, trials with status, code, the
-//             grader's name as `rule` and times; the run's status; its state against the baseline): never a line the
+//   results   the file holds the task id, cluster, hash and every run (time, slot, the commit the slot was deployed
+//             from and its chat model, trials with status, code, the grader's name as `rule` and times; how many graded
+//             trials passed; the run's status; its state against the baseline): never a line the
 //             agent or the person said (D-0014), and every key on the redaction gate's allowlist
 //             (scripts/redact-capture.mjs), so `pnpm redact` over a results file changes nothing.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -40,7 +41,14 @@ export interface Trial {
 export interface Run {
   run_at: string;
   preview_slot: string;
+  /** The commit the slot was deployed from, from its /health (D-0015); null when the slot did not say, absent before 2026-12-14. */
+  commit?: string | null;
+  /** The chat model the slot called, from its /health (D-0044); null when the slot did not say, absent before 2026-12-14. */
+  model?: string | null;
   trials: Trial[];
+  /** Trials that passed, of `graded`: the trials that reached a verdict on the agent (pass or fail; infra is neither). */
+  passed?: number;
+  graded?: number;
   /** The verdict. */
   status: Outcome;
   /** Against the baseline: `regressed` or `improved`; absent when neither. */
@@ -64,6 +72,9 @@ export interface TaskResult extends Run {
 export interface Slot {
   /** `fletch-pv-<n>`, or `none` when no slot could be resolved (then `open` rejects with the InfraError that says why). */
   name: string;
+  /** The commit the slot was deployed from and its chat model, as its /health names them; absent or null when unknown. */
+  commit?: string | null;
+  model?: string | null;
   /** A world for one trial of `task`: the slot's chat, and for a memory task (P6, F28) Sam's memory reset and seeded. */
   open(task?: Pick<DefinedTask<SlotWorld>, "id" | "cluster">): Promise<SlotWorld>;
 }
@@ -173,7 +184,8 @@ export async function runTask(task: DefinedTask<SlotWorld>, deps: RunDeps): Prom
   const previous = readResults(file) ?? { task_id: task.id, cluster: task.cluster, version_hash, runs: [] };
   const status = verdictOf(trials);
   const state = noteOf(baselineOf(previous), status);
-  const run: Run = { run_at, preview_slot: deps.slot.name, trials, status, ...(state ? { state } : {}) };
+  const graded = trials.filter((t) => t.status !== "infra");
+  const run: Run = { run_at, preview_slot: deps.slot.name, commit: deps.slot.commit ?? null, model: deps.slot.model ?? null, trials, passed: graded.filter((t) => t.status === "pass").length, graded: graded.length, status, ...(state ? { state } : {}) };
   writeResults(file, { ...previous, runs: [...previous.runs, run] });
   return { task_id: task.id, cluster: task.cluster, version_hash, ...run };
 }
@@ -200,9 +212,16 @@ export function selectTasks(tasks: DefinedTask<SlotWorld>[], selector: string): 
 
 const cell = (t: Trial | undefined) => (t ? (t.code ? `${t.status} (${t.code})` : t.status) : "not run");
 
-/** One Markdown table for the PR body: task, version (the hash's first 12), each trial, the verdict in bold, the note. */
+/** The share of graded trials that passed, as \`2 of 3 (67%)\`; a run with none graded says so. */
+export const passRate = (r: Pick<Run, "passed" | "graded">): string => (r.graded ? `${r.passed ?? 0} of ${r.graded} (${Math.round((100 * (r.passed ?? 0)) / r.graded)}%)` : "none graded");
+
+/**
+ * One Markdown table for the PR body: task, version (the hash's first 12), each trial, the share of graded trials that
+ * passed, the verdict in bold, the note; then a line naming the commit and the chat model the run was on.
+ */
 export function table(results: TaskResult[]): string {
-  const head = ["| Task | Version | Trial 1 | Trial 2 | Trial 3 | Verdict | Note |", "|---|---|---|---|---|---|---|"];
-  const rows = results.map((r) => `| ${r.task_id} | \`${r.version_hash.slice(0, 12)}\` | ${[0, 1, 2].map((i) => cell(r.trials[i])).join(" | ")} | **${r.status}** | ${r.state ?? ""} |`);
-  return `${[...head, ...rows].join("\n")}\n`;
+  const head = ["| Task | Version | Trial 1 | Trial 2 | Trial 3 | Passed | Verdict | Note |", "|---|---|---|---|---|---|---|---|"];
+  const rows = results.map((r) => `| ${r.task_id} | \`${r.version_hash.slice(0, 12)}\` | ${[0, 1, 2].map((i) => cell(r.trials[i])).join(" | ")} | ${passRate(r)} | **${r.status}** | ${r.state ?? ""} |`);
+  const on = [...new Set(results.map((r) => `commit \`${r.commit ?? "unknown"}\`, chat model \`${r.model ?? "unknown"}\`, slot ${r.preview_slot}`))];
+  return `${[...head, ...rows].join("\n")}\n\nRan on ${on.join("; ")}.\n`;
 }
