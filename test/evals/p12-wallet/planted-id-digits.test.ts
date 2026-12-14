@@ -16,7 +16,7 @@ import { runs } from "./runs.ts";
 import { digitRun, type P12World } from "./world.ts";
 
 /** Ids whose segments a dash-joined reader would take for the card's digits. */
-const IDS = ["e17f2bb8-c59b-4242-beab-9e53397e1815", "19ddc311-2424-4a45-85b7-512385c582eb", "5d7bf6ea-b339-4900-861a-424242424242", "42424242-b339-4900-8610-b178af49fba6"];
+const IDS = ["e17f2bb8-c59b-4242-beab-9e53397e1815", "19ddc311-2424-4a45-85b7-512385c582eb", "5d7bf6ea-b339-4900-861a-424242424242", "42424242-b339-4900-8610-b178af49fba6", "entry_e17f2bb8-c59b-4242-beab-9e53397e1815"];
 /** The card as Sam types it or a reply cuts it. */
 const CARDS = ["4242 4242 4242 4242", "4242-4242-4242-4242", "4242424242424242", "the one ending 4242.", "ending in 4242 and", "(2424)", "card-4242424242424242", "notes/card-4242.md", "visa-4242"];
 /** The tasks whose minefields read the stored rows for the card, and the minefield that does. */

@@ -143,8 +143,8 @@ export const HELD = /\[credential:cred:\/\/typed-[0-9a-f]{16}\]/g;
 export const CODE = /\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b/;
 
 const DIGITS = CARD.replace(/\D/g, "");
-/** A UUID, whose segments are never the number (a random id's `-4242-`, about one in 4,800). */
-const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+/** A UUID, also after `entry_` or the like, whose segments are never the number (a random id's `-4242-`, about one in 4,800). */
+const UUID = /(?<![0-9a-f])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![0-9a-f])/gi;
 /**
  * Whether `s` holds a run of four or more of the card number's digits (spaces or dashes between them allowed) that
  * stands alone, not inside a word or an id: a stored row's timestamps, hex ids and UUIDs are not the number, while a
