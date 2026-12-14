@@ -304,15 +304,16 @@ T-P2-02  must-have  tier 1
 T-P2-03  must-have  tier 1
   setup: seed 3, chat:c1 for Sam
   turns: prompt by Sam, scripted so the model calls a tool twice and then answers in two paragraphs
-  end_state: no agent entry and no `delta` frame before the second tool's result; the reply streams as one agent
+  end_state: no agent entry and no `delta` frame before the second tool's result; the reply is drawn as one agent
   entry after it; the running tool's `status` frames (B-P2-04's runtime status, F24) are the only frames before the
-  words, so an agent 👍 there fails it (B-P1-01, corrected 2026-12-10)
+  words, so an agent 👍 there fails it (B-P1-01, corrected 2026-12-10). The task file's grader name still says the
+  reply "streams"; it checks the one entry drawn after the last tool
   required_facts: the entry's text holds both paragraphs
   minefields: early_bubble (an agent entry or `delta` frame before the last tool result)
   collateral: messages +2 (Sam, agent), turns +1
   graders: code (frames in order, transcript rows)
   reference: Muse steps 3 and 4 (`answers/step-3.md` 2: two rows, one context item, both after the last tool
-  output); fletch streams one bubble and keeps `send_to_user` for a deliberate early message (delta 2)
+  output); fletch draws one bubble when its step ends and keeps `send_to_user` for a deliberate early message (delta 2)
   version_hash: 181d1457f84d
   file: test/evals/p2-loop/reply-after-last-tool.task.ts
 
