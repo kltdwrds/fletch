@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const wf = readFileSync(path.join(root, '.github/workflows/tier2.yml'), 'utf8');
 
-/** The `run` script of the step with this id, dedented: a block (`run: |`) or a single line. */
-function stepRun(id) {
-  const lines = wf.split('\n');
+/** The `run` script of the step with this id in `from` (the workflow, or one job of it), dedented: a block or a line. */
+function stepRun(id, from = wf) {
+  const lines = from.split('\n');
   const at = lines.findIndex((l) => new RegExp(`^\\s*(- )?id: ${id}$`).test(l));
   assert.ok(at >= 0, `step ${id}`);
   const r = lines.findIndex((l, i) => i > at && /^\s*run: /.test(l));
@@ -36,14 +36,14 @@ const wfEnv = Object.fromEntries([...wf.split('\nconcurrency:')[0].split('\nenv:
  * Runs a step's script as Actions would (bash -e), returning its exit code and the outputs it wrote. `bin` names
  * stand-in commands, put first on PATH inside the script so no shell start-up can reach the real ones.
  */
-function runStep(id, env, cwd = root, bin = {}) {
+function runStep(id, env, cwd = root, bin = {}, from = wf) {
   const dir = mkdtempSync(path.join(tmpdir(), 'tier2-'));
   try {
     const out = path.join(dir, 'out');
     mkdirSync(path.join(dir, 'bin'));
     for (const [name, body] of Object.entries(bin)) writeFileSync(path.join(dir, 'bin', name), body, { mode: 0o755 });
-    const script = `PATH="${path.join(dir, 'bin')}:$PATH"\n${stepRun(id)}`;
-    const r = spawnSync('bash', ['-e', '-c', script], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: path.join(dir, 'summary'), ...wfEnv, ...env } });
+    const script = `PATH="${path.join(dir, 'bin')}:$PATH"\n${stepRun(id, from)}`;
+    const r = spawnSync('bash', ['-e', '-c', script], { cwd, encoding: 'utf8', env: { PATH: process.env.PATH, GITHUB_OUTPUT: out, GITHUB_STEP_SUMMARY: path.join(dir, 'summary'), RUNNER_TEMP: dir, ...wfEnv, ...env } });
     let written = '';
     try {
       written = readFileSync(out, 'utf8');
@@ -202,6 +202,84 @@ describe('[F19] tier2 on main (D-0046)', () => {
     }
     assert.ok(seen.has('P2') && seen.has('P11') && seen.has('P10'), [...seen].join(' '));
     assert.equal(JSON.parse(runStep('list', { DAY: '0', MAX_NIGHTLY_TASKS: '3' }).outputs.list).length >= 1, true);
+  });
+
+  it('plays nothing but T-P11-16 in a smoke and the listed clusters at night, and nothing else sets what plays or counts', () => {
+    // Every run script in the file, a block or one line.
+    const lines = wf.split('\n');
+    const runs = [];
+    for (let i = 0; i < lines.length; i++) {
+      const head = /^(\s*)(?:- )?run: (.*)$/.exec(lines[i]);
+      if (!head) continue;
+      if (head[2] !== '|') {
+        runs.push(head[2]);
+        continue;
+      }
+      const body = [];
+      for (const l of lines.slice(i + 1)) {
+        if (l.trim() && l.search(/\S/) <= head[1].length) break;
+        body.push(l.trim());
+      }
+      runs.push(body.join('\n'));
+    }
+    // A run that starts the tier-2 runner, outside quoted text (step names, log file names): only these two.
+    const unquoted = (r) => r.replace(/'[^'\n]*'|"(?:[^"\\\n]|\\.)*"/g, '');
+    const plays = runs.filter((r) => /(?<![\w/.-])evals(?![\w.-])|scripts\/evals/.test(unquoted(r)));
+    assert.deepEqual(plays, ['pnpm evals T-P11-16 --results "$RUNNER_TEMP/results" 2>&1 | tee "$RUNNER_TEMP/evals.log"', 'pnpm evals "$CLUSTER" 2>&1 | tee "$RUNNER_TEMP/evals.log"']);
+    // The nightly's one call plays its matrix cluster, and the matrix is the clusters job's list, nothing added.
+    const nightly = wf.split(/\n {2}nightly:\n/)[1].split(/\n {2}[a-z-]+:\n/)[0];
+    assert.match(nightly, /\n {6}matrix:\n {8}cluster: \$\{\{ fromJSON\(needs\.clusters\.outputs\.list\) \}\}\n {4}steps:\n/);
+    const run = nightly.split('- name: Run the cluster (pnpm evals)\n')[1].split('\n      - ')[0];
+    assert.match(run, /\n {10}CLUSTER: \$\{\{ matrix\.cluster \}\}\n/);
+    // Each run counts as the kind it plays, the same expression as its concurrency group.
+    const kind = "${{ (github.event_name == 'workflow_run' || inputs.mode == 'smoke') && 'smoke' || 'nightly' }}";
+    assert.ok(wf.includes(`\n          KIND: ${kind}\n`) && wf.includes(`\n  group: tier2-${kind}\n`), 'KIND');
+    assert.match(wf, /\n {6}- id: budget\n {8}if: steps\.check\.outputs\.ok == 'true'\n/);
+    // The caps are set once, at the top; nothing else sets them, the day the budget or the list reads, or a later step's env.
+    for (const name of ['MAX_SMOKES_PER_DAY', 'MAX_NIGHTLY_TASKS']) assert.equal(wf.split(`${name}:`).length - 1, 1, name);
+    assert.doesNotMatch(wf, /^\s+(NOW|DAY):/m, 'nothing sets the clock the budget and the list read');
+    assert.ok(!wf.includes('GITHUB_ENV'), 'no step writes the env of the next');
+    assert.equal(wf.split('\n          KIND:').length - 1, 1, 'one KIND');
+    // Only the actions named here run code in a job.
+    for (const [, uses] of wf.matchAll(/uses: (\S+)/g)) assert.match(uses, /^(actions\/(checkout|setup-node|cache|upload-artifact|download-artifact)|pnpm\/action-setup)@v\d+$/, uses);
+    // The runner plays a cluster's tasks by each task's own cluster and tier fields; the list and the nightly count them
+    // with grep over the cluster's folders. Both of the workflow's counting lines must give the runner's count for every
+    // cluster, or a night could play more than the list allowed.
+    const runner = JSON.parse(
+      execFileSync('node', ['--conditions=development', '--input-type=module', '-e', 'import { loadTasks, taskFiles, TASKS_DIR } from "./scripts/evals.ts"; import { selectTasks } from "./scripts/evals/runner.ts"; const all = await loadTasks(taskFiles(TASKS_DIR)); const cs = [...new Set(all.map((t) => t.cluster))]; console.log(JSON.stringify(Object.fromEntries(cs.map((c) => [c, selectTasks(all, c).selected.length]))));'], {
+        cwd: root,
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH, HOME: process.env.HOME },
+      }),
+    );
+    const listCount = stepRun('list').split('\n').find((l) => l.trim().startsWith('t=$(grep'));
+    const hasCount = stepRun('has');
+    assert.ok(listCount && hasCount.includes('grep'), 'both counting lines found');
+    for (const [c, n] of Object.entries(runner)) {
+      const listed = execFileSync('bash', ['-c', `c=${c}\n${listCount.trim()}\necho "$t"`], { cwd: root, encoding: 'utf8' }).trim();
+      assert.equal(Number(listed), n, `the list counts ${c}`);
+      assert.equal(runStep('has', { CLUSTER: c }).outputs.count, String(n), `the nightly counts ${c}`);
+    }
+    assert.ok(Object.values(runner).reduce((a, b) => a + b, 0) > 50, JSON.stringify(runner));
+  });
+
+  it('leases for at least the job\'s time, and a deploy that fails for any reason but a busy pool fails its job', () => {
+    for (const job of ['smoke', 'nightly']) {
+      const body = wf.split(new RegExp(`\\n {2}${job}:\\n`))[1].split(/\n {2}[a-z-]+:\n/)[0];
+      const hours = Number(/\n {10}TTL: (\d+)\n/.exec(body)[1]);
+      const minutes = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(body)[1]);
+      assert.ok(hours * 60 >= minutes, `${job}: a ${hours} h lease outlives its ${minutes} min job`);
+      // `up` against a stand-in pnpm: deployed, broken, then a pool that stays busy.
+      const pnpm = (code, said) => `#!/bin/sh\necho '${said}'\necho 'open https://x/login?setup=SECRET'\nexit ${code}\n`;
+      const up = (code, said) => runStep('up', { WAITS: '2', CLUSTER: 'P1' }, root, { pnpm: pnpm(code, said), sleep: '#!/bin/sh\nexit 0\n' }, body);
+      const ok = up(0, 'deployed');
+      assert.deepEqual([ok.code, ok.outputs.leased], [0, 'true'], `${job} leased`);
+      assert.ok(ok.text.includes('deployed') && !ok.text.includes('SECRET'), `${job} logs without the setup link`);
+      const broken = up(1, 'error: the upload was refused');
+      assert.deepEqual([broken.code, broken.outputs.leased], [1, undefined], `${job} fails on a real failure`);
+      const busy = up(1, 'preview: no slot is free');
+      assert.deepEqual([busy.code, busy.outputs.leased], [0, 'false'], `${job} is busy, not broken`);
+    }
   });
 
   it('ends green when no slot is free, and frees no slot it never claimed', () => {

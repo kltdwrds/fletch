@@ -45,8 +45,10 @@ most 16 tasks, 48 trials. Its first job counts that day's smokes and nightlies f
 anything else starts, and stops the run when the cap is used or the count cannot be read. It reads every page of the
 last two days' runs and every attempt's jobs, and puts each run on the UTC day its first smoke or nightly job started,
 so a run made before midnight that plays after it counts on the day it played. A dispatch counts against the same
-caps. A re-run spends nothing: only a run's first attempt plays (`github.run_attempt`), so "Re-run jobs" on any run,
-of any age, stops at the first job; a red run is retried by a new dispatch, which the cap counts. One smoke and one
+caps. A re-run spends nothing: only a run's first attempt plays (`github.run_attempt`). "Re-run all jobs" on any run,
+of any age, stops at the first job, and "Re-run failed jobs" skips each playing job, which checks the attempt itself;
+a red run is retried by a new dispatch, which the cap counts. The tests hold every line that sets what is played: the
+two runner calls, the nightly's matrix, the kind each run counts as and the caps. One smoke and one
 nightly run at a time across runs (one concurrency group per kind, never cancelling a running one), so two runs
 cannot both read "under the cap". The nightly plays clusters in turn, starting one further each day, as many as fit in 12 tasks, so a
 task added under `test/evals/` lengthens the cycle, not the night. Raising either number is a change to the gated
