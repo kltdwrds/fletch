@@ -83,7 +83,10 @@ const utcDay = (t) => new Date(t * 1000).toISOString().slice(0, 10);
 const AHEAD_SECONDS = 900;
 /** A stored time in epoch seconds: above 0 and at most this check's clock plus AHEAD_SECONDS, so iso() can read it. */
 const time = (x, now) => typeof x === 'number' && x > 0 && x <= now + AHEAD_SECONDS;
-/** A commit as a key of `tries`: never all digits, which an object orders first, out of its turn. */
+/**
+ * A commit as a key of `tries`: never all digits, which an object orders first, out of its turn. A real 40-hex commit
+ * made of digits alone (odds about 1 in 10^8) is never tried and /status says nothing of it; the next refresh moves on.
+ */
 const sha = (x) => typeof x === 'string' && x.length > 0 && x.length <= 64 && !/^\d+$/.test(x);
 const word = (x) => x === null || (typeof x === 'string' && x.length <= 80);
 const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -96,7 +99,8 @@ const goodLast = (l, now) => l === null || (plain(l) && sha(l.commit) && typeof 
  */
 function goodReply(s, now) {
   if (!plain(s) || !plain(s.tries) || !Number.isInteger(s.spent) || s.spent < 0) return false;
-  if (s.day !== null && !(/^\d{4}-\d{2}-\d{2}$/.test(s.day) && s.day <= utcDay(now + AHEAD_SECONDS))) return false;
+  // A string only: a list holding the date would pass the pattern as its text and then never equal the clock's day.
+  if (s.day !== null && !(typeof s.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.day) && s.day <= utcDay(now + AHEAD_SECONDS))) return false;
   if (s.day === null && s.spent !== 0) return false;
   for (const [c, t] of Object.entries(s.tries)) if (!sha(c) || !plain(t) || !Number.isInteger(t.n) || t.n < 1 || typeof t.ok !== 'boolean') return false;
   if (s.flight !== null && !(plain(s.flight) && sha(s.flight.commit) && time(s.flight.tried, now))) return false;
@@ -226,7 +230,10 @@ async function signedInCheck(env, now, health, writes, deps, trigger) {
     // Claimed but never sent (the walk stopped before the chat) still used the try: nothing is left in flight.
     const r = run.reply ?? { ok: false, code: 'REPLY_NOT_SENT' };
     const { commit, tried } = mine.next.flight;
-    const last = { commit, ok: r.ok === true, code: r.code ?? null, model: r.model ?? null, provider: r.provider ?? null, at: r.at ?? null, tried };
+    // The answer's time comes from the twin's ledger: kept only when it reads as a time now, so the record written
+    // here is never one the next read calls broken.
+    const at = time(r.at, deps.now ?? nowS()) ? r.at : null;
+    const last = { commit, ok: r.ok === true, code: r.code ?? null, model: r.model ?? null, provider: r.provider ?? null, at, tried };
     state = { ...mine.next, flight: null, last, tries: { ...mine.next.tries, [commit]: { n: mine.next.tries[commit].n, ok: last.ok } } };
     // Written at once, over this check's own claim only; a lost write leaves the claim, which goes stale as failed.
     await swapReply(env, mine.raw, JSON.stringify(state)).catch(() => false);

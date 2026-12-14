@@ -324,7 +324,7 @@ describe('fletch-ops watcher over its database', () => {
           twin.entered();
           await twin.gate;
         }
-        const answer = send ? { ok: twin.ok, code: twin.ok ? null : 'REPLY_TIMEOUT', model: twin.ok ? 'm' : null, provider: null, at: now } : null;
+        const answer = send ? { ok: twin.ok, code: twin.ok ? null : 'REPLY_TIMEOUT', model: twin.ok ? 'm' : null, provider: null, at: 'answeredAt' in twin ? twin.answeredAt : now } : null;
         return { ok: true, commit: twin.commit, failed: null, deep: false, steps: [{ name: 'sign_in', ok: true }], reply: answer };
       },
     });
@@ -489,7 +489,7 @@ describe('fletch-ops watcher over its database', () => {
     assert.notEqual((await status(w.env, { now: T + 960 })).model_reply.in_flight, null);
   });
 
-  it('claims nothing over a record that does not read, or on a clock behind the record\'s day', async () => {
+  it('claims nothing over a record that does not read, nor over one whose day is past the clock\'s', async () => {
     for (const bad of ['{not json', '{"tries":[]}', '{"tries":{},"spent":"0","day":null}', 'null', '[]']) {
       const { w, twin } = replyWorld();
       await w.env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?)').bind('uat_reply', bad).run();
@@ -502,6 +502,7 @@ describe('fletch-ops watcher over its database', () => {
     await check(w.env, 'cron', twin.at(day));
     twin.commit = B;
     await check(w.env, 'cron', twin.at(day - 3600));
+    // An hour behind is past AHEAD_SECONDS, so the record reads as broken; the midnight test holds the clock that waits.
     assert.deepEqual(twin.sent, [A], 'a clock an hour behind the record\'s day spends nothing');
     await check(w.env, 'cron', twin.at(day + 600));
     assert.deepEqual(twin.sent, [A, B]);
@@ -517,6 +518,7 @@ describe('fletch-ops watcher over its database', () => {
       ['spent with no day', { day: null, spent: 1 }],
       ['day not a date', { day: 12345 }],
       ['day a short string', { day: '0' }],
+      ['day a list holding the date', { day: [day], spent: 6 }],
       ['day after the clock', { day: '2099-01-01' }],
       ['tries a list', { tries: [] }],
       ['n below one', { tries: { [A]: { n: -10, ok: false } } }],
@@ -602,6 +604,21 @@ describe('fletch-ops watcher over its database', () => {
     await full.w.env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?)').bind('uat_reply', JSON.stringify({ day, spent: 6, tries: { [A]: { n: 1, ok: true } }, last, flight: null })).run();
     await check(full.w.env, 'cron', full.twin.at(midnight - 30));
     assert.deepEqual(full.twin.sent, []);
+  });
+
+  it('keeps an answer time from the ledger only when it reads as a time, so the record it writes stays whole', async () => {
+    for (const at of [0, -5, T * 1_000_000, T + 3600, 'x', null]) {
+      const { w, twin } = replyWorld();
+      twin.answeredAt = at;
+      await check(w.env, 'cron', twin.at(T));
+      const v = await check(w.env, 'cron', twin.at(T + 300));
+      const read = (await status(w.env, { now: T + 300 })).model_reply;
+      assert.deepEqual([twin.sent, v.alerts.some((a) => a.code === 'model_reply'), read.ok, read.code, read.answered_at], [[A], false, true, null, null], String(at));
+    }
+    const { w, twin } = replyWorld();
+    twin.answeredAt = T - 5;
+    await check(w.env, 'cron', twin.at(T));
+    assert.equal((await status(w.env, { now: T + 300 })).model_reply.answered_at, new Date((T - 5) * 1000).toISOString());
   });
 
   it('claims no turn for a commit the twin names as digits alone', async () => {
