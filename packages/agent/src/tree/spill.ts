@@ -6,6 +6,7 @@
 // output and never an empty or complete-looking result.
 import type { AgentToolResult } from "@earendil-works/pi-agent-core";
 import type { TreeApi } from "../files/tools.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import { pageCount, safeSegment, TREE_PAGE_BYTES } from "./tree.ts";
 
 /** 16 KiB of text: the home store's inline limit too, so one number means "too big to carry whole". */
@@ -57,7 +58,10 @@ export async function spillResult(tool: string, id: string, result: AgentToolRes
   if (!sink) return refused(tool, bytes, lines, text, "SPILL_UNAVAILABLE", "this chat has no working tree", others, details);
   const path = spillPath(tool, id);
   const stored = wrapLong(text);
-  const w = await sink(path, stored.text).catch((err: unknown) => ({ ok: false as const, code: "SPILL_UNAVAILABLE", reason: String(err) }));
+  const w = await sink(path, stored.text).catch((err: unknown) => {
+    logCaughtFault("spill.write", "SPILL_UNAVAILABLE", err);
+    return { ok: false as const, code: "SPILL_UNAVAILABLE", reason: String(err) };
+  });
   if (!w.ok) return refused(tool, bytes, lines, text, w.code, w.reason, others, details);
   const pages = pageCount(stored.text);
   const stub = [

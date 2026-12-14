@@ -22,6 +22,10 @@ type Listener = (event: { data: string }) => void;
 export class FakeCdpBrowser {
   readonly calls: CdpCall[] = [];
   readonly sessions = new Map<string, SessionState>();
+  /** Commands the browser answers with a protocol error instead, by method: how Chromium answers one for a page that closed. */
+  readonly refuse = new Map<string, string>();
+  /** When set, connecting to a session fails with this message: a session Browser Run has already ended. */
+  connectError: string | null = null;
   private n = 0;
 
   /** The binding as `browse/binding.ts` types it. */
@@ -33,7 +37,10 @@ export class FakeCdpBrowser {
         this.sessions.set(sessionId, { cookies: [], storage: new Map(), url: "about:blank" });
         return { sessionId };
       },
-      connectSession: async (sessionId) => ({ webSocket: { fetch: async () => ({ webSocket: this.socket(sessionId) }) } as unknown as Fetcher }),
+      connectSession: async (sessionId) => {
+        if (this.connectError) throw new Error(this.connectError);
+        return { webSocket: { fetch: async () => ({ webSocket: this.socket(sessionId) }) } as unknown as Fetcher };
+      },
       getSession: async (sessionId) => (this.sessions.has(sessionId) ? { sessionId } : null),
       closeSession: async () => ({}),
       getLiveView: async () => ({}),
@@ -105,6 +112,8 @@ export class FakeCdpBrowser {
       send: (raw: string) => {
         const m = JSON.parse(raw) as { id: number; method: string; params: Record<string, unknown> };
         this.calls.push({ session: sessionId, method: m.method, params: m.params });
+        const error = this.refuse.get(m.method);
+        if (error) return emit({ id: m.id, error: { code: -32000, message: error } });
         const result = answer(m.method, m.params);
         emit({ id: m.id, result });
       },

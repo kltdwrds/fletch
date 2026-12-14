@@ -123,7 +123,7 @@ describe('self-host: the deploy config', () => {
     assert.equal(selfHostConfig(BASE, { ...opts, accountId: ACCT }).account_id, ACCT);
     assert.deepEqual(c.r2_buckets, [{ binding: 'AGENT_BUCKET', bucket_name: 'sam-agent' }]);
     assert.deepEqual(c.vectorize, [{ binding: 'MEMORY_INDEX', index_name: 'sam-memory' }]);
-    // The base config's model vars carry without a --var: chat on Muse Spark through the gateway qyvr.
+    // The base config's model vars carry without a --var: chat on Muse Ember through the gateway qyvr.
     assert.deepEqual(c.vars, { TENANT_ID: 'sam', TENANT_SHAPE: 'standalone', QYVR_ENV: 'self-host', OWNER_EMAIL: EMAIL, AI_GATEWAY_ID: 'qyvr', CHAT_PROVIDER: 'meta' });
     assert.deepEqual([c.durable_objects, c.exports, c.ai, c.compatibility_date], [BASE.durable_objects, BASE.exports, BASE.ai, BASE.compatibility_date]);
   });

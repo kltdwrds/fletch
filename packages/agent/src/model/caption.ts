@@ -4,6 +4,7 @@
 // Ledger under its own run with a token ceiling and written there as a row like every other call.
 // The image is data: the instructions say so, and what comes back is only ever stored as a caption.
 import { normalizeContext } from "@earendil-works/pi-ai";
+import { parseCode } from "../obs/code.ts";
 import { type AdapterDeps, createStreamFn } from "./adapter.ts";
 import { modelFor } from "./routes.ts";
 
@@ -36,8 +37,8 @@ export async function captionImage(
   });
   const message = await (await streamFn(model, context, { maxTokens: model.maxTokens })).result();
   if (message.stopReason === "error" || message.stopReason === "aborted") {
-    const [code, ...rest] = (message.errorMessage ?? "CAPTION_FAILED").split(": ");
-    return { ok: false, code: code || "CAPTION_FAILED", reason: rest.join(": ") || "the caption call failed" };
+    const { code, reason } = parseCode(message.errorMessage);
+    return { ok: false, code: code ?? "CAPTION_FAILED", reason: reason || "the caption call failed" };
   }
   const text = message.content.map((c) => (c.type === "text" ? c.text : "")).join("").trim();
   if (!text) return { ok: false, code: "CAPTION_EMPTY", reason: "the caption came back empty" };

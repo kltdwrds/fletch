@@ -310,6 +310,32 @@ export class PersonDelivery {
   }
 
   /**
+   * An approval card waiting for the person (P19, B-P19-11, delta 6): pushed the moment it is raised, unpaced, and only
+   * when none of their clients is connected, as any other item reaches them outside the app. The item says only that a
+   * card waits and the tool's label, never the call's arguments; the card itself is already in its chat.
+   */
+  async cardRaised(by: string, c: { card: string; chat: string; label: string }): Promise<DeliveryResult> {
+    if (by !== this.d.person) return notOwner();
+    // A tool call's id is unique within its chat only; both are kept short so the item id stays within ITEM_ID.
+    const id = `card:${c.chat.slice(0, 40)}:${c.card.slice(-40)}`;
+    if (!ITEM_ID.test(id)) return refuse("DELIVERY_ITEM_INVALID", "a card id is letters, digits and :._@-");
+    const seen = this.item(id);
+    if (seen) return this.result(seen, true);
+    const now = this.d.now();
+    this.sql("INSERT INTO delivery_items (id, kind, category, chat, source, text, urgent, state, created_at) VALUES (?, 'requested', 'approval', ?, 'approval', ?, 1, 'pending', ?)", id, c.chat, `A card waits in your chat: ${c.label}.`, now);
+    const item = { ...(this.item(id) as ItemView), chat: c.chat };
+    // A reach that throws leaves no pending row behind, so the card's next raise is not taken for a duplicate.
+    const r = await this.reach([item], []).catch((e: unknown) => {
+      this.sql("DELETE FROM delivery_items WHERE id = ?", id);
+      throw e;
+    });
+    this.sql("UPDATE delivery_items SET state = 'delivered', delivered_at = ? WHERE id = ?", now, id);
+    this.settle(item, r, now, r.via);
+    if (r.retry) await this.armNext();
+    return this.result(this.item(id) as ItemView, false);
+  }
+
+  /**
    * A test notification (M15.5): one push to the person's own subscribed devices, now, past pacing and
    * the connected check. It leaves a delivery row in category `test` (kept out of the counts) and
    * nothing in a chat or the journal; a push that did not reach a device is refused with its code.
@@ -436,7 +462,9 @@ export type DeliveryCall =
   | { op: "feedback"; id: unknown; verdict: unknown }
   | { op: "preferences"; stop?: unknown; allow?: unknown; zone?: unknown; mail?: unknown }
   | { op: "test_push" }
-  | { op: "view" };
+  | { op: "view" }
+  /** A card raised for the person's decision (P19); no route makes this call, only the person's own chats. */
+  | { op: "card"; card: string; chat: string; label: string };
 
 /** The person's own calls from the app's routes, each checked against the object's person. */
 export async function runCall(d: PersonDelivery, by: string, call: DeliveryCall) {
@@ -453,5 +481,7 @@ export async function runCall(d: PersonDelivery, by: string, call: DeliveryCall)
       return d.testPush(by);
     case "view":
       return d.view(by);
+    case "card":
+      return d.cardRaised(by, call);
   }
 }

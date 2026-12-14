@@ -3,6 +3,7 @@
 // it once, with no internet, keeps it up for `RENDER_SLEEP_AFTER_MS` after the last request, and hands back the port
 // `render` and `renderToMarkdown` ask. An object with no container (a config that bound the class without the image),
 // or a container that would not start, is refused with `RENDER_UNAVAILABLE`, never answered empty.
+import { logCaughtFault } from "../obs/fault.ts";
 import { RENDER_ENTRYPOINT, RENDER_PORT, type RenderResult, render } from "./render.ts";
 import { type MarkdownResult, renderToMarkdown } from "./reverse.ts";
 
@@ -38,6 +39,7 @@ export async function pandocPort(container: RenderContainer | undefined): Promis
     if (!container.running) container.start({ entrypoint: RENDER_ENTRYPOINT, enableInternet: false });
     await container.setInactivityTimeout(RENDER_SLEEP_AFTER_MS);
   } catch (e) {
+    logCaughtFault("render.container_start", "RENDER_UNAVAILABLE", e);
     const message = (e instanceof Error ? e.message : String(e)).slice(0, 200);
     return unavailable(`the Renderer's container did not start: ${message}`);
   }

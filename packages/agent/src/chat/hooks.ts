@@ -68,10 +68,14 @@ export interface EngineHooks {
   artifacts?: (person: string) => import("../artifacts/calls.ts").ArtifactsApi;
   /** The owner's goals and tracked items on their `Person` object (P17, D-0039); without it there is no `goals` or `tracking` namespace. */
   goals?: (person: string) => import("../goals/store.ts").GoalsApi;
+  /** The owner's feed and ideas on their `Person` object (P20, D-0041); without it there is no `feed` or `ideas` namespace. */
+  feed?: (person: string) => import("../feed/store.ts").FeedApi;
   /** The owner's messaging app links and mail record on their `Person` (P18); without it there is no `channels` namespace. */
   channels?: (person: string) => import("../channels/tools.ts").ChannelsApi;
   /** The transport to a company's own agent (P19, D-0042): the deploy's refusal until Kyle opens the door; a fake in tests. Absent is the refusal too. */
   companyAgents?: import("../contact/talks.ts").CompanyTransport | import("../contact/talks.ts").CompanyAgentsRefusal;
+  /** A card was raised in this chat (P19): the person's delivery outbox pushes it when no client is open. */
+  cardRaised?: (person: string, c: { card: string; chat: string; label: string }) => Promise<unknown>;
   /** Further namespaces: fixtures in tests; a function receives the chat's view (its pending simulated calls). */
   namespaces?: Namespace[] | ((view: ChatView) => Namespace[]);
   /** The principal's grants on their `Person` (M7.1); without it nothing gated runs. */

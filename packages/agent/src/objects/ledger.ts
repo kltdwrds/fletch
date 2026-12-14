@@ -8,6 +8,7 @@ import { admitPolicy, BUDGET_KEYS, type Budgets, chargeMicros, type CompanyPolic
 import { computeRollup, type DeliveryCounts, dayBounds, type PlatformRollup, platformRollup, type Rollup } from "../ledger/rollup.ts";
 import type { Admission, AdmitResult, BrowserRow, LedgerSink, ModelCallRow, RunRow, TurnEndRow } from "../ledger/types.ts";
 import { DEFAULT_TIER, isModelTier } from "../model/routes.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import { queryLedgerView } from "../views/ledger-views.ts";
 import type { ViewInput, ViewResult } from "../views/select.ts";
 import type { BudgetService } from "@qyvr/host";
@@ -60,7 +61,7 @@ export class Ledger extends DurableObject<Env> implements LedgerSink {
   }
 
   async record(row: ModelCallRow): Promise<void> {
-    // The price table's for the served model, else the asked one (D-0020), else the unpriced fallback (M28.1).
+    // The price table's for the served model, else the asked one (D-0044), else the unpriced fallback (M28.1).
     // A speech call (F71, D-0026) is priced by its units at `SPEECH_PRICES`; one that did not answer costs nothing.
     const cost =
       row.route === "speech"
@@ -103,6 +104,7 @@ export class Ledger extends DurableObject<Env> implements LedgerSink {
       return cap.ok ? local : { ok: false, code: "BUDGET_STAGING_CAP", reason: cap.reason };
     } catch (err) {
       // A cap that cannot be read refuses: an unaccounted call is never the default.
+      logCaughtFault("ledger.staging_check", "BUDGET_UNAVAILABLE", err);
       return { ok: false, code: "BUDGET_UNAVAILABLE", reason: `the staging cap could not be read: ${String(err)}` };
     }
   }

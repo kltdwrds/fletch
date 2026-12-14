@@ -147,9 +147,9 @@ describe('preview plan: the slot config', () => {
     assert.deepEqual(c.vars, { ...BASE.vars, ...vars, TENANT_ID: plan.name, OWNER_EMAIL: SLOT_OWNER, PREVIEW_SERVING: 'app', PREVIEW_DEPLOY: 'x', DEPLOY_COMMIT: HEAD });
     assert.throws(() => slotConfig(BASE, plan, { accountId: ACCT, deploy: 'x', vars: { TENANT_ID: 'other' } }), /--var takes only .*; not TENANT_ID/);
     assert.throws(() => slotConfig(BASE, plan, { accountId: ACCT, deploy: 'x', vars: { MASTER_KEY: 'k' } }), /not MASTER_KEY/);
-    // The chat route's hedge is gone (D-0020), so its var is refused by name like any other.
+    // The chat route's hedge is gone (D-0044), so its var is refused by name like any other.
     assert.throws(() => slotConfig(BASE, plan, { accountId: ACCT, deploy: 'x', vars: { CHAT_HEDGE: 'off' } }), /--var takes only AI_GATEWAY_ID, CHAT_PROVIDER; not CHAT_HEDGE/);
-    // Without a --var the base config's model vars carry: chat on Muse Spark through the gateway qyvr.
+    // Without a --var the base config's model vars carry: chat on Muse Ember through the gateway qyvr.
     assert.deepEqual([app.vars.AI_GATEWAY_ID, app.vars.CHAT_PROVIDER], ['qyvr', 'meta']);
     assert.equal(slotConfig(BASE, plan, { accountId: ACCT, deploy: 'x', vars: { CHAT_PROVIDER: 'workers-ai' } }).vars.CHAT_PROVIDER, 'workers-ai');
   });

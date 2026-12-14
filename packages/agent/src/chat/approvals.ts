@@ -51,6 +51,8 @@ export interface ApprovalPorts {
   nameOf(email: string): string;
   label(tool: string): string;
   now(): number;
+  /** A card was raised in the person's chat (P19, B-P19-11): their delivery pushes it when no client of theirs is open. */
+  raised?(card: { card: string; principal: string; label: string }): void;
 }
 
 /**
@@ -115,7 +117,10 @@ export class Approvals {
 
   private async addCard(turnId: string, e: CardEffect): Promise<void> {
     const p = this.p;
-    if (p.cards.add(turnId, e, p.now())) p.tally(turnId, { pending: 1 });
+    if (p.cards.add(turnId, e, p.now())) {
+      p.tally(turnId, { pending: 1 });
+      p.raised?.({ card: e.id, principal: e.descriptor.principal, label: p.label(e.tool) });
+    }
     await p.journal(this.row(e.id, e.descriptor, "ask", e.decision.grantId, "PENDING", turnId, e.tokens));
     traceApproval({ conversation: p.chatId, tool: e.tool, actionKind: e.descriptor.actionKind, state: "requested" });
     p.frame({ type: "card", turn: turnId, card: this.view(p.cards.get(e.id) as CardRow) });

@@ -187,7 +187,7 @@ let reply = null, thinking = null, conn = null, chatId = null, mainId = null, fr
 // The placeholder (F8): \`drafting\` while the view is a chat not yet made, \`draft\` its unsent text while the person is
 // elsewhere in this page session (never sent, never stored), and \`held\` the first send, waiting for the made chat's
 // history to be drawn before it goes.
-let drafting = false, draft = "", held = null;
+let drafting = false, draft = "", held = null, queued = null;
 // Files staged for the next message (M24.3): each uploaded as soon as it is chosen or pasted, and sent by id.
 let staged = [];
 // The turn the page shows working and how much of its reply text it drew (M19.1); watch is its quiet-socket check.
@@ -217,6 +217,9 @@ function showState() {
 function drawSend() { $("send").hidden = !(input.value || "").trim() && !staged.length; }
 // An error the page has to say (a list it could not read): the one line under the header, with its code kept.
 const lineError = (text, code) => { const n = $("conn"); n.hidden = false; return coded(n, text, code); };
+// A task's row starts and settles with its turns (B-P5-01): an Activity tab already open reads it again on each, so it
+// never says "Nothing yet" over a task that runs, nor an old status over one that has ended.
+const TURN_FRAMES = new Set(["turn_started", "turn_done", "turn_stopped", "turn_failed"]);
 // While a turn is shown working, a socket quiet for TURN_CHECK_MS is asked once more; any frame restarts the wait.
 function watchTurn() {
   if (watch !== null) { clearTimeout(watch); watch = null; }
@@ -366,7 +369,8 @@ function frame(e) {
   const f = JSON.parse(e.data);
   // A turn that ended is never shown as working. One whose reply the page drew less of than the chat
   // streamed (frames lost, or a turn joined midway) asks for the history, and stays working until it is drawn.
-  if (f.type === "turn_failed" || f.type === "turn_stopped") { current = null; working(false); }
+  // A task stopped after its turn ended (its delegation out) says so while another turn may run: only the followed turn stops working.
+  if (f.type === "turn_failed" || (f.type === "turn_stopped" && (!current || f.turn === current))) { current = null; working(false); }
   if (f.type === "turn_done") { const missed = f.turn !== current || drawn !== f.chars; current = null; if (missed) act(true); else working(false); }
   // A check answered on the same socket while the turn the page follows still runs changes nothing drawn (M19.1).
   if (f.type === "history" && !fresh && current && f.running && f.running.turn === current) { watchTurn(); return; }
@@ -404,6 +408,8 @@ function frame(e) {
     current = f.running ? f.running.turn : null; drawn = 0; working(!!f.running);
     // The first send from the placeholder goes now that the made chat's history is drawn (F8), under its bubble.
     if (held) { const m = held; held = null; if (dispatch(m)) tookOff(m); }
+    // A Feed Discuss or an Idea's pick (P20 delta 5, feed-ideas.ts) waits for this chat's history, then goes.
+    if (queued) { const m = queued; queued = null; dispatch(m); }
   }
   else if (f.type === "turn_started") {
     // A turn that goes on after a decision (M20.1) has no text: nothing the person typed starts it.
@@ -414,7 +420,7 @@ function frame(e) {
   else if (f.type === "queued") { nameSent(taken(f.id) || (f.text ? add("you", f.text, true) : null), f.mid, f.text); settleReply(); }
   else if (f.type === "duplicate") taken(f.id);
   else if (f.type === "turn_stopping") { if (f.turn === current) { stopping = current; $("stop").disabled = true; $("busy").textContent = STOP.stopping; } }
-  else if (f.type === "turn_stopped") { endThinking(); settleReply(); stoppedNote(f); }
+  else if (f.type === "turn_stopped") { if (!current || f.turn === current) { endThinking(); settleReply(); } stoppedNote(f); }
   else if (f.type === "reasoning") { settleReply(); startThinking(); }
   // The running tool, worded by the page's table (F24); never the model's words.
   else if (f.type === "status") statusLine(f.tool);
@@ -439,6 +445,7 @@ function frame(e) {
     if (f.type === "refused" && stopping !== null) { stopping = null; if (busyNow) working(true); }
     add("note", NOT_DONE).dataset.code = f.code || "";
   }
+  if (TURN_FRAMES.has(f.type) && panelNow === "activity") sheetActivity();
   watchTurn();
 }
 // The list's row for the open chat wears aria-current; on the placeholder (null) none does.
@@ -472,7 +479,7 @@ function open(id) {
   endReply(); closeActions();
   // A message sought in another chat (F3) is not sought once the person has moved on.
   if (seeking && seeking.chat !== id) seeking = null;
-  chatId = id; log.replaceChildren(); reply = thinking = null; lastAt = null; current = null; stopping = null; drawn = 0; pending.clear(); gone.clear(); held = null; working(false);
+  chatId = id; log.replaceChildren(); reply = thinking = null; lastAt = null; current = null; stopping = null; drawn = 0; pending.clear(); gone.clear(); held = null; queued = null; working(false);
   // The address is the router's (F4): opening a chat never writes it, so a chat connected under another view leaves
   // that view's address alone. A fresh open gets the chat from the Person (M17.1).
   currentRow(id);
@@ -495,7 +502,8 @@ async function upload(file, pasted) {
   const fd = new FormData(); fd.append("file", file, file.name || "pasted.png"); if (pasted) fd.append("pasted", "1");
   let r = null, b = {};
   try { r = await api("/app/attachments", { method: "POST", body: fd }); b = await r.json().catch(() => ({})); } catch (e) {}
-  const x = el("button", "×"); x.setAttribute("aria-label", ATTACH.remove);
+  // type=button: an untyped button in the form is its default, so Enter in the composer would press it and drop the file.
+  const x = el("button", "×"); x.type = "button"; x.setAttribute("aria-label", ATTACH.remove);
   x.onclick = () => { staged = staged.filter((o) => o !== s); s.chip.remove(); drawStaged(); };
   if (r && r.ok && b.attachment) { s.id = b.attachment.id; s.name = b.attachment.name; s.ready = true; s.chip.textContent = s.name; s.chip.append(x); return; }
   // Refused or lost: said in the route's words on the chip, with its code; it is not sent with the message.

@@ -12,6 +12,7 @@
 import type { JournalRow } from "../grants/journal.ts";
 import { ACTION_NAME, APP_PURPOSE, type AppRunner, type AppSide, checkApp, REFRESH_ACTION, STORE_MAX } from "./apps.ts";
 import { homeKey } from "../memory/home.ts";
+import { logCaughtFault } from "../obs/fault.ts";
 import { TRASH_MS } from "../files/versions.ts";
 import { audioDelete, audioPieces, audioRecord } from "./audio-listing.ts";
 import { inspectVersion } from "./inspect.ts";
@@ -277,13 +278,14 @@ export class PersonArtifacts implements ArtifactsApi {
     let ended: string[] = [];
     try {
       ended = (await this.shares?.endArtifactShares(r.id)) ?? [];
-    } catch {
+    } catch (err) {
+      logCaughtFault("artifact.close_shares", "ARTIFACT_UNAVAILABLE", err);
       return refuse("ARTIFACT_UNAVAILABLE", `${r.slug}'s public link could not be ended, so it was not deleted; try again`);
     }
     const schedules = this.schedulesOf(r.id);
     const off: string[] = [];
     for (const job of schedules) {
-      const d = (await this.jobs?.disable(job).catch(() => null)) as { ok?: boolean; code?: string } | null | undefined;
+      const d = (await this.jobs?.disable(job).catch((e: unknown) => { logCaughtFault("artifact.close_job", "ARTIFACT_UNAVAILABLE", e); return null; })) as { ok?: boolean; code?: string } | null | undefined;
       // A job the person already removed is off for good.
       if (d === null || (d && d.ok === false && d.code !== "JOB_ARCHIVED" && d.code !== "JOB_UNKNOWN")) {
         const done = [...(ended.length ? [`its public link was ended`] : []), ...(off.length ? [`refresh job(s) ${off.join(", ")} were turned off`] : [])];
@@ -305,7 +307,7 @@ export class PersonArtifacts implements ArtifactsApi {
     if (!r) return missing(this.ends, key);
     if (this.closing.has(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is still being deleted; bring it back once that ends`);
     if (this.claims.has(r.id)) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is being removed for good as the trash is emptied, so it was not brought back`);
-    if (!((await this.shares?.endArtifactShares(r.id).then(() => true, () => false)) ?? true)) return refuse("ARTIFACT_UNAVAILABLE", `a public link of ${r.slug} could not be ended, so it was not brought back; try again`);
+    if (!((await this.shares?.endArtifactShares(r.id).then(() => true, (e: unknown) => { logCaughtFault("artifact.untrash_shares", "ARTIFACT_UNAVAILABLE", e); return false; })) ?? true)) return refuse("ARTIFACT_UNAVAILABLE", `a public link of ${r.slug} could not be ended, so it was not brought back; try again`);
     // An empty or a delete that began while the link was ended holds it now: it stays where they put it.
     if (this.claims.has(r.id) || this.closing.has(r.id) || this.sql.exec(`SELECT id FROM artifacts WHERE id = ? AND ${IN_TRASH}`, r.id, this.now() - TRASH_MS).toArray().length === 0) return refuse("ARTIFACT_UNAVAILABLE", `${r.slug} is being removed for good as the trash is emptied, so it was not brought back`);
     this.sql.exec("UPDATE artifacts SET removed_at = NULL WHERE id = ?", r.id);
@@ -326,7 +328,8 @@ export class PersonArtifacts implements ArtifactsApi {
     try {
       const rows = (await this.journal?.rows(SUBJECT(r.id))) ?? [];
       history = rows.filter((j) => j.subjectRef === SUBJECT(r.id)).sort((a, b) => a.at - b.at).map((j) => ({ action: j.actionKind.replace(/^artifacts\./, ""), actor: j.actor.split(":")[0] as string, at: j.at, outcome: j.outcome }));
-    } catch {
+    } catch (err) {
+      logCaughtFault("artifact.status_history", "ARTIFACT_UNAVAILABLE", err);
       return refuse("ARTIFACT_UNAVAILABLE", "the artifact's history could not be read, so its status was not given");
     }
     const actions = this.appOf(r)?.actions;

@@ -13,7 +13,7 @@ import { FakeModel } from "../support/fake-model.ts";
 import { ObjectHarness } from "../support/object-harness.ts";
 import { ada, T0 } from "./support/authority-world.ts";
 
-/** A deploy with chat on Meta's Muse Spark through gateway `qyvr` (D-0020). */
+/** A deploy with chat on Meta's Muse Ember through gateway `qyvr` (D-0044). */
 const META = modelConfig({ AI_GATEWAY_ID: "qyvr", CHAT_PROVIDER: "meta" });
 
 const hello = normalizeContext({ messages: [{ role: "user", content: "hello", timestamp: 0 }] });
@@ -97,7 +97,7 @@ describe("[M18.3] the clock of a model call", () => {
     await (await createStreamFn({ ...base, ai, ledger: { record: async (r) => void rows.push(r) } }, who)(modelFor("chat", META), hello, {})).result();
     const refusing = { record: async (r: ModelCallRow) => void rows.push(r), admit: async () => ({ ok: false as const, code: "BUDGET_PERSON_EXHAUSTED" as const, reason: "spent" }) };
     await (await createStreamFn({ ...base, ai, ledger: refusing }, { ...who, runId: "run-refused" })(modelFor("chat", META), hello, {})).result();
-    // The failed call is the step's one attempt: there is no other model to send it to (D-0020).
+    // The failed call is the step's one attempt: there is no other model to send it to (D-0044).
     expect(rows).toEqual([
       expect.objectContaining({ attempt: 1, status: "failed", code: "MODEL_CALL_FAILED", startedAt: 5_000, firstTokenAt: null, finishedAt: 5_040 }),
       expect.objectContaining({ status: "refused", code: "BUDGET_PERSON_EXHAUSTED", startedAt: null, firstTokenAt: null, finishedAt: null }),

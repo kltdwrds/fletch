@@ -1,4 +1,4 @@
-// M22.1, what outlived the hedge (D-0020): every chat turn's task block asks one question at a time, and the
+// M22.1, what outlived the hedge (D-0044): every chat turn's task block asks one question at a time, and the
 // agent's own source, all its bundle is built from, holds no credential and puts none on a model request. The
 // task block is read off the request the production engine sent to the scripted fake.
 import { readdirSync, readFileSync, statSync } from "node:fs";

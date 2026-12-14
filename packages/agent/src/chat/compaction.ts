@@ -6,6 +6,7 @@ import type { StreamFn } from "@earendil-works/pi-agent-core";
 import { type Message, type Model, normalizeContext } from "@earendil-works/pi-ai";
 import { fence } from "../context/fence.ts";
 import { toWire, wireText } from "../model/wire.ts";
+import { parseCode } from "../obs/code.ts";
 
 /** Share of the context window at which the next turn compacts first. */
 export const COMPACT_AT_SHARE = 0.75;
@@ -43,8 +44,8 @@ export async function summarise(streamFn: StreamFn, model: Model<string>, older:
   });
   const message = await (await streamFn(model, context, { maxTokens: 2048 })).result();
   if (message.stopReason === "error" || message.stopReason === "aborted") {
-    const [code, ...rest] = (message.errorMessage ?? "COMPACTION_FAILED").split(": ");
-    return { ok: false, code: code ?? "COMPACTION_FAILED", detail: rest.join(": ") };
+    const { code, reason } = parseCode(message.errorMessage);
+    return { ok: false, code: code ?? "COMPACTION_FAILED", detail: reason };
   }
   const summary = message.content.map((c) => (c.type === "text" ? c.text : "")).join("").trim();
   if (!summary) return { ok: false, code: "COMPACTION_EMPTY", detail: "the summary came back empty" };

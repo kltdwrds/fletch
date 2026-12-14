@@ -40,7 +40,7 @@
     "simple-git-hooks": "2.14.0",
     "typescript": "7.0.2",
     "unpdf": "1.8.1",
-    "vitest": "4.1.11",
+    "vitest": "4.1.12",
     "wrangler": "4.149.0"
   },
   "simple-git-hooks": {
