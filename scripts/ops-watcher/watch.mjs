@@ -1,7 +1,7 @@
 // The watcher's two jobs over its D1 database: run one check and write what it found, and read the verdict back.
 // Everything that touches the network comes in through `env` or `deps`, so node --test drives it against SQLite.
 import { failuresOf, isHeartbeat, mainFromRefs, readFrontDoor, readHealth, verdict } from './logic.mjs';
-import { MAX_ATTEMPTS, replyOn } from './reply.mjs';
+import { MAX_ATTEMPTS, PENDING_SECONDS, replyOn } from './reply.mjs';
 import { signedInRun } from './uat.mjs';
 
 const KEEP_DAYS = 14;
@@ -47,15 +47,27 @@ async function get(env, key) {
 }
 const put = (env, key, value) => env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, String(value));
 const num = (v) => Number(v) || null;
-/** The last model turn the watcher sent (reply.mjs), as stored: `{ commit, attempts, ok, code, model, provider, at, tried }`. */
-const replyRecord = (v) => {
+/**
+ * The last model turn the watcher claimed (reply.mjs), as stored: `{ commit, attempts, ok, code, model, provider, at,
+ * tried }`. `ok` is null while the try is in flight; one that stayed so past PENDING_SECONDS ended without a result
+ * (a crash or a lost write) and reads as failed, so it neither blocks the next try nor hides from the alerts.
+ */
+const replyRecord = (v, now) => {
   try {
     const r = JSON.parse(v ?? 'null');
-    return r && typeof r.commit === 'string' ? r : null;
+    if (!r || typeof r.commit !== 'string') return null;
+    return r.ok === null && now - r.tried > PENDING_SECONDS ? { ...r, ok: false, code: 'REPLY_UNFINISHED' } : r;
   } catch {
     return null;
   }
 };
+/** Writes `next` as the reply record only if the stored one is still `prev` (null: none yet): the lock for a try. */
+async function swapReply(env, prev, next) {
+  const r = prev === null
+    ? await env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING').bind('uat_reply', next).run()
+    : await env.DB.prepare('UPDATE state SET value = ? WHERE key = ? AND value = ?').bind(next, 'uat_reply', prev).run();
+  return r.meta.changes === 1;
+}
 
 /** One check: read main and staging, judge, and write the row, the alerts and the merge timings. */
 export async function check(env, trigger, deps = {}) {
@@ -132,14 +144,28 @@ async function signedInCheck(env, now, health, writes, deps) {
   }
   const passed = await get(env, 'uat_passed_commit');
   const on = replyOn(env);
-  let last = on ? replyRecord(await get(env, 'uat_reply')) : null;
-  const wants = (commit) => on && !!commit && (!last || last.commit !== commit || (!last.ok && last.attempts < MAX_ATTEMPTS));
-  const run = await (deps.signedInRun ?? signedInRun)(env, { deep: (commit) => !!commit && commit !== passed, reply: wants }).catch(() => ({ ok: false, commit: null, failed: 'error', steps: [], reply: null }));
+  const stored = on ? await get(env, 'uat_reply') : null;
+  let last = replyRecord(stored, now);
+  // A try is claimed before it is spent: the record names it, counted, before the turn is sent, and only the check
+  // whose swap lands may send. A try in flight (ok null) blocks the next on its commit until it ends or goes stale.
+  let claimed = null;
+  const claim = async (commit) => {
+    // signedInRun asks only with a commit the twin named (uat.mjs).
+    if (!on || (last && last.commit === commit && (last.ok !== false || last.attempts >= MAX_ATTEMPTS))) return false;
+    const next = { commit, attempts: last?.commit === commit ? last.attempts + 1 : 1, ok: null, code: null, model: null, provider: null, at: null, tried: now };
+    const raw = JSON.stringify(next);
+    if (!(await swapReply(env, stored, raw))) return false;
+    claimed = { raw, next };
+    return true;
+  };
+  const run = await (deps.signedInRun ?? signedInRun)(env, { deep: (commit) => !!commit && commit !== passed, reply: claim }).catch(() => ({ ok: false, commit: null, failed: 'error', steps: [], reply: null }));
   if (run.deep && run.commit) writes.push(put(env, 'uat_passed_commit', run.commit));
-  if (on && run.reply && run.commit) {
-    const r = run.reply;
-    last = { commit: run.commit, attempts: last?.commit === run.commit ? last.attempts + 1 : 1, ok: r.ok === true, code: r.code ?? null, model: r.model ?? null, provider: r.provider ?? null, at: r.at ?? null, tried: now };
-    writes.push(put(env, 'uat_reply', JSON.stringify(last)));
+  if (claimed) {
+    // Claimed but never sent (the walk stopped before the chat) still used the try: nothing is left in flight.
+    const r = run.reply ?? { ok: false, code: 'REPLY_NOT_SENT' };
+    last = { ...claimed.next, ok: r.ok === true, code: r.code ?? null, model: r.model ?? null, provider: r.provider ?? null, at: r.at ?? null };
+    // Written at once, over this check's own claim only; a lost write leaves the claim, which goes stale as failed.
+    await swapReply(env, claimed.raw, JSON.stringify(last)).catch(() => false);
   }
   writes.push(env.DB.prepare('INSERT OR REPLACE INTO uat (at, commit_sha, ok, failed, steps) VALUES (?, ?, ?, ?, ?)').bind(now, run.commit, run.ok ? 1 : 0, run.failed, JSON.stringify(run.steps)));
   let behindSince = num(await get(env, 'twin_behind_since'));
@@ -152,7 +178,7 @@ async function signedInCheck(env, now, health, writes, deps) {
     behindSince = now;
     writes.push(put(env, 'twin_behind_since', now));
   }
-  return { ok: run.ok, stale: !same, behindSince, reply: on && last ? { ok: last.ok, stale: last.commit !== health.deploy } : null };
+  return { ok: run.ok, stale: !same, behindSince, reply: on && last && last.ok !== null ? { ok: last.ok, stale: last.commit !== health.deploy } : null };
 }
 
 /** A check on a reader's ask, at most one a minute however many readers ask at once: the row update is the lock. */
@@ -195,7 +221,7 @@ export async function status(env, deps = {}) {
     get(env, 'main_seen_at'),
     // No twin, no signed-in verdict: an old row would read as today's, and an old database has no such table.
     twinBound(env) ? env.DB.prepare('SELECT at, commit_sha, ok, failed, steps FROM uat ORDER BY at DESC LIMIT 1').first().catch(() => null) : null,
-    twinBound(env) && replyOn(env) ? get(env, 'uat_reply').then(replyRecord) : null,
+    twinBound(env) && replyOn(env) ? get(env, 'uat_reply').then((v) => replyRecord(v, now)) : null,
   ]);
   if (!last) return { ok: false, state: 'unknown', note: 'no check has run yet' };
   const codes = last.alerts ? last.alerts.split(',') : [];

@@ -253,7 +253,7 @@ describe('fletch-ops watcher over its database', () => {
       ...w.at(now),
       signedInRun: async (_env, { deep, reply }) => {
         deep(twin.commit);
-        const send = reply(twin.commit) === true;
+        const send = (await reply(twin.commit)) === true;
         if (send) twin.sent.push(twin.commit);
         return { ok: true, commit: twin.commit, failed: null, deep: false, steps: [{ name: 'sign_in', ok: true }], reply: send ? { ...twin.answer } : null };
       },
@@ -306,6 +306,75 @@ describe('fletch-ops watcher over its database', () => {
     const off = await check(w.env, 'cron', at(T + 2400));
     assert.ok(!off.alerts.some((a) => a.code === 'model_reply'));
     assert.deepEqual(twin.sent, [A, B, B, B]);
+  });
+
+  it('sends one turn when checks overlap, and keeps the cap when every result write fails', async () => {
+    const w = world({ main: A, live: A });
+    Object.assign(w.env, { UAT: {}, UAT_PASSKEY: 'key', UAT_MODEL_TURN: 'on' });
+    const twin = { commit: A, ok: true, sent: 0 };
+    let release;
+    const gate = new Promise((done) => {
+      release = done;
+    });
+    const at = (now, held = false) => ({
+      ...w.at(now),
+      signedInRun: async (_env, { reply }) => {
+        const send = (await reply(twin.commit)) === true;
+        if (send) twin.sent += 1;
+        if (held) await gate;
+        const answer = send ? { ok: twin.ok, code: twin.ok ? null : 'REPLY_TIMEOUT', model: twin.ok ? 'm' : null, provider: null, at: now } : null;
+        return { ok: true, commit: twin.commit, failed: null, deep: false, steps: [{ name: 'sign_in', ok: true }], reply: answer };
+      },
+    });
+    // Two checks at once (a cron and a reader's fresh one): one claims the try, the other sees it in flight.
+    const both = Promise.all([check(w.env, 'cron', at(T, true)), check(w.env, 'fresh', at(T, true))]);
+    await Promise.resolve();
+    release();
+    await both;
+    assert.equal(twin.sent, 1);
+    assert.equal((await status(w.env, { now: T })).model_reply.attempts, 1);
+
+    // On a failing commit, every result write lost: each try is still counted before it is sent, a try left in flight
+    // blocks the next until it goes stale, and the stale one reads as failed, red on staging's commit.
+    w.main = B;
+    w.live = B;
+    twin.commit = B;
+    twin.ok = false;
+    twin.sent = 0;
+    const prepare = w.env.DB.prepare.bind(w.env.DB);
+    w.env.DB.prepare = (sql) => {
+      const st = prepare(sql);
+      if (!sql.startsWith('UPDATE state')) return st;
+      const bind = st.bind;
+      return { ...st, bind: (...p) => (JSON.parse(p[0]).ok !== null ? { run: async () => Promise.reject(new Error('lost')) } : bind(...p)) };
+    };
+    await check(w.env, 'cron', at(T + 300));
+    // Two minutes on, that try is still in flight: no second turn, and no alert until it ends or goes stale.
+    const flight = await check(w.env, 'cron', at(T + 420));
+    assert.deepEqual([twin.sent, flight.alerts.some((a) => a.code === 'model_reply')], [1, false]);
+    for (let i = 2; i < 12; i++) await check(w.env, 'cron', at(T + 300 + i * 120));
+    assert.equal(twin.sent, 3);
+    const end = T + 300 + 12 * 120;
+    const read = (await status(w.env, { now: end })).model_reply;
+    assert.deepEqual([read.ok, read.attempts, read.code, read.commit], [false, 3, 'REPLY_UNFINISHED', B]);
+    const v = await check(w.env, 'cron', at(end));
+    assert.deepEqual([v.state, v.alerts.some((a) => a.code === 'model_reply')], ['red', true]);
+    assert.equal(twin.sent, 3);
+  });
+
+  it('records a claimed turn the walk never sent as a failed try', async () => {
+    const w = world({ main: A, live: A });
+    Object.assign(w.env, { UAT: {}, UAT_PASSKEY: 'key', UAT_MODEL_TURN: 'on' });
+    const at = (now) => ({
+      ...w.at(now),
+      signedInRun: async (_env, { reply }) => {
+        await reply(A);
+        return { ok: false, commit: A, failed: 'opens_a_chat', deep: false, steps: [{ name: 'opens_a_chat', ok: false }], reply: null };
+      },
+    });
+    const v = await check(w.env, 'cron', at(T));
+    assert.deepEqual(v.alerts.map((a) => a.code), ['signed_in', 'model_reply']);
+    assert.deepEqual(((s) => [s.ok, s.attempts, s.code])((await status(w.env, { now: T })).model_reply), [false, 1, 'REPLY_NOT_SENT']);
   });
 
   it('opens a chat once per commit also when a later step of that run failed', async () => {

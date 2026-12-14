@@ -37,8 +37,11 @@ const wrote = (steps) => steps.some((s) => s.name === 'opens_a_chat' && s.ok);
 /**
  * One signed-in run. `deep(commit)` says whether to add the step that writes (opening a chat), which the watcher
  * asks for once per commit the twin serves; a run that registers the twin's first passkey adds it unasked.
- * `reply(commit)` says whether to send one real model turn in that chat (reply.mjs); it is asked only while
- * UAT_MODEL_TURN is "on", and off no turn is sent and no chat socket is opened whatever it says.
+ * `reply(commit)` resolves true when the caller has claimed one real model turn in that chat on `commit`
+ * (reply.mjs): the caller records the try before this run spends it. It is asked only while UAT_MODEL_TURN is "on"
+ * and the twin names its commit; off, no turn is sent and no chat socket is opened whatever it says. A twin that
+ * names another commit after the turn fails it with REPLY_TWIN_CHANGED, so a reply is never filed under code that
+ * did not give it.
  * Returns `{ ok, commit, failed, steps, deep, reply }`; the first step that fails ends the run and names itself in
  * `failed`, `deep` says whether the step that writes ran and passed, and `reply` is the turn's
  * `{ ok, code, model, provider, at }`, or null when none was sent. A failed turn does not fail the walk.
@@ -98,16 +101,20 @@ export async function signedInRun(env, { deep = () => false, reply = () => false
     const page = await call(env, 'GET', '/', { cookie, html: true });
     step('home_page', page.status === 200 && /text\/html/i.test(page.type), page);
 
-    const ledger = await call(env, 'GET', '/ledger/calls', { cookie });
+    // The ledger route answers a signed-in person with the shape the model check reads. Filtered to a run nobody has,
+    // its answer stays small however many calls the twin has made, so a long ledger is never cut into broken JSON.
+    const ledger = await call(env, 'GET', '/ledger/calls?run=ops-watcher-probe', { cookie });
     step('ledger_reads', ledger.status === 200 && Array.isArray(ledger.json?.calls), ledger);
 
     // The model turn needs a chat of its own, so asking for one adds the step that writes.
-    const turn = replyOn(env) && reply(commit) === true;
+    const turn = replyOn(env) && !!commit && (await Promise.resolve(reply(commit)).catch(() => false)) === true;
     if (fresh || turn || deep(commit)) {
       const chat = await call(env, 'POST', '/chats', { cookie });
       step('opens_a_chat', chat.status === 201 && typeof chat.json?.chatId === 'string', chat);
       if (turn) {
         answer = await modelTurn(env, { origin: ORIGIN, cookie, chatId: chat.json.chatId, call, ms: replyMs }).catch((e) => ({ ok: false, code: `REPLY_${String(e?.name ?? 'ERROR').toUpperCase()}`.slice(0, 60), model: null, provider: null, at: null }));
+        const after = await call(env, 'GET', '/health').catch(() => null);
+        if (after?.json?.deploy !== commit) answer = { ok: false, code: 'REPLY_TWIN_CHANGED', model: null, provider: null, at: null };
       }
     }
 

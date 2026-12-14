@@ -115,10 +115,15 @@ the model (`docs/runbooks/evals.md`); `model_reply` (step 9), once switched on, 
 9. `model_reply`: one real chat turn on the twin (`scripts/ops-watcher/reply.mjs`). It is off unless the watcher's
    var `UAT_MODEL_TURN` is exactly `on`; any other value, or none, sends nothing and opens no chat socket, and
    `/status` shows `model_reply: { on: false }`. Turning it on spends on the chat provider's key (Muse Ember through
-   Meta), so it waits for Kyle's yes: set the var on `fletch-ops` in the dashboard or with `wrangler deploy --var
-   UAT_MODEL_TURN:on`, and remove it to stop. While on, each check sends one short message in the chat it opens on a
-   commit the twin serves, until one passes, at most three tries a commit: about one short turn per merge, three when
-   it fails. A turn passes only when it ends `turn_done` with reply text and the twin's ledger holds an ok `chat` call
+   Meta), so it waits for Kyle's yes: put `"UAT_MODEL_TURN": "on"` in the `vars` of the config the watcher is
+   deployed from, and remove it to stop. A var set in the dashboard alone is dropped by the watcher's next deploy.
+   While on, each check sends one short message in the chat it opens on a commit the twin serves, until one passes,
+   at most three tries a commit. The twin's commit changes only when it is refreshed (step 7), so the cost is one
+   short turn per refresh, three when it keeps failing, not one per merge. Each try is recorded, counted, before its
+   turn is sent, and only one check at a time can claim it, so neither a crash nor overlapping checks (a reader's
+   `?fresh=1` beside the cron) pass the cap. A try with no result after five minutes reads as failed
+   (`REPLY_UNFINISHED`); a twin refreshed during the turn fails it (`REPLY_TWIN_CHANGED`), and the next check tries the
+   new commit; a walk that stopped before it could send records `REPLY_NOT_SENT`. A turn passes only when it ends `turn_done` with reply text and the twin's ledger holds an ok `chat` call
    for it with output tokens. `/status` gives the model and provider that answered, when, the commit, the tries and
    a refusal code; never a word of the reply. A failure on staging's commit is red, on another commit a warning.
    `REPLY_TIMEOUT` (no end in 90 s) and `REPLY_SOCKET_*` point at the twin or the socket; `REPLY_NOT_IN_LEDGER` means

@@ -10,6 +10,8 @@ export const REPLY_TEXT = 'This is the fletch ops watcher checking that the chat
 export const REPLY_MS = 90_000;
 /** Attempts per commit: a passing turn is never repeated, and a failing one is tried again at most this often. */
 export const MAX_ATTEMPTS = 3;
+/** A claimed try with no result after this long ended without one (a crash, a lost write): it counts as failed. */
+export const PENDING_SECONDS = 300;
 
 /** Whether the watcher may send a model turn at all: only on the exact word, so a typo or a leftover var stays off. */
 export const replyOn = (env) => env?.UAT_MODEL_TURN === 'on';
@@ -24,7 +26,8 @@ const code = (c) => (typeof c === 'string' && c ? c.slice(0, 60) : null);
 export async function modelTurn(env, { origin, cookie, chatId, call, ms = REPLY_MS }) {
   const failed = (c) => ({ ok: false, code: c, model: null, provider: null, at: null });
   if (!replyOn(env)) return failed('REPLY_OFF');
-  const r = await env.UAT.fetch(`${origin}/chats/${chatId}/ws`, { headers: { upgrade: 'websocket', cookie, origin }, signal: AbortSignal.timeout(15000) });
+  // The upgrade's own limit outlasts the turn's, so it can never cut a slow turn short.
+  const r = await env.UAT.fetch(`${origin}/chats/${chatId}/ws`, { headers: { upgrade: 'websocket', cookie, origin }, signal: AbortSignal.timeout(ms + 15000) });
   const ws = r.webSocket;
   if (!ws) return failed(`REPLY_SOCKET_${r.status}`);
   ws.accept();
@@ -62,5 +65,6 @@ export async function modelTurn(env, { origin, cookie, chatId, call, ms = REPLY_
   const answered = calls.filter((c) => c?.route === 'chat' && c.status === 'ok' && c.outputTokens > 0).at(-1);
   if (!answered) return failed('REPLY_NOT_IN_LEDGER');
   const at = Number(answered.finishedAt ?? answered.at);
-  return { ok: true, code: null, model: String(answered.model).slice(0, 80), provider: answered.provider ? String(answered.provider).slice(0, 40) : null, at: Number.isFinite(at) ? Math.floor(at > 1e12 ? at / 1000 : at) : null };
+  const name = (v, n) => (typeof v === 'string' && v ? v.slice(0, n) : null);
+  return { ok: true, code: null, model: name(answered.model, 80), provider: name(answered.provider, 40), at: Number.isFinite(at) ? Math.floor(at > 1e12 ? at / 1000 : at) : null };
 }
