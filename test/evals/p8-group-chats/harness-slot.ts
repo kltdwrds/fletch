@@ -36,9 +36,11 @@ export class P8FakeSlot implements P8SlotWorld {
     );
   }
 
-  /** A side chat of Sam's, as the slot's `POST /chats` opens one. */
+  /** A side chat of Sam's, opened through `POST /chats` as the slot opens one. */
   async open(): Promise<string> {
-    return ((await this.w.host(sam.email).chats.open(this.w.clock.now)) as { chatId: string }).chatId;
+    const r = await this.w.http(sam.email, "POST", "/chats");
+    if (r.status !== 201) throw new Error(`P8_SLOT_OPEN: POST /chats answered ${r.status} ${String(r.body.code ?? "")}`);
+    return r.body.chatId as string;
   }
 
   snapshot() {

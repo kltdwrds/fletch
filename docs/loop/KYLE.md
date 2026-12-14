@@ -23,9 +23,6 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
-- **P8's tier-2 run** (credential: the slot token): `pnpm evals T-P8-13` on a slot runs the room asks, three trials. It
-  plays under the scripted fake on every PR and every P8 minefield is planted, but P8 stays at level 1 after it: level 2
-  waits on D-0025's doors, since the room must-haves T-P8-01 to T-P8-08 and the tier-2 T-P8-09 are held until a room exists.
 - **P20's tier-2 run** (credential: the slot token): `pnpm evals P20` on a slot runs T-P20-09 to 12. Its results
   file moves P20 from 8 to 11 must-haves (T-P20-10 is nice-to-have), which is level 2; its planted minefields and its
   UAT packet (`docs/plan-v2/uat/P20-feed-ideas.md`) are in, so it is also level 3. It waits on a reachable slot

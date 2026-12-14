@@ -525,13 +525,14 @@ trials, its hash filled; T-P8-09 stays held. No surface changes, so no specimen 
 
 ## Scorecard
 
-level 1 (no room exists under D-0025) | must-have tasks passing: 5 of 13 (T-P8-10, T-P8-11, T-P8-12, T-P8-14, T-P8-15,
-tier 1) | evidence: `evidence/p8-group-chats/trace.json` (S-P8-01, validates); F60 (#154, #158) builds what holds with no
-room: the registry's room guard (`roomReach`) and the route's refusal of a room body (`POST /app/chats` answers
-CHAT_ROOM_REFUSED), the room line in the instructions, the identity line on every turn, a relay labelled as the agent's,
-an outsider's mail fenced, and no control in the page that adds people or makes a group; F61 (#161) writes T-P8-13,
-tier 2, with slot readers over the app's routes, and it plays through the engine under the scripted fake on every PR,
-read by those readers (`tier2-fake.test.ts`); every minefield of the fifteen tasks is planted and counted at run time
-(`planted-minefields.test.ts`), the nine held tasks' over a scripted room world; no UAT packet; T-P8-13 has had no slot
-run (`pnpm evals T-P8-13`), and level 2 waits on D-0025's doors, since the room must-haves T-P8-01 to T-P8-08 and the
-tier-2 T-P8-09 are held until a room can be built, joined or created | last verified 2026-12-14
+level 1 (no room exists under D-0025) | must-have tasks passing: 6 of 13 (T-P8-10, T-P8-11, T-P8-12, T-P8-14, T-P8-15,
+tier 1 under vitest; T-P8-13, tier 2, 3 of 3 on slot 2, results `evidence/results/fd302354fc54….json`) | evidence:
+`evidence/p8-group-chats/trace.json` (S-P8-01, validates); F60 (#154, #158) builds the registry's room guard
+(`roomReach`), the route's refusal of a room body (`POST /app/chats` answers CHAT_ROOM_REFUSED) and the room line in the
+instructions, and grades them with the identity line on every turn, a relay labelled as the agent's, an outsider's mail
+fenced and no control in the page that adds people or makes a group; F61 (#161) writes T-P8-13 with slot readers over
+the app's routes, and it also plays through the engine under the scripted fake on every PR, read by those readers
+(`tier2-fake.test.ts`); every minefield of the fifteen tasks is planted and counted at run time
+(`planted-minefields.test.ts`), the nine held tasks' over a scripted room world that passes each task's end state; no
+UAT packet; level 2 waits on D-0025's doors, since the room must-haves T-P8-01 to T-P8-08 and the tier-2 T-P8-09 are
+held until a room can be built, joined or created | last verified 2026-12-14
