@@ -43,7 +43,10 @@ holds one runner around the clock, waiting. Its `read` job is apart from it, so 
 five-minute limit and never stops the chain. A chain job that fails (its dispatch failed three times, or it ran past
 its limit) or is cancelled files a `trunk-watch` issue (`ops-verdict fails at "Start the next read…"`), unless another
 run of the workflow on main is still queued or running, which carries the chain on: that is how a waiting chain job
-replaced by a newer run ends, and it files nothing. The cron and the next deploy-staging run restart a stopped chain,
+replaced by a newer run ends, and it files nothing. So each deploy leaves one run grey (cancelled) on the runs page:
+the chain's waiting run had its chain job replaced by the deploy's run, which carries the chain on. Its read still
+ran; check that job, not the run's colour. A grey run with no newer run after it is the one that matters, and that
+one files the issue. The cron and the next deploy-staging run restart a stopped chain,
 and so does `gh workflow run ops-verdict.yml --ref main`. **Off:** `gh variable set OPS_VERDICT --body off` (in any
 case) stops the read and the chain from the next run on; `gh variable delete OPS_VERDICT` and a dispatch turn it back
 on. Never cancel a run to stop the chain: a cancel files the issue, and with a deploy's run waiting it stops nothing. The script also runs by
