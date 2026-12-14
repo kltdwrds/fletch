@@ -1,7 +1,7 @@
 // F1, D-0044: how a deploy reaches models. The agent's own `packages/agent/wrangler.jsonc` ships
 // `AI_GATEWAY_ID=qyvr` and `CHAT_PROVIDER=meta`, so a deploy that keeps its vars runs chat on Meta's Muse Ember
 // (BYOK through that gateway, as its custom provider `meta`) and every other route on Workers AI through the same
-// gateway; `CHAT_PROVIDER=workers-ai` is the alternative, GLM 5.3 Flash. With neither var every route goes to
+// gateway; `CHAT_PROVIDER=workers-ai` is the alternative, DeepSeek V4.1 Flash (D-0048). With neither var every route goes to
 // Workers AI over the AI binding with no key and no AI Gateway option. There is no other provider and no
 // fallback model, and vars that name what the deploy cannot reach fail every model call by name. Every claim
 // runs the production engine, adapter and Ledger over the scripted fake.
@@ -9,13 +9,13 @@ import { normalizeContext } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "vitest";
 import { experimental_readRawConfig } from "wrangler";
 import { ChatEngine, type EngineCtx } from "../../packages/agent/src/chat/engine.ts";
-import { admitPolicy, costMicros, isPriced } from "../../packages/agent/src/ledger/budget.ts";
+import { admitPolicy, costMicros, isPriced, PRICES } from "../../packages/agent/src/ledger/budget.ts";
 import type { ModelCallRow } from "../../packages/agent/src/ledger/types.ts";
 import { createStreamFn, embed } from "../../packages/agent/src/model/adapter.ts";
-import { acceptsImages, CALL_BOUNDS, type ChatRoute, DEFAULT_TIER, GLM_WORKERS_AI, MODEL_TIERS, MUSE_EMBER, modelConfig, modelFor, NO_VARS_MODELS, ROUTES, routeModel } from "../../packages/agent/src/model/routes.ts";
+import { acceptsImages, CALL_BOUNDS, type ChatRoute, DEEPSEEK_FLASH, DEFAULT_TIER, GEMMA, MODEL_TIERS, MUSE_EMBER, modelConfig, modelFor, NO_VARS_MODELS, ROUTES, routeModel } from "../../packages/agent/src/model/routes.ts";
 import { providerName, requestBody } from "../../packages/agent/src/model/transport.ts";
 import { Ledger } from "../../packages/agent/src/objects/ledger.ts";
-import { FakeModel, type FakeStep } from "../support/fake-model.ts";
+import { FakeModel, type FakeStep, WORKERS_AI_RETIRED } from "../support/fake-model.ts";
 import { harnessNamespace, ObjectHarness } from "../support/object-harness.ts";
 import people from "../fixtures/people.json" with { type: "json" };
 
@@ -56,7 +56,8 @@ describe("[F1] the base config's models: Muse Ember for chat through the gateway
     const config = modelConfig(DEPLOY_VARS);
     expect(config).toEqual({ gatewayId: "qyvr", chatProvider: "meta" });
     expect(routeModel("chat", config)).toBe(MUSE_EMBER);
-    for (const route of ["compaction", "job", "subagent", "verifier", "caption"] as const) expect(routeModel(route, config), route).toBe(GLM_WORKERS_AI);
+    const routes = ["compaction", "job", "subagent", "verifier", "caption"] as const;
+    expect(Object.fromEntries(routes.map((r) => [r, routeModel(r, config)]))).toEqual({ compaction: DEEPSEEK_FLASH, job: DEEPSEEK_FLASH, subagent: DEEPSEEK_FLASH, verifier: GEMMA, caption: DEEPSEEK_FLASH });
   });
 
   it("a chat turn on the shipped vars calls Muse Ember through the gateway qyvr's custom provider, and the Ledger row names Meta", async () => {
@@ -68,15 +69,15 @@ describe("[F1] the base config's models: Muse Ember for chat through the gateway
     expect((await calls()).map((r) => [r.model, r.provider, r.status])).toEqual([[MUSE_EMBER, "meta", "ok"]]);
   });
 
-  it("CHAT_PROVIDER=workers-ai over the shipped vars is the alternative: chat on GLM over the binding, still through the gateway", async () => {
+  it("CHAT_PROVIDER=workers-ai over the shipped vars is the alternative: chat on DeepSeek over the binding, still through the gateway", async () => {
     const vars = { ...DEPLOY_VARS, CHAT_PROVIDER: "workers-ai" };
     expect(modelConfig(vars)).toEqual({ gatewayId: "qyvr", chatProvider: "workers-ai" });
     const { fake, result, calls } = await turn(vars);
     expect(result).toMatchObject({ status: "done" });
-    expect(fake.requests[0]?.model).toBe(GLM_WORKERS_AI);
+    expect(fake.requests[0]?.model).toBe(DEEPSEEK_FLASH);
     expect(fake.requests[0]?.passthrough).toBeUndefined();
     expect(fake.requests[0]?.options.gateway).toEqual({ id: "qyvr", collectLog: false });
-    expect((await calls()).map((r) => [r.model, r.provider])).toEqual([[GLM_WORKERS_AI, "workers-ai"]]);
+    expect((await calls()).map((r) => [r.model, r.provider])).toEqual([[DEEPSEEK_FLASH, "workers-ai"]]);
   });
 
   it("every route's model under the shipped vars and with neither var is priced and in the default tier, so turn one is never refused MODEL_UNPRICED", () => {
@@ -87,6 +88,20 @@ describe("[F1] the base config's models: Muse Ember for chat through the gateway
         expect(admitPolicy({ modelTier: DEFAULT_TIER, disabled: [] }, { person: sam.email, runId: "r", model })).toEqual({ ok: true });
       }
     }
+  });
+
+  it("[D-0048] no route, tier or price names a model Workers AI has retired, every tier's model is priced, and the fake answers a retired model with Workers AI's 410", async () => {
+    const named = new Set<string>([...Object.values(ROUTES), ...Object.values(MODEL_TIERS).flat(), ...Object.keys(PRICES)]);
+    for (const config of [modelConfig(DEPLOY_VARS), NO_VARS_MODELS]) for (const route of Object.keys(ROUTES) as ChatRoute[]) named.add(routeModel(route, config));
+    expect([...named].filter((m) => Object.hasOwn(WORKERS_AI_RETIRED, m))).toEqual([]);
+    for (const [tier, models] of Object.entries(MODEL_TIERS)) for (const m of models) expect(isPriced(m), `${tier}: ${m}`).toBe(true);
+    // The economy tier refuses only chat on Meta: every Workers AI route still runs under it.
+    for (const route of Object.keys(ROUTES) as ChatRoute[]) expect(admitPolicy({ modelTier: "economy", disabled: [] }, { person: sam.email, runId: "r", model: routeModel(route, NO_VARS_MODELS) }), route).toEqual({ ok: true });
+    // The fake answers a retired model as Workers AI does, so a route left on one fails here as on a deploy.
+    const retired = Object.keys(WORKERS_AI_RETIRED)[0]!;
+    const fake = new FakeModel([{ text: "never sent" }]);
+    const res = await fake.binding.run(retired, { messages: [], stream: true }, { returnRawResponse: true });
+    expect([res.status, ((await res.json()) as { errors: Array<{ code: number }> }).errors[0]?.code]).toEqual([410, 5028]);
   });
 
   it("Meta's documented stream, usage null on every delta and the totals on a last chunk with no choices, writes those totals to the Ledger row", async () => {
@@ -134,11 +149,11 @@ describe("[F1] a deploy with neither model var", () => {
     }
   });
 
-  it("a chat turn calls Workers AI's GLM over the binding with no gateway option and no gateway passthrough", async () => {
+  it("a chat turn calls Workers AI's DeepSeek over the binding with no gateway option and no gateway passthrough", async () => {
     const { fake, result } = await turn(NO_MODEL_VARS);
     expect(result).toMatchObject({ status: "done" });
     expect(fake.requests).toHaveLength(1);
-    expect(fake.requests[0]?.model).toBe(GLM_WORKERS_AI);
+    expect(fake.requests[0]?.model).toBe(DEEPSEEK_FLASH);
     expect(fake.requests[0]?.passthrough).toBeUndefined();
     expect(fake.requests[0]?.options).not.toHaveProperty("gateway");
   });
@@ -155,7 +170,7 @@ describe("[F1] a deploy that configures a gateway", () => {
     const vars = { ...NO_MODEL_VARS, AI_GATEWAY_ID: "my-gateway" };
     const { fake, result } = await turn(vars);
     expect(result).toMatchObject({ status: "done" });
-    expect(fake.requests[0]?.model).toBe(GLM_WORKERS_AI);
+    expect(fake.requests[0]?.model).toBe(DEEPSEEK_FLASH);
     expect(fake.requests[0]?.passthrough).toBeUndefined();
     expect(fake.requests[0]?.options.gateway).toEqual({ id: "my-gateway", collectLog: false });
     const embedded = await embedOn(vars);
@@ -190,8 +205,8 @@ describe("[F1] a deploy that configures a gateway", () => {
     // million is 63 + 0.2 + 7 = 70.2 micro-dollars, rounded.
     expect(rows[0]?.costMicros).toBe(70);
     // Every other route stays on Workers AI.
-    expect(routeModel("subagent", config)).toBe(GLM_WORKERS_AI);
-    expect(routeModel("job", config)).toBe(GLM_WORKERS_AI);
+    expect(routeModel("subagent", config)).toBe(DEEPSEEK_FLASH);
+    expect(routeModel("job", config)).toBe(DEEPSEEK_FLASH);
   });
 
   it("Meta's request is Chat Completions with the flat reasoning_effort, usage in the stream and the tenant's prompt-cache key, and nothing else", () => {
@@ -200,7 +215,7 @@ describe("[F1] a deploy that configures a gateway", () => {
     const tools = [{ type: "function" as const, function: { name: "t", description: "d", parameters: {} } }];
     expect(requestBody("chat", MUSE_EMBER, { messages: [], tools, tenant: "t1" })).toEqual({ model: MUSE_EMBER, messages: [], tools, stream: true, stream_options: { include_usage: true }, reasoning_effort: "low", ...cache });
     // Workers AI's body is the same without the model, the stream options and the cache fields.
-    expect(requestBody("chat", GLM_WORKERS_AI, { messages: [], tools: [], tenant: "t1" })).toEqual({ messages: [], stream: true, reasoning_effort: "low" });
+    expect(requestBody("chat", DEEPSEEK_FLASH, { messages: [], tools: [], tenant: "t1" })).toEqual({ messages: [], stream: true, reasoning_effort: "low" });
   });
 
   it("CHAT_PROVIDER is read trimmed and in any case", () => {
@@ -285,7 +300,7 @@ describe("[F1] model vars this deploy cannot serve are refused by name (D-0001)"
     expect(message.errorMessage).toMatch(/^MODEL_CONFIG_INVALID: /);
     expect(fake.requests).toHaveLength(0);
     // A job's row names the job route's own model: the vars asked nothing else for it.
-    expect(jobRows.map((r) => [r.status, r.model, r.provider])).toEqual([["refused", GLM_WORKERS_AI, "workers-ai"]]);
+    expect(jobRows.map((r) => [r.status, r.model, r.provider])).toEqual([["refused", DEEPSEEK_FLASH, "workers-ai"]]);
   });
 });
 

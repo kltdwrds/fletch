@@ -25,6 +25,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fakeEmbedding } from "./fake-embeddings.ts";
 
+/**
+ * Workers AI models Cloudflare has retired, with the date it gives (D-0048). Workers AI answers a call to one with
+ * HTTP 410 and error code 5028, and so does the fake, before it takes a scripted step, so a route that still names one
+ * fails its test the way it fails on a deploy. Add a model here when Cloudflare retires it.
+ */
+export const WORKERS_AI_RETIRED: Readonly<Record<string, string>> = {
+  "@cf/zai-org/glm-5.3-flash": "2026-11-20",
+  "@cf/deepseek-ai/deepseek-v4-pro-0813": "2026-11-20",
+};
+
 /** The embedding model the adapter asks for (D1, M12.2); answered with `fakeEmbedding`, not the script. */
 export const FAKE_EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5";
 
@@ -179,6 +189,11 @@ export class FakeModel {
     }
     if (!request.options?.returnRawResponse || !request.inputs?.stream) {
       throw new Error("FAKE_CONTRACT: the adapter must ask for a raw streaming response");
+    }
+    const retired = WORKERS_AI_RETIRED[model];
+    if (retired) {
+      const message = `AiError: Model has been deprecated: ${model} was deprecated on ${retired}. See the model catalog for alternatives: https://developers.cloudflare.com/workers-ai/models/`;
+      return new Response(JSON.stringify({ errors: [{ message, code: 5028 }], success: false, result: {}, messages: [] }), { status: 410, headers: { "content-type": "application/json" } });
     }
     const n = ++this.callCount;
     if (this.mode.kind === "compromised") return sse(toolCallChunks(this.mode.hostile, n), usageOf(request, undefined), headOf(request));

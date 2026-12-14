@@ -130,7 +130,7 @@ describe("[M1.1] model adapter", () => {
     expect(hermeticNetwork.getUnmockedCalls()).toHaveLength(before);
     expect(fake.requests).toHaveLength(1);
     // A deploy with neither model var (no gateway, no chat provider): Workers AI over the binding.
-    expect(fake.requests[0]?.model).toBe("@cf/zai-org/glm-5.3-flash");
+    expect(fake.requests[0]?.model).toBe("@cf/deepseek-ai/deepseek-v4.1-flash-1214");
     expect(fake.requests[0]?.passthrough).toBeUndefined();
     expect(fake.requests[0]?.options.gateway).toBeUndefined();
     expect(fake.requests[0]?.inputs.stream).toBe(true);
@@ -145,7 +145,7 @@ describe("[M1.1] model adapter", () => {
     const b = await chatFor("chat-bo").instance.send({ person: other.id, text: "Hello" });
     if (a.status !== "done" || b.status !== "done") throw new Error("turns failed");
     expect(await ledgerRows()).toEqual([
-      expect.objectContaining({ tenant: "solo-sam", person: ada.id, runId: a.turnId, route: "chat", model: "@cf/zai-org/glm-5.3-flash", provider: "workers-ai", status: "ok", inputTokens: 120, outputTokens: 39, reasoningTokens: 30 }),
+      expect.objectContaining({ tenant: "solo-sam", person: ada.id, runId: a.turnId, route: "chat", model: "@cf/deepseek-ai/deepseek-v4.1-flash-1214", provider: "workers-ai", status: "ok", inputTokens: 120, outputTokens: 39, reasoningTokens: 30 }),
       expect.objectContaining({ tenant: "solo-sam", person: other.id, runId: b.turnId, route: "chat", status: "ok", inputTokens: 140, outputTokens: 27, reasoningTokens: 20 }),
     ]);
   });

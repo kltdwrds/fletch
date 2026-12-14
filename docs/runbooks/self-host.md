@@ -35,7 +35,7 @@ prints the setup link once (D-0023). The code is `scripts/self-host.mjs` (the ru
    container, Workers Paid, D-0031); without it a document render is refused with `HOST_RENDER_UNAVAILABLE`. By default chat runs on Muse Ember through the AI Gateway
    `qyvr`, which holds the Meta key, and every model call goes through that gateway (`packages/agent/wrangler.jsonc`);
    `--var AI_GATEWAY_ID=<gateway id>` names another gateway (another account makes its own, with a Meta key stored on
-   its custom provider `meta`), and `--var CHAT_PROVIDER=workers-ai` puts chat on GLM 5.3 Flash on Workers AI. No other
+   its custom provider `meta`), and `--var CHAT_PROVIDER=workers-ai` puts chat on DeepSeek V4.1 Flash on Workers AI. No other
    var is taken.
 
 3. Open the printed setup link, register a passkey, and keep the recovery code the page shows.

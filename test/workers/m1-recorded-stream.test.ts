@@ -68,7 +68,7 @@ describe("[M1.2] recorded GLM 5.3 Flash stream", () => {
   it("the fake streams the recording's shape: reasoning field, tool call order, per-chunk usage and closing totals", async () => {
     expect(REASONING_FIELD).toBe("reasoning_content");
     const fake = new FakeModel([{ reasoning: "The person wants a short note.", toolCall: { id: "call_1", name: "send_to_user", arguments: { text: "It works." } }, usage: { prompt: 438, completion: 49, reasoning: 33 } }]);
-    const res = await fake.binding.run("@cf/zai-org/glm-5.3-flash", { messages: [], stream: true }, { returnRawResponse: true });
+    const res = await fake.binding.run("@cf/deepseek-ai/deepseek-v4.1-flash-1214", { messages: [], stream: true }, { returnRawResponse: true });
     const body = await res.text();
     expect(runs(shape(body))).toEqual(runs(shape(recorded)));
     const { message } = await replay(body);

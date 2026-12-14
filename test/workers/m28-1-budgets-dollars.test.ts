@@ -4,21 +4,19 @@
 // solo-sam throughout.
 import { describe, expect, it } from "vitest";
 import { failureText } from "../../packages/agent/src/chat/failure-words.ts";
-import { chargeMicros, DEFAULT_BUDGETS, dollars } from "../../packages/agent/src/ledger/budget.ts";
+import { chargeMicros, DEFAULT_BUDGETS, dollars, PRICES } from "../../packages/agent/src/ledger/budget.ts";
 import type { ModelCallRow } from "../../packages/agent/src/ledger/types.ts";
 import { COMPANY_MIGRATIONS, LEDGER_MIGRATIONS } from "../../packages/agent/src/migrations/catalog.ts";
 import { migrate } from "../../packages/agent/src/migrations/engine.ts";
-import { ROUTES } from "../../packages/agent/src/model/routes.ts";
+import { GEMMA, ROUTES } from "../../packages/agent/src/model/routes.ts";
 import { Ledger } from "../../packages/agent/src/objects/ledger.ts";
 import { ObjectHarness } from "../support/object-harness.ts";
 import { ada, authorityWorld, T0 } from "./support/authority-world.ts";
 
-const GLM = "@cf/zai-org/glm-5.3-flash";
-
-/** A finished call of `person`'s: GLM output at $0.50 a million, so `micros` micro-dollars is `micros * 2` output tokens. */
+/** A finished call of `person`'s: Gemma 4 input at $0.10 a million, so `micros` micro-dollars is `micros * 10` input tokens. */
 const call = (person: string, micros: number, at = T0, extra: Partial<ModelCallRow> = {}): ModelCallRow => ({
-  tenant: "solo-sam", person, runId: `r-${person}-${at}`, route: "chat", model: GLM, attempt: 1, status: "ok", code: null, httpStatus: 200,
-  inputTokens: 0, outputTokens: micros * 2, reasoningTokens: 0, cachedTokens: 0, at, startedAt: null, firstTokenAt: null, finishedAt: null, ...extra,
+  tenant: "solo-sam", person, runId: `r-${person}-${at}`, route: "chat", model: GEMMA, attempt: 1, status: "ok", code: null, httpStatus: 200,
+  inputTokens: micros * 10, outputTokens: 0, reasoningTokens: 0, cachedTokens: 0, at, startedAt: null, firstTokenAt: null, finishedAt: null, ...extra,
 });
 
 type Storage = Parameters<typeof migrate>[0];
@@ -61,7 +59,7 @@ describe("[M28.1] the Company stops overriding the environment", () => {
     expect(await admit(ada.email)).toMatchObject({ ok: false, code: "BUDGET_PERSON_EXHAUSTED" });
     // The tokens behind the dollars are still each row's.
     const rows = await ledger.modelCalls({ person: other.email });
-    expect(rows.map((r) => [r.outputTokens, r.costMicros])).toEqual([[2_999_998, 1_499_999], [800, 400]]);
+    expect(rows.map((r) => [r.inputTokens, r.costMicros])).toEqual([[14_999_990, 1_499_999], [4_000, 400]]);
     // The next UTC day starts afresh.
     w.clock.now = T0 + 86_400_000;
     expect(await admit(ada.email)).toEqual({ ok: true });
@@ -104,7 +102,15 @@ describe("[M28.1] the Company stops overriding the environment", () => {
 describe("[M28.1] an unpriced model is never free", () => {
   it("admission refuses a model with no price before any call, in words without the code", async () => {
     const w = authorityWorld();
-    expect(await w.ledger().admit({ person: ada.email, runId: "s", model: ROUTES.smoke })).toEqual({ ok: false, code: "MODEL_UNPRICED", reason: `${ROUTES.smoke} has no price, so its spend cannot be counted against the daily caps` });
+    // Every model a route names is priced (D-0048), so the verifier's model stands in for one whose price is missing.
+    const unpriced = ROUTES.verifier;
+    const price = PRICES[unpriced]!;
+    delete PRICES[unpriced];
+    try {
+      expect(await w.ledger().admit({ person: ada.email, runId: "s", model: unpriced })).toEqual({ ok: false, code: "MODEL_UNPRICED", reason: `${unpriced} has no price, so its spend cannot be counted against the daily caps` });
+    } finally {
+      PRICES[unpriced] = price;
+    }
     expect(await w.ledger().admit({ person: other.email, runId: "s", model: ROUTES.chat })).toEqual({ ok: true });
     const words = failureText("MODEL_UNPRICED");
     expect(words).toContain("no price");
@@ -116,9 +122,9 @@ describe("[M28.1] an unpriced model is never free", () => {
     const ledger = w.ledger();
     await ledger.setBudgets({ personDailyMicros: 18_000 });
     await ledger.record(call(ada.email, 0, T0, { model: "vendor/answered-as-another", inputTokens: 1_000, outputTokens: 1_000 }));
-    // Answered under another name for a priced model: the asked model's price (D-0044), 150 + 500 micros.
+    // Answered under another name for a priced model: the asked model's price (D-0044), 300 + 1,200 micros.
     await ledger.record(call(other.email, 0, T0, { model: "vendor/answered-as-another", asked: ROUTES.chat, inputTokens: 1_000, outputTokens: 1_000 }));
-    expect((await ledger.modelCalls()).map((r) => [r.person, r.costMicros])).toEqual([[ada.email, 18_000], [other.email, 650]]);
+    expect((await ledger.modelCalls()).map((r) => [r.person, r.costMicros])).toEqual([[ada.email, 18_000], [other.email, 1_500]]);
     expect(chargeMicros("vendor/answered-as-another", { input: 1_000, output: 1_000, cached: 0 })).toBe(18_000);
     expect(await ledger.admit({ person: ada.email, runId: "n" })).toMatchObject({ ok: false, code: "BUDGET_PERSON_EXHAUSTED" });
     expect(await ledger.admit({ person: other.email, runId: "n" })).toEqual({ ok: true });

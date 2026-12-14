@@ -13,7 +13,7 @@ import { wantsPage } from "./pages.ts";
 import { type Directory, route } from "./routes.ts";
 import { log } from "../obs/log.ts";
 import { available, hostOf } from "../host.ts";
-import { modelConfig, routeModel } from "../model/routes.ts";
+import { type ChatRoute, EMBEDDING_MODEL, modelConfig, ROUTES, routeModel, SPEAK_MODEL, TRANSCRIBE_MODEL } from "../model/routes.ts";
 
 export interface ServeDeps {
   dir: Directory;
@@ -29,8 +29,11 @@ export async function serve(request: Request, env: Env, props: DispatchProps | n
     // `render` says the deploy's host offers render (the binding is there), not that its container answers.
     // `chat` is the model the chat route calls under the deploy's vars (D-0044), so a tier-2 result names what it ran
     // on (D-0015); null when the vars are invalid and every call fails `MODEL_CONFIG_INVALID`.
+    // `models` is the model every route calls under the same vars, so the ops watcher checks each one is still served
+    // (docs/runbooks/ops-watcher.md, step 10); null when the vars are invalid.
     const models = modelConfig(env);
-    return json({ ok: true, tenant: env.TENANT_ID, objects: OBJECT_CLASSES, deploy: env.DEPLOY_COMMIT ?? null, render: available(hostOf(env).render), chat: models.fault ? null : routeModel("chat", models) });
+    const routes = models.fault ? null : { ...Object.fromEntries(Object.keys(ROUTES).map((r) => [r, routeModel(r as ChatRoute, models)])), embedding: EMBEDDING_MODEL, transcribe: TRANSCRIBE_MODEL, speak: SPEAK_MODEL };
+    return json({ ok: true, tenant: env.TENANT_ID, objects: OBJECT_CLASSES, deploy: env.DEPLOY_COMMIT ?? null, render: available(hostOf(env).render), chat: models.fault ? null : routeModel("chat", models), models: routes });
   }
   // The script serves only its own tenant: props that name another are a platform fault.
   if (!props || props.tenant !== env.TENANT_ID) return json({ code: "TENANT_MISMATCH" }, 403);

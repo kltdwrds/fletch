@@ -23,15 +23,17 @@ export function dollars(micros: number): string {
 }
 
 /**
- * Unit prices in US dollars per million tokens, from each model's page (glm-5.3-flash fetched
- * 2026-10-12: $0.15 input, $0.50 output, $0.03 cached input; bge-base-en-v1.5 from the Workers AI
+ * Unit prices in US dollars per million tokens, from each model's page (DeepSeek V4.1 Flash and Gemma 4 from their
+ * Workers AI catalog entries, read 2026-12-14: $0.30 input, $1.20 output, $0.006 cached input, and $0.10 input, $0.30
+ * output, $0.05 cached input; bge-base-en-v1.5 from the Workers AI
  * pricing page 2026-10-13: $0.067 input, embeddings have no output; Muse Ember 1.1 from Meta's
  * price page, dev.meta.ai/products/meta-model-api read 2026-12-14: $0.07 input, $0.35 output, $0.002 cached
  * input). A model without a listed price is costed at zero here and says so through `priced: false`; the
  * Ledger then charges `chargeMicros` instead (M28.1). A row is priced by `pricedModel`.
  */
 export const PRICES: Record<string, { input: number; output: number; cached: number }> = {
-  "@cf/zai-org/glm-5.3-flash": { input: 0.15, output: 0.5, cached: 0.03 },
+  "@cf/deepseek-ai/deepseek-v4.1-flash-1214": { input: 0.3, output: 1.2, cached: 0.006 },
+  "@cf/google/gemma-4-26b-a4b-it": { input: 0.1, output: 0.3, cached: 0.05 },
   "muse-ember-1.1": { input: 0.07, output: 0.35, cached: 0.002 },
   "@cf/baai/bge-base-en-v1.5": { input: 0.067, output: 0, cached: 0.067 },
 };

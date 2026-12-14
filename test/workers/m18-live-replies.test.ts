@@ -55,7 +55,7 @@ function world(script: FakeStep[]) {
   chat.instance.claim(ada.email);
   const ledger = () => ledgers.harness(ada.company).instance;
   const spend = (person: string, tokens: number) =>
-    ledger().record({ tenant: ada.company, person, runId: "earlier", route: "chat", model: "@cf/zai-org/glm-5.3-flash", attempt: 1, status: "ok", code: null, httpStatus: 200, inputTokens: tokens, outputTokens: 0, reasoningTokens: 0, cachedTokens: 0, at: clock.now, startedAt: null, firstTokenAt: null, finishedAt: null });
+    ledger().record({ tenant: ada.company, person, runId: "earlier", route: "chat", model: "@cf/deepseek-ai/deepseek-v4.1-flash-1214", attempt: 1, status: "ok", code: null, httpStatus: 200, inputTokens: tokens, outputTokens: 0, reasoningTokens: 0, cachedTokens: 0, at: clock.now, startedAt: null, firstTokenAt: null, finishedAt: null });
   /** What `onConnect` sends, and a `sync` is answered with: the production `connectFrame` over the engine's history. */
   const resync = (person: string) => connectFrame(person, chat.instance.owner(), () => chat.instance.history());
   return { fake, clock, chat, socketOf, ledger, spend, resync };

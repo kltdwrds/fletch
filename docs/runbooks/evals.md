@@ -40,7 +40,7 @@ plays the tasks, and frees the slot even when a step failed.
    Spark, so a run grades fletch on Ember, not on Muse's own model. The call goes through the account's AI Gateway
    `qyvr` (its custom provider `meta`, base URL `https://api.meta.ai/v1`, with a Meta key stored on the gateway for
    it); there is no fallback model, so every trial is that model's own answer (D-0044).
-   To run the same tasks on the alternative, GLM 5.3 Flash on Workers AI:
+   To run the same tasks on the alternative, DeepSeek V4.1 Flash on Workers AI:
 
    ```bash
    pnpm preview up --var CHAT_PROVIDER=workers-ai

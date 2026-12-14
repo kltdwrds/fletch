@@ -85,7 +85,7 @@ describe("[M12.1] company loops", () => {
     const w = await world();
     const sep = (d: number, h = 9) => Date.UTC(2026, 8, d, h);
     const call = (person: string, runId: string, at: number, input: number, output: number) =>
-      w.ledger().record({ tenant: "solo-sam", person, runId, route: "chat", model: "@cf/zai-org/glm-5.3-flash", attempt: 1, status: "ok", code: null, httpStatus: 200, inputTokens: input, outputTokens: output, reasoningTokens: 0, cachedTokens: 0, at, startedAt: null, firstTokenAt: null, finishedAt: null });
+      w.ledger().record({ tenant: "solo-sam", person, runId, route: "chat", model: "@cf/deepseek-ai/deepseek-v4.1-flash-1214", attempt: 1, status: "ok", code: null, httpStatus: 200, inputTokens: input, outputTokens: output, reasoningTokens: 0, cachedTokens: 0, at, startedAt: null, firstTokenAt: null, finishedAt: null });
     await call(ada.email, "chat-1", sep(2), 1_000, 200);
     await call(ada.email, "run-watch-1", sep(9), 300, 50);
     await call(other.email, "chat-2", sep(15), 2_000, 500);

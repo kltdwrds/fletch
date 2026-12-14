@@ -183,7 +183,7 @@ describe("[M15.7] jobs from chat", () => {
   it("budgets apply as for any job: an exhausted person budget stops the approved run before a model call and says so in the chat", async () => {
     const w = authorityWorld({ jobs: true, script: [] });
     await w.ledger().setBudgets({ personDailyMicros: 185 });
-    await w.ledger().record({ tenant: "solo-sam", person: ada.email, runId: "earlier", route: "chat", model: "@cf/zai-org/glm-5.3-flash", attempt: 1, status: "ok", code: null, httpStatus: null, inputTokens: 900, outputTokens: 100, reasoningTokens: 0, cachedTokens: 0, at: T0, startedAt: null, firstTokenAt: null, finishedAt: null });
+    await w.ledger().record({ tenant: "solo-sam", person: ada.email, runId: "earlier", route: "chat", model: "@cf/deepseek-ai/deepseek-v4.1-flash-1214", attempt: 1, status: "ok", code: null, httpStatus: null, inputTokens: 900, outputTokens: 100, reasoningTokens: 0, cachedTokens: 0, at: T0, startedAt: null, firstTokenAt: null, finishedAt: null });
     const chat = await openChat(w, ada.email);
     const id = jobIdFor(TITLE, chat, { kind: "runonce", at: AT }, BODY);
     w.fake.enqueue(load, create(), enable(id));

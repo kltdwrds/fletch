@@ -32,9 +32,12 @@ function world(script: FakeStep[], hooks: { memory?: (person: string) => MemoryA
       c.wait = async () => {};
     });
   const ledger = () => ledgers.harness(ada.company).instance;
-  /** Spends `tokens` of `person`'s day, as an earlier answered call would have: GLM input at $0.15 a million, so 1,000 tokens are 150 micro-dollars. */
+  /**
+   * Spends what `tokens` input tokens cost at $0.15 a million (1,000 are 150 micro-dollars) of `person`'s day, as an earlier
+   * answered call would have: recorded as Gemma 4 input at $0.10 a million, so as 1.5 times as many tokens.
+   */
   const spend = (person: string, tokens: number) =>
-    ledger().record({ tenant: ada.company, person, runId: "earlier", route: "chat", model: "@cf/zai-org/glm-5.3-flash", attempt: 1, status: "ok", code: null, httpStatus: 200, inputTokens: tokens, outputTokens: 0, reasoningTokens: 0, cachedTokens: 0, at: clock.now, startedAt: null, firstTokenAt: null, finishedAt: null });
+    ledger().record({ tenant: ada.company, person, runId: "earlier", route: "chat", model: "@cf/google/gemma-4-26b-a4b-it", attempt: 1, status: "ok", code: null, httpStatus: 200, inputTokens: tokens * 1.5, outputTokens: 0, reasoningTokens: 0, cachedTokens: 0, at: clock.now, startedAt: null, firstTokenAt: null, finishedAt: null });
   /** What the host's `onConnect` sends, over the production `connectFrame` and the engine's own history. */
   const resync = (chat: ObjectHarness<ChatEngine>, person: string) => connectFrame(person, chat.instance.owner(), () => chat.instance.history());
   return { fake, clock, chatFor, ledger, spend, resync };

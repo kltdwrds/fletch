@@ -1,6 +1,6 @@
 // The caption step (M24.3, spec P3): words for an image the chat's model cannot be shown (its route
 // takes no image input, or the image is over what a turn carries). One call on the `caption` route
-// (Workers AI's GLM 5.3 Flash, which takes images) through the adapter, so it is admitted by the
+// (Workers AI's DeepSeek V4.1 Flash, which takes images) through the adapter, so it is admitted by the
 // Ledger under its own run with a token ceiling and written there as a row like every other call.
 // The image is data: the instructions say so, and what comes back is only ever stored as a caption.
 import { normalizeContext } from "@earendil-works/pi-ai";

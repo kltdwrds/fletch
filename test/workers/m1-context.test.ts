@@ -22,7 +22,7 @@ function inputs(over: Partial<ContextInputs> = {}): ContextInputs {
     company: { tenant: "solo-sam", text: "COMPANY-TEXT" },
     memory: ["MEMORY-LINE (personal)"],
     skills: [{ name: "SKILL-NAME", description: "SKILL-DESC" }],
-    envelope: { now: T0, timeZone: "Europe/London", surface: "chat", modelId: "@cf/zai-org/glm-5.3-flash", owner: "sam-solo" },
+    envelope: { now: T0, timeZone: "Europe/London", surface: "chat", modelId: "@cf/deepseek-ai/deepseek-v4.1-flash-1214", owner: "sam-solo" },
     tools: [],
     transcript: [user("first"), { role: "assistant", content: [{ type: "text", text: "reply" }], api: "x", provider: "x", model: "x", usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: "stop", timestamp: T0 }, user("LATEST")],
     ...over,
