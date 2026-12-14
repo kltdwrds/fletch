@@ -1,7 +1,8 @@
 // D-0046: tier 2 on main spends nothing until Kyle sets its own token, starts only from this repository's own deploy of
 // a push to main, plays only commits on main, and stays under its daily caps. The first test is the guard: it pins the
 // workflow's text, as checked, by its digest, and `pnpm evals` to the frozen runner; this file is a gate itself
-// (scripts/gate-guard.mjs), so neither moves without the gate-change label and its second check. The rest run the
+// (scripts/gate-guard.mjs), so neither moves without the gate-change label, which Kyle's rule puts on only after a second
+// check (D-0046 says what that does and does not hold). The rest run the
 // workflow's own step scripts in bash, as evidence that the checked text keeps the caps, not as a claim to catch every
 // edit.
 import assert from 'node:assert/strict';
@@ -60,9 +61,9 @@ function runStep(id, env, cwd = root, bin = {}, from = wf) {
 
 /**
  * The sha256 of .github/workflows/tier2.yml as its second check read it. An edit to the workflow fails here until
- * this moves in the same pull request, which the gate-change label and its second check then cover (D-0046).
+ * this moves in the same pull request, under the gate-change label (D-0046).
  */
-const CHECKED_WORKFLOW = '10c21fb4a93096b3997a3f96aa26eacc61cd1dc04e92f4d793141cefe98f297b';
+const CHECKED_WORKFLOW = '3a968f148c7f893749102c0df4275b84c752e4522e1de176daee17aa9d2a68ff';
 
 describe('[F19] tier2 on main (D-0046)', () => {
   it('runs only the workflow text that was checked, and `pnpm evals` is the frozen runner\'s command line', () => {
@@ -70,6 +71,8 @@ describe('[F19] tier2 on main (D-0046)', () => {
     assert.equal(digest, CHECKED_WORKFLOW, 'tier2.yml changed: its limits hold only as checked, so move this pin in the same PR, under the gate-change label (D-0046)');
     const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
     assert.equal(pkg.scripts.evals, 'node --conditions=development scripts/evals.ts');
+    // pnpm runs a `pre<name>` and `post<name>` script around `pnpm <name>`: none may ride along with an evals call.
+    assert.deepEqual(Object.keys(pkg.scripts).filter((k) => /^(pre|post)evals$/.test(k)), []);
   });
 
   it("is off unless tier 2's own token is set, whatever else is", () => {
@@ -265,13 +268,17 @@ describe('[F19] tier2 on main (D-0046)', () => {
     // The runner plays a cluster's tasks by each task's own cluster and tier fields; the list and the nightly count them
     // with grep over the cluster's folders. Both of the workflow's counting lines must give the runner's count for every
     // cluster, or a night could play more than the list allowed.
-    const runner = JSON.parse(
-      execFileSync('node', ['--conditions=development', '--input-type=module', '-e', 'import { loadTasks, taskFiles, TASKS_DIR } from "./scripts/evals.ts"; import { selectTasks } from "./scripts/evals/runner.ts"; const all = await loadTasks(taskFiles(TASKS_DIR)); const cs = [...new Set(all.map((t) => t.cluster))]; console.log(JSON.stringify(Object.fromEntries(cs.map((c) => [c, selectTasks(all, c).selected.length]))));'], {
+    const loaded = JSON.parse(
+      execFileSync('node', ['--conditions=development', '--input-type=module', '-e', 'import { loadTasks, taskFiles, TASKS_DIR } from "./scripts/evals.ts"; import { selectTasks } from "./scripts/evals/runner.ts"; const all = await loadTasks(taskFiles(TASKS_DIR)); const cs = [...new Set(all.map((t) => t.cluster))]; console.log(JSON.stringify({ counts: Object.fromEntries(cs.map((c) => [c, selectTasks(all, c).selected.length])), ids: all.map((t) => t.id), smoke: selectTasks(all, "T-P11-16").selected.length }));'], {
         cwd: root,
         encoding: 'utf8',
         env: { PATH: process.env.PATH, HOME: process.env.HOME },
       }),
     );
+    const runner = loaded.counts;
+    // The smoke plays one task: no file, added or not, defines a second task under its id (or any id twice).
+    assert.equal(loaded.smoke, 1, 'the smoke selects one task');
+    assert.deepEqual(loaded.ids.filter((id, i) => loaded.ids.indexOf(id) !== i), [], 'a task id defined twice');
     const listCount = stepRun('list').split('\n').find((l) => l.trim().startsWith('t=$(grep'));
     const hasCount = stepRun('has');
     assert.ok(listCount && hasCount.includes('grep'), 'both counting lines found');

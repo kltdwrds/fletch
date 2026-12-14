@@ -60,16 +60,29 @@ one-line edit (a job `name:`, a matrix on the smoke, a literal cluster list, a d
 with every behaviour test green, so no set of those tests is claimed to catch every edit. What holds:
 
 - `.github/workflows/tier2.yml` is a gate (`scripts/gate-guard.mjs`), so no edit to it merges without the
-  `gate-change` label, which comes only after a second check of that exact change (D-0045).
+  `gate-change` label. gate-guard checks only that the label is there. That the label goes on only after another
+  thread has checked that exact change is Kyle's rule ("Merge after second check"), kept by the loop: every agent acts
+  under one GitHub login, so no code here tells a checker from an author.
 - `scripts/tier2-workflow.test.mjs` pins the workflow's sha256 and is itself a gate, so an edit to the workflow also
-  fails the tests until the pin moves in the same pull request, in front of the same check, and the pin cannot be
-  dropped without the label either.
-- What the workflow calls: `pnpm evals` is pinned there to `scripts/evals.ts`, which is frozen with the runner
-  (`scripts/evals/runner.ts`, three trials a task, tier-2 tasks of the named cluster only) and the tasks
-  (`test/evals/`), so none of them changes without the label. A task added under `test/evals/` is counted within the
-  12; the test checks that the workflow's count matches the runner's selection for every cluster.
-- Not held here: how many model calls one trial makes, which is the agent's code and the task's. D-0015's alerts and
-  stop by hand are the backstop for that.
+  fails the tests until the pin moves in the same pull request, and the pin cannot be dropped without the label.
+- `pnpm evals` is pinned there to `scripts/evals.ts`, and package.json may hold no `preevals` or `postevals` script,
+  which pnpm would run with it. `scripts/evals.ts` is frozen with the runner (`scripts/evals/runner.ts`: three trials a
+  task, the tier-2 tasks of the named cluster or id only), so neither changes without the label.
+- Existing tasks under `test/evals/` are frozen. An added task file is allowed without the label, and the test holds
+  what it can add to a run: no task id may be defined twice, so the smoke selects exactly one task, and the workflow's
+  count of each cluster must equal the runner's selection, so the nightly's 12 count it.
+
+Not held here, each a change that merges without the label and that only review stands in front of; D-0015's monthly
+alerts and its 25 USD stop by hand are the backstop for all of them:
+
+- How many model calls one trial makes: the agent's code and the task's graders and steps.
+- Code that runs in every `pnpm evals` call outside the frozen files: `scripts/evals/slot.ts` and what it imports
+  (the preview plan and pool scripts, the software passkey), and any added file under `test/evals/`, which the runner
+  imports, so its top-level code runs even when it defines no task.
+- pnpm's own configuration (`pnpm-workspace.yaml`, an `.npmrc`), which can change how `pnpm evals` runs.
+- Another branch's copy of the workflow. "Only this repository's own push to main" and the caps hold for main's copy;
+  a dispatch of an edited copy on another branch reads the same repository secrets, as D-0015 already says of any
+  branch's workflow.
 
 The other tests in that file show that the checked text keeps the caps on every path they try; they are evidence for
 the checker, not the guard.
