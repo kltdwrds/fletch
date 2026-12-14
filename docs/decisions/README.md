@@ -97,4 +97,5 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0042](0042-contact-with-businesses.md) | The agent talks with a company's own agent and calls a business only through a provider Kyle names; until then every deploy refuses both by name, and the rules are built on fletch's side | proposed | one-way | 2026-12-11 | 2027-03-11 |
 | [D-0043](0043-the-owners-memory-page-forgets.md) | The owner forgets a remembered line on their own signed-in memory page, by plan then confirm; the chat still has no forget | accepted | two-way | 2026-12-11 | 2027-03-11 |
 | [D-0044](0044-muse-ember-chat.md) | The agent reaches models two ways, Workers AI and Meta through an AI Gateway, with chat on Meta's Muse Ember 1.1 and no fallback model; invalid model vars fail every call by name | accepted | two-way | 2026-12-14 |  |
+| [D-0047](0047-real-reply-check-on.md) | The watcher's real reply check is on, at 3 paid turns a commit and 6 a UTC day, set in the watcher's repository config | accepted | two-way | 2026-12-14 |  |
 <!-- index:end -->
