@@ -17,7 +17,7 @@ detail; this table names them. Update a row in the PR that moves its level. The 
 | P5 activity | 3 | plants #240, packet `uat/P5-activity.md` (#253) | nothing |
 | P6 memory | 3 | plants #237, packet `uat/P6-memory.md` (#246), the owner's forget page #260 (D-0043) | nothing |
 | P7 scheduling | 3 | plants #239, packet `uat/P7-scheduling.md` (#248) | nothing |
-| P8 group chats with outsiders | 1 (6 of 13 must-haves) | F60 #154, #158; T-P8-13 3 of 3 on a slot #161; tier 2 under the fake and plants #297 | D-0025's doors: the seven room must-haves (T-P8-01 to 08) need a room, so level 2 waits on Kyle opening them; no UAT packet yet, since Muse has no room either |
+| P8 group chats with outsiders | 1 (6 of 13 must-haves) | F60 #154, #158; T-P8-13 3 of 3 on a slot #161; tier 2 under the fake and plants #297 | D-0025's doors: the seven room must-haves (T-P8-01 to 08) need a room, so level 2 waits on Kyle opening them; no UAT packet yet |
 | P9 connectors | 3 | plants #242, packet `uat/P9-connectors.md` (#249) | nothing |
 | P10 search, browser, places and media | 3 | tier 2 under the fake and plants #277, packet `uat/P10-search-browser-media.md` (#281) | nothing |
 | P11 files, documents and spreadsheets | 1 | tier 2 under the fake and plants #272, packet `uat/P11-files-documents.md` (#278) | Kyle's slot rerun of T-P11-16 at its current hash `3b19dd548fbe` (levels 2 and 3); the 3 of 3 below graded an earlier file |
@@ -31,7 +31,10 @@ detail; this table names them. Update a row in the PR that moves its level. The 
 | P19 contact with businesses | 1 (8 of 10 must-haves) | contract #244; build and tier-2 tasks #254, #261, #276; packet `uat/P19-business-contact.md`; tier 2 under the fake and plants #299 | Kyle's `pnpm evals P19` slot run (levels 2 and 3) |
 | P20 the Feed and Ideas | 1 (8 of 11 must-haves) | contract #243; build #273; pages #290; tier 2 graded over scripted worlds #291; packet `uat/P20-feed-ideas.md`; tier 2 under the fake and plants #298 | Kyle's `pnpm evals P20` slot run (levels 2 and 3) |
 
-Twelve clusters are locked. P1, P4, P11 and P17 to P20 have every level-3 part an orb can add and wait only on the slot run named; P8 waits on D-0025. Every slot run named above is on `docs/loop/KYLE.md`. From 2026-12-14 a slot run plays on Muse Ember 1.1, not Muse Spark (D-0044), so the next results grade fletch on a cheaper model than Muse's own. The `gate-change` drafts open
+Twelve clusters are locked. P1, P4, P11 and P17 to P20 have every level-3 part an orb can add and wait only on
+the slot run named, P1 and P17 also on their gate-change drafts (#228, #263); P8's level 2 waits on D-0025. Every slot
+run named above is on `docs/loop/KYLE.md`. From 2026-12-14 a slot run plays on Muse Ember 1.1, not Muse Spark
+(D-0044), so the next results grade fletch on a cheaper model than Muse's own. The `gate-change` drafts open
 for Kyle's label: #252 or #267 (one fix: planted-minefield files time out on loaded shards; #252 covers P9's file alone, #267 every planted file through `vitest.config.ts`), #263 (T-P17-12's grader),
 #284 (three P13 graders), #288 (T-P12-12's grader, and P12's card-digit check that read a UUID segment as
 4242, a CI flake) and #228 (P1 and P2's 👍 checks); #263, #284 and #288 each add their own line to `KYLE.md`.
