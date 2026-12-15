@@ -39,7 +39,7 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   ("another contributor if available otherwise something cheap but useable") the orchestrator moved the meta chat
   route from `muse-spark-1.3-contributor`, which Meta removes on 2026-12-16, to `muse-ember-1.1`, about 1.3 times
   Contributor's cost per call. Meta pitches Ember for tool loops and Spark for an agent's main loop, so watch your
-  first chats on staging and the next slot runs. The first slot runs on Ember (2026-12-15, `docs/plan-v2/SCORECARD.md`)
+  first chats on staging and the next slot runs. The first tier-2 runs on Ember (2026-12-15, `docs/plan-v2/SCORECARD.md`)
   lock P1 and P19, but miss a must-have in P4 (T-P4-01 0 of 3), P11 (T-P11-16 2 of 3), P17 (T-P17-06 0 of 3, T-P17-01
   2 of 3), P18 (T-P18-08 and T-P18-16 1 of 3 each) and P20 (T-P20-09 2 of 3), so those five stay at level 1. The
   loop takes each miss as its own work; whether Ember stays the chat model is yours. Confirm or reverse.
