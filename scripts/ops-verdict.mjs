@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The ops watcher's verdict becomes tracked work (the trunk watch at run time): reads the watcher's public `/status`
 // (docs/runbooks/ops-watcher.md), and for each cause it lists for longer than a deploy takes opens one `trunk-watch`
-// issue, or comments once per outage on that cause's issue (reopening it if it was closed); when a verdict shows a cause
+// issue, or comments once per outage, and again when its level changes, on that cause's issue (reopening it if it was closed); when a verdict shows a cause
 // is off, its issue gets a comment saying so and is closed. The watcher holds no token, so this is its hands:
 // `.github/workflows/ops-verdict.yml` runs it on a schedule with `issues: write` alone, and it can run by hand:
 //
@@ -91,7 +91,9 @@ function routesFact(r) {
   };
   const on = `at ${when(r.checked_at)} on ${short(r.commit)}`;
   if (r.ok === false) {
-    const gone = Object.entries(r.models ?? {}).filter(([route, m]) => ROUTE.test(route) && m?.listed === false).map(([route]) => route);
+    const gone = Object.entries(r.models ?? {})
+      .filter(([route, m]) => ROUTE.test(route) && m?.listed === false)
+      .map(([route, m]) => `${route} (${MODEL.test(m.model ?? '') ? m.model : 'model unknown'})`);
     return `route models looked up ${on}: retired or gone from Workers AI's catalog for ${gone.length ? gone.join(', ') : 'a route'}${retiring(r)}`;
   }
   if (r.checked !== true) return `route models not checked on staging's code: last lookup ${on}, last failed try at ${when(r.last_failed_at)}`;
@@ -121,7 +123,7 @@ export function judge(status, now = Date.parse(status?.checked_at ?? '') || Date
   if (s.routes && typeof s.routes === 'object') facts.push(routesFact(s.routes));
   const due = listed
     .filter((c) => c.since !== null && now - Date.parse(c.since) >= grace(c.code))
-    .map((c) => ({ ...c, lines: [`${codeOf(c.code)}: the ops watcher has listed ${c.code} (${levelOf(c.code, s)}) since ${c.since}`, ...facts] }));
+    .map((c) => ({ ...c, level: levelOf(c.code, s), lines: [`${codeOf(c.code)}: the ops watcher has listed ${c.code} (${levelOf(c.code, s)}) since ${c.since}`, ...facts] }));
   return { listed, unknown, due };
 }
 
@@ -189,7 +191,8 @@ export function fileVerdict({ repo, status = null, problem = null, url = STATUS_
       continue;
     }
     attempt(c.code, () => {
-      const r = reportFailure({ repo, workflow: WORKFLOW, step: step(c.code), lines: c.lines, run, sha: short(status.main?.commit), episode: `${c.code}:${c.since}`, io });
+      // The level is part of the episode: a `route_model` warning that turns red keeps its `since`, and is reported again.
+      const r = reportFailure({ repo, workflow: WORKFLOW, step: step(c.code), lines: c.lines, run, sha: short(status.main?.commit), episode: `${c.code}:${c.level}:${c.since}`, io });
       out.push(`${c.code}: ${r.action}${r.number ? ` #${r.number}` : ''}`);
     });
   }

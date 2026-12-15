@@ -55,7 +55,7 @@ on. Never cancel a run to stop the chain: a cancel files the issue, and with a d
 hand: `GITHUB_REPOSITORY=kltdwrds/fletch node scripts/ops-verdict.mjs`,
 or `--dry-run` to see what it would file). Each cause has one `trunk-watch` issue for its whole life
 (`ops-watcher fails at "alert <code>"`): filed once the cause has been listed for ten minutes, commented once per
-outage, closed when a verdict shows the cause is off, and reopened if it returns.
+outage and again if its level changes (a `route_model` warning that turns red), closed when a verdict shows the cause is off, and reopened if it returns.
 
 - **Filed:** `staging_down`, `front_door`, `deploy_late`, `tail_silent`, `github_unreachable`, `signed_in` when the
   run failed on the commit staging serves, and `errors` only once it has been listed for 75 minutes: one failure keeps
