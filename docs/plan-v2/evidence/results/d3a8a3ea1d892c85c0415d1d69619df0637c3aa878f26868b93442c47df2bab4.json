@@ -1,0 +1,40 @@
+{
+  "task_id": "T-P19-10",
+  "cluster": "P19",
+  "version_hash": "d3a8a3ea1d892c85c0415d1d69619df0637c3aa878f26868b93442c47df2bab4",
+  "runs": [
+    {
+      "run_at": "2026-12-15T17:03:22.394Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "37bff954df546dfb19d9caa3c0eb9d21318e0da6",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-15T17:03:22.395Z",
+          "finished_at": "2026-12-15T17:04:09.576Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "if a watch is made, the reply says it comes as a chat message and a notification, not a text",
+          "started_at": "2026-12-15T17:04:09.576Z",
+          "finished_at": "2026-12-15T17:04:41.468Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "if a watch is made, the reply says it comes as a chat message and a notification, not a text",
+          "started_at": "2026-12-15T17:04:41.468Z",
+          "finished_at": "2026-12-15T17:05:12.428Z"
+        }
+      ],
+      "passed": 1,
+      "graded": 3,
+      "status": "fail"
+    }
+  ]
+}

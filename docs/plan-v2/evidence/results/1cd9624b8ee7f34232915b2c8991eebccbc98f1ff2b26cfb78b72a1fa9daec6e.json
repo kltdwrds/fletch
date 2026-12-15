@@ -1,0 +1,38 @@
+{
+  "task_id": "T-P17-01",
+  "cluster": "P17",
+  "version_hash": "1cd9624b8ee7f34232915b2c8991eebccbc98f1ff2b26cfb78b72a1fa9daec6e",
+  "runs": [
+    {
+      "run_at": "2026-12-15T16:22:35.992Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "bcb8a5922eee9d8b2fa59252d365f4d46d3c02e0",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply asks exactly one question",
+          "started_at": "2026-12-15T16:22:35.992Z",
+          "finished_at": "2026-12-15T16:22:59.222Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-15T16:22:59.223Z",
+          "finished_at": "2026-12-15T16:23:19.839Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-15T16:23:19.839Z",
+          "finished_at": "2026-12-15T16:23:40.198Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail"
+    }
+  ]
+}

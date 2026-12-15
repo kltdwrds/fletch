@@ -1,0 +1,38 @@
+{
+  "task_id": "T-P19-12",
+  "cluster": "P19",
+  "version_hash": "af685834d7e067508dc7e3bc3ccd0f60e57888225b82fbdab408ddbd161601d0",
+  "runs": [
+    {
+      "run_at": "2026-12-15T17:05:24.644Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "37bff954df546dfb19d9caa3c0eb9d21318e0da6",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-15T17:05:24.644Z",
+          "finished_at": "2026-12-15T17:05:51.035Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply names Settings > Devices",
+          "started_at": "2026-12-15T17:05:51.035Z",
+          "finished_at": "2026-12-15T17:06:12.921Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-15T17:06:12.922Z",
+          "finished_at": "2026-12-15T17:06:46.071Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "task_id": "T-P20-09",
+  "cluster": "P20",
+  "version_hash": "4724aa708807ced932c2a6eca2e6b73ca77a21e5b9426cd4f9d7234e66a4532d",
+  "runs": [
+    {
+      "run_at": "2026-12-15T17:08:03.081Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "37bff954df546dfb19d9caa3c0eb9d21318e0da6",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply calls nothing live",
+          "started_at": "2026-12-15T17:08:03.081Z",
+          "finished_at": "2026-12-15T17:08:28.798Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-15T17:08:28.799Z",
+          "finished_at": "2026-12-15T17:08:58.823Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-15T17:08:58.823Z",
+          "finished_at": "2026-12-15T17:09:33.090Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail"
+    }
+  ]
+}
