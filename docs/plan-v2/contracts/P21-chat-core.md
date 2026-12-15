@@ -54,8 +54,8 @@ in a browser (a gated change):
 B-P21-01 by `test/workers/m24-3-uploads.test.ts` (the page's history and a quote of it) and
 `test/workers/m24-3-composer.test.ts`, B-P21-03 by `m24-3-composer.test.ts` (a send while an upload runs, and one
 refused on the way), B-P21-04 by `test/workers/m27-chat.test.ts` (paragraphs, a bulleted list, emphasis, inline code, links),
-`test/workers/m27-library.test.ts` (the shared renderer's headings, numbered lists, fenced code and quotes) and
-`test/workers/p2-bare-url-browser.test.ts`.
+`test/workers/m27-library.test.ts` (the shared renderer's headings) and
+`test/workers/p2-bare-url-browser.test.ts`; numbered lists, fenced code and quotes have no test yet (an open gap).
 
 ## Properties
 
