@@ -719,6 +719,18 @@ describe('the twin of staging', () => {
     assert.deepEqual(a.writes(), []);
   });
 
+  it("leaves the copy without staging's commit when a refresh on the watcher's token reads the workers.dev address back as on", async () => {
+    const a = account();
+    await syncTwin(a.api, { staging: 'staging', watcher: 'fletch-ops', wait: noWait });
+    a.staging.bindings.find((b) => b.name === 'DEPLOY_COMMIT').text = 'c'.repeat(40);
+    const through = cloud(a);
+    const stillOn = async (url, init) => (init.method === 'GET' && url.endsWith('/fletch-uat/subdomain') ? Response.json({ success: true, result: { enabled: true, previews_enabled: false } }) : through(url, init));
+    const r = await refreshTwin(refreshEnv, { fetch: stillOn, wait: noWait });
+    assert.deepEqual([r.ok, r.commit, r.code, leaks(r)], [false, null, 'TWIN_REFRESH_FAILED', []], JSON.stringify(r));
+    assert.match(r.error, /still has a workers.dev address/);
+    assert.equal(a.label(), UNPROVEN);
+  });
+
   it('reads the modules out of the multipart content the API returns', () => {
     assert.deepEqual(modulesOf(content('a\r\n\r\nb')), [{ name: 'app.js', type: 'application/javascript+module', source: 'a\r\n\r\nb' }]);
     assert.throws(() => modulesOf('not multipart'), /not multipart/);

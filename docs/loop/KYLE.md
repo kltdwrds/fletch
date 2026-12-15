@@ -118,9 +118,11 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   Cloudflare and there is no copy for 1Password; until then neither exists. Yours to keep:
   1. **Revoke it** any time: delete `fletch-uat-refresh` under the account's API tokens in the Cloudflare dashboard.
      Refreshes stop at once and `/status` warns `twin_refresh`; the copy then waits for a hand refresh (runbook step 7).
-  2. **Any wider scope.** The first refresh measures whether a token scoped to two Workers may make the refresh's two
-     account-wide reads (the Worker list and the custom-domain list for the copy). If it may not, the warning names the
-     read, and the fix comes here as a question, or drops the read; the token is never widened without your yes.
+  2. **Any wider scope.** The first refresh (2026-12-15) measured the two account-level reads: the Worker list answered
+     the token, the custom-domain list for the copy did not. The refresh dropped that read and the token stayed as you
+     approved it. The cost: the watcher no longer checks that the copy has no custom domain, and nothing scheduled does.
+     Only someone with the account's Workers could add one. A token that could check it would read every Worker on
+     the account; that is yours to ask for, never added without your yes.
 
 - **D-0031, the renderer's container on staging** (money, credential): you added Workers Containers Write to
   `fletch-staging-deploy` on 2026-12-10 and staging deploys with the container since. The record still says

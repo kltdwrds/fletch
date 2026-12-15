@@ -5,7 +5,8 @@
 // it. It reads no secret of staging's and returns none: the twin's are minted here on its first upload, and the
 // two the watcher needs go straight into the watcher's own secrets. Every refusal comes before the first write. The
 // twin says which commit it holds only after a read-back proves it serves staging's code and has no workers.dev
-// address and no custom domain; a zone route is the one way in this does not look for.
+// address. A run by hand also proves it has no custom domain; the watcher's own refresh (`refreshOnly`) cannot read
+// that list on its token and does not look. A zone route is a way in that no run looks for.
 export const TWIN = 'fletch-uat';
 export const TWIN_BUCKET = 'fletch-uat-agent';
 export const TWIN_INDEX = 'fletch-uat-memory';
@@ -125,9 +126,11 @@ async function assertNoDomain(api) {
  * staging has several; `wait(ms)` is the pause between reads of an upload that has not shown yet (a test passes its
  * own). With `refreshOnly` it refuses, before any write, a twin that is not there: the watcher's own refresh
  * (refresh.mjs) never makes one, so it never mints keys or writes the watcher's secrets. A `refreshOnly` run also
- * leaves out the custom-domain read: Cloudflare gives the account's Worker domains to no token scoped to single
- * Workers, and such a token cannot attach a domain either. It still turns the workers.dev address off and reads
- * that back. A run by hand keeps both domain checks. Returns names and commits only.
+ * leaves out the custom-domain read: Cloudflare refused it to the watcher's token, which is scoped to single
+ * Workers (its API reference gives the list, and attaching a domain, to account-wide Workers permissions only; the
+ * refusal of the read was seen live, the attach was not tried). So a refresh-only run does not know whether the twin
+ * has a custom domain. It still turns the workers.dev address off and reads that back. A run by hand keeps both
+ * domain checks. Returns names and commits only.
  */
 export async function syncTwin(api, { staging, watcher, mainModule, refreshOnly = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   if (new Set([staging, watcher, TWIN]).size !== 3) throw new Error('twin: staging, the watcher and the twin must be three Workers');

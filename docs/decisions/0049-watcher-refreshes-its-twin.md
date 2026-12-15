@@ -49,18 +49,23 @@ Nothing wider is covered. This record carries that yes into the repository.
 
 The first refresh on the token (2026-12-15, 16:15Z) measured the two account-level reads. The Worker list, read for
 the copy's migration tag, answered the token. The custom-domain list filtered to the copy answered 403
-(`TWIN_REFRESH_FAILED`), before any write. Cloudflare gives the account's Worker domains to account-wide Workers
-permissions only; no per-Worker permission reads the list, and none attaches a domain.
+(`TWIN_REFRESH_FAILED`), before any write. Cloudflare's API reference gives the account's Worker domains, and attaching
+one, to account-wide Workers permissions only, not to any per-Worker permission. The refusal of the read was seen
+live; that the token cannot attach a domain is read from that reference and was not tried.
 
 So the watcher's own refresh no longer reads the custom-domain list (`refreshOnly` in `syncTwin`), and the token stays
 as Kyle approved it. What that leaves:
 
 - **Still proven on every refresh:** the copy's workers.dev address is turned off and read back, and the code the copy
   serves is the code staging serves.
-- **No longer checked by the watcher:** that the copy has no custom domain. The refresh cannot add one (its token is
-  refused the attach); only someone with the account's Workers could. A refresh by hand (runbook step 7) still
-  refuses a copy with a custom domain, before any write and again at the read-back. Nothing scheduled looks for one.
+- **No longer checked:** that the copy has no custom domain. Before this, staging's commit went onto the copy only
+  after that proof. Now only a refresh by hand (runbook step 7) refuses a copy with a custom domain, and with the
+  watcher refreshing by itself that run is rare. So a custom domain added to the copy by someone with the account's
+  Workers would go unnoticed by anything scheduled, while the watcher keeps loading staging's latest code into the copy
+  and `/status` stays green. The copy holds a tenant of its own and no user's data. A token that could make the check
+  would read every Worker on the account, which is wider than Kyle's yes; that trade is his (`docs/loop/KYLE.md`).
 
 If the Worker list is ever refused to the token, the refresh says so (`GET /workers/scripts answered 403`), writes
 nothing and warns; the fix is to drop that read or to ask Kyle for one more scope, never to widen the token without his
-yes.
+yes. No write had run on this token when this was written: if Cloudflare refuses the upload, the refresh stops there
+with the call named, and the same rule holds.
