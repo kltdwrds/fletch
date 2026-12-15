@@ -109,12 +109,25 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
 - **Staging deploys that prove themselves and file their failures** (gate change): #207 makes the staging deploy
   read `/health` until it names the merged commit, and turns a failed run into one `trunk-watch` issue. It edits the
   deploy workflow, so it waits for the `gate-change` label once its review fixes are in.
-- **The copy the ops watcher signs in on** (credential: a Cloudflare token's scope): the watcher
-  (`docs/runbooks/ops-watcher.md`) signs in on a private copy of staging's code every five minutes. Nothing in CI can
-  point that copy at a new deploy, because the staging Worker is the one Worker the staging token may edit (D-0008), so it is
-  refreshed by hand (the runbook's step 7) and `/status` says when it lags. Either leave it, and let a job after each
-  staging deploy walk a leased slot signed in instead (#209 proposes that job, a wider trigger than D-0015 as written,
-  which runs on PRs touching the agent; it would not refresh the copy), or let the staging token edit the copy too.
+- **A token so the watcher's signed-in copy follows staging** (credential: a new Cloudflare token and a repository
+  secret): the watcher (`docs/runbooks/ops-watcher.md`) signs in, and sends its one paid reply, on the Worker
+  `fletch-uat`, a private copy of staging's code. Only a hand refresh (the runbook's step 7) moves it, so after every
+  deploy `/status` shows `signed_in` and `model_reply` off staging's code until someone runs one. No token in Actions
+  can write the copy: the staging token edits staging's Worker alone (D-0008), and widening it is not recommended.
+  What to grant:
+  1. In the Cloudflare dashboard, an account-owned token named `fletch-uat-refresh`: Individual Workers Editor
+     (Specified Workers) on `fletch-uat`, and nothing else.
+  2. In 1Password, its value as the `credential` of `Cloudflare fletch-uat-refresh` in the `qyvr-staging` vault.
+  3. On GitHub, a repository Actions secret named FLETCH_UAT_CLOUDFLARE_API_TOKEN, set to that value with
+     `gh secret set` and the value on stdin. Nothing reads it yet; the PR below is the first.
+
+  Then a gated PR adds one step to `.github/workflows/deploy-staging.yml`, after the deploy is proven, that runs
+  `syncTwin` (`scripts/ops-watcher/twin.mjs`): staging's code is read with the staging token, the copy is written with
+  this one, and the step does nothing while the secret is unset. Spend: each new commit on the copy lets the watcher
+  send one real reply, and D-0047's caps (six a day, three a commit) hold that whatever the number of deploys. Not
+  measured yet: whether a token scoped to one Worker may make the refresh's two account-wide reads (the Worker list,
+  for the copy's migration tag, and the custom-domain list filtered to the copy). If it may not, that PR drops those
+  two reads or asks here for one more scope, before it merges.
 - **D-0031, the renderer's container on staging** (money, credential): you added Workers Containers Write to
   `fletch-staging-deploy` on 2026-12-10 and staging deploys with the container since. The record still says
   `proposed`; confirm or reverse it. `pnpm preview staging secrets` now mints that permission too, so a roll keeps it.
