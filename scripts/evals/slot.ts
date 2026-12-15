@@ -115,8 +115,8 @@ async function http(base: string, method: string, path: string, opts: { body?: u
  */
 export function slotOrigin(n: number, copy: string | undefined, sub: string | null): { name: string; base: string } {
   if (copy) {
-    const url = new URL(copy);
-    if (url.protocol !== "https:") throw new InfraError("SLOT_MISSING", "FLETCH_EVALS_ORIGIN is not an https origin");
+    const url = URL.parse(copy);
+    if (url?.protocol !== "https:") throw new InfraError("SLOT_MISSING", "FLETCH_EVALS_ORIGIN is not an https origin");
     return { name: url.hostname.split(".")[0] as string, base: url.origin };
   }
   if (!sub) throw new InfraError("SLOT_MISSING", "the account's workers.dev subdomain is not known here; set FLETCH_PREVIEW_SUBDOMAIN (docs/runbooks/preview.md)");

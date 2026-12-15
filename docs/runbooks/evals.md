@@ -89,9 +89,16 @@ checks that its commit is on main.
 
 4. Commit the results file(s) with the gap's PR. The exit code is 0 when every task passed, 1 otherwise.
 
-`FLETCH_EVALS_ORIGIN=https://<host>` plays on a copy of a slot outside the pool, such as a throwaway Worker serving
-staging's build with its own storage, instead of the lease's `fletch-pv-<n>`: the lease file must hold that copy's
-`PREVIEW_KEY_<tag>` and setup token, and the results name the copy by its host's first label.
+`FLETCH_EVALS_ORIGIN=https://<host>` plays on a copy of a slot outside the pool instead of the lease's `fletch-pv-<n>`,
+and the results name the copy by its host's first label. The copy is a Worker made from the module staging serves
+(`content/v2` of `fletch-pv-1`, so its `/__preview/` ops and test host come with it), with the same bindings and vars
+except its own `TENANT_ID`, R2 bucket and memory index (768 dimensions, cosine), fresh `MASTER_KEY` and `SETUP_TOKEN`,
+a secret `PREVIEW_KEY_<tag>` for this worktree's tag (`ownerTag` in `scripts/preview-plan.mjs`), a
+`new_sqlite_classes` migration for its Durable Object classes, and workers.dev on. Then write the lease file
+(`<git common dir>/fletch-previews/lease-<tag>.json`, mode 600: `slot`, `key`, `tag`, `state: "held"`,
+`setupToken`), claim the copy's lease with that key (`POST /__preview/claim` with `{ branch, owner, ttlSeconds }`,
+headers `x-preview-tag` and `x-preview-key`), and check `/__preview/lease` says `serving: "app"`. A run on a copy
+replaces the session saved for slot `slot` in `evals-<tag>.json`. Delete the copy, its bucket and its index after.
 
 `--results <dir>` writes the results elsewhere for a dry run. A task the runner cannot drive (a prompt by anyone but
 the slot's owner, an event other than `decide`, `tick`, `reload`, `open` or `prompt` (and for P3 `midchild` and

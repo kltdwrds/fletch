@@ -9,8 +9,9 @@ describe("[F19] where the runner finds the slot", () => {
     expect(slotOrigin(3, undefined, "example-sub")).toEqual({ name: "fletch-pv-3", base: "https://fletch-pv-3.example-sub.workers.dev" });
   });
 
-  it("refuses a plain-http origin, and a slot with no subdomain known, as SLOT_MISSING", () => {
+  it("refuses a plain-http or malformed origin, and a slot with no subdomain known, as SLOT_MISSING", () => {
     expect(() => slotOrigin(3, "http://localhost:8787", "example-sub")).toThrow(expect.objectContaining({ code: "SLOT_MISSING" }));
+    expect(() => slotOrigin(3, "fletch-copy.example-sub.workers.dev", "example-sub")).toThrow(expect.objectContaining({ code: "SLOT_MISSING" }));
     expect(() => slotOrigin(3, undefined, null)).toThrow(expect.objectContaining({ code: "SLOT_MISSING" }));
   });
 });
