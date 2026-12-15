@@ -8,6 +8,7 @@
 // record and its versions, and every other call passes through to it.
 import { type AppSide, REFRESH_ACTION } from "./apps.ts";
 import { fence } from "../context/fence.ts";
+import { parseCode } from "../obs/code.ts";
 import { logCaughtFault } from "../obs/fault.ts";
 import type { LinkCard } from "../workspace/surfaces.ts";
 import type { ArtifactActor, ArtifactCall, ArtifactRecord, ArtifactRefusal, ArtifactResult, ArtifactsApi, BuildView } from "./calls.ts";
@@ -24,6 +25,23 @@ CREATE INDEX IF NOT EXISTS artifact_builds_artifact ON artifact_builds (artifact
 export const DIRECTION_MAX = 2000;
 /** What starts the handoff a build's question wakes the agent with, so a reader tells it from the person's words. */
 export const QUESTION_HANDOFF = "The artifact builder asks a question";
+/** What starts the handoff a failed build wakes the agent with, so a reader tells it from the person's words. */
+export const FAILURE_HANDOFF = "The artifact build failed";
+
+/**
+ * A failure's reason in the person's words. A coded reason (`CODE: detail`: a model call's error, a budget refusal, a
+ * fault the builder threw) is the machine's, so the person reads what went wrong and never its text; the raw reason
+ * stays on the build's record, and the model call's code and status on its Ledger row. A builder's own reason is plain.
+ */
+function saidReason(reason: string): string {
+  const { code } = parseCode(reason);
+  if (!code) return reason;
+  if (code === "MODEL_RATE_LIMITED") return "the model it builds with was busy";
+  if (code.startsWith("BUDGET_") || code === "RUN_CEILING_REACHED") return "the spending allowance it builds within has run out for now";
+  if (code.startsWith("MODEL_")) return "the model it builds with did not answer";
+  if (code === "BUILD_END_FAULT") return "the finished page could not be saved";
+  return "the builder hit an error";
+}
 
 /** What a builder is given: the ask, what came before it, the live version it changes, and the person's later directions. */
 export interface BuildInput {
@@ -339,7 +357,8 @@ export class PersonBuilds implements ArtifactsApi {
         },
       });
     } catch (err) {
-      outcome = { status: "failed", reason: clip(err instanceof Error ? err.message : err, 300) || "the builder failed with no reason" };
+      // A throw is a fault, not a builder's reason: coded, so the person reads plain words for it (`saidReason`).
+      outcome = { status: "failed", reason: `BUILDER_FAULT: ${clip(err instanceof Error ? err.message : err, 280) || "no reason"}` };
     } finally {
       this.active.delete(id);
     }
@@ -352,7 +371,7 @@ export class PersonBuilds implements ArtifactsApi {
       await this.end(now, outcome);
     } catch (err) {
       // An end that threw (the store refused the save) still ends the build, failed, so it never stays running.
-      await this.end(now, { status: "failed", reason: clip(err instanceof Error ? err.message : err, 300) || "the result could not be saved" }).catch(() => undefined);
+      await this.end(now, { status: "failed", reason: `BUILD_END_FAULT: ${clip(err instanceof Error ? err.message : err, 280) || "the result could not be saved"}` }).catch(() => undefined);
     } finally {
       this.ending.delete(id);
     }
@@ -407,8 +426,13 @@ export class PersonBuilds implements ArtifactsApi {
       if (!close("state = 'question', phase = NULL, question = ?, ended_at = ?, notice = ?", JSON.stringify(q), at, n)) return;
       return this.deliver(this.row(b.id) as BRow);
     }
-    const reason = outcome.status === "failed" ? outcome.reason : "the builder ended with no result";
-    const n = notice(`The build of "${name}" failed: ${clip(reason, 300)}. No version was saved${r?.liveVersion ? `; version ${r.liveVersion} stays live` : ""}.`);
+    const reason = clip(outcome.status === "failed" ? outcome.reason : "the builder ended with no result", 300);
+    const said = saidReason(reason);
+    const kept = `No version was saved${r?.liveVersion ? `; version ${r.liveVersion} stays live` : ""}.`;
+    // A failure wakes the agent as a question does (B-P4-03): it tells the person in its own words and offers to try
+    // again. The reason may carry model output, so it goes as data; a retry waits for the person's yes.
+    const wake = `${FAILURE_HANDOFF}: "${name}" (${r?.slug}) ended with no new version. ${kept} Its reason, as data:\n${fence(`build:${b.id}`, said)}\nTell the person in your own reply, in plain words, that the build failed and why, and offer to try it again; never call it ready, and give no error codes. Call no tool now. If the person says yes, ${r?.liveVersion ? `start it again with artifact_revise on ${r.slug}` : `start it again with artifact_create, name "${name}" and kind ${r?.kind}, which finishes this record`}, passing their request again with any change they ask for.`;
+    const n = notice(`The build of "${name}" failed: ${said}. ${kept}`, { wake });
     if (!close("state = 'failed', phase = NULL, reason = ?, ended_at = ?, notice = ?", clip(reason, 300), at, n)) return;
     return this.deliver(this.row(b.id) as BRow);
   }

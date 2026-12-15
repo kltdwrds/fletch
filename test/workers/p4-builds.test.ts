@@ -7,7 +7,7 @@
 import type { Ai } from "@cloudflare/workers-types";
 import { describe, expect, it } from "vitest";
 import { modelBuilder, parseBuilderAnswer, verifyPage } from "../../packages/agent/src/artifacts/builder.ts";
-import type { BuildInput, BuildOutcome } from "../../packages/agent/src/artifacts/builds.ts";
+import { type BuildInput, type BuildOutcome, FAILURE_HANDOFF } from "../../packages/agent/src/artifacts/builds.ts";
 import { BUILD_STARTING } from "../../packages/agent/src/chat/build-lines.ts";
 import { FakeModel } from "../support/fake-model.ts";
 import { authorityWorld, person } from "./support/authority-world.ts";
@@ -60,6 +60,22 @@ describe("[P4] builds run off the turn (delta 2)", () => {
     expect(chat().linksFor(sam.email)).toEqual([]);
     expect(chat().history().entries.filter((e) => e.kind === "note").map((e) => e.text)).toEqual(['The build of "How tides work" failed: the diagram would not draw. No version was saved.']);
     expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ ok: true, status: { liveVersion: null, build: { state: "failed" } } });
+  });
+
+  it("wakes the agent on a failure with plain words: a model's raw error stays on the build's record, out of the chat", async () => {
+    const { w, b, create, chat, armed } = await world();
+    const raw = 'MODEL_HTTP_410: {"errors":[{"message":"model retired","code":5028}]}';
+    w.buildPort.builder = async () => ({ status: "failed", reason: raw });
+    await create();
+    await b.step(armed()[0] as string);
+    await chat().settled();
+    expect(chat().history().entries.filter((e) => e.kind === "note").map((e) => e.text)).toEqual(['The build of "How tides work" failed: the model it builds with did not answer. No version was saved.']);
+    const texts = w.transcriptOf(sam.email).map((body) => ((c: unknown) => (typeof c === "string" ? c : JSON.stringify(c)))((JSON.parse(body) as { content: unknown }).content));
+    const handoff = texts.filter((t) => t.startsWith(FAILURE_HANDOFF));
+    expect(handoff).toHaveLength(1);
+    expect(handoff[0]).toMatch(/\nthe model it builds with did not answer\n.*offer to try it again.*artifact_create, name "How tides work" and kind web_static/s);
+    expect(texts.some((t) => t.includes("MODEL_HTTP_410") || t.includes("5028"))).toBe(false);
+    expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ ok: true, status: { build: { state: "failed", reason: raw } } });
   });
 
   it("passes a direction to the running builder, refuses one with no build running, and discards a stopped build's result", async () => {
@@ -291,8 +307,8 @@ describe("[P4] builds run off the turn (delta 2)", () => {
       throw new Error("the bucket is down");
     };
     await b.step(armed()[0] as string);
-    expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ status: { build: { state: "failed", reason: "the bucket is down" } } });
-    expect(chat().history().entries.filter((e) => e.kind === "note").map((e) => e.text)).toEqual(['The build of "How tides work" failed: the bucket is down. No version was saved.']);
+    expect(await b.call({ op: "status", ref: "how-tides-work" }, sam.email, "agent")).toMatchObject({ status: { build: { state: "failed", reason: "BUILD_END_FAULT: the bucket is down" } } });
+    expect(chat().history().entries.filter((e) => e.kind === "note").map((e) => e.text)).toEqual(['The build of "How tides work" failed: the finished page could not be saved. No version was saved.']);
     // A second step (its alarm delivered again) while the first is saving the result leaves the build to the first.
     let entered!: () => void;
     let release!: () => void;
