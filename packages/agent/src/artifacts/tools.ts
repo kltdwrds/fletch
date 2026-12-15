@@ -15,6 +15,7 @@ import { Type } from "@earendil-works/pi-ai";
 import { refreshScheduleRefusal, Schedule_, type ScheduleInput } from "../jobs/tools.ts";
 import { logCaughtFault } from "../obs/fault.ts";
 import type { Namespace, ToolSpec } from "../tools/registry.ts";
+import { saidReason } from "./builds.ts";
 import type { ArtifactRecord, ArtifactResult, ArtifactStatus, ArtifactsApi, BuildView, Inspection, TrashedRecord, TrashState } from "./calls.ts";
 
 const RefParams = Type.Object({ slug: Type.String({ description: "The artifact's slug, or its id, from artifact_list." }) });
@@ -68,7 +69,8 @@ export const recordLine = (r: ArtifactRecord) => `${r.slug ?? r.id}: ${r.kind}, 
 export function buildLine(b: BuildView, live: number | null): string {
   if (b.state === "running") return `build: running${b.phase ? ` (${b.phase})` : ""}, started ${iso(b.startedAt)}`;
   if (b.state === "stopped") return `last build: stopped ${iso(b.endedAt ?? b.startedAt)}; ${live === null ? "no version was finished, and a new artifact_create with the request builds it" : `v${live} stays live`}`;
-  if (b.state === "failed") return `last build: failed ${iso(b.endedAt ?? b.startedAt)}: ${b.reason}`;
+  // Plain words, as the chat's notice says them: a provider's raw error stays on the record and the Ledger (B-P4-03).
+  if (b.state === "failed") return `last build: failed ${iso(b.endedAt ?? b.startedAt)}: ${saidReason(b.reason ?? "")}`;
   if (b.state === "question") return `last build: paused on the builder's question:\n${b.question}`;
   return `last build: verified ${iso(b.endedAt ?? b.startedAt)}`;
 }

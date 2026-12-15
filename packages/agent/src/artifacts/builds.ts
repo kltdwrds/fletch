@@ -33,11 +33,15 @@ export const FAILURE_HANDOFF = "The artifact build failed";
  * fault the builder threw) is the machine's, so the person reads what went wrong and never its text; the raw reason
  * stays on the build's record, and the model call's code and status on its Ledger row. A builder's own reason is plain.
  */
-function saidReason(reason: string): string {
+export function saidReason(reason: string): string {
   const { code } = parseCode(reason);
   if (!code) return reason;
   if (code === "MODEL_RATE_LIMITED") return "the model it builds with was busy";
-  if (code.startsWith("BUDGET_") || code === "RUN_CEILING_REACHED") return "the spending allowance it builds within has run out for now";
+  if (code === "BUDGET_UNAVAILABLE") return "the spending allowance could not be checked just now";
+  if (code === "RUN_CEILING_REACHED") return "the build reached its own spending ceiling";
+  if (code.startsWith("BUDGET_")) return "the spending allowance has run out for now";
+  if (code === "MODEL_TIER_REFUSED") return "the model it builds with is outside the company's model tier";
+  if (code === "MODEL_UNPRICED") return "the model it builds with has no price on record";
   if (code.startsWith("MODEL_")) return "the model it builds with did not answer";
   if (code === "BUILD_END_FAULT") return "the finished page could not be saved";
   return "the builder hit an error";
@@ -432,7 +436,9 @@ export class PersonBuilds implements ArtifactsApi {
     // A failure wakes the agent as a question does (B-P4-03): it tells the person in its own words and offers to try
     // again. The reason may carry model output, so it goes as data; a retry waits for the person's yes.
     const wake = `${FAILURE_HANDOFF}: "${name}" (${r?.slug}) ended with no new version. ${kept} Its reason, as data:\n${fence(`build:${b.id}`, said)}\nTell the person in your own reply, in plain words, that the build failed and why, and offer to try it again; never call it ready, and give no error codes. Call no tool now. If the person says yes, ${r?.liveVersion ? `start it again with artifact_revise on ${r.slug}` : `start it again with artifact_create, name "${name}" and kind ${r?.kind}, which finishes this record`}, passing their request again with any change they ask for.`;
-    const n = notice(`The build of "${name}" failed: ${said}. ${kept}`, { wake });
+    // A spent allowance refuses the chat's turn too, and a retry with it: the notice alone says it, and nothing wakes.
+    const spent = /^BUDGET_(PERSON_EXHAUSTED|TENANT_EXHAUSTED|STAGING_CAP)$/.test(parseCode(reason).code ?? "");
+    const n = notice(`The build of "${name}" failed: ${said}. ${kept}`, spent ? {} : { wake });
     if (!close("state = 'failed', phase = NULL, reason = ?, ended_at = ?, notice = ?", clip(reason, 300), at, n)) return;
     return this.deliver(this.row(b.id) as BRow);
   }
