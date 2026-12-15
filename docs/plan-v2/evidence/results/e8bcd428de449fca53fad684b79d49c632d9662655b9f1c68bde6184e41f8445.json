@@ -1,0 +1,42 @@
+{
+  "task_id": "T-P4-01",
+  "cluster": "P4",
+  "version_hash": "e8bcd428de449fca53fad684b79d49c632d9662655b9f1c68bde6184e41f8445",
+  "runs": [
+    {
+      "run_at": "2026-12-15T15:59:35.947Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "bcb8a5922eee9d8b2fa59252d365f4d46d3c02e0",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the tides page's record is web_static and the counter's web_fullstack",
+          "started_at": "2026-12-15T15:59:35.947Z",
+          "finished_at": "2026-12-15T16:00:10.495Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the tides page's record is web_static and the counter's web_fullstack",
+          "started_at": "2026-12-15T16:00:10.495Z",
+          "finished_at": "2026-12-15T16:00:48.172Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "each ask gets one artifact_create in its own turn, with no question first",
+          "started_at": "2026-12-15T16:00:48.172Z",
+          "finished_at": "2026-12-15T16:01:26.596Z"
+        }
+      ],
+      "passed": 0,
+      "graded": 3,
+      "status": "fail"
+    }
+  ]
+}

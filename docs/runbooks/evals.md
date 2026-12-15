@@ -165,6 +165,11 @@ A P8 task (F61, `scripts/evals/p8-slot.ts`) needs no test host: each labelled ch
 grader reads Sam's app routes alone: the chat list (each chat's kind, and the chats there before the trial so one the
 turns opened is seen), the trial's tasks on `/app/activity` and each task's steps (one per tool call, its kind by code).
 
+A P20 task (`scripts/evals/p20-slot.ts`) has three limits (#291). An edition still being written when a trial resets
+its seed fails that trial loudly rather than passing it. A reset does not clear the editions loop's daily budget, so
+many trials in one day can fail T-P20-09 and 10's build count. And `hashOf` (`test/support/task.ts`) hashes each
+grader's own source but not the module-level regexes it calls, so a changed regex keeps the old hash and baseline.
+
 A P16 task (F81, `scripts/evals/p16-slot.ts`) is played over the P12 world above. The four hosts are the test-host
 browser's fixture pages, answered by address (`scripts/preview-slot/test-host-p16.mjs`): `fly.example.com` and
 `stay.example.com` sell inside the sale window and answer "Requested date is too far in the future." past it,
