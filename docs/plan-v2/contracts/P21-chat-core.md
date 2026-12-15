@@ -24,7 +24,7 @@ control that removes it; it is uploaded when the message is sent, not when it is
   over-cautious: no preview until the upload ends     over-bold: an upload the person never sends
   evidence: `p13-voice-audio/uat/muse/step-1-attached.png` (the tile and its remove control); upload on send is
   Kyle's report of 2026-12-14   tags: [attested]
-  tasks: none yet (the preview tile built in #333, open; the remove control predates it and shows once the upload
+  tasks: none yet (the preview tile built #333; the remove control predates it and shows once the upload
   is in; open gap: the upload still starts when the
   file is chosen, and a removed file's upload stays stored, since no route deletes one. Moving it to send time changes
   P11's and P13's frozen uat-browser checks, which wait for the upload as the file is chosen, and P13's refusal on the
@@ -34,7 +34,7 @@ B-P21-03: A sent image shows a spinner over its item until its upload has finish
 upload has, and an upload that fails is said on its item in words, with its code kept, and the message is not sent.
   over-cautious: holding the composer frozen while files upload     over-bold: a message sent before its files exist
   evidence: Kyle's report of 2026-12-14   tags: [attested]
-  tasks: none yet (built in #333, open: the message is drawn in the thread at once with each file its own item and
+  tasks: none yet (built #333: the message is drawn in the thread at once with each file its own item and
   a spinner over the one still uploading, its chips hidden and its words kept in the composer until it goes with
   its ids; a file refused on the way takes the bubble back. Open gap: a second send while one waits is held with
   nothing said, the over-cautious case, and an upload that never answers holds it for good)
@@ -81,4 +81,4 @@ fresh-session check: not run.
 ## Scorecard
 
 level 1 | must-have tasks passing: 0 of 4 (no task files yet) | this contract; B-P21-01 and B-P21-04 built (#332);
-B-P21-02 but for upload on send, and B-P21-03 but for a held second send, in #333 (open) | 2026-12-15
+B-P21-02 but for upload on send, and B-P21-03 but for a held second send, in #333 | 2026-12-15
