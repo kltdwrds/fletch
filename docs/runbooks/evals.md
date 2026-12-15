@@ -89,6 +89,10 @@ checks that its commit is on main.
 
 4. Commit the results file(s) with the gap's PR. The exit code is 0 when every task passed, 1 otherwise.
 
+`FLETCH_EVALS_ORIGIN=https://<host>` plays on a copy of a slot outside the pool, such as a throwaway Worker serving
+staging's build with its own storage, instead of the lease's `fletch-pv-<n>`: the lease file must hold that copy's
+`PREVIEW_KEY_<tag>` and setup token, and the results name the copy by its host's first label.
+
 `--results <dir>` writes the results elsewhere for a dry run. A task the runner cannot drive (a prompt by anyone but
 the slot's owner, an event other than `decide`, `tick`, `reload`, `open` or `prompt` (and for P3 `midchild` and
 `children`), or a schedule turn) stops the run by name before any trial; tier-1 matches are skipped and named, since they run under vitest.

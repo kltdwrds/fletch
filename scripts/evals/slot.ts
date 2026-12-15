@@ -109,20 +109,32 @@ async function http(base: string, method: string, path: string, opts: { body?: u
   return { res, body };
 }
 
+/**
+ * Where the lease's slot answers: FLETCH_EVALS_ORIGIN when set (a copy of a slot outside the pool, such as a throwaway
+ * Worker that serves the same build; its name is the host's first label), else slot `n` on the account's subdomain.
+ */
+export function slotOrigin(n: number, copy: string | undefined, sub: string | null): { name: string; base: string } {
+  if (copy) {
+    const url = new URL(copy);
+    if (url.protocol !== "https:") throw new InfraError("SLOT_MISSING", "FLETCH_EVALS_ORIGIN is not an https origin");
+    return { name: url.hostname.split(".")[0] as string, base: url.origin };
+  }
+  if (!sub) throw new InfraError("SLOT_MISSING", "the account's workers.dev subdomain is not known here; set FLETCH_PREVIEW_SUBDOMAIN (docs/runbooks/preview.md)");
+  const plan = slotPlan(n, sub);
+  return { name: plan.name, base: originOf(plan) };
+}
+
 /** The slot of this worktree's lease, checked live: its name and origin, or the InfraError that says what is missing. */
 export async function resolveLease(cwd: string, env: NodeJS.ProcessEnv): Promise<{ dir: string; lease: Lease; name: string; base: string }> {
   const { root, dir } = previewDir(cwd);
   const lease = readJson(join(dir, `lease-${ownerTag(root)}.json`)) as Lease | null;
   if (lease?.state !== "held") throw new InfraError("SLOT_MISSING", "this worktree holds no slot; `pnpm preview up` leases one and deploys the working tree to it");
-  const sub = knownSubdomain({ dir, env });
-  if (!sub) throw new InfraError("SLOT_MISSING", "the account's workers.dev subdomain is not known here; set FLETCH_PREVIEW_SUBDOMAIN (docs/runbooks/preview.md)");
-  const plan = slotPlan(lease.slot, sub);
-  const base = originOf(plan);
+  const { name, base } = slotOrigin(lease.slot, env.FLETCH_EVALS_ORIGIN, knownSubdomain({ dir, env }));
   const { res, body } = await http(base, "GET", "/__preview/lease", { headers: { "x-preview-tag": lease.tag, "x-preview-key": lease.key } });
   if (res.status !== 200) throw new InfraError("LEASE_LAPSED", `slot ${lease.slot} answered ${res.status} to this worktree's key`);
   if (!body.leased || body.tag !== lease.tag) throw new InfraError("LEASE_LAPSED", `slot ${lease.slot} is ${body.leased ? "another branch's" : "no longer leased"}; \`pnpm preview up\` leases it again`);
   if (body.serving !== "app") throw new InfraError("SLOT_MISSING", `slot ${lease.slot} serves ${String(body.serving ?? "nothing")}, not the app; \`pnpm preview up\` deploys it`);
-  return { dir, lease, name: plan.name, base };
+  return { dir, lease, name, base };
 }
 
 const sessionPath = (dir: string, tag: string) => join(dir, `evals-${tag}.json`);
