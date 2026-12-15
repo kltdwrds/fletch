@@ -124,13 +124,17 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    read on `fletch-pv-1`). It tries once per staging commit, and again after 30 minutes while the twin is still off
    it; a reader's `?fresh=1` never refreshes, and two checks never refresh at once. Before each refresh it holds the
    token to its reach: `TWIN_TOKEN_SHORT` when it cannot read the twin or staging's deployments, `TWIN_TOKEN_WIDE`
-   when it can read the watcher's own Worker, R2, D1 or the account's tokens, `TWIN_GONE` when there is no twin
+   when it can read the watcher's own Worker, R2, D1 or the account's tokens, `TWIN_TOKEN_UNCHECKED` when one of
+   those four answers anything but a 401 or 403 (a 5xx, a 429, a 404, no answer: try again later, or read what the
+   path answers the token), `TWIN_GONE` when there is no twin
    (make it by hand, step 8); any other failure is `TWIN_REFRESH_FAILED` with the call that failed or `syncTwin`'s
    own message below, and a try that never ended reads as `TWIN_REFRESH_UNFINISHED` after 30 minutes. Each raises
    `twin_refresh`, a warning that ops-verdict files. `/status` shows the last try under `twin_refresh` (`{ on: false }`
    without the secrets): the commit it aimed at, when, whether it landed, and its code. The new commit then gets its
    real reply on the next check, inside D-0047's caps. Without the secrets nothing refreshes and the steps below are
-   the way. To stop it: delete `fletch-uat-refresh` under the account's API tokens in the Cloudflare dashboard, then
+   the way. Read-only on `fletch-pv-1` is not checked here (no read tells it from write without risking a write to
+   staging): it is held by how the token is minted, with its stored policy read back before the secrets are written.
+   To stop it: delete `fletch-uat-refresh` under the account's API tokens in the Cloudflare dashboard, then
    `wrangler secret delete UAT_REFRESH_TOKEN` for the watcher. To roll it, mint a new one with the same two
    permissions and write both secrets in the same Cloudflare session, so the value is never seen.
 

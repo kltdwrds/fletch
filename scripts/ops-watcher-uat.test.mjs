@@ -629,7 +629,10 @@ describe('the twin of staging', () => {
   const ACCOUNT = '0123456789abcdef'.repeat(2);
   const refreshEnv = { UAT_REFRESH_TOKEN: TOKEN, UAT_REFRESH_ACCOUNT: ACCOUNT };
   const NARROW = ['/workers/scripts/fletch-ops', '/r2/', '/d1/', '/tokens'];
-  function cloud(a, { wide = false, refuse = [], throwOn = null } = {}) {
+  // `open`: refused paths this token may read after all; `answers`: a status (or 'none', no answer) for one path;
+  // `vanish`: the twin is deleted right after the first read of its settings, between the reach check and the refresh.
+  function cloud(a, { refuse = [], throwOn = null, open = [], answers = {}, vanish = false } = {}) {
+    let gone = !vanish;
     return async (url, init) => {
       if (throwOn !== null && url.includes(throwOn)) throw new TypeError(`fetch failed for ${url} with Bearer ${TOKEN}`);
       assert.equal(init.headers.authorization, `Bearer ${TOKEN}`);
@@ -638,10 +641,17 @@ describe('the twin of staging', () => {
       assert.ok(u.pathname.startsWith(prefix), u.pathname);
       const path = `${u.pathname.slice(prefix.length).replace('/fletch-pv-1/', '/staging/')}${u.search}`;
       const no = (status) => Response.json({ success: false, errors: [{ code: 10000, message: `refused ${TOKEN} on account ${ACCOUNT}` }] }, { status });
-      if (refuse.includes(path) || (!wide && NARROW.some((p) => path.startsWith(p)))) return no(403);
+      if (answers[path] === 'none') throw new TypeError(`no answer from ${url} for Bearer ${TOKEN}`);
+      if (answers[path]) return no(answers[path]);
+      if (open.includes(path)) return Response.json({ success: true, result: {} });
+      if (refuse.includes(path) || NARROW.some((p) => path.startsWith(p))) return no(403);
       try {
         const body = init.body instanceof FormData ? init.body : init.body ? JSON.parse(init.body) : undefined;
         const result = await a.api({ method: init.method, path, body });
+        if (!gone && path === '/workers/scripts/fletch-uat/settings') {
+          gone = true;
+          a.scripts.delete('fletch-uat');
+        }
         return typeof result === 'string' ? new Response(result) : Response.json({ success: true, result: result ?? null });
       } catch (e) {
         return no(e.status ?? 500);
@@ -670,7 +680,21 @@ describe('the twin of staging', () => {
       assert.deepEqual(a.writes(), []);
     };
     a.staging.bindings.find((b) => b.name === 'DEPLOY_COMMIT').text = 'd'.repeat(40);
-    await refused({ wide: true }, 'TWIN_TOKEN_WIDE', /can GET \/r2\/buckets/);
+    // Each path the token must be refused, written out here and not read from refresh.mjs, so dropping one probe
+    // fails: a token that reaches that path alone is too wide, and any answer to it but a refusal stops the refresh.
+    const PROBES = ['/workers/scripts/fletch-ops/settings', '/r2/buckets', '/d1/database', '/tokens'];
+    await refused({ open: PROBES }, 'TWIN_TOKEN_WIDE', /can GET /);
+    for (const path of PROBES) {
+      await refused({ open: [path] }, 'TWIN_TOKEN_WIDE', new RegExp(`can GET ${path.replace(/\//g, '\\/')},`));
+      for (const answer of [500, 429, 404, 'none']) {
+        await refused({ answers: { [path]: answer } }, 'TWIN_TOKEN_UNCHECKED', new RegExp(`GET ${path.replace(/\//g, '\\/')} answered ${answer === 'none' ? 'nothing' : answer}, not a refusal`));
+      }
+    }
+    // 401 is a refusal as much as 403.
+    a.calls.length = 0;
+    const r401 = await refreshTwin(refreshEnv, { fetch: cloud(a, { answers: { '/tokens': 401 } }), wait: noWait });
+    assert.deepEqual([r401.ok, r401.commit], [true, 'd'.repeat(40)]);
+    a.staging.bindings.find((b) => b.name === 'DEPLOY_COMMIT').text = 'e'.repeat(40);
     await refused({ refuse: ['/workers/scripts/staging/deployments'] }, 'TWIN_TOKEN_SHORT', /cannot GET \/workers\/scripts\/fletch-pv-1\/deployments \(403\)/);
     // The two account-wide reads a refresh makes, refused to a token scoped to two Workers: named, nothing written.
     await refused({ refuse: ['/workers/scripts'] }, 'TWIN_REFRESH_FAILED', /^GET \/workers\/scripts answered 403$/);
@@ -678,7 +702,9 @@ describe('the twin of staging', () => {
     await refused({ throwOn: '' }, 'TWIN_TOKEN_SHORT', /cannot GET/);
     // An error that is not the refresh's own is never quoted: the fetch's message holds the URL and the token.
     await refused({ throwOn: '/content/v2' }, 'TWIN_REFRESH_FAILED', /^the refresh stopped on an error of its own$/);
-    a.scripts.delete('fletch-uat');
+    // A twin that goes between the reach check and the refresh is not made anew: the refresh runs refresh-only.
+    await refused({ vanish: true }, 'TWIN_REFRESH_FAILED', /^twin: there is no twin to refresh/);
+    assert.equal(a.scripts.has('fletch-uat'), false);
     await refused({}, 'TWIN_GONE', /make it by hand/);
     // syncTwin on its own refuses to make a twin in refresh-only mode, before it writes anything.
     a.calls.length = 0;

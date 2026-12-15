@@ -33,27 +33,39 @@ export function cfApi(env, get = fetch) {
   };
 }
 
-/** Calls the token must make, and calls it must be refused: Editor on the twin and read on staging, nothing wider. */
+/**
+ * Calls the token must make, and calls it must be refused: Editor on the twin and read on staging, nothing wider. No
+ * probe tells read from write on staging without risking a write there, so that half of the scope is held by how the
+ * token is minted (D-0049), not here.
+ */
 export const MUST_READ = [`/workers/scripts/${TWIN}/settings`, `/workers/scripts/${STAGING_WORKER}/deployments`];
 export const MUST_NOT_READ = [`/workers/scripts/${WATCHER}/settings`, '/r2/buckets', '/d1/database', '/tokens'];
+/** The answers that mean the token was refused; any other answer to a MUST_NOT_READ probe proves nothing. */
+const REFUSED = new Set([401, 403]);
 
-/** Whether the token reaches what a refresh needs and none of MUST_NOT_READ: `null` when it holds, else the problem. */
+/** The HTTP status a GET answered: 200, the error's status, or 0 when there was no answer (a timeout, a lost socket). */
+const probe = (api, path) =>
+  api({ method: 'GET', path }).then(
+    () => 200,
+    (e) => (Number.isInteger(e?.status) ? e.status : 0),
+  );
+
+/**
+ * Whether the token reaches what a refresh needs and none of MUST_NOT_READ: `null` when it holds, else the problem.
+ * A MUST_NOT_READ probe counts as refused only on 401 or 403; a 200 is TWIN_TOKEN_WIDE, and anything else (a 5xx, a
+ * 429, a 404, no answer) is TWIN_TOKEN_UNCHECKED, so a token is never taken as narrow on an answer that does not say so.
+ */
 export async function reach(api) {
   for (const path of MUST_READ) {
-    const status = await api({ method: 'GET', path }).then(
-      () => 200,
-      (e) => e?.status ?? 0,
-    );
+    const status = await probe(api, path);
     // A twin that is not there is made by hand, never here (syncTwin's refreshOnly).
     if (status === 404 && path === MUST_READ[0]) return { code: 'TWIN_GONE', error: 'there is no twin to refresh; make it by hand (runbook step 8)' };
     if (status !== 200) return { code: 'TWIN_TOKEN_SHORT', error: `the token cannot GET ${path} (${status})` };
   }
   for (const path of MUST_NOT_READ) {
-    const ok = await api({ method: 'GET', path }).then(
-      () => true,
-      () => false,
-    );
-    if (ok) return { code: 'TWIN_TOKEN_WIDE', error: `the token can GET ${path}, which it must not` };
+    const status = await probe(api, path);
+    if (status === 200) return { code: 'TWIN_TOKEN_WIDE', error: `the token can GET ${path}, which it must not` };
+    if (!REFUSED.has(status)) return { code: 'TWIN_TOKEN_UNCHECKED', error: `the token's reach is not known: GET ${path} answered ${status || 'nothing'}, not a refusal` };
   }
   return null;
 }
@@ -67,7 +79,7 @@ const clean = (text, env) => {
 
 /**
  * One refresh: the reach check, then syncTwin in refresh-only mode. Never throws. Returns `{ ok, commit, code, error }`:
- * the commit the twin now names, or a code (TWIN_GONE, TWIN_TOKEN_SHORT, TWIN_TOKEN_WIDE, TWIN_REFRESH_FAILED) and a line saying
+ * the commit the twin now names, or a code (TWIN_GONE, TWIN_TOKEN_SHORT, TWIN_TOKEN_WIDE, TWIN_TOKEN_UNCHECKED, TWIN_REFRESH_FAILED) and a line saying
  * why, in this module's words or twin.mjs's, never a thrown error's own text.
  */
 export async function refreshTwin(env, { fetch: get = fetch, wait } = {}) {

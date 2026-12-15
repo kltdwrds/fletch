@@ -25,10 +25,17 @@ Nothing wider is covered. This record carries that yes into the repository.
 
 ## What holds it
 
-- **The token's reach is checked before every refresh.** `reach` in `refresh.mjs` requires the token to read the copy
-  and staging's deployments, and to be refused on the watcher's own Worker, the account's R2 and D1, and the account's
-  token list; a token that reaches less is `TWIN_TOKEN_SHORT`, one that reaches more is `TWIN_TOKEN_WIDE`, and either
-  stops the refresh before any write.
+- **The token's reach is checked before every refresh, for what a read can show.** `reach` in `refresh.mjs` requires
+  the token to read the copy and staging's deployments (else `TWIN_TOKEN_SHORT`), and to be refused, with a 401 or
+  403, on the watcher's own Worker, the account's R2 and D1, and the account's token list. A read of any of those is
+  `TWIN_TOKEN_WIDE`; any other answer (a 5xx, a 429, a 404, no answer) is `TWIN_TOKEN_UNCHECKED`. Each stops the
+  refresh before any write. A test opens each of the four paths on its own, and gives each every answer that is not a
+  refusal.
+- **Read-only on staging is held by how the token is minted, not by the watcher.** No probe tells read from write on
+  `fletch-pv-1` without risking a write to staging, and the watcher cannot read its own token's policy without a wider
+  scope. So a token with Editor on staging would pass `reach`. The ops orb mints the token with exactly the two
+  policies above, reads the stored policy back, and deletes the token if it is anything else, before it writes either
+  secret.
 - **A refresh only refreshes.** `syncTwin` runs with `refreshOnly`, which refuses a twin that is not there before any
   write, so the watcher never mints the copy's keys or writes its own secrets. Making the copy stays the runbook's
   step 8, by hand.
