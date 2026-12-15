@@ -27,8 +27,8 @@ the model (`docs/runbooks/evals.md`); `model_reply` (step 9), once switched on, 
   saw, when staging first served it, and the seconds between.
 - An alert is listed: `staging_down`, `front_door`, `signed_in` and `deploy_late` (main's head not live 20 minutes
   after the watcher saw it) turn `ok` false, as do `model_reply` on staging's commit while that check is on and
-  `route_model` on staging's commit (step 10); `errors`, `tail_silent`, `twin_behind`, `github_unreachable` and
-  `route_retiring` warn.
+  `route_model` on staging's commit (step 10); `errors`, `tail_silent`, `twin_behind`, `twin_refresh` (step 7),
+  `github_unreachable` and `route_retiring` warn.
   `signed_in` is red only when the twin serves the commit staging serves. On another commit, or when the twin
   cannot say which commit it serves (it is gone, or a refresh stopped before its proof), the failure says nothing
   certain about staging and only warns; the clock behind `twin_behind` runs meanwhile.
@@ -38,7 +38,7 @@ the model (`docs/runbooks/evals.md`); `model_reply` (step 9), once switched on, 
 
 ## Issues
 
-The watcher holds no token, so `.github/workflows/ops-verdict.yml` files its verdict about every ten minutes, and
+The watcher holds no GitHub token, so `.github/workflows/ops-verdict.yml` files its verdict about every ten minutes, and
 right after each deploy-staging run or dispatch. GitHub's scheduler has been running public cron workflows hours late
 since late November 2026, so the workflow's `chain` job starts the next run itself at the next ten-minute mark; it
 holds one runner around the clock, waiting. Its `read` job is apart from it, so a read that hangs ends on its own
@@ -65,12 +65,13 @@ outage and again if its level changes (a `route_model` warning that turns red), 
 - **Filed too:** `route_model`, red when a lookup of staging's commit found a route's model gone, and a warning when
   no lookup of staging's commit in the last twelve hours judged the routes (staging moved on and the lookup fails, the
   lookups keep failing, or `/health` names no models). `route_retiring`, a warning, while a route's model on staging's
-  commit has a retirement date ahead; the issue names the route, the model and the date. Both are left as they are
-  while `staging_down` is listed.
+  commit has a retirement date ahead; the issue names the route, the model and the date. `twin_refresh`, a warning,
+  when the watcher's own refresh of the twin to staging's commit failed (step 7). All three are left as they are while
+  `staging_down` is listed.
 - **Never filed:** `deploying` and `twin_behind`.
 - **Left as it is, neither filed nor closed,** while the verdict cannot judge it: `front_door` and `deploy_late` while
   `staging_down` is listed, `deploy_late` while `github_unreachable` is, and `signed_in` whenever the signed-in run is
-  not on staging's commit (the copy lags staging after every deploy until step 7 refreshes it). With no fresh verdict,
+  not on staging's commit (the copy lags staging after every deploy until the watcher's refresh lands, step 7). With no fresh verdict,
   nothing but `watcher_down` is touched.
 
 The issue quotes counts, commits and times, which is all `/status` holds; a field without the shape of one is quoted as
@@ -117,7 +118,23 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    watcher holds, and `sign_in` with `LOGIN_PASSKEY_UNKNOWN` means the twin has another passkey than the watcher's.
    Either way make the twin anew (step 8). A twin that lost its objects but kept its secrets registers again by
    itself; the run then lists `register` and `register_sign_out` among its steps and opens a chat.
-7. `twin_behind` (the twin has served another commit than staging for two hours): refresh it. `syncTwin` in
+7. The watcher refreshes the twin itself (D-0049, `scripts/ops-watcher/refresh.mjs`): a scheduled check that finds
+   the twin on another commit than staging serves runs `syncTwin` with `refreshOnly` on its own token, the secrets
+   `UAT_REFRESH_TOKEN` and `UAT_REFRESH_ACCOUNT` (`fletch-uat-refresh`: Individual Workers Editor on `fletch-uat` and
+   read on `fletch-pv-1`). It tries once per staging commit, and again after 30 minutes while the twin is still off
+   it; a reader's `?fresh=1` never refreshes, and two checks never refresh at once. Before each refresh it holds the
+   token to its reach: `TWIN_TOKEN_SHORT` when it cannot read the twin or staging's deployments, `TWIN_TOKEN_WIDE`
+   when it can read the watcher's own Worker, R2, D1 or the account's tokens, `TWIN_GONE` when there is no twin
+   (make it by hand, step 8); any other failure is `TWIN_REFRESH_FAILED` with the call that failed or `syncTwin`'s
+   own message below, and a try that never ended reads as `TWIN_REFRESH_UNFINISHED` after 30 minutes. Each raises
+   `twin_refresh`, a warning that ops-verdict files. `/status` shows the last try under `twin_refresh` (`{ on: false }`
+   without the secrets): the commit it aimed at, when, whether it landed, and its code. The new commit then gets its
+   real reply on the next check, inside D-0047's caps. Without the secrets nothing refreshes and the steps below are
+   the way. To stop it: delete `fletch-uat-refresh` under the account's API tokens in the Cloudflare dashboard, then
+   `wrangler secret delete UAT_REFRESH_TOKEN` for the watcher. To roll it, mint a new one with the same two
+   permissions and write both secrets in the same Cloudflare session, so the value is never seen.
+
+   `twin_behind` (the twin has served another commit than staging for two hours), or a refresh by hand: `syncTwin` in
    `scripts/ops-watcher/twin.mjs` reads the version that serves staging and its uploaded module over the Cloudflare
    API and uploads the same module as `fletch-uat`, keeping the twin's secrets and objects and adding a namespace
    for any object class staging newly binds. It takes the API as one function, `api({ method, path, body, raw })`:
@@ -148,8 +165,7 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    any other error from Cloudflare stops the run at once. With every read late, one run waits about forty seconds.
    It does not look for a
    zone route to the twin: only someone with the account's zones could add one. The etag proof was checked live for
-   one module under different bindings; a staging with several modules has not been through it. Nothing refreshes
-   the twin by itself: no token lives in the watcher.
+   one module under different bindings; a staging with several modules has not been through it.
 8. Make the twin anew: delete the Worker `fletch-uat` (its objects go with it), then run `syncTwin`. A first run
    creates the bucket and index when missing, mints the twin's `MASTER_KEY` and `SETUP_TOKEN`, and writes the
    watcher's two secrets (`UAT_SETUP`, `UAT_PASSKEY`); the next check registers the passkey with the setup token.

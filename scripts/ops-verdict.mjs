@@ -2,7 +2,7 @@
 // The ops watcher's verdict becomes tracked work (the trunk watch at run time): reads the watcher's public `/status`
 // (docs/runbooks/ops-watcher.md), and for each cause it lists for longer than a deploy takes opens one `trunk-watch`
 // issue, or comments once per outage, and again when its level changes, on that cause's issue (reopening it if it was closed); when a verdict shows a cause
-// is off, its issue gets a comment saying so and is closed. The watcher holds no token, so this is its hands:
+// is off, its issue gets a comment saying so and is closed. The watcher holds no GitHub token, so this is its hands:
 // `.github/workflows/ops-verdict.yml` runs it on a schedule with `issues: write` alone, and it can run by hand:
 //
 //   GITHUB_REPOSITORY=owner/name node scripts/ops-verdict.mjs [--url https://…/status] [--dry-run]
@@ -10,7 +10,8 @@
 // What is filed: a red alert (`staging_down`, `front_door`, `deploy_late`, `signed_in` when the signed-in run failed
 // on the commit staging serves, and `route_model` when a route's model is gone from Workers AI's catalog on it) and a
 // warn alert (`errors`, `tail_silent`, `github_unreachable`, `route_model` when no lookup of staging's commit in the
-// last twelve hours judged the routes, and `route_retiring` when a route's model has a retirement date ahead), each
+// last twelve hours judged the routes, `route_retiring` when a route's model has a retirement date ahead, and
+// `twin_refresh` when the watcher's own refresh of the twin to staging's commit failed), each
 // once it has been
 // listed for its grace; and `watcher_down`, its own cause, when the watcher gives no fresh verdict. Never filed:
 // `deploying` (a deploy in flight) and `twin_behind` (the signed-in copy lags staging after every deploy until it is
@@ -41,7 +42,7 @@ export const ERRORS_GRACE_MS = 75 * 60_000;
  * The alerts that are failures, and their level as the watcher judges them (scripts/ops-watcher/logic.mjs);
  * `route_model` is red only for a lookup that judged staging's commit (levelOf).
  */
-export const FILED = { staging_down: 'red', front_door: 'red', deploy_late: 'red', signed_in: 'red', route_model: 'red', route_retiring: 'warn', errors: 'warn', tail_silent: 'warn', github_unreachable: 'warn' };
+export const FILED = { staging_down: 'red', front_door: 'red', deploy_late: 'red', signed_in: 'red', route_model: 'red', route_retiring: 'warn', twin_refresh: 'warn', errors: 'warn', tail_silent: 'warn', github_unreachable: 'warn' };
 /** This script's own cause: the watcher gave no fresh verdict. */
 export const WATCHER_DOWN = 'watcher_down';
 /** How many times, and how far apart, the watcher is asked before it counts as down. */
@@ -68,7 +69,8 @@ const grace = (code) => (code === 'errors' ? ERRORS_GRACE_MS : GRACE_MS);
 export function unknowns(status) {
   const on = new Set((status?.alerts ?? []).map((a) => a?.code));
   const out = new Set();
-  if (on.has('staging_down')) out.add('front_door').add('deploy_late');
+  // Staging down: the watcher neither looks at the front door or the lag nor refreshes the twin.
+  if (on.has('staging_down')) out.add('front_door').add('deploy_late').add('twin_refresh');
   if (on.has('github_unreachable')) out.add('deploy_late');
   if (status?.signed_in?.same_code_as_staging !== true) out.add('signed_in');
   // A watcher without the route lookup, or a staging that is down, says nothing about the routes. A lookup that is

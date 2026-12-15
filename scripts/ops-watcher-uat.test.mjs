@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { describe, it } from 'node:test';
 import { authenticate, b64u, derSignature, loadPasskey, register } from './ops-watcher/passkey.mjs';
+import { refreshTwin } from './ops-watcher/refresh.mjs';
 import { modulesOf, syncTwin, UNPROVEN } from './ops-watcher/twin.mjs';
 import { modelTurn, REPLY_TEXT } from './ops-watcher/reply.mjs';
 import { ORIGIN, signedInRun } from './ops-watcher/uat.mjs';
@@ -619,6 +620,70 @@ describe('the twin of staging', () => {
     };
     await assert.rejects(sync(late), /custom domain/);
     assert.equal(a.label(), UNPROVEN);
+  });
+
+  // The watcher's own refresh (refresh.mjs, D-0049) over the account above, reached the way the watcher reaches the
+  // API: by fetch, on its own token. The fake Cloudflare puts the token and the account id in every error it gives,
+  // so a refresh that echoed one would carry it out.
+  const TOKEN = `planted-${'t0k3n'.repeat(8)}`;
+  const ACCOUNT = '0123456789abcdef'.repeat(2);
+  const refreshEnv = { UAT_REFRESH_TOKEN: TOKEN, UAT_REFRESH_ACCOUNT: ACCOUNT };
+  const NARROW = ['/workers/scripts/fletch-ops', '/r2/', '/d1/', '/tokens'];
+  function cloud(a, { wide = false, refuse = [], throwOn = null } = {}) {
+    return async (url, init) => {
+      if (throwOn !== null && url.includes(throwOn)) throw new TypeError(`fetch failed for ${url} with Bearer ${TOKEN}`);
+      assert.equal(init.headers.authorization, `Bearer ${TOKEN}`);
+      const u = new URL(url);
+      const prefix = `/client/v4/accounts/${ACCOUNT}`;
+      assert.ok(u.pathname.startsWith(prefix), u.pathname);
+      const path = `${u.pathname.slice(prefix.length).replace('/fletch-pv-1/', '/staging/')}${u.search}`;
+      const no = (status) => Response.json({ success: false, errors: [{ code: 10000, message: `refused ${TOKEN} on account ${ACCOUNT}` }] }, { status });
+      if (refuse.includes(path) || (!wide && NARROW.some((p) => path.startsWith(p)))) return no(403);
+      try {
+        const body = init.body instanceof FormData ? init.body : init.body ? JSON.parse(init.body) : undefined;
+        const result = await a.api({ method: init.method, path, body });
+        return typeof result === 'string' ? new Response(result) : Response.json({ success: true, result: result ?? null });
+      } catch (e) {
+        return no(e.status ?? 500);
+      }
+    };
+  }
+  const leaks = (x) => [TOKEN, ACCOUNT].filter((v) => JSON.stringify(x).includes(v));
+
+  it("refreshes on the watcher's own token, held to Editor on the twin and read on staging, and never makes a twin", async () => {
+    const a = account();
+    await syncTwin(a.api, { staging: 'staging', watcher: 'fletch-ops', wait: noWait });
+    a.calls.length = 0;
+    a.source = 'export default { moved: true };';
+    a.staging.bindings.find((b) => b.name === 'DEPLOY_COMMIT').text = 'c'.repeat(40);
+    const done = await refreshTwin(refreshEnv, { fetch: cloud(a), wait: noWait });
+    assert.deepEqual(done, { ok: true, commit: 'c'.repeat(40), code: null, error: null });
+    assert.deepEqual([a.label(), a.scripts.get('fletch-uat').source], ['c'.repeat(40), a.source]);
+    assert.equal(a.calls.some((c) => c.includes('/secrets') || c.startsWith('POST /r2') || c.startsWith('POST /vectorize')), false, a.calls.join('\n'));
+
+    // Each refusal comes before the first write, says what it is in its own words, and carries no secret.
+    const refused = async (opts, code, pattern) => {
+      a.calls.length = 0;
+      const r = await refreshTwin(refreshEnv, { fetch: cloud(a, opts), wait: noWait });
+      assert.deepEqual([r.ok, r.code, leaks(r)], [false, code, []], JSON.stringify(r));
+      assert.match(r.error, pattern);
+      assert.deepEqual(a.writes(), []);
+    };
+    a.staging.bindings.find((b) => b.name === 'DEPLOY_COMMIT').text = 'd'.repeat(40);
+    await refused({ wide: true }, 'TWIN_TOKEN_WIDE', /can GET \/r2\/buckets/);
+    await refused({ refuse: ['/workers/scripts/staging/deployments'] }, 'TWIN_TOKEN_SHORT', /cannot GET \/workers\/scripts\/fletch-pv-1\/deployments \(403\)/);
+    // The two account-wide reads a refresh makes, refused to a token scoped to two Workers: named, nothing written.
+    await refused({ refuse: ['/workers/scripts'] }, 'TWIN_REFRESH_FAILED', /^GET \/workers\/scripts answered 403$/);
+    await refused({ refuse: ['/workers/domains?service=fletch-uat'] }, 'TWIN_REFRESH_FAILED', /^GET \/workers\/domains\?service=fletch-uat answered 403$/);
+    await refused({ throwOn: '' }, 'TWIN_TOKEN_SHORT', /cannot GET/);
+    // An error that is not the refresh's own is never quoted: the fetch's message holds the URL and the token.
+    await refused({ throwOn: '/content/v2' }, 'TWIN_REFRESH_FAILED', /^the refresh stopped on an error of its own$/);
+    a.scripts.delete('fletch-uat');
+    await refused({}, 'TWIN_GONE', /make it by hand/);
+    // syncTwin on its own refuses to make a twin in refresh-only mode, before it writes anything.
+    a.calls.length = 0;
+    await assert.rejects(syncTwin(a.api, { staging: 'staging', watcher: 'fletch-ops', refreshOnly: true, wait: noWait }), /no twin to refresh/);
+    assert.deepEqual(a.writes(), []);
   });
 
   it('reads the modules out of the multipart content the API returns', () => {
