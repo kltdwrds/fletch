@@ -628,7 +628,10 @@ describe('the twin of staging', () => {
   const TOKEN = `planted-${'t0k3n'.repeat(8)}`;
   const ACCOUNT = '0123456789abcdef'.repeat(2);
   const refreshEnv = { UAT_REFRESH_TOKEN: TOKEN, UAT_REFRESH_ACCOUNT: ACCOUNT };
-  const NARROW = ['/workers/scripts/fletch-ops', '/r2/', '/d1/', '/tokens'];
+  // What Cloudflare refuses a token scoped to two Workers: the watcher's own Worker, the account's R2, D1 and
+  // tokens, and the account's Worker domains (no per-Worker permission reads that list; the first live refresh
+  // on 2026-12-15 got a 403 there).
+  const NARROW = ['/workers/scripts/fletch-ops', '/r2/', '/d1/', '/tokens', '/workers/domains'];
   // `open`: refused paths this token may read after all; `answers`: a status (or 'none', no answer) for one path;
   // `vanish`: the twin is deleted right after the first read of its settings, between the reach check and the refresh.
   function cloud(a, { refuse = [], throwOn = null, open = [], answers = {}, vanish = false } = {}) {
@@ -670,6 +673,10 @@ describe('the twin of staging', () => {
     assert.deepEqual(done, { ok: true, commit: 'c'.repeat(40), code: null, error: null });
     assert.deepEqual([a.label(), a.scripts.get('fletch-uat').source], ['c'.repeat(40), a.source]);
     assert.equal(a.calls.some((c) => c.includes('/secrets') || c.startsWith('POST /r2') || c.startsWith('POST /vectorize')), false, a.calls.join('\n'));
+    // It asks for nothing a token scoped to the two Workers is refused: no read of the account's Worker domains.
+    assert.equal(a.calls.some((c) => c.includes('/workers/domains')), false, a.calls.join('\n'));
+    // The workers.dev address is still turned off and read back on every refresh.
+    assert.deepEqual(a.calls.filter((c) => c.endsWith('/fletch-uat/subdomain')), ['POST /workers/scripts/fletch-uat/subdomain', 'GET /workers/scripts/fletch-uat/subdomain']);
 
     // Each refusal comes before the first write, says what it is in its own words, and carries no secret.
     const refused = async (opts, code, pattern) => {
@@ -696,9 +703,9 @@ describe('the twin of staging', () => {
     assert.deepEqual([r401.ok, r401.commit], [true, 'd'.repeat(40)]);
     a.staging.bindings.find((b) => b.name === 'DEPLOY_COMMIT').text = 'e'.repeat(40);
     await refused({ refuse: ['/workers/scripts/staging/deployments'] }, 'TWIN_TOKEN_SHORT', /cannot GET \/workers\/scripts\/fletch-pv-1\/deployments \(403\)/);
-    // The two account-wide reads a refresh makes, refused to a token scoped to two Workers: named, nothing written.
+    // The one account-level read a refresh still makes (the Worker list, for the twin's migration tag), refused:
+    // named, nothing written.
     await refused({ refuse: ['/workers/scripts'] }, 'TWIN_REFRESH_FAILED', /^GET \/workers\/scripts answered 403$/);
-    await refused({ refuse: ['/workers/domains?service=fletch-uat'] }, 'TWIN_REFRESH_FAILED', /^GET \/workers\/domains\?service=fletch-uat answered 403$/);
     await refused({ throwOn: '' }, 'TWIN_TOKEN_SHORT', /cannot GET/);
     // An error that is not the refresh's own is never quoted: the fetch's message holds the URL and the token.
     await refused({ throwOn: '/content/v2' }, 'TWIN_REFRESH_FAILED', /^the refresh stopped on an error of its own$/);

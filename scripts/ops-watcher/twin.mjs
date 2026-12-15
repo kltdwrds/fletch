@@ -124,7 +124,10 @@ async function assertNoDomain(api) {
  * error `codes` as numbers. `staging` and `watcher` are Worker names; `mainModule` names the entry module when
  * staging has several; `wait(ms)` is the pause between reads of an upload that has not shown yet (a test passes its
  * own). With `refreshOnly` it refuses, before any write, a twin that is not there: the watcher's own refresh
- * (refresh.mjs) never makes one, so it never mints keys or writes the watcher's secrets. Returns names and commits only.
+ * (refresh.mjs) never makes one, so it never mints keys or writes the watcher's secrets. A `refreshOnly` run also
+ * leaves out the custom-domain read: Cloudflare gives the account's Worker domains to no token scoped to single
+ * Workers, and such a token cannot attach a domain either. It still turns the workers.dev address off and reads
+ * that back. A run by hand keeps both domain checks. Returns names and commits only.
  */
 export async function syncTwin(api, { staging, watcher, mainModule, refreshOnly = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   if (new Set([staging, watcher, TWIN]).size !== 3) throw new Error('twin: staging, the watcher and the twin must be three Workers');
@@ -149,7 +152,7 @@ export async function syncTwin(api, { staging, watcher, mainModule, refreshOnly 
   if (!existing && !minted.SETUP_TOKEN) throw new Error('twin: staging has no setup token secret, so the watcher could not register');
   // Every refusal comes before the first write, a custom domain on a twin that stands among them.
   const metadata = twinMetadata(resources, main, existing, minted);
-  if (existing) await assertNoDomain(api);
+  if (existing && !refreshOnly) await assertNoDomain(api);
   if (!existing) {
     const buckets = await api({ method: 'GET', path: '/r2/buckets' });
     if (!buckets.buckets.some((b) => b.name === TWIN_BUCKET)) await api({ method: 'POST', path: '/r2/buckets', body: { name: TWIN_BUCKET } });
@@ -203,7 +206,7 @@ export async function syncTwin(api, { staging, watcher, mainModule, refreshOnly 
   // Proof, read back: no public address, and the same code as the version staging serves.
   const address = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/subdomain` });
   if (address.enabled !== false || address.previews_enabled !== false) throw new Error('twin: the twin still has a workers.dev address');
-  await assertNoDomain(api);
+  if (!refreshOnly) await assertNoDomain(api);
   await sameCode('first', first);
   if (commit) {
     // Proven: the same modules again, now with the commit, the secrets kept and nothing left to migrate.

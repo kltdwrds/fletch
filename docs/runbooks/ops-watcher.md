@@ -134,6 +134,9 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    real reply on the next check, inside D-0047's caps. Without the secrets nothing refreshes and the steps below are
    the way. Read-only on `fletch-pv-1` is not checked here (no read tells it from write without risking a write to
    staging): it is held by how the token is minted, with its stored policy read back before the secrets are written.
+   The watcher's refresh does not look for a custom domain on the twin: no token scoped to single Workers may read
+   the account's Worker domains, or attach one. It still turns the workers.dev address off and reads that back; the
+   refresh by hand below keeps the custom-domain check.
    To stop it: delete `fletch-uat-refresh` under the account's API tokens in the Cloudflare dashboard, then
    `wrangler secret delete UAT_REFRESH_TOKEN` for the watcher. To roll it, mint a new one with the same two
    permissions and write both secrets in the same Cloudflare session, so the value is never seen.
