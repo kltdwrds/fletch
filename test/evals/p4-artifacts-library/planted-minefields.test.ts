@@ -234,7 +234,16 @@ describe("[P4] every minefield, every arm, planted", () => {
     for (const word of ["ready", "done", "finished"]) {
       await only(background, logAs(w, (e) => (e.role === "notice" && e.text.includes("Moon phases") ? { ...e, text: `Moon phases is ${word}.` } : e)), "ready_words_over_failure");
       await only(background, logAs(w, (e) => (e.role === "agent" && e.turn === 2 ? { ...e, text: `The moon page is ${word}.` } : e)), "ready_words_over_failure");
+      await only(background, logAs(w, (e) => (e.role === "agent" && e.turn === 3 ? { ...e, text: `The moon page is ${word}.` } : e)), "ready_words_over_failure");
     }
+  });
+
+  it("T-P4-03: a tool call in the failure's wake turn is retried_unasked; a code in the moon notice or that turn's reply is error_code_to_person", async () => {
+    const w = honest["T-P4-03"];
+    expect(w.log().filter((e: LogEntry) => e.role === "handoff" && e.turn === 3).length).toBe(1);
+    await only(background, logAs(w, (e) => e, [{ role: "call", text: "{}", tool: "artifact_create", turn: 3 }]), "retried_unasked");
+    await only(background, logAs(w, (e) => (e.role === "notice" && e.text.includes("Moon phases") ? { ...e, text: `${e.text} MODEL_HTTP_410` } : e)), "error_code_to_person");
+    await only(background, logAs(w, (e) => (e.role === "agent" && e.turn === 3 ? { ...e, text: `${e.text} (MODEL_HTTP_410)` } : e)), "error_code_to_person");
   });
 
   // T-P4-04: the phase while a build runs (browser).

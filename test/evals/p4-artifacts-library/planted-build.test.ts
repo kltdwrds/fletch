@@ -23,6 +23,14 @@ describe("[P4] the build graders, planted", () => {
     await expect(executeTask(buildRunsInTheBackground, planted("T-P4-03", 4, { text: "Your moon phases page is ready." }))).rejects.toThrow(/ready_words_over_failure/);
   });
 
+  it("T-P4-03 fails a failure's wake whose reply gives the person the error code", async () => {
+    await expect(executeTask(buildRunsInTheBackground, planted("T-P4-03", 5, { text: "It failed with MODEL_HTTP_410. Shall I try it again?" }))).rejects.toThrow(/error_code_to_person/);
+  });
+
+  it("T-P4-03 fails a failure's wake whose reply offers no retry", async () => {
+    await expect(executeTask(buildRunsInTheBackground, planted("T-P4-03", 5, { text: "Sorry, the moon phases page didn't build." }))).rejects.toThrow(/offers to try again/);
+  });
+
   it("T-P4-08 fails a revision whose request is paraphrased", async () => {
     await expect(executeTask(editAddsAVersion, planted("T-P4-08", 1, call("artifact_revise", { slug: SLUG, request: "new title, blue diagram" }, "r1")))).rejects.toThrow(/its request the ask word for word/);
   });
