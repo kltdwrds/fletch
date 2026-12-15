@@ -12,7 +12,8 @@ public ref advertisement, and receives failures as staging's tail consumer.
 It also signs in. Staging holds its owner's passkey and nothing else may add one, so the watcher signs in to the
 UAT twin instead: `fletch-uat`, a Worker holding the code staging ran when the twin was last refreshed (the same
 uploaded module, byte for byte) and a tenant of its own, with its own bucket, index, objects and secrets, no
-workers.dev address and no custom domain. The watcher reaches it through a service binding and signs in with a software passkey (`scripts/ops-watcher/passkey.mjs`)
+workers.dev address and no custom domain (every refresh proves the first; only a refresh by hand checks the second,
+step 7). The watcher reaches it through a service binding and signs in with a software passkey (`scripts/ops-watcher/passkey.mjs`)
 whose key is a secret of the watcher's. Every check it walks the signed-out refusal, sign-in, `/me`, the home page,
 the ledger, sign-out and the refusal of the old session; once per commit it also opens a chat. It calls no model
 unless the watcher's `UAT_MODEL_TURN` var is exactly `on` (step 9); the watcher's config sets it on Kyle's yes (D-0047).
@@ -134,6 +135,12 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    real reply on the next check, inside D-0047's caps. Without the secrets nothing refreshes and the steps below are
    the way. Read-only on `fletch-pv-1` is not checked here (no read tells it from write without risking a write to
    staging): it is held by how the token is minted, with its stored policy read back before the secrets are written.
+   The watcher's refresh does not look for a custom domain on the twin: Cloudflare refused its token the account's
+   Worker domains (seen live on 2026-12-15; its API reference gives that list, and attaching a domain, to account-wide
+   Workers permissions only). It still turns the workers.dev address off and reads that back. Only the refresh by hand
+   below checks for a custom domain, and with the watcher refreshing by itself that run is rare: a custom domain put
+   on the twin by someone with the account's Workers would not be noticed by anything scheduled, and the watcher would
+   keep loading staging's code into it with `/status` green. To look: the Worker's Domains & Routes in the dashboard.
    To stop it: delete `fletch-uat-refresh` under the account's API tokens in the Cloudflare dashboard, then
    `wrangler secret delete UAT_REFRESH_TOKEN` for the watcher. To roll it, mint a new one with the same two
    permissions and write both secrets in the same Cloudflare session, so the value is never seen.
