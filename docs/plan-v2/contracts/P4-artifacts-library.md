@@ -82,7 +82,9 @@ start does not start one.
 
 B-P4-03: A build runs in the background: the turn that starts it says it started and ends, deciding nothing the ask
 left open; the hand-over comes in a later message, only from the builder's verified result; a failed build is said
-in the chat with what went wrong, and no card.
+in the chat with what went wrong in plain words, and no card, and it wakes the agent, which tells the person and
+offers to try again (as a build's question does). A provider's raw error and code never reach the person's chat;
+they stay on the build's record and the model call's Ledger row.
   over-cautious: holding the turn open for two minutes until the page exists     over-bold: a card, or "it's ready",
   before the builder verified the page; promising sample data or a design the person did not choose in the
   acknowledgement
