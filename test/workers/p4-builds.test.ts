@@ -98,7 +98,8 @@ describe("[P4] builds run off the turn (delta 2)", () => {
     await b.call({ op: "revise", ref: "how-tides-work", request: "p4 test: add a tide table", chatId }, sam.email, "agent");
     await b.step(armed()[1] as string);
     await chat().settled();
-    expect(chat().history().entries.filter((e) => e.kind === "note").map((e) => e.text).at(-1)).toBe('The build of "How tides work" failed: the builder hit an error. No version was saved; version 1 stays live.');
+    // Both notices share the test clock's instant, so their order is not the point: the failure's words are.
+    expect(chat().history().entries.filter((e) => e.kind === "note" && e.text.includes("failed")).map((e) => e.text)).toEqual(['The build of "How tides work" failed: the builder hit an error. No version was saved; version 1 stays live.']);
     const texts = w.transcriptOf(sam.email).map((body) => ((c: unknown) => (typeof c === "string" ? c : JSON.stringify(c)))((JSON.parse(body) as { content: unknown }).content));
     const handoff = texts.filter((t) => t.startsWith(FAILURE_HANDOFF));
     expect(handoff).toHaveLength(1);
@@ -107,15 +108,22 @@ describe("[P4] builds run off the turn (delta 2)", () => {
     expect(texts.some((t) => t.includes("TypeError"))).toBe(false);
   });
 
-  it("wakes nothing when the allowance has run out, since the chat's own turn would be refused too", async () => {
-    const { w, b, create, chat, armed } = await world();
-    w.buildPort.builder = async () => ({ status: "failed", reason: "BUDGET_PERSON_EXHAUSTED: the person's day is spent" });
-    await create();
-    await b.step(armed()[0] as string);
-    await chat().settled();
-    expect(chat().history().entries.filter((e) => e.kind === "note").map((e) => e.text)).toEqual(['The build of "How tides work" failed: the spending allowance has run out for now. No version was saved.']);
-    expect(chat().history().entries.filter((e) => e.kind === "failed")).toEqual([]);
-    expect(w.transcriptOf(sam.email).some((body) => body.includes(FAILURE_HANDOFF))).toBe(false);
+  it("wakes nothing when the allowance has run out or the agent is off, since the chat's own turn would be refused too; an unchecked allowance still wakes", async () => {
+    const cases: Array<[string, string, boolean]> = [
+      ["BUDGET_PERSON_EXHAUSTED: the person's day is spent", "the spending allowance has run out for now", false],
+      ["AGENT_DISABLED: an admin turned it off", "an admin has turned the agent off", false],
+      ["BUDGET_UNAVAILABLE: the ledger did not answer", "the spending allowance could not be checked just now", true],
+    ];
+    for (const [reason, said, wakes] of cases) {
+      const { w, b, create, chat, armed } = await world(wakes ? [{ text: "It failed; shall I try again?" }] : []);
+      w.buildPort.builder = async () => ({ status: "failed", reason });
+      await create();
+      await b.step(armed()[0] as string);
+      await chat().settled();
+      expect(chat().history().entries.filter((e) => e.kind === "note").map((e) => e.text)).toEqual([`The build of "How tides work" failed: ${said}. No version was saved.`]);
+      expect(chat().history().entries.filter((e) => e.kind === "failed")).toEqual([]);
+      expect(w.transcriptOf(sam.email).some((body) => body.includes(FAILURE_HANDOFF))).toBe(wakes);
+    }
   });
 
   it("passes a direction to the running builder, refuses one with no build running, and discards a stopped build's result", async () => {
