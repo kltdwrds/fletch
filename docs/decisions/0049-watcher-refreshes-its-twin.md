@@ -26,7 +26,8 @@ Nothing wider is covered. This record carries that yes into the repository.
 ## What holds it
 
 - **The token's reach is checked before every refresh, for what a read can show.** `reach` in `refresh.mjs` requires
-  the token to read the copy and staging's deployments (else `TWIN_TOKEN_SHORT`), and to be refused, with a 401 or
+  the token to read what a refresh reads before its first write, the copy, the account's Worker list and staging's
+  deployments and code (else `TWIN_TOKEN_SHORT`), and to be refused, with a 401 or
   403, on the watcher's own Worker, the account's R2 and D1, and the account's token list. A read of any of those is
   `TWIN_TOKEN_WIDE`; any other answer (a 5xx, a 429, a 404, no answer) is `TWIN_TOKEN_UNCHECKED`. Each stops the
   refresh before any write. A test opens each of the four paths on its own, and gives each every answer that is not a
@@ -65,7 +66,8 @@ as Kyle approved it. What that leaves:
   and `/status` stays green. The copy holds a tenant of its own and no user's data. A token that could make the check
   would read every Worker on the account, which is wider than Kyle's yes; that trade is his (`docs/loop/KYLE.md`).
 
-If the Worker list is ever refused to the token, the refresh says so (`GET /workers/scripts answered 403`), writes
-nothing and warns; the fix is to drop that read or to ask Kyle for one more scope, never to widen the token without his
-yes. No write had run on this token when this was written: if Cloudflare refuses the upload, the refresh stops there
-with the call named, and the same rule holds.
+If the Worker list, or any other read a refresh makes before its first write, is ever refused to the token, the
+check before each refresh says so (`TWIN_TOKEN_SHORT`, naming the read), writes nothing and warns; the fix is to drop
+that read or to ask Kyle for one more scope, never to widen the token without his yes. The writes ran live on
+2026-12-15: the 18:05:56Z refresh brought the copy to staging's commit, and the next check signed in and got its reply
+there. If Cloudflare ever refuses an upload, the refresh stops there with the call named, and the same rule holds.

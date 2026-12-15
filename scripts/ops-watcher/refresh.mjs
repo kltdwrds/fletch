@@ -36,14 +36,19 @@ export function cfApi(env, get = fetch) {
 /**
  * Calls the token must make, and calls it must be refused: Editor on the twin and read on staging, nothing wider. No
  * probe tells read from write on staging without risking a write there, so that half of the scope is held by how the
- * token is minted (D-0049), not here.
+ * token is minted (D-0049), not here. MUST_READ is what a refresh reads before its first write, so a token short of
+ * any of it is TWIN_TOKEN_SHORT before a try: the twin, the account's Worker list (for the twin's migration tag), and
+ * staging's deployments and code. The twin comes first: its 404 is TWIN_GONE.
  */
-export const MUST_READ = [`/workers/scripts/${TWIN}/settings`, `/workers/scripts/${STAGING_WORKER}/deployments`];
+export const MUST_READ = [`/workers/scripts/${TWIN}/settings`, '/workers/scripts', `/workers/scripts/${STAGING_WORKER}/deployments`, `/workers/scripts/${STAGING_WORKER}/content/v2`];
 export const MUST_NOT_READ = [`/workers/scripts/${WATCHER}/settings`, '/r2/buckets', '/d1/database', '/tokens'];
 /** The answers that mean the token was refused; any other answer to a MUST_NOT_READ probe proves nothing. */
 const REFUSED = new Set([401, 403]);
 
-/** The HTTP status a GET answered: 200, the error's status, or 0 when there was no answer (a timeout, a lost socket). */
+/**
+ * The HTTP status a GET answered: 200, the error's status, or 0 when there was no answer (a timeout, a lost socket).
+ * Only the status counts: staging's code answers 200 in multipart, which cfApi throws on carrying that 200.
+ */
 const probe = (api, path) =>
   api({ method: 'GET', path }).then(
     () => 200,
