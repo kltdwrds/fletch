@@ -98,7 +98,9 @@ describe('ops verdict: what is a failure, and when', () => {
 
     const [gone] = due(routes({ ok: false, checked: true }));
     assert.equal(gone.lines[0], `OPS_ROUTE_MODEL: the ops watcher has listed route_model (red) since ${since}`);
-    assert.ok(gone.lines.includes(`route models looked up at ${at(0)} on ${MAIN.slice(0, 12)}: retired or gone from Workers AI's catalog for job`), gone.lines.join('\n'));
+    assert.ok(gone.lines.includes(`route models looked up at ${at(0)} on ${MAIN.slice(0, 12)}: retired or gone from Workers AI's catalog for job (x)`), gone.lines.join('\n'));
+    const odd = due(routes({ ok: false, checked: true, models: { job: { model: '[x](y)', listed: false } } }))[0];
+    assert.ok(odd.lines.some((l) => l.endsWith('catalog for job (model unknown)')), odd.lines.join('\n'));
     assert.ok(!gone.lines.join('\n').includes('@'));
 
     // Not checked: an older commit's lookup, lookups that keep failing, or none at all. A warning, said as such.
@@ -160,6 +162,18 @@ describe('ops verdict: one issue a cause for its whole life, closed only when a 
     assert.deepEqual(run(gh, verdict({ now: 5 * GRACE_MS, alerts: down(at(4 * GRACE_MS)) })), ['staging_down: reopened #300']);
     assert.deepEqual([gh.issues.length, issue.state], [1, 'OPEN'], 'the same issue, reopened: never a second one');
     assert.deepEqual(run(gh, verdict({ now: 6 * GRACE_MS, alerts: down(at(4 * GRACE_MS)) })), ['staging_down: unchanged #300']);
+  });
+
+  it('reports a route_model warning again when it turns red, with no new since', () => {
+    const gh = fakeGh();
+    const alerts = [{ code: 'route_model', since: at(0) }];
+    const routes = { ok: null, checked: false, checked_at: at(0), commit: OLD, same_code_as_staging: false, last_failed_at: null, models: { job: { model: 'x', listed: true } } };
+    assert.deepEqual(run(gh, verdict({ now: GRACE_MS, alerts, routes })), ['route_model: created']);
+    assert.deepEqual(run(gh, verdict({ now: 2 * GRACE_MS, alerts, routes })), ['route_model: unchanged #300']);
+    const red = { ...routes, ok: false, checked: true, commit: MAIN, same_code_as_staging: true, models: { job: { model: 'x', listed: false } } };
+    assert.deepEqual(run(gh, verdict({ now: 3 * GRACE_MS, alerts, routes: red })), ['route_model: commented #300']);
+    assert.match(gh.issues[0].comments.at(-1).body, /listed route_model \(red\)[\s\S]*catalog for job \(x\)/);
+    assert.deepEqual(run(gh, verdict({ now: 4 * GRACE_MS, alerts, routes: red })), ['route_model: unchanged #300']);
   });
 
   it('keeps an issue whose cause the verdict cannot judge: hidden by staging_down or github_unreachable, or a signed-in run off staging', () => {
