@@ -79,10 +79,12 @@ describe("[P2] a bare URL in a reply, in Chromium", () => {
     await composer(desk.pg).fill("Link scheme");
     await composer(desk.pg).press("Enter");
     await thread(desk.pg).getByText(bareScheme, { exact: true }).waitFor();
+    // A reply is Markdown (chat core): its bold marks are drawn as bold, not as words.
+    const shown = (text: string) => text.replace(/\*\*(.+)\*\*/, "$1");
     for (const [i, [text]] of urls.entries()) {
       await composer(desk.pg).fill(`Link ${i}`);
       await composer(desk.pg).press("Enter");
-      await thread(desk.pg).getByText(text.slice(-6), { exact: false }).first().waitFor();
+      await thread(desk.pg).getByText(shown(text).slice(-6), { exact: false }).first().waitFor();
     }
     // A reply's anchors are drawn when its turn ends, a little after its words.
     await thread(desk.pg).getByRole("link").nth(urls.length - 1).waitFor();
@@ -90,7 +92,8 @@ describe("[P2] a bare URL in a reply, in Chromium", () => {
     expect(drawn).toEqual(urls.map(([, href]) => [href, href]));
     // Each reply still reads as written: the marks the address dropped are drawn as words beside it.
     const all = await thread(desk.pg).innerText();
-    expect([bareScheme, ...urls.map(([text]) => text)].filter((t) => !all.includes(t))).toEqual([]);
+    expect([bareScheme, ...urls.map(([text]) => shown(text))].filter((t) => !all.includes(t))).toEqual([]);
+    expect(await thread(desk.pg).locator("strong > a").getAttribute("href")).toBe("https://example.com/b");
     await desk.ctx.close();
   }, 60_000);
 });

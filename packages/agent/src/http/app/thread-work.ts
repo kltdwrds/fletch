@@ -155,14 +155,20 @@ function shareState(c, d, act, t, p) {
 // A bare URL keeps balanced, unnested parentheses (a Wikipedia disambiguation) and drops a sentence's, a quote's or
 // markdown's closing marks; CJK punctuation and full-width forms end it, as a space does.
 const LINK = /\\[([^\\]\\n]+)\\]\\(([^)\\s]+)\\)|(https?:\\/\\/(?:[^\\s<>()\\[\\]"\`\u201c\u201d\u00ab\u00bb\u2014\u3000-\u303f\uff00-\uffef]|\\([^\\s<>()\\[\\]"\`\u201c\u201d\u00ab\u00bb\u2014\u3000-\u303f\uff00-\uffef]*\\))+)/gi;
-${CAPTURE_ITEM_SCRIPT}function linked(d) {
+${CAPTURE_ITEM_SCRIPT}// The agent's reply as Markdown (chat core: the shared renderer, \`markdown.ts\`): its headings, lists, emphasis, code
+// and quotes drawn, each run of words with its links drawn as \`linkedWords\` draws them, and its line breaks kept.
+function linked(d) {
   const text = d.raw, b = d.bubble;
+  if (b && typeof text === "string") { b.textContent = ""; b.replaceChildren(); delete b.dataset.flow; mdRender(b, text, { inline: linkedWords, breaks: true, bare: true }); }
   // A capture link (F36) is drawn as its item after the words, whatever else the bubble holds.
-  if (!b || typeof text !== "string" || !text.match(LINK)) return captureItems(d);
-  b.textContent = ""; b.replaceChildren(); delete b.dataset.flow;
+  captureItems(d);
+}
+// One run of the agent's words: its Markdown marks, and in the words outside a code span its links as above.
+function linkedWords(b, text) { mdInline(b, text, linkRun); }
+function linkRun(b, text) {
   let at = 0;
   for (const m of text.matchAll(LINK)) {
-    if (m.index > at) b.append(text.slice(at, m.index));
+    if (m.index > at) b.append(el("span", text.slice(at, m.index)));
     at = m.index + m[0].length;
     if (m[3]) {
       // A sentence's closing punctuation stays words, not part of the address.
@@ -178,7 +184,6 @@ ${CAPTURE_ITEM_SCRIPT}function linked(d) {
     else if (/^https?:\\/\\//i.test(m[2])) { const a = el("a", m[1]); a.href = m[2]; a.target = "_blank"; a.rel = "noopener noreferrer"; b.append(a); }
     else b.append(m[0]);
   }
-  if (at < text.length) b.append(text.slice(at));
-  captureItems(d);
+  if (at < text.length) b.append(el("span", text.slice(at)));
 }
 `;

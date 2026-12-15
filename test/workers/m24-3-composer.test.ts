@@ -78,7 +78,39 @@ describe("[M24.3] the composer's attach control, in the canvas's shape", () => {
     await p.type("When are the pears pruned?");
     expect(sends()).toMatchObject([{ type: "send", text: "When are the pears pruned?", attachments: [id] }]);
     expect(p.byId("attached").hidden).toBe(true);
-    expect(p.bubbles().at(-1)).toEqual(["m you pending", "When are the pears pruned? · + orchard.pdf"]);
+    // The file is its own item above the words, with its name and kind; the bubble holds the words alone (chat core).
+    expect(p.bubbles().at(-1)).toEqual(["m you pending", "orchard.pdf PDF When are the pears pruned?"]);
+    const sent = p.log.children.at(-1);
+    expect(sent?.children.map((c) => c.className.split(" ")[0])).toEqual(["qf-attached", "qf-bubble"]);
+    expect(sent?.children[0]?.children[0]?.dataset.attachment).toBe(id);
+    expect(sent?.children[1]?.text()).toBe("When are the pears pruned?");
+  });
+
+  it("a message from history draws each attachment from its own id's link, with its name and kind, and never reads the whole list (chat core)", async () => {
+    const files = attachmentWorld();
+    const pdf = ((await files.upload(ada.email, "orchard.pdf", PDF)).body.attachment as { id: string }).id;
+    const png = ((await files.upload(ada.email, "rows.png", PNG)).body.attachment as { id: string }).id;
+    const asked: string[] = [];
+    const answers: Array<Record<string, unknown>> = [];
+    const p = await page({
+      onSend() {},
+      fetch: (path, init) => {
+        if (!path.startsWith("/app/attachments")) return Promise.resolve(null);
+        asked.push(`${init?.method ?? "GET"} ${path}`);
+        return track(files.http(ada.email, init?.method ?? "GET", path).then((r) => (answers.push(r.body as Record<string, unknown>), new Response(JSON.stringify(r.body), { status: r.status }))));
+      },
+    });
+    const s = p.sockets[0] as NonNullable<(typeof p.sockets)[0]>;
+    p.open(s);
+    p.deliver(s, { type: "history", running: null, entries: [{ kind: "you", text: "the rows", attachments: [pdf, png], at: 1, mid: "m1" }] });
+    await settle();
+    // The page's list path is an upload's in the browser UATs, so an item is read by its id alone.
+    expect(asked.sort()).toEqual([`GET /app/attachments/${pdf}/link`, `GET /app/attachments/${png}/link`].sort());
+    const items = p.log.children.at(-1)?.children[0]?.children ?? [];
+    expect(items.map((i) => [i.className, i.text()])).toEqual([["qf-att", "orchard.pdf PDF"], ["qf-att qf-att--image", ""]]);
+    expect((items[1]?.children[0] as unknown as { src?: string } | undefined)?.src).toMatch(new RegExp(`^/app/attachments/${png}\\?exp=\\d+&sig=`));
+    // The link's answer carries the row's own view, never its storage key.
+    expect(answers.every((a) => a.attachment && !("key" in a) && !JSON.stringify(a).includes("sha256"))).toBe(true);
   });
 
   it("a pasted image is uploaded as pasted; one over 8 MB is said in the route's words on its chip, with its code, and not sent", async () => {

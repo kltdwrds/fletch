@@ -9,9 +9,11 @@ export type AttachmentLinkCall = { op: "link"; id: string; download?: boolean } 
 
 export async function runAttachmentCall(store: Pick<PersonAttachments, "call">, links: Pick<PersonLinks, "attachmentLink" | "attachmentLinked">, by: string, c: AttachmentCall | AttachmentLinkCall): Promise<unknown> {
   if (c?.op === "link") {
-    const r = (await store.call(by, { op: "get", id: c.id })) as { ok?: boolean };
+    const r = (await store.call(by, { op: "get", id: c.id })) as { ok?: boolean; attachment?: unknown };
     if (r?.ok !== true) return r;
-    return links.attachmentLink(c.id, c.download === true, by);
+    // The row's own view comes back with its link (never its storage key), so the chat draws an item by its id alone.
+    const link = await links.attachmentLink(c.id, c.download === true, by);
+    return link.ok ? { ...link, attachment: r.attachment } : link;
   }
   if (c?.op === "linked") {
     const v = await links.attachmentLinked({ id: String(c.id ?? ""), exp: String(c.exp ?? ""), sig: String(c.sig ?? "") }, by);

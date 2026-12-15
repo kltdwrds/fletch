@@ -28,9 +28,10 @@ export type ChatFrame =
    * now, and says the agent is working until `turn_done` or `turn_failed`. `id` is the page's own id
    * for the send, so the tab that sent it matches it; another tab of the owner draws `text`. A turn that
    * continues after a decision (M20.1) has no `text`: nothing the person typed starts it. `mid` is the stored
-   * message's history id (F10), so a reaction on it lands before the turn ends.
+   * message's history id (F10), so a reaction on it lands before the turn ends. `text` is the person's words alone
+   * and `attachments` the ids of what they attached (`personWords`), as the page's history gives them.
    */
-  | { type: "turn_started"; turn: string; text?: string; id?: string; mid?: string }
+  | { type: "turn_started"; turn: string; text?: string; id?: string; mid?: string; attachments?: string[] }
   /**
    * `chars` is the length of the reply text this turn streamed (deltas and messages, M19.1): a page that drew less asks for the history.
    * `usage` is the turn's tokens (G-02, `slash.ts` `turnUsage`): the page draws them under the reply while the person's usage display is on.
@@ -44,7 +45,7 @@ export type ChatFrame =
   /** `code` and `reason` for programs; `text` is what the person reads (M17.1). */
   | { type: "turn_failed"; turn: string; code: string; reason: string; text: string }
   /** The person's message is stored while a turn runs (M24.2); `id` is the page's id for the send, `mid` its history id (F10). */
-  | { type: "queued"; turn: string; id?: string; ordinal: number; text: string; mid?: string }
+  | { type: "queued"; turn: string; id?: string; ordinal: number; text: string; mid?: string; attachments?: string[] }
   /** A Stop was taken: the turn ends at its next step boundary. */
   | { type: "turn_stopping"; turn: string }
   /** The turn ended stopped; `effects` are words for what it had already done. */

@@ -43,7 +43,7 @@ export type HistoryEntry =
    * message. `reactions` are the agent's and the owner's (F10), the agent's first, absent when none stands; `quote` is
    * what the message replied to, drawn above it.
    */
-  | { kind: "you"; text: string; at: number; id?: string; mid: string; reactions?: Reaction[]; quote?: { mid: string; who: QuoteWho; text: string } }
+  | { kind: "you"; text: string; at: number; id?: string; mid: string; reactions?: Reaction[]; quote?: { mid: string; who: QuoteWho; text: string }; attachments?: string[] }
   | { kind: "agent"; text: string; at: number; mid: string; reactions?: Reaction[] }
   | { kind: "note" | "thinking"; text: string; at: number }
   | { kind: "failed"; text: string; at: number; turn: string; code: string; reason: string }
@@ -51,6 +51,39 @@ export type HistoryEntry =
   | { kind: "stopped"; text: string; at: number; turn: string; effects: string[] }
   | { kind: "card"; text: string; at: number; card: CardView }
   | { kind: "link"; text: string; at: number; card: LinkCard };
+
+/**
+ * The block a send's attachments add after the person's words, for the model (`chat/socket.ts`): from the first
+ * `[attachment <id>]` line, at the start or after a blank line, to the end. A line's words may run over several
+ * lines (a voice note's transcript), so the block is cut whole, never line by line.
+ */
+const ATTACHED = /(?:^|\n\n)(\[attachment [0-9a-f-]{36}\] [\s\S]*)$/;
+const ATTACHMENT_ID = /\[attachment ([0-9a-f-]{36})\] /g;
+
+/**
+ * The person's words and the ids of what they attached, apart (chat core): the page draws each attachment as its own
+ * item above the words, never the model's line in the person's bubble. The stored message keeps both for the model.
+ */
+export function personWords(text: string): { text: string; attachments?: string[] } {
+  const block = ATTACHED.exec(text);
+  if (!block) return { text };
+  const ids = [...(block[1] as string).matchAll(ATTACHMENT_ID)].map((m) => m[1] as string);
+  return { text: text.slice(0, block.index).trimEnd(), attachments: ids };
+}
+
+/**
+ * The history as the page draws it (chat core): each of the person's messages as their words and the ids of what they
+ * attached, and a quote of one as its words. Everything else that reads history (the model's `chat_history`, a
+ * reply's quote lead, the reactions lead, search) keeps the stored text with its `[attachment <id>]` lines.
+ */
+export function forPage(snapshot: HistorySnapshot): HistorySnapshot {
+  const entries = snapshot.entries.map((e): HistoryEntry => {
+    if (e.kind !== "you") return e;
+    const quote = e.quote?.who === "you" ? { ...e.quote, text: personWords(e.quote.text).text } : e.quote;
+    return { ...e, ...personWords(e.text), ...(quote ? { quote } : {}) };
+  });
+  return { ...snapshot, entries };
+}
 
 /** What a page is sent on open, reconnect and check: the entries, and the turn still running, if any. */
 export interface HistorySnapshot {

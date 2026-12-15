@@ -68,6 +68,24 @@ const rowOf = (host: El, title: string) => host.children.find((r) => r.dataset.c
 const menuItems = (p: { byId(id: string): El }) => p.byId("menu").children.map((c) => c.id || c.text());
 
 describe("[M27.3] the thread on MessageBubble", () => {
+  it("an agent reply is drawn as Markdown: its paragraphs, list, emphasis and code, with its links and line breaks kept (chat core)", async () => {
+    const p = await threadPage();
+    const text = "**Plan** for Tuesday:\n- pack the *boots*\n- read `notes.md`\n\nDetails at https://example.com/plan.\nSee you then.\n\nRun `curl https://example.com/x` or open **https://example.com/b**";
+    p.deliver(p.s, { type: "history", running: null, entries: [{ kind: "agent", text, at: 1, mid: "m1" }] });
+    const b = bubbleOf(p.log.children.at(-1)) as El;
+    const shape = (n: El): unknown => (n.tag ? [n.tag, ...n.children.map(shape)] : n.textContent);
+    expect(b.children.map(shape)).toEqual([
+      ["p", ["strong", ["span"]], ["span"]],
+      ["ul", ["li", ["span"], ["em", ["span"]]], ["li", ["span"], ["code"]]],
+      ["p", ["span"], ["a"], ["span"]],
+      // An address in a code span stays code; one in bold is a link inside the bold.
+      ["p", ["span"], ["code"], ["span"], ["strong", ["a"]]],
+    ]);
+    const leaves = (n: El): string[] => (n.children.length ? n.children.flatMap(leaves) : [n.textContent]);
+    expect(leaves(b)).toEqual(["Plan", " for Tuesday:", "pack the ", "boots", "read ", "notes.md", "Details at ", "https://example.com/plan", ".\nSee you then.", "Run ", "curl https://example.com/x", " or open ", "https://example.com/b"]);
+    expect(((b.children[2] as El).children[1] as unknown as { href: string }).href).toBe("https://example.com/plan");
+  });
+
   it("each message is the canvas's .msg holding the bubble; a run from one side groups its corners, and anything else breaks the run", async () => {
     const p = await threadPage();
     p.deliver(p.s, {
@@ -101,7 +119,8 @@ describe("[M27.3] the thread on MessageBubble", () => {
     ]);
     // Message content is data: markup in a message is drawn as its text.
     p.deliver(p.s, { type: "message", text: "<img src=x onerror=alert(1)>" });
-    expect(bubbleOf(p.log.children.at(-1))?.textContent).toBe("<img src=x onerror=alert(1)>");
+    // The reply is drawn as Markdown now (chat core), so its words sit in the paragraph's text nodes.
+    expect(bubbleOf(p.log.children.at(-1))?.text()).toBe("<img src=x onerror=alert(1)>");
   });
 
   it("the date divider sits between entries a day or an hour apart: the day across a day, the time inside one", async () => {

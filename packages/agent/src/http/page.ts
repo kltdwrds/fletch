@@ -22,6 +22,7 @@ import { FEED_IDEAS_CSS, FEED_IDEAS_MARKUP, FEED_IDEAS_SCRIPT } from "./app/feed
 import { GOALS_FEED_CSS, GOALS_FEED_MARKUP, GOALS_FEED_SCRIPT } from "./app/goals-feed.ts";
 import { AUDIO_CSS, AUDIO_SCRIPT } from "./app/audio.ts";
 import { LIBRARY_CSS, LIBRARY_MARKUP, LIBRARY_SCRIPT } from "./app/library.ts";
+import { MARKDOWN_SCRIPT } from "./app/markdown.ts";
 import { PANEL_CSS, PANEL_MARKUP, PANEL_SCRIPT } from "./app/panel.ts";
 import { CHATS_FILTER_CSS, CHATS_FILTER_SCRIPT } from "./app/chats-filter.ts";
 import { SEARCH_CSS, SEARCH_MARKUP, SEARCH_SCRIPT } from "./app/search.ts";
@@ -66,6 +67,7 @@ ${shellMarkup({ chat: CHAT_MARKUP, views: FEED_IDEAS_MARKUP + GOALS_FEED_MARKUP 
 <script>
 ${RECONNECT_SCRIPT}
 ${COMMON_SCRIPT}
+${MARKDOWN_SCRIPT}
 ${CHAT_SCRIPT}
 ${SETTINGS_SCRIPT}
 ${LIBRARY_SCRIPT}

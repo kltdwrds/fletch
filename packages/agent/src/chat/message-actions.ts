@@ -7,7 +7,7 @@
 import { fence } from "../context/fence.ts";
 import { agentReactionRefusal } from "./agent-reaction.ts";
 import type { ChatFrame } from "./frames.ts";
-import type { HistoryEntry } from "./history.ts";
+import { type HistoryEntry, personWords } from "./history.ts";
 import { REACTIONS } from "./reactions.ts";
 import { clip } from "./stop.ts";
 
@@ -103,7 +103,7 @@ export function reactionRefusal(owner: string | null, person: string, emoji: str
  * offer their actions without drawing the thread again; it matches each to its drawn bubble by side and words.
  */
 export function namedSince(entries: HistoryEntry[], since: number): Array<{ mid: string; who: QuoteWho; text: string; at: number }> {
-  return entries.filter((e): e is Message => (e.kind === "you" || e.kind === "agent") && e.at >= since).map((e) => ({ mid: e.mid, who: e.kind === "you" ? "you" : "agent", text: e.text, at: e.at }));
+  return entries.filter((e): e is Message => (e.kind === "you" || e.kind === "agent") && e.at >= since).map((e) => ({ mid: e.mid, who: e.kind === "you" ? "you" : "agent", text: e.kind === "you" ? personWords(e.text).text : e.text, at: e.at }));
 }
 
 export type ReactResult = { ok: true; mid: string; emoji: string | null } | { ok: false; code: "CHAT_NOT_OWNER" | "REACTION_UNKNOWN" | "MESSAGE_NOT_FOUND" };

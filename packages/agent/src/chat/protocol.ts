@@ -4,7 +4,7 @@
 // From M18.1 a `send` may carry the page's own id for it, echoed on `turn_started` and on a refusal,
 // and `sync` asks for the history again: the page sends it once on the person's action (the tab coming
 // back, focus, the network back) to prove its socket answers, never on a timer (Q33).
-import type { HistorySnapshot } from "./history.ts";
+import { forPage, type HistorySnapshot } from "./history.ts";
 
 export type ClientFrame =
   | { type: "send"; text: string; timeZone?: string; id?: string; attachments?: string[]; quote?: string }
@@ -93,5 +93,5 @@ export function ownerOnly<C extends { state: unknown }>(connections: Iterable<C>
  */
 export function connectFrame(person: string | null, owner: string | null, read: () => HistorySnapshot): { ok: true; frame: ProtocolFrame } | { ok: false; code: AdmitCode } {
   const code = admit(person, owner);
-  return code ? { ok: false, code } : { ok: true, frame: { type: "history", ...read() } };
+  return code ? { ok: false, code } : { ok: true, frame: { type: "history", ...forPage(read()) } };
 }
