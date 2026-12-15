@@ -5,7 +5,7 @@
 // chip with its code kept, and the refused file is not sent.
 import { describe, expect, it } from "vitest";
 import { PASTED_IMAGE_MAX } from "../../packages/agent/src/attachments/caps.ts";
-import { ATTACH_TEXT, CHAT_MARKUP } from "../../packages/agent/src/http/app/chat.ts";
+import { CHAT_MARKUP } from "../../packages/agent/src/http/app/chat.ts";
 import { ada, attachmentWorld } from "./support/attachment-world.ts";
 import { page } from "./support/page-harness.ts";
 
@@ -86,6 +86,50 @@ describe("[M24.3] the composer's attach control, in the canvas's shape", () => {
     expect(sent?.children[1]?.text()).toBe("When are the pears pruned?");
   });
 
+  it("a send waiting on its upload keeps what the person does meanwhile: words typed since stay, and a move to a new chat sends nothing (chat core)", async () => {
+    const files = attachmentWorld();
+    const held: Array<() => void> = [];
+    const frames: Array<Record<string, unknown>> = [];
+    const asked: string[] = [];
+    const p = await page({
+      onSend: (d) => frames.push(JSON.parse(d)),
+      fetch: (path, init) => {
+        if (path !== "/app/attachments") {
+          asked.push(`${init?.method ?? "GET"} ${path}`);
+          return Promise.resolve(null);
+        }
+        return new Promise<void>((r) => held.push(r)).then(() => track(files.http(ada.email, "POST", path, init?.body as unknown as FormData).then((r) => new Response(JSON.stringify(r.body), { status: r.status }))));
+      },
+    });
+    const s = p.sockets[0] as NonNullable<(typeof p.sockets)[0]>;
+    p.open(s);
+    p.deliver(s, { type: "history", entries: [], running: null });
+    const sends = () => frames.filter((f) => f.type === "send");
+    const choose = async (name: string) => {
+      Object.assign(p.byId("file"), { files: [new File([PDF], name, { type: "application/pdf" })] });
+      await (p.byId("file") as unknown as { onchange: () => unknown }).onchange();
+    };
+    await choose("orchard.pdf");
+    void p.type("see this");
+    await ticks();
+    p.byId("t").value = "and the plums?";
+    held.shift()?.();
+    await settle();
+    expect(sends()).toMatchObject([{ text: "see this" }]);
+    expect(p.byId("t").value).toBe("and the plums?");
+    // Waiting again, the person opens a new chat: the send never goes, here or there.
+    await choose("rows.pdf");
+    void p.type("these rows");
+    await ticks();
+    await p.byId("new-chat").onclick?.();
+    expect(p.location.pathname).toBe("/chats/new");
+    held.shift()?.();
+    await settle();
+    expect(sends()).toHaveLength(1);
+    expect(asked.filter((a) => a === "POST /app/chats")).toEqual([]);
+    expect(p.log.text()).not.toContain("these rows");
+  });
+
   it("a message from history draws each attachment from its own id's link, with its name and kind, and never reads the whole list (chat core)", async () => {
     const files = attachmentWorld();
     const pdf = ((await files.upload(ada.email, "orchard.pdf", PDF)).body.attachment as { id: string }).id;
@@ -135,31 +179,53 @@ describe("[M24.3] the composer's attach control, in the canvas's shape", () => {
     expect(sends()[0]?.attachments).toHaveLength(1);
   });
 
-  it("a send waits for an upload still running, and says so", async () => {
+  it("a send with an upload still running leaves at once with a spinner over the file, and goes with its id once the upload is in; one refused on the way never goes (chat core)", async () => {
     const files = attachmentWorld();
-    let release: () => void = () => {};
+    const held: Array<() => void> = [];
     const frames: Array<Record<string, unknown>> = [];
     const p = await page({
       onSend: (d) => frames.push(JSON.parse(d)),
       fetch: (path, init) => {
         if (path !== "/app/attachments") return Promise.resolve(null);
-        const held = new Promise<void>((r) => {
-          release = r;
-        });
-        return held.then(() => track(files.http(ada.email, "POST", path, init?.body as unknown as FormData).then((r) => new Response(JSON.stringify(r.body), { status: r.status }))));
+        return new Promise<void>((r) => held.push(r)).then(() => track(files.http(ada.email, "POST", path, init?.body as unknown as FormData).then((r) => new Response(JSON.stringify(r.body), { status: r.status }))));
       },
     });
     const s = p.sockets[0] as NonNullable<(typeof p.sockets)[0]>;
     p.open(s);
     p.deliver(s, { type: "history", entries: [], running: null });
-    Object.assign(p.byId("file"), { files: [new File([PDF], "orchard.pdf")] });
+    const sends = () => frames.filter((f) => f.type === "send");
+    Object.assign(p.byId("file"), { files: [new File([PDF], "orchard.pdf", { type: "application/pdf" })] });
     await (p.byId("file") as unknown as { onchange: () => unknown }).onchange();
-    await p.type("see this");
-    expect(frames.filter((f) => f.type === "send")).toEqual([]);
-    expect(p.bubbles().at(-1)).toEqual(["m note", ATTACH_TEXT.wait]);
-    release();
+    void p.type("see this");
+    await ticks();
+    // Drawn at once, the file its own item with a spinner over it; nothing has gone yet, and no note says wait.
+    const sent = p.log.children.at(-1);
+    expect(p.bubbles().at(-1)).toEqual(["m you pending", "orchard.pdf PDF see this"]);
+    expect(sent?.children[0]?.children[0]?.attrs["aria-busy"]).toBe("true");
+    expect(sent?.children[0]?.children[0]?.children.map((c) => c.className)).toContain("qf-spinner");
+    expect(sends()).toEqual([]);
+    expect(p.byId("attached").children.every((c) => c.hidden)).toBe(true);
+    held.shift()?.();
     await settle();
-    await p.type("see this");
-    expect(frames.filter((f) => f.type === "send")).toMatchObject([{ attachments: [(files.rows(ada.email)[0] as { id: string }).id] }]);
+    const id = (files.rows(ada.email)[0] as { id: string }).id;
+    expect(sends()).toMatchObject([{ text: "see this", attachments: [id] }]);
+    expect(sent?.children[0]?.children[0]?.attrs["aria-busy"]).toBe("false");
+    expect(sent?.children[0]?.children[0]?.children.map((c) => c.className)).not.toContain("qf-spinner");
+    expect(p.byId("attached").hidden).toBe(true);
+    // A pasted image over the cap, refused while the send waits: nothing goes, the bubble is taken back, the chip
+    // says why, and the words are still in the composer.
+    (p.byId("t") as unknown as { onpaste: (e: unknown) => unknown }).onpaste({
+      preventDefault() {},
+      clipboardData: { items: [{ kind: "file", type: "image/png", getAsFile: () => new File([new Uint8Array(PASTED_IMAGE_MAX + 1)], "big.png", { type: "image/png" }) }] },
+    });
+    void p.type("and this");
+    await ticks();
+    expect(p.bubbles().at(-1)).toEqual(["m you pending", "and this"]);
+    held.shift()?.();
+    await settle();
+    expect(sends()).toHaveLength(1);
+    expect(p.bubbles().at(-1)?.[1]).not.toBe("and this");
+    expect(p.byId("attached").children[0]?.dataset.code).toBe("ATTACHMENT_TOO_LARGE_PASTED");
+    expect(p.byId("t").value).toBe("and this");
   });
 });

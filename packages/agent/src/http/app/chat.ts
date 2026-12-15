@@ -79,7 +79,6 @@ export const ATTACH_TEXT = {
   uploading: "Uploading…",
   remove: "Remove",
   failed: "Not attached: the upload did not go through. Try again.",
-  wait: "Wait for the upload to finish, then send.",
 };
 
 /**
@@ -192,6 +191,8 @@ let reply = null, thinking = null, conn = null, chatId = null, mainId = null, fr
 let drafting = false, draft = "", held = null, queued = null;
 // Files staged for the next message (M24.3): each uploaded as soon as it is chosen or pasted, and sent by id.
 let staged = [];
+// A send waiting on its files' uploads (chat core): the next send waits until it has gone, so the order holds.
+let holding = false;
 // The turn the page shows working and how much of its reply text it drew (M19.1); watch is its quiet-socket check.
 let current = null, drawn = 0, watch = null;
 // Sends the chat has not answered yet, by the page's id for each: drawn faint until turn_started. A send
@@ -498,21 +499,6 @@ function connect(id) {
 }
 ${CHATS_SCRIPT}const ATTACH = ${JSON.stringify(ATTACH_TEXT)};
 function drawStaged() { $("attached").hidden = !$("attached").children.length; drawSend(); }
-async function upload(file, pasted) {
-  const s = { id: null, name: file.name || "pasted image", ready: false, mime: file.type || "", url: /^image\\/(png|jpeg|gif|webp)$/.test(file.type || "") && URL.createObjectURL ? URL.createObjectURL(file) : null };
-  s.chip = el("span", s.name + " · " + ATTACH.uploading); s.chip.className = "qf-chip chip"; $("attached").append(s.chip); staged.push(s); drawStaged();
-  const fd = new FormData(); fd.append("file", file, file.name || "pasted.png"); if (pasted) fd.append("pasted", "1");
-  let r = null, b = {};
-  try { r = await api("/app/attachments", { method: "POST", body: fd }); b = await r.json().catch(() => ({})); } catch (e) {}
-  // type=button: an untyped button in the form is its default, so Enter in the composer would press it and drop the file.
-  const x = el("button", "×"); x.type = "button"; x.setAttribute("aria-label", ATTACH.remove);
-  x.onclick = () => { staged = staged.filter((o) => o !== s); s.chip.remove(); drawStaged(); };
-  if (r && r.ok && b.attachment) { s.id = b.attachment.id; s.name = b.attachment.name; s.ready = true; s.chip.textContent = s.name; s.chip.append(x); return; }
-  // Refused or lost: said in the route's words on the chip, with its code; it is not sent with the message.
-  staged = staged.filter((o) => o !== s);
-  coded(s.chip, (b && b.words) || ATTACH.failed, (b && b.code) || (r ? "HTTP_" + r.status : "DOWN")); s.chip.className = "qf-chip chip refused"; s.chip.append(x);
-  drawSend();
-}
 $("attach").onclick = () => { const f = $("file"); if (typeof f.click === "function") f.click(); };
 $("file").onchange = () => { for (const f of [...($("file").files || [])]) upload(f, false); $("file").value = ""; };
 input.onpaste = (e) => {
@@ -526,26 +512,38 @@ form.onsubmit = async (e) => {
   // A slash command runs on the page and never goes to the agent as a message (G-02, slash.ts).
   if (slashSubmit()) return;
   const text = input.value.trim();
-  if (staged.some((s) => !s.ready)) { add("note", ATTACH.wait).dataset.code = "UPLOADING"; return; }
   const sent = staged.slice();
-  if ((!text && !sent.length) || (!conn && !drafting)) return;
+  if ((!text && !sent.length) || (!conn && !drafting) || holding) return;
   const id = crypto.randomUUID();
   const shown = text;
   // Drawn faint until the chat answers that it stored it; held before the frame goes, since the answer can come at once.
-  // What it carries is drawn above its words from the page's own copy (chat core).
+  // What it carries is drawn above its words from the page's own copy (chat core), with a spinner over a file still
+  // uploading: the message leaves the composer at once and goes when its files are in.
   const node = add("you pending", shown, true);
-  attachedItems(node, sent.map((s) => s.id), sent);
+  attachedItems(node, null, sent);
+  // The words stay in the composer until it goes (as for a first send, F8), so a send that never goes is never lost.
+  // Where it goes and what it quotes are read now: the person may move on while its files upload.
+  const at = chatId, fromDraft = drafting, quote = replying;
+  if (sent.some((s) => !s.ready)) {
+    holding = true; for (const s of sent) s.chip.hidden = true;
+    await Promise.all(sent.map((s) => s.done));
+    holding = false; for (const s of sent) s.chip.hidden = false;
+    // A file refused on the way, or the person gone to another chat or the placeholder: nothing goes, its files stay
+    // staged, and a refused file's chip says why.
+    if (sent.some((s) => !s.ready) || chatId !== at || drafting !== fromDraft) { node.remove(); regroup(); return; }
+  }
   const frame = { type: "send", text, id, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
   if (sent.length) frame.attachments = sent.map((s) => s.id);
   // A reply names the message it quotes; the chat reads the quote's text from its own history (M29.4).
-  if (replying) { frame.quote = replying.mid; drawQuote(node, replying); }
-  const m = { id, shown, node, frame, sent };
+  if (quote) { frame.quote = quote.mid; drawQuote(node, quote); }
+  const m = { id, shown, node, frame, sent, quote };
   if (drafting) { await create(m, text); return; }
   if (dispatch(m)) tookOff(m);
 };
 // What a send that went leaves behind: the composer without its words, its files' chips and its quote. Until it
 // goes (a first send held for its chat's history, F8) the words stay, so a send that never goes is never lost.
-function tookOff(m) { input.value = ""; staged = staged.filter((s) => !m.sent.includes(s)); for (const s of m.sent) s.chip.remove(); drawStaged(); endReply(); }
+// Words typed since, and a reply begun since, are the person's next message and stay.
+function tookOff(m) { if (input.value.trim() === m.shown) input.value = ""; staged = staged.filter((s) => !m.sent.includes(s)); for (const s of m.sent) s.chip.remove(); drawStaged(); if (replying === m.quote) endReply(); }
 // A send goes over the socket under its bubble (drawn again where the history replaced the thread); one the socket
 // could not take is said so.
 function dispatch(m) {

@@ -11,6 +11,7 @@ export const ATTACHED_TEXT = {
   /** An attachment whose row the person's list no longer holds. */
   unknown: "Attachment",
   image: "Image",
+  uploading: "Uploading",
 };
 
 export const ATTACHED_CSS = `#log > .m.you > .qf-bubble:empty { display: none; }
@@ -20,6 +21,12 @@ export const ATTACHED_CSS = `#log > .m.you > .qf-bubble:empty { display: none; }
 #log .qf-att .nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 15px/20px var(--font-sans); }
 #log .qf-att .kd { display: block; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
 #log .qf-att--image { padding: 0; background: transparent; }
+#log .qf-att, #attached .chip .pic { position: relative; }
+#log .qf-att > .qf-spinner, #attached .chip .pic > .qf-spinner { position: absolute; left: 50%; top: 50%; margin: -10px 0 0 -10px; }
+#log .qf-att[aria-busy="true"] img, #attached .chip[aria-busy="true"] img { opacity: 0.5; }
+#attached .chip:has(.pic) { display: inline-flex; align-items: center; gap: 8px; }
+#attached .chip .pic { display: block; flex: none; margin: -4px 0 -4px -6px; }
+#attached .chip .pic img { display: block; width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
 #log .qf-att--image img { display: block; max-width: min(240px, 60vw); max-height: 240px; border-radius: 18px; object-fit: cover; }
 #log .m.agent .qf-bubble > :first-child { margin-top: 0; }
 #log .m.agent .qf-bubble > :last-child { margin-bottom: 0; }
@@ -39,16 +46,17 @@ function attachMeta(id) {
   return getJson("/app/attachments/" + encodeURIComponent(id) + "/link").then((r) => (r && r.attachment ? Object.assign({}, r.attachment, { url: r.url }) : null), () => null);
 }
 // Each attachment its own item above the person's words; \`local\` is a send's staged files, drawn from the page's own
-// copy so the item shows before anything is read back.
+// copy so the item shows before anything is read back, with a spinner over it until its upload is in (\`done\`).
 function attachedItems(d, ids, local) {
-  if (!ids || !ids.length) return;
+  const rows = local ? local.map((s) => ({ id: s.id, own: s })) : (ids || []).map((id) => ({ id }));
+  if (!rows.length) return;
   const box = el("div"); box.className = "qf-attached";
-  for (const id of ids) {
-    const item = el("div"); item.className = "qf-att"; item.dataset.attachment = id; box.append(item);
-    const own = local && local.find((s) => s.id === id);
+  for (const { id, own } of rows) {
+    const item = el("div"); item.className = "qf-att"; if (id) item.dataset.attachment = id; box.append(item);
     const draw = (a) => {
       const name = a ? a.name : ATTACHED.unknown, mime = (a && a.mime) || "";
-      if (/^image\\//.test(mime)) {
+      // An image still uploading with no copy the browser can draw (HEIC) is drawn as a file until it has an id.
+      if (/^image\\//.test(mime) && (a.url || id)) {
         const img = el("img"); img.alt = name; item.className = "qf-att qf-att--image"; item.append(img);
         if (a.url) img.src = a.url;
         else getJson("/app/attachments/" + encodeURIComponent(id) + "/link").then((r) => { if (r && r.url) img.src = r.url; }, () => {});
@@ -60,9 +68,46 @@ function attachedItems(d, ids, local) {
     };
     if (own) draw({ name: own.name, mime: own.mime, url: own.url });
     else attachMeta(id).then(draw);
+    if (own && !own.ready && own.done) {
+      const spin = spinner(); item.setAttribute("aria-busy", "true"); item.append(spin);
+      own.done.then(() => { spin.remove(); item.setAttribute("aria-busy", "false"); if (own.id) item.dataset.attachment = own.id; });
+    }
   }
   d.insertBefore(box, d.bubble || null);
 }
+// A file chosen or pasted into the composer (M24.3), uploaded at once and staged as a chip; \`done\` settles when its
+// upload is in or refused, which a send made meanwhile waits on (chat core). The chat's state it reads (\`staged\`,
+// \`ATTACH\`) is declared in its script and read only when a file is chosen.
+async function upload(file, pasted) {
+  const s = { id: null, name: file.name || "pasted image", ready: false, mime: file.type || "", url: /^image\\/(png|jpeg|gif|webp)$/.test(file.type || "") && URL.createObjectURL ? URL.createObjectURL(file) : null };
+  let settle; s.done = new Promise((ok) => { settle = ok; });
+  // An image shows as itself at once, from the page's own copy, with a spinner over it until the upload is in.
+  const thumb = s.url ? el("span") : null, spin = spinner();
+  if (thumb) { const pic = el("img"); pic.src = s.url; pic.alt = ""; thumb.className = "pic"; thumb.append(pic, spin); }
+  s.chip = el("span"); s.chip.className = "qf-chip chip"; s.chip.setAttribute("aria-busy", "true");
+  if (thumb) s.chip.append(thumb);
+  s.chip.append(s.name + " · " + ATTACH.uploading);
+  $("attached").append(s.chip); staged.push(s); drawStaged();
+  const fd = new FormData(); fd.append("file", file, file.name || "pasted.png"); if (pasted) fd.append("pasted", "1");
+  let r = null, b = {};
+  try { r = await api("/app/attachments", { method: "POST", body: fd }); b = await r.json().catch(() => ({})); } catch (e) {}
+  s.chip.setAttribute("aria-busy", "false");
+  // type=button: an untyped button in the form is its default, so Enter in the composer would press it and drop the file.
+  const x = el("button", "×"); x.type = "button"; x.setAttribute("aria-label", ATTACH.remove);
+  x.onclick = () => { staged = staged.filter((o) => o !== s); s.chip.remove(); drawStaged(); if (s.url) URL.revokeObjectURL(s.url); };
+  if (r && r.ok && b.attachment) {
+    s.id = b.attachment.id; s.name = b.attachment.name; s.ready = true;
+    s.chip.replaceChildren();
+    if (thumb) { spin.remove(); s.chip.append(thumb); }
+    s.chip.append(s.name, x); settle(); return;
+  }
+  // Refused or lost: said in the route's words on the chip, with its code; it is not sent with the message.
+  staged = staged.filter((o) => o !== s);
+  s.chip.replaceChildren(); coded(s.chip, (b && b.words) || ATTACH.failed, (b && b.code) || (r ? "HTTP_" + r.status : "DOWN")); s.chip.className = "qf-chip chip refused"; s.chip.append(x);
+  drawSend(); settle();
+}
+// The design system's spinner, over an image or file until its upload is in; said as "Uploading" to a screen reader.
+function spinner() { const s = el("span"); s.className = "qf-spinner"; s.setAttribute("role", "status"); s.setAttribute("aria-label", ATTACHED.uploading); return s; }
 // The person's message as the chat said it (history, turn_started, queued): their words and what they attached.
 function addYou(cls, text, ids, live) { const d = add(cls, text || "", live); attachedItems(d, ids); return d; }
 `;
