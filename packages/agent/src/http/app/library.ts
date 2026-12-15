@@ -239,11 +239,10 @@ export const LIBRARY_MARKUP = `<main id="library" hidden>
   </div>
 </main>`;
 
-// String.raw keeps the regular expressions' backslashes as written; the renderer never uses a backtick, which
-// is why the fence and the inline-code mark are built from `TICK`.
+// String.raw keeps the regular expressions' backslashes as written. A document is drawn by the shared Markdown
+// renderer (`markdown.ts`), which the agent's replies in the chat use too.
 export const LIBRARY_SCRIPT = String.raw`const LIB = ${JSON.stringify(LIBRARY_TEXT)};
 const LIB_KIND = ${JSON.stringify(LIB_KINDS)}, LIB_SECT = ${JSON.stringify(LIB_SECTIONS)}, LIB_RECENT = ${RECENT_SHOWN};
-const TICK = String.fromCharCode(96);
 const extOf = (p) => { const m = /\.([A-Za-z0-9]+)$/.exec(p); return m ? m[1].toLowerCase() : ""; };
 const baseOf = (p) => p.split("/").pop();
 // A file's kind is its name's (the listing's path); a binary row the name does not place says its type.
@@ -269,60 +268,6 @@ function libAgo(at) {
 }
 const libMeta = (f) => libType(f.path) + " · " + libAgo(f.updated_at) + (f.pinned ? " · " + LIB.pinned : "");
 const libSize = (n) => n < 1000 ? n + " B" : n < 1e6 ? (n / 1000).toFixed(1) + " kB" : (n / 1e6).toFixed(1) + " MB";
-
-// ---- the Markdown renderer: nodes made from text, never markup; a link is drawn only to http(s) or mail ----
-function mdInline(parent, s) {
-  const re = new RegExp("(" + TICK + "[^" + TICK + "]+" + TICK + ")|(\\*\\*[^*]+\\*\\*)|(\\*[^*]+\\*)|(\\[[^\\]]+\\]\\([^)\\s]+\\))", "g");
-  let i = 0, m;
-  while ((m = re.exec(s))) {
-    if (m.index > i) parent.append(el("span", s.slice(i, m.index)));
-    const t = m[0];
-    if (m[1]) parent.append(el("code", t.slice(1, -1)));
-    else if (m[2]) parent.append(el("strong", t.slice(2, -2)));
-    else if (m[3]) parent.append(el("em", t.slice(1, -1)));
-    else {
-      const k = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(t), text = k[1], href = k[2];
-      if (/^(https?:\/\/|mailto:)/i.test(href)) { const a = el("a", text); a.href = href; a.setAttribute("rel", "noopener noreferrer"); a.setAttribute("target", "_blank"); parent.append(a); }
-      else parent.append(el("span", text));
-    }
-    i = m.index + t.length;
-  }
-  if (i < s.length) parent.append(el("span", s.slice(i)));
-}
-function mdRender(into, text) {
-  into.replaceChildren();
-  const lines = text.split("\n");
-  let i = 0, para = [], list = null, quote = [];
-  const flush = () => {
-    if (para.length) { const p = el("p"); mdInline(p, para.join(" ")); into.append(p); para = []; }
-    if (quote.length) { const q = el("blockquote"); mdInline(q, quote.join(" ")); into.append(q); quote = []; }
-    if (list) { into.append(list); list = null; }
-  };
-  while (i < lines.length) {
-    const line = lines[i];
-    if (line.startsWith(TICK + TICK + TICK)) {
-      flush(); const code = []; i++;
-      while (i < lines.length && !lines[i].startsWith(TICK + TICK + TICK)) code.push(lines[i++]);
-      const pre = el("pre", code.join("\n")); into.append(pre); i++; continue;
-    }
-    const h = /^(#{1,6})\s+(.*)$/.exec(line);
-    const li = /^\s*(?:[-*]|\d+\.)\s+(.*)$/.exec(line);
-    const bq = /^>\s?(.*)$/.exec(line);
-    if (h) { flush(); const e = el("h" + h[1].length); mdInline(e, h[2]); into.append(e); }
-    else if (li) {
-      if (para.length || quote.length) flush();
-      const ordered = /^\s*\d+\./.test(line);
-      if (list && list.tag !== (ordered ? "ol" : "ul")) flush();
-      if (!list) list = el(ordered ? "ol" : "ul");
-      const item = el("li"); mdInline(item, li[1]); list.append(item);
-    }
-    else if (bq) { if (para.length || list) flush(); quote.push(bq[1]); }
-    else if (!line.trim()) flush();
-    else { if (list || quote.length) flush(); para.push(line.trim()); }
-    i++;
-  }
-  flush();
-}
 
 // ---- the sections: one set of nodes, the Library's list column from 1024 px and the TitlePicker's popover under it ----
 // Held by reference: a node between homes is still the same node.

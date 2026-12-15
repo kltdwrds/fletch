@@ -11,6 +11,7 @@
 // it and sends the message once its history is drawn, in the same view.
 
 import { ANSWER_TIMEOUT_MS, OPEN_TIMEOUT_MS, RECONNECT_DELAYS_MS } from "../reconnect.ts";
+import { ATTACHED_CSS, ATTACHED_SCRIPT } from "./chat-attachments.ts";
 import { CHATS_CSS, CHATS_SCRIPT, CHATS_TEXT } from "./chats-list.ts";
 import { ic } from "./icons.ts";
 import { MESSAGE_CSS, MESSAGE_MARKUP, MESSAGE_SCRIPT, REPLY_CHIP_MARKUP } from "./message-actions.ts";
@@ -104,6 +105,7 @@ export const CHAT_CSS = `
 #log > .m.shimmer { flex-direction: row; align-items: center; gap: 8px; }
 #log .qf-linkcard .pv > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 #log .qf-bubble { white-space: pre-line; }
+${ATTACHED_CSS}
 .bubble-agent-card { display: flex; flex-direction: column; gap: 8px; width: 100%; min-height: 44px; padding: 11px 15px; border-radius: 22px; background: var(--bubble-agent); color: var(--text-primary); }
 .bubble-agent-card h3 { margin: 0; font: 500 16px/22px var(--font-sans); }
 .bubble-agent-card .sub, .bubble-agent-card .status { margin: 0; font-size: 13px; line-height: 18px; color: var(--text-secondary); }
@@ -181,7 +183,7 @@ function flow(d, text) {
   const b = words(d); b.dataset.flow = "1"; d.raw = (d.raw || "") + text;
   const w = el("span", text); w.className = "w qf-stream-chunk"; b.append(w);
 }
-${THREAD_WORK_SCRIPT}// A streamed reply is drawn with its links once it stops streaming: its turn ended, or a queued message starts the next.
+${THREAD_WORK_SCRIPT}${ATTACHED_SCRIPT}// A streamed reply is drawn with its links once it stops streaming: its turn ended, or a queued message starts the next.
 function settleReply() { if (reply) linked(reply); reply = null; }
 let reply = null, thinking = null, conn = null, chatId = null, mainId = null, fresh = false;
 // The placeholder (F8): \`drafting\` while the view is a chat not yet made, \`draft\` its unsent text while the person is
@@ -387,7 +389,7 @@ function frame(e) {
       if (h.kind === "stopped") stoppedNote(h);
       else if (h.kind === "card") card(h.card, log, chatId);
       else if (h.kind === "link") linkCard(h.card, log);
-      else { const d = add(h.kind === "you" ? "you" : h.kind === "note" || h.kind === "failed" ? "note" : "agent", h.text); if (h.mid) named(d, h); if (h.id) { stored.add(h.id); d.dataset.sid = h.id; } if (h.kind === "agent" && JOB_LINE.test(h.text)) jobButton(); }
+      else { const d = add(h.kind === "you" ? "you" : h.kind === "note" || h.kind === "failed" ? "note" : "agent", h.text); attachedItems(d, h.attachments); if (h.mid) named(d, h); if (h.id) { stored.add(h.id); d.dataset.sid = h.id; } if (h.kind === "agent" && JOB_LINE.test(h.text)) jobButton(); }
     }
     // The builds still running (P4) stand under what was said, each with its phase.
     buildRows.clear(); for (const b of f.builds || []) buildLine(b);
@@ -413,11 +415,11 @@ function frame(e) {
   }
   else if (f.type === "turn_started") {
     // A turn that goes on after a decision (M20.1) has no text: nothing the person typed starts it.
-    nameSent(taken(f.id) || (f.text ? add("you", f.text, true) : null), f.mid, f.text);
+    nameSent(taken(f.id) || (f.text || f.attachments ? addYou("you", f.text, f.attachments, true) : null), f.mid, f.text);
     reply = null; endThinking(); current = f.turn; drawn = 0; working(true);
   }
   // A send while a turn runs is queued (M24.2): drawn as sent, and the reply that takes it up starts below it.
-  else if (f.type === "queued") { nameSent(taken(f.id) || (f.text ? add("you", f.text, true) : null), f.mid, f.text); settleReply(); }
+  else if (f.type === "queued") { nameSent(taken(f.id) || (f.text || f.attachments ? addYou("you", f.text, f.attachments, true) : null), f.mid, f.text); settleReply(); }
   else if (f.type === "duplicate") taken(f.id);
   else if (f.type === "turn_stopping") { if (f.turn === current) { stopping = current; $("stop").disabled = true; $("busy").textContent = STOP.stopping; } }
   else if (f.type === "turn_stopped") { if (!current || f.turn === current) { endThinking(); settleReply(); } stoppedNote(f); }
@@ -497,7 +499,7 @@ function connect(id) {
 ${CHATS_SCRIPT}const ATTACH = ${JSON.stringify(ATTACH_TEXT)};
 function drawStaged() { $("attached").hidden = !$("attached").children.length; drawSend(); }
 async function upload(file, pasted) {
-  const s = { id: null, name: file.name || "pasted image", ready: false };
+  const s = { id: null, name: file.name || "pasted image", ready: false, mime: file.type || "", url: /^image\\/(png|jpeg|gif|webp)$/.test(file.type || "") && URL.createObjectURL ? URL.createObjectURL(file) : null };
   s.chip = el("span", s.name + " · " + ATTACH.uploading); s.chip.className = "qf-chip chip"; $("attached").append(s.chip); staged.push(s); drawStaged();
   const fd = new FormData(); fd.append("file", file, file.name || "pasted.png"); if (pasted) fd.append("pasted", "1");
   let r = null, b = {};
@@ -528,9 +530,11 @@ form.onsubmit = async (e) => {
   const sent = staged.slice();
   if ((!text && !sent.length) || (!conn && !drafting)) return;
   const id = crypto.randomUUID();
-  const shown = [text, ...sent.map((s) => "+ " + s.name)].filter(Boolean).join(" · ");
+  const shown = text;
   // Drawn faint until the chat answers that it stored it; held before the frame goes, since the answer can come at once.
+  // What it carries is drawn above its words from the page's own copy (chat core).
   const node = add("you pending", shown, true);
+  attachedItems(node, sent.map((s) => s.id), sent);
   const frame = { type: "send", text, id, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
   if (sent.length) frame.attachments = sent.map((s) => s.id);
   // A reply names the message it quotes; the chat reads the quote's text from its own history (M29.4).

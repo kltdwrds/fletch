@@ -34,7 +34,7 @@ import { MAX_STEPS_PER_TURN, runTurnLoop } from "./turn.ts";
 import { failureText } from "./failure-words.ts";
 import { jobHandoff, jobOfSource } from "./job-wake.ts";
 import { ChatBuilds } from "./build-lines.ts";
-import type { HistorySnapshot } from "./history.ts";
+import { type HistorySnapshot, personWords } from "./history.ts";
 import { admitTurn } from "./admission.ts";
 import { assembleTurn, liveTranscript } from "./assemble-turn.ts";
 import { type ChatStatus, chatStatus, type ClearResult, clearContext, turnUsage } from "./slash.ts";
@@ -201,7 +201,7 @@ export class ChatEngine {
       input.accepted?.();
       const running = this.activeTurn ?? this.store.runningTurn()?.id;
       if (queue && running) {
-        this.broadcast({ type: "queued", turn: running, ordinal: row.ordinal, text: held.text, mid: `q${row.ordinal}`, ...(input.clientId ? { id } : {}) });
+        this.broadcast({ type: "queued", turn: running, ordinal: row.ordinal, ...personWords(held.text), mid: `q${row.ordinal}`, ...(input.clientId ? { id } : {}) });
         return { status: "queued", id, ordinal: row.ordinal, turnId: running };
       }
       return await this.begin(row, false);
@@ -289,7 +289,7 @@ export class ChatEngine {
   }
 
   /** Tells the owner's sockets the person's message is stored and its turn runs (M18.1). */
-  private started = (turn: string, text: string, mid: string, id?: string) => this.broadcast({ type: "turn_started", turn, text, mid, ...(id ? { id } : {}) });
+  private started = (turn: string, text: string, mid: string, id?: string) => this.broadcast({ type: "turn_started", turn, ...personWords(text), mid, ...(id ? { id } : {}) });
 
   /**
    * Runs a colleague's request as a turn of this chat's owner's agent (M7.1). The request enters as

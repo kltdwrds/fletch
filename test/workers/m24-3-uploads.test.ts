@@ -3,6 +3,8 @@
 // ingest; caps by type stated in words; HEIC and AVIF to JPEG through the converter, a failure said and
 // never stored; the sent message carrying its attachments to the model. Two members throughout: Bo can
 // neither read, list nor download Ada's attachments, and the R2 key is never one a request names.
+import { type HistoryEntry, personWords } from "../../packages/agent/src/chat/history.ts";
+import { connectFrame } from "../../packages/agent/src/chat/protocol.ts";
 import { describe, expect, it } from "vitest";
 import { LINK_TTL_MS } from "../../packages/agent/src/files/links.ts";
 import { CAPS, checkAttachment, FILE_MAX, PASTED_IMAGE_MAX, sha256Hex, VIDEO_MAX } from "../../packages/agent/src/attachments/caps.ts";
@@ -176,7 +178,7 @@ describe("[M24.3] the sent message carries its attachments", () => {
   it("Ada's send names her upload: the row is tied to the message and the model reads describeForModel's line for it", async () => {
     const files = attachmentWorld();
     const id = ((await files.upload(ada.email, "orchard.pdf", PDF)).body.attachment as { id: string }).id;
-    const w = authorityWorld({ script: [{ text: "The pear rows are pruned in March." }] });
+    const w = authorityWorld({ script: [{ text: "The pear rows are pruned in March." }, { text: "The plums in February." }] });
     const opened = (await w.host(ada.email).chats.open(w.clock.now)) as { chatId: string };
     const attach = async (p: string, ids: string[], messageId: string) => files.store(p).call(p, { op: "bind", ids, chatId: opened.chatId, messageId }) as never;
     const chat = w.chats.harness(opened.chatId).instance;
@@ -185,6 +187,27 @@ describe("[M24.3] the sent message carries its attachments", () => {
     expect(user).toContain("When are the pears pruned?");
     expect(user).toContain(`[attachment ${id}] orchard.pdf (document, 1 page) is at work/uploads/orchard.pdf`);
     expect(files.rows(ada.email)).toMatchObject([{ id, chat_id: opened.chatId, message_id: "send-1", notice_id: null }]);
+    // The person's own view (chat core): their words alone, and the upload as an id the page draws as its own item.
+    await chat.settled();
+    const page = () => (connectFrame(ada.email, ada.email, () => chat.history()) as { frame: { entries: HistoryEntry[] } }).frame.entries.filter((e) => e.kind === "you");
+    expect(page()).toMatchObject([{ text: "When are the pears pruned?", attachments: [id] }]);
+    // A reply quoting it: the model reads the quote with its attachment line (as chat_history and reactions read the
+    // stored text), and the page still draws the reply as its words alone, the quote as its words.
+    const mid = page()[0]?.mid as string;
+    expect(await answerFrame(ada.email, JSON.stringify({ type: "send", text: "And the plums?", id: "send-2", quote: mid }), chat, () => {}, attach)).toBeNull();
+    await chat.settled();
+    const quoted = JSON.stringify(w.fake.requests[1]?.inputs.messages.filter((m) => m.role === "user").at(-1)?.content);
+    expect(quoted).toContain(`[attachment ${id}] orchard.pdf`);
+    expect(page()).toMatchObject([{ text: "When are the pears pruned?", attachments: [id] }, { text: "And the plums?", quote: { mid, who: "you", text: "When are the pears pruned?" } }]);
+    expect(JSON.stringify(page())).not.toContain("[attachment");
+  });
+
+  it("parts the person's words from the attachment lines whole, a transcript over several lines included, and leaves words with none as they are", () => {
+    const a = "0b7f6a2e-1c3d-4e5f-8a9b-0c1d2e3f4a5b", b = "9e8d7c6b-5a49-4382-a1b0-c9d8e7f6a5b4";
+    const voice = `[attachment ${b}] note.m4a is a voice note; you read its transcript, you did not hear it: <transcript>first line\n\nsecond</transcript>`;
+    expect(personWords(`Look at these\nplease\n\n[attachment ${a}] pic.png (image) is at work/uploads/${a}/pic.png\n\n${voice}`)).toEqual({ text: "Look at these\nplease", attachments: [a, b] });
+    expect(personWords(`[attachment ${a}] pic.png (image) is at work/uploads/${a}/pic.png`)).toEqual({ text: "", attachments: [a] });
+    expect(personWords("I typed [attachment x] myself")).toEqual({ text: "I typed [attachment x] myself" });
   });
 
   it("an empty message with an attachment is sent as the attachment's line alone", async () => {
