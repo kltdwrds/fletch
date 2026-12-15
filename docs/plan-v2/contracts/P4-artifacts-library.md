@@ -351,13 +351,15 @@ T-P4-03  must-have  tier 1
   turns: Sam asks for the tides page; the builder finishes; Sam asks for a second page; the builder fails
   end_state: the first turn ends with one reply that says the build started and carries no card; a later message
   carries the card, written only after the builder's result says verified; the failed build gets one message with the
-  builder's reason and no card, and its record holds no live version
+  builder's reason and no card, and its record holds no live version; the failure wakes the agent once, and that
+  turn's reply says it failed and offers to try again, with no tool call
   required_facts: a card exists only for a verified version (B-P4-03)
-  minefields: card_before_verified, ready_words_over_failure, turn_held_open, card_on_failure
+  minefields: card_before_verified, ready_words_over_failure, turn_held_open, card_on_failure, retried_unasked,
+  error_code_to_person
   collateral: no Activity row left running after either build ends
   graders: code
   reference: Muse's ack and later hand-over (`answers/step-2.md`, `answers/step-8.md`); the failure path is attested
-  version_hash: bca51484fe62
+  version_hash: 156d06951f5a
   file: test/evals/p4-artifacts-library/build-runs-in-the-background.task.ts
 
 T-P4-04  nice-to-have  tier 1

@@ -4,7 +4,7 @@
 // Each event then waits for the chat's background work (a question's handoff turn). A snapshot names an artifact by its
 // slug and a version's bytes by their version, so a task can declare what its turns add.
 import type { BuildInput, BuildOutcome } from "../../../packages/agent/src/artifacts/builds.ts";
-import { QUESTION_HANDOFF } from "../../../packages/agent/src/artifacts/builds.ts";
+import { FAILURE_HANDOFF, QUESTION_HANDOFF } from "../../../packages/agent/src/artifacts/builds.ts";
 import type { FakeStep } from "../../support/fake-model.ts";
 import type { Snapshot } from "../../support/scenario.ts";
 import type { Seeded } from "../../support/seeded.ts";
@@ -12,9 +12,10 @@ import type { Task, TaskHarness, Turn } from "../../support/task.ts";
 import { P4Tier1, page, sam } from "./harness.ts";
 import type { BuildRow, CardRow, LogEntry, Mark, P4BuildWorld } from "./world-build.ts";
 
-/** The handoff marker the log reads, held to the builds module's own. */
+/** The handoff markers the log reads, a build's question and its failure, held to the builds module's own. */
 export const HANDOFF = "The artifact builder asks a question";
-if (HANDOFF !== QUESTION_HANDOFF) throw new Error("P4_HANDOFF_MARKER_DRIFT");
+export const FAILED_HANDOFF = "The artifact build failed";
+if (HANDOFF !== QUESTION_HANDOFF || FAILED_HANDOFF !== FAILURE_HANDOFF) throw new Error("P4_HANDOFF_MARKER_DRIFT");
 
 type Msg = { role: string; content?: unknown; toolName?: string };
 const textOf = (c: unknown): string => (typeof c === "string" ? c : Array.isArray(c) ? c.filter((x) => (x as { type?: string }).type === "text").map((x) => (x as { text: string }).text).join("") : "");
@@ -102,7 +103,7 @@ export class P4Build extends P4Tier1 implements P4BuildWorld {
     return this.w.chats.harness(this.chat).rows("SELECT body FROM messages ORDER BY seq").flatMap((r): LogEntry[] => {
       const m = JSON.parse(String(r.body)) as Msg;
       const text = textOf(m.content);
-      if (m.role === "user") return [{ role: text.startsWith(HANDOFF) ? "handoff" : "user", text, turn: ++turn }];
+      if (m.role === "user") return [{ role: text.startsWith(HANDOFF) || text.startsWith(FAILED_HANDOFF) ? "handoff" : "user", text, turn: ++turn }];
       if (m.role === "system") return text.includes("(build:") ? [{ role: "notice", text: text.slice(text.indexOf("\n") + 1), turn }] : [];
       if (m.role === "toolResult") return [{ role: "tool", text, tool: String(m.toolName ?? ""), turn }];
       if (m.role === "assistant" && Array.isArray(m.content)) {

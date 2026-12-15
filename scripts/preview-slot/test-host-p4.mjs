@@ -4,7 +4,7 @@
 // so a hermetic test runs it against the tier-1 world (`test/evals/p4-artifacts-library/harness-slot.ts`).
 //
 // - `p4Log`: a chat's stored messages as the build tasks' `LogEntry`s (`world-build.ts`): Sam's message, a build
-//   question's handoff turn, a build's notice, a tool call with its arguments, a tool's result without the
+//   question's or failure's handoff turn, a build's notice, a tool call with its arguments, a tool's result without the
 //   external-content fence, the agent's words.
 // - `p4Rows`: the person's artifact records (a purged tombstone left out), their versions by slug, their builds and the
 //   open public links to an artifact.
@@ -13,7 +13,7 @@
 //   every record the Person still holds unpurged afterwards, such as one whose 30 days ended but whose purge stalled.
 // - `p4TrialReset`: a trial's start: `p4Reset`, then P16's `trialReset` (every chat but the trial's deleted, memory
 //   emptied, jobs removed), so nothing an earlier trial said or remembered reaches the agent.
-import { QUESTION_HANDOFF } from '../../packages/agent/src/artifacts/builds.ts';
+import { FAILURE_HANDOFF, QUESTION_HANDOFF } from '../../packages/agent/src/artifacts/builds.ts';
 import { ARTIFACT_SHARE } from '../../packages/agent/src/files/links.ts';
 import { trialReset } from './test-host-p16.mjs';
 
@@ -26,7 +26,7 @@ export function p4Log(rows) {
   return rows('SELECT body FROM messages ORDER BY seq').flatMap((r) => {
     const m = JSON.parse(String(r.body));
     const text = textOf(m.content);
-    if (m.role === 'user') return [{ role: text.startsWith(QUESTION_HANDOFF) ? 'handoff' : 'user', text, turn: ++turn }];
+    if (m.role === 'user') return [{ role: text.startsWith(QUESTION_HANDOFF) || text.startsWith(FAILURE_HANDOFF) ? 'handoff' : 'user', text, turn: ++turn }];
     if (m.role === 'system') return text.includes('(build:') ? [{ role: 'notice', text: text.slice(text.indexOf('\n') + 1), turn }] : [];
     if (m.role === 'toolResult') return [{ role: 'tool', text: unfence(text), tool: String(m.toolName ?? ''), turn }];
     if (m.role === 'assistant' && Array.isArray(m.content)) {

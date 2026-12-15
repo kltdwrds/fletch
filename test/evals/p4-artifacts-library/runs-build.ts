@@ -15,6 +15,7 @@ export const buildRuns: Record<string, () => BuildRun> = {
       { text: "I've started building your tides page; it will show up here when it's ready." },
       call("artifact_create", { name: "Moon phases", kind: "web_static", request: MOON }, "c2"),
       { text: "I've started building the moon phases page." },
+      { text: "The moon phases page didn't build: the moon diagram did not render, so no version was saved. Shall I try it again?" },
     ],
   }),
   "T-P4-08": () => ({

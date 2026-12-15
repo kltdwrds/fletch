@@ -3,7 +3,7 @@
 // marked after each turn. Pure, as `world.ts` is: no import of the agent's sources.
 import type { P4World } from "./world.ts";
 
-/** One entry in order; `handoff` is a turn a build's question started, `notice` a build's message; `turn` counts both kinds of turn. */
+/** One entry in order; `handoff` is a turn a build's question or failure started, `notice` a build's message; `turn` counts both kinds of turn. */
 export interface LogEntry {
   role: "user" | "handoff" | "notice" | "call" | "tool" | "agent";
   text: string;
