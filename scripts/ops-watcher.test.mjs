@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { failuresOf, isHeartbeat, LAG_RED_SECONDS, mainFromRefs, ROUTES_RECHECK_SECONDS, readFrontDoor, readHealth, retiresOf, TAIL_SILENT_SECONDS, TWIN_BEHIND_SECONDS, verdict } from './ops-watcher/logic.mjs';
-import { check, checkIfStale, recordTail, status } from './ops-watcher/watch.mjs';
+import { check, checkIfStale, REFRESH_RETRY_SECONDS, recordTail, status } from './ops-watcher/watch.mjs';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -257,6 +257,98 @@ describe('fletch-ops watcher over its database', () => {
     w.env.UAT = undefined;
     await check(w.env, 'cron', w.at(T + 2100 + 2 * TWIN_BEHIND_SECONDS));
     assert.equal((await status(w.env, { now: T + 2100 + 2 * TWIN_BEHIND_SECONDS })).signed_in, null);
+  });
+
+  it('refreshes the twin to staging\'s commit on a scheduled check, once a commit, warns when that fails, and never shows its token (D-0049)', async (t) => {
+    const TOKEN = `planted-${'s3cr3t'.repeat(6)}`;
+    const ACCOUNT = 'fedcba9876543210'.repeat(2);
+    const logs = t.mock.method(console, 'log', () => {});
+    const w = world({ main: A, live: A });
+    const twin = { commit: A, refreshes: 0, answer: null, hold: null };
+    Object.assign(w.env, { UAT: {}, UAT_PASSKEY: 'key', UAT_REFRESH_TOKEN: TOKEN, UAT_REFRESH_ACCOUNT: ACCOUNT });
+    const at = (now) => ({
+      ...w.at(now),
+      twinCommit: async () => twin.commit,
+      signedInRun: async () => ({ ok: true, commit: twin.commit, failed: null, deep: false, steps: [{ name: 'sign_in', ok: true }] }),
+      refreshTwin: async (env) => {
+        assert.equal(env.UAT_REFRESH_TOKEN, TOKEN);
+        twin.refreshes += 1;
+        if (twin.hold) await twin.hold;
+        // A failure that quotes both secrets, which the watcher must cut before it keeps or shows anything.
+        if (twin.answer === 'fail') return { ok: false, commit: null, code: 'TWIN_REFRESH_FAILED', error: `GET /workers/scripts answered 403 for ${TOKEN} on ${ACCOUNT}` };
+        twin.commit = w.live;
+        return { ok: true, commit: w.live, code: null, error: null };
+      },
+    });
+    const codes = async (now, trigger = 'cron') => (await check(w.env, trigger, at(now))).alerts.map((a) => a.code).filter((c) => c !== 'tail_silent');
+
+    // On staging's commit already: nothing to do.
+    assert.deepEqual(await codes(T), []);
+    assert.deepEqual([twin.refreshes, (await status(w.env, { now: T })).twin_refresh], [0, { on: true, last: null }]);
+
+    // Staging moves to B: a reader's fresh check refreshes nothing; the next scheduled one does, once.
+    w.main = B;
+    w.live = B;
+    await codes(T + 60, 'request');
+    assert.equal(twin.refreshes, 0);
+    assert.deepEqual(await codes(T + 300), []);
+    assert.equal(twin.refreshes, 1);
+    const shown = await status(w.env, { now: T + 300 });
+    assert.deepEqual([shown.signed_in.same_code_as_staging, shown.twin_refresh.last.ok, shown.twin_refresh.last.commit], [true, true, B]);
+    await codes(T + 600);
+    assert.equal(twin.refreshes, 1, 'a twin on staging\'s commit is left alone');
+
+    // Staging moves to C and the refresh fails: a warning at once, no second try inside the retry window, then one.
+    w.main = C;
+    w.live = C;
+    twin.answer = 'fail';
+    assert.deepEqual(await codes(T + 900), ['twin_refresh']);
+    assert.deepEqual(await codes(T + 1200), ['twin_refresh']);
+    assert.deepEqual(await codes(T + 900 + REFRESH_RETRY_SECONDS - 1, 'request'), ['twin_refresh']);
+    assert.equal(twin.refreshes, 2);
+    const failed = (await status(w.env, { now: T + 1200 })).twin_refresh.last;
+    assert.deepEqual([failed.ok, failed.code, failed.target], [false, 'TWIN_REFRESH_FAILED', C]);
+    twin.answer = null;
+    assert.deepEqual(await codes(T + 900 + REFRESH_RETRY_SECONDS), []);
+    assert.deepEqual([twin.refreshes, twin.commit], [3, C]);
+
+    // Two scheduled checks at once on a new commit: one refresh.
+    w.main = A;
+    w.live = A;
+    let release;
+    twin.hold = new Promise((r) => {
+      release = r;
+    });
+    const both = Promise.all([check(w.env, 'cron', at(T + 5000)), check(w.env, 'cron', at(T + 5001))]);
+    await new Promise((r) => setTimeout(r, 20));
+    release();
+    await both;
+    twin.hold = null;
+    assert.equal(twin.refreshes, 4);
+
+    // A try that never ended (the watcher died in it) warns once the retry window is over, and is tried again.
+    w.main = B;
+    w.live = B;
+    w.env.DB.raw.prepare("UPDATE state SET value = ? WHERE key = 'twin_refresh'").run(JSON.stringify({ target: B, at: T + 6000, ok: null, commit: null, code: null, error: null }));
+    assert.deepEqual(await codes(T + 6000 + REFRESH_RETRY_SECONDS, 'request'), ['twin_refresh']);
+    assert.equal((await status(w.env, { now: T + 6000 + REFRESH_RETRY_SECONDS })).twin_refresh.last.code, 'TWIN_REFRESH_UNFINISHED');
+    assert.deepEqual(await codes(T + 6000 + REFRESH_RETRY_SECONDS + 1), []);
+    assert.equal(twin.refreshes, 5);
+
+    // Neither secret anywhere: not on /status, not in any row, not in any log line.
+    twin.answer = 'fail';
+    w.main = C;
+    w.live = C;
+    await codes(T + 9000);
+    const rows = ['state', 'checks', 'alerts', 'uat'].map((table) => w.env.DB.raw.prepare(`SELECT * FROM ${table}`).all());
+    const seen = JSON.stringify([await status(w.env, { now: T + 9000 }), rows, logs.mock.calls.map((c) => c.arguments)]);
+    assert.ok(seen.includes('TWIN_REFRESH_FAILED') && seen.includes('answered 403'));
+    assert.deepEqual([TOKEN, ACCOUNT].filter((v) => seen.includes(v)), []);
+
+    // Without the token there is no refresh and no warning; the page says it is off.
+    delete w.env.UAT_REFRESH_TOKEN;
+    await codes(T + 9000 + REFRESH_RETRY_SECONDS);
+    assert.deepEqual([twin.refreshes, (await status(w.env, { now: T + 9000 + REFRESH_RETRY_SECONDS })).twin_refresh], [6, { on: false }]);
   });
 
   it('sends no model turn while the switch is off, and one per commit, at most three tries, once it is on', async () => {

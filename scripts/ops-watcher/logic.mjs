@@ -105,9 +105,11 @@ export function readFrontDoor(root, login) {
  * `AI` binding: red when a route's model is missing on a lookup of staging's commit, and a warning when no recent
  * lookup of it judged the routes (staging moved on, lookups keep failing, or `/health` names no models);
  * `route_retiring` warns while a route's model on staging's commit has a retirement date ahead.
+ * `refresh` is the watcher's own refresh of the twin (`{ failing }`), or null without its token: a warning while the
+ * last try of staging's commit failed and the twin is still off it.
  * Alerts are codes a reader can act on; `ok` is true when none of them is red.
  */
-export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable, signedIn = null, reply = null, routes = null }) {
+export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable, signedIn = null, reply = null, routes = null, refresh = null }) {
   const alerts = [];
   if (!health.ok) alerts.push({ code: 'staging_down', level: 'red' });
   else if (main && health.deploy !== main && githubReachable) {
@@ -121,6 +123,8 @@ export function verdict({ now, main, behindSince, health, frontDoor, errorsLastH
   if (!githubReachable) alerts.push({ code: 'github_unreachable', level: 'warn' });
   if (signedIn && !signedIn.ok) alerts.push({ code: 'signed_in', level: signedIn.stale ? 'warn' : 'red' });
   if (signedIn?.behindSince && now - signedIn.behindSince > TWIN_BEHIND_SECONDS) alerts.push({ code: 'twin_behind', level: 'warn' });
+  // The watcher's own refresh of the twin to staging's commit failed, or never ended (watch.mjs, twinRefresh).
+  if (refresh?.failing) alerts.push({ code: 'twin_refresh', level: 'warn' });
   // The last real model turn (reply.mjs) failed: red on the commit staging serves, a warning on other code.
   if (reply && !reply.ok) alerts.push({ code: 'model_reply', level: reply.stale ? 'warn' : 'red' });
   // A route whose model Workers AI no longer lists fails every call on that route (watch.mjs, routeModels). Staging

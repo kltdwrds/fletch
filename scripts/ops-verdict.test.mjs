@@ -120,6 +120,13 @@ describe('ops verdict: what is a failure, and when', () => {
     assert.equal(words({ ...fine, ok: null, models: { chat: { model: 'y', listed: null } } }), `route models looked up at ${at(0)} on ${MAIN.slice(0, 12)}: no route calls a Workers AI model, nothing judged`);
   });
 
+  it("files a failed refresh of the twin as a warning, and leaves its issue alone while staging is down", () => {
+    const since = at(0);
+    const [c] = judge(verdict({ now: GRACE_MS, alerts: [{ code: 'twin_refresh', since }] })).due;
+    assert.equal(c.lines[0], `OPS_TWIN_REFRESH: the ops watcher has listed twin_refresh (warn) since ${since}`);
+    assert.ok(judge(verdict({ now: GRACE_MS, alerts: [{ code: 'staging_down', since }] })).unknown.has('twin_refresh'));
+  });
+
   it('files a retirement date ahead as a warning naming the route, the model and the date', () => {
     const since = at(0);
     const models = {

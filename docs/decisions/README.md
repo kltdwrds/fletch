@@ -101,4 +101,5 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0046](0046-tier2-on-main.md) | Tier-2 evals also run on main, a smoke after each deploy of main and a 12-task nightly, at most 4 smokes and 1 nightly a UTC day, off until Kyle sets tier 2's own slot token | proposed | one-way | 2026-12-14 |  |
 | [D-0047](0047-real-reply-check-on.md) | The watcher's real reply check is on, at 3 paid turns a commit and 6 a UTC day, set in the watcher's repository config | accepted | two-way | 2026-12-14 |  |
 | [D-0048](0048-workers-ai-routes-after-glm.md) | Every non-chat route runs on a live Workers AI model, DeepSeek V4.1 Flash or Gemma 4, after Cloudflare retired GLM 5.3 Flash; a retired model fails the tests | accepted | two-way | 2026-12-14 |  |
+| [D-0049](0049-watcher-refreshes-its-twin.md) | The ops watcher refreshes its signed-in copy itself, on a token of its own that edits the copy and reads staging's Worker, held only as its Worker secret | accepted | two-way | 2026-12-15 |  |
 <!-- index:end -->

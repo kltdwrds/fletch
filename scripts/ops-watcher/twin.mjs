@@ -123,9 +123,10 @@ async function assertNoDomain(api) {
  * `body` is JSON or a `FormData`; an HTTP error throws with its `status` and, where the caller has them, Cloudflare's
  * error `codes` as numbers. `staging` and `watcher` are Worker names; `mainModule` names the entry module when
  * staging has several; `wait(ms)` is the pause between reads of an upload that has not shown yet (a test passes its
- * own). Returns names and commits only.
+ * own). With `refreshOnly` it refuses, before any write, a twin that is not there: the watcher's own refresh
+ * (refresh.mjs) never makes one, so it never mints keys or writes the watcher's secrets. Returns names and commits only.
  */
-export async function syncTwin(api, { staging, watcher, mainModule, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export async function syncTwin(api, { staging, watcher, mainModule, refreshOnly = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   if (new Set([staging, watcher, TWIN]).size !== 3) throw new Error('twin: staging, the watcher and the twin must be three Workers');
   // Code and bindings come from the one version that serves all of staging's traffic.
   const resources = await served(api, staging);
@@ -137,6 +138,7 @@ export async function syncTwin(api, { staging, watcher, mainModule, wait = (ms) 
 
   // Only a plain "no such Worker" means a first make: anything else must not mint new keys over a twin that stands.
   const settings = await api({ method: 'GET', path: `/workers/scripts/${TWIN}/settings` }).catch(missing);
+  if (!settings && refreshOnly) throw new Error('twin: there is no twin to refresh; make it by hand (runbook step 8)');
   let existing = null;
   if (settings) {
     const listed = (await api({ method: 'GET', path: '/workers/scripts' })).find((s) => s.id === TWIN);

@@ -1,0 +1,54 @@
+---
+id: D-0049
+title: The ops watcher refreshes its signed-in copy itself, on a token of its own that edits the copy and reads staging's Worker, held only as its Worker secret
+status: accepted
+door: two-way
+decided: 2026-12-15
+decider: orchestrator
+kyle: credential
+confirmation: scripts/ops-watcher.test.mjs
+revisit-when: the refresh needs a scope beyond Editor on `fletch-uat` and read on `fletch-pv-1`, the watcher gains any other write, or the token's value is found anywhere but the watcher's secrets
+---
+Ruling: the ops watcher (`fletch-ops`) refreshes the twin `fletch-uat` to the commit staging serves, on a scheduled
+check that finds the twin on another commit (`scripts/ops-watcher/refresh.mjs`, wired in `watch.mjs`'s `twinRefresh`),
+with an account-owned token `fletch-uat-refresh` that holds Individual Workers Editor on `fletch-uat` and read-only on
+`fletch-pv-1`, nothing more, stored only as the watcher's Worker secrets `UAT_REFRESH_TOKEN` and `UAT_REFRESH_ACCOUNT`
+— because then the signed-in check and the real reply run on staging's own commit after every deploy with no hand
+refresh, and the token's value never leaves Cloudflare — if wrong, delete the token in the Cloudflare dashboard (the
+refresh stops at once and `twin_refresh` warns) and delete the two secrets.
+
+## Acceptance
+
+Kyle said yes in two steps, relayed by the orchestrator: on 2026-12-15 at 14:36Z, "Have the orb do it", for a token
+that writes the copy; at 15:21Z, "Add the read", for read-only on staging's Worker, held only as the watcher's secret.
+Nothing wider is covered. This record carries that yes into the repository.
+
+## What holds it
+
+- **The token's reach is checked before every refresh, for what a read can show.** `reach` in `refresh.mjs` requires
+  the token to read the copy and staging's deployments (else `TWIN_TOKEN_SHORT`), and to be refused, with a 401 or
+  403, on the watcher's own Worker, the account's R2 and D1, and the account's token list. A read of any of those is
+  `TWIN_TOKEN_WIDE`; any other answer (a 5xx, a 429, a 404, no answer) is `TWIN_TOKEN_UNCHECKED`. Each stops the
+  refresh before any write. A test opens each of the four paths on its own, and gives each every answer that is not a
+  refusal.
+- **Read-only on staging is held by how the token is minted, not by the watcher.** No probe tells read from write on
+  `fletch-pv-1` without risking a write to staging, and the watcher cannot read its own token's policy without a wider
+  scope. So a token with Editor on staging would pass `reach`. The ops orb mints the token with exactly the two
+  policies above, reads the stored policy back, and deletes the token if it is anything else, before it writes either
+  secret.
+- **A refresh only refreshes.** `syncTwin` runs with `refreshOnly`, which refuses a twin that is not there before any
+  write, so the watcher never mints the copy's keys or writes its own secrets. Making the copy stays the runbook's
+  step 8, by hand.
+- **The value is never echoed.** The watcher keeps and shows only codes, commits, times and a line in its own words, cut
+  once more of both secrets' values; a test plants both and looks for them on `/status`, in every table and in every
+  log line.
+- **Spend is D-0047's.** A refresh calls no model. Each new commit on the copy lets the reply check send its turn, and
+  D-0047's caps (3 a commit, 6 a UTC day) hold that however many deploys land.
+
+## Not held here
+
+Whether a token scoped to two Workers may make the refresh's two account-wide reads (the Worker list, for the copy's
+migration tag, and the custom-domain list filtered to the copy) is not measured: the orb's Cloudflare session makes every
+call as itself, so it could not test a token's reach. The first refresh shows it. A refusal names the read
+(`TWIN_REFRESH_FAILED`, `GET /workers/scripts answered 403`), writes nothing and warns; the fix is to drop that read from
+the refresh or to ask Kyle for one more scope, never to widen the token without his yes.
