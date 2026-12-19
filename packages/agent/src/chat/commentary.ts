@@ -28,11 +28,12 @@ const flat = (s: string): string => s.replace(/\s+/g, " ").trim();
 
 /**
  * Whether `words` only repeat what `send_to_user` already delivered this turn: one sent message, or all of them in
- * order. Such a reply is marked like commentary (the person saw it once already); the model still reads it.
+ * order, or marks with no letter or digit (Ember has ended a sent turn with a lone "```"). Such a reply is marked like
+ * commentary (the person saw it once already); the model still reads it.
  */
 export function repeatsDelivered(words: string, delivered: readonly string[]): boolean {
   const w = flat(words);
-  return w !== "" && delivered.length > 0 && (delivered.some((d) => flat(d) === w) || flat(delivered.join(" ")) === w);
+  return w !== "" && delivered.length > 0 && (!/[\p{L}\p{N}]/u.test(w) || delivered.some((d) => flat(d) === w) || flat(delivered.join(" ")) === w);
 }
 
 /** Whether a stored row's words were commentary, never a reply. */

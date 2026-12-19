@@ -97,7 +97,7 @@ export function statusText(s: ArtifactStatus): string {
   return [...head, `versions (newest first): ${versions.length ? `\n${versions.join("\n")}` : "none"}`, `history (oldest first${s.unjournaled ? `; INCOMPLETE: ${s.unjournaled} change(s) the journal did not take are missing` : ""}): ${history.length ? `\n${history.join("\n")}` : "none"}`].join("\n");
 }
 
-const STARTED = "Tell the person in one or two sentences that it started, and end your turn: decide nothing the ask left open, and write no link. A card comes in a later message once the builder has verified the page; a failure or a question comes the same way.";
+const STARTED = "Tell the person in one or two sentences, as your reply and not with send_to_user, that it started, and end your turn: decide nothing the ask left open, and write no link. A card comes in a later message once the builder has verified the page; a failure or a question comes the same way.";
 
 /**
  * Registers one refresh schedule of an app as a P7 job (`jobs/tools.ts` `defineRefreshJob`), and `remove` takes a job
