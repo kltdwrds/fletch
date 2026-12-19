@@ -71,12 +71,11 @@ export const KIND_TEXT: Record<string, string> = { request: "Request", mail: "Ma
 
 /**
  * The attach control (M24.3), in the canvas's shape: a round "+" at the composer's start opens the file
- * picker, and an image pasted into the message is attached too. Each file is uploaded at once and drawn as a
- * chip in the composer above the message; a refusal is the route's own sentence on the chip, with its code kept.
+ * picker, and an image pasted into the message is attached too. Each file is drawn as a chip in the composer above
+ * the message and uploaded when the message is sent; a refusal is the route's own sentence on the chip, with its code.
  */
 export const ATTACH_TEXT = {
   attach: "Attach",
-  uploading: "Uploading…",
   remove: "Remove",
   failed: "Not attached: the upload did not go through. Try again.",
 };
@@ -189,10 +188,11 @@ let reply = null, thinking = null, conn = null, chatId = null, mainId = null, fr
 // elsewhere in this page session (never sent, never stored), and \`held\` the first send, waiting for the made chat's
 // history to be drawn before it goes.
 let drafting = false, draft = "", held = null, queued = null;
-// Files staged for the next message (M24.3): each uploaded as soon as it is chosen or pasted, and sent by id.
+// Files staged for the next message (M24.3): each uploaded when the message carrying it is sent, and sent by id.
 let staged = [];
-// A send waiting on its files' uploads (chat core): the next send waits until it has gone, so the order holds.
-let holding = false;
+// Sends in order (chat core): each goes once the one before it has gone or given up, so a second Enter while the
+// first waits on its uploads goes after it. \`uploadingSends\` holds the words of the sends still waiting on their files.
+let sendLine = Promise.resolve(), sendsBusy = 0, uploadingSends = [];
 // The turn the page shows working and how much of its reply text it drew (M19.1); watch is its quiet-socket check.
 let current = null, drawn = 0, watch = null;
 // Sends the chat has not answered yet, by the page's id for each: drawn faint until turn_started. A send
@@ -500,38 +500,47 @@ function connect(id) {
 ${CHATS_SCRIPT}const ATTACH = ${JSON.stringify(ATTACH_TEXT)};
 function drawStaged() { $("attached").hidden = !$("attached").children.length; drawSend(); }
 $("attach").onclick = () => { const f = $("file"); if (typeof f.click === "function") f.click(); };
-$("file").onchange = () => { for (const f of [...($("file").files || [])]) upload(f, false); $("file").value = ""; };
+$("file").onchange = () => { for (const f of [...($("file").files || [])]) stage(f, false); $("file").value = ""; };
 input.onpaste = (e) => {
   const files = [...((e.clipboardData && e.clipboardData.items) || [])].filter((i) => i.kind === "file" && i.type.startsWith("image/")).map((i) => i.getAsFile()).filter(Boolean);
   if (!files.length) return;
   e.preventDefault();
-  for (const f of files) upload(f, true);
+  for (const f of files) stage(f, true);
 };
 form.onsubmit = async (e) => {
   e.preventDefault();
   // A slash command runs on the page and never goes to the agent as a message (G-02, slash.ts).
   if (slashSubmit()) return;
   const text = input.value.trim();
-  const sent = staged.slice();
-  if ((!text && !sent.length) || (!conn && !drafting) || holding) return;
+  const sent = staged.filter((s) => !s.going);
+  if ((!text && !sent.length) || (!conn && !drafting)) return;
+  // Enter again on the words of a send still waiting on its files is that send, already drawn, not a second one.
+  if (!sent.length && uploadingSends.includes(text)) return;
   const id = crypto.randomUUID();
   const shown = text;
   // Drawn faint until the chat answers that it stored it; held before the frame goes, since the answer can come at once.
-  // What it carries is drawn above its words from the page's own copy (chat core), with a spinner over a file still
-  // uploading: the message leaves the composer at once and goes when its files are in.
+  // What it carries is drawn above its words from the page's own copy (chat core), with a spinner over each file while
+  // it uploads, which starts now. The words stay in the composer until it goes (as for a first send, F8), so a send
+  // that never goes is never lost. Where it goes and what it quotes are read now: the person may move on meanwhile.
   const node = add("you pending", shown, true);
+  for (const s of sent) { s.going = true; upload(s); }
   attachedItems(node, null, sent);
-  // The words stay in the composer until it goes (as for a first send, F8), so a send that never goes is never lost.
-  // Where it goes and what it quotes are read now: the person may move on while its files upload.
   const at = chatId, fromDraft = drafting, quote = replying;
-  if (sent.some((s) => !s.ready)) {
-    holding = true; for (const s of sent) s.chip.hidden = true;
+  if (!sent.length && !sendsBusy) return sendNow(text, id, shown, node, sent, quote);
+  const before = sendLine;
+  let gone; sendsBusy++; sendLine = new Promise((ok) => { gone = ok; });
+  try {
+    uploadingSends.push(shown); for (const s of sent) s.chip.hidden = true;
     await Promise.all(sent.map((s) => s.done));
-    holding = false; for (const s of sent) s.chip.hidden = false;
+    uploadingSends.splice(uploadingSends.indexOf(shown), 1); for (const s of sent) { s.chip.hidden = false; s.going = false; }
+    await before;
     // A file refused on the way, or the person gone to another chat or the placeholder: nothing goes, its files stay
     // staged, and a refused file's chip says why.
     if (sent.some((s) => !s.ready) || chatId !== at || drafting !== fromDraft) { node.remove(); regroup(); return; }
-  }
+    await sendNow(text, id, shown, node, sent, quote);
+  } finally { sendsBusy--; gone(); }
+};
+async function sendNow(text, id, shown, node, sent, quote) {
   const frame = { type: "send", text, id, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
   if (sent.length) frame.attachments = sent.map((s) => s.id);
   // A reply names the message it quotes; the chat reads the quote's text from its own history (M29.4).
@@ -539,7 +548,7 @@ form.onsubmit = async (e) => {
   const m = { id, shown, node, frame, sent, quote };
   if (drafting) { await create(m, text); return; }
   if (dispatch(m)) tookOff(m);
-};
+}
 // What a send that went leaves behind: the composer without its words, its files' chips and its quote. Until it
 // goes (a first send held for its chat's history, F8) the words stay, so a send that never goes is never lost.
 // Words typed since, and a reply begun since, are the person's next message and stay.

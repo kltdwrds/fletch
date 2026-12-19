@@ -75,9 +75,8 @@ const onPage =
       await Promise.all([pg.waitForURL(`${PAGE_ORIGIN}/chats/${world.chatId}`), pg.goto(`${PAGE_ORIGIN}/`)]);
       await pg.waitForFunction('!document.getElementById("t").disabled');
       if (o.keepAudio) {
-        const uploaded = pg.waitForResponse((r) => r.url().endsWith("/app/attachments"));
+        // Staged on the page; its upload goes with the send (chat core).
         await pg.setInputFiles("#file", { name: "dictation.mp3", mimeType: "audio/mpeg", buffer: Buffer.from(probeNote()) });
-        await uploaded;
         await pg.waitForFunction('!!document.querySelector("#attached .chip:not(.refused) button")');
       }
       // Dictation, faked: the browser's mic filled the box with the words; the person sends them.

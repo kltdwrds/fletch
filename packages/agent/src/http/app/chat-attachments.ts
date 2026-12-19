@@ -3,7 +3,7 @@
 // itself and any other file as its name and kind, and never the model's `[attachment <id>] …` line in their bubble.
 // The chat sends the ids apart from the words (`personWords` in chat/history.ts); the names and kinds are the
 // person's own rows', read with each one's short-lived signed link (`GET /app/attachments/<id>/link`), which shows an
-// image. A send's own files are drawn from what the page staged, at once.
+// image. A send's own files are drawn from what the page staged, at once, and uploaded then.
 // The agent's replies are Markdown in its bubble (`linked`, thread-work.ts); their rules are here too.
 // The script runs inside the chat's (CHAT_SCRIPT interpolates it), so it shares that scope: `add`, `el`, `icon`.
 
@@ -75,36 +75,35 @@ function attachedItems(d, ids, local) {
   }
   d.insertBefore(box, d.bubble || null);
 }
-// A file chosen or pasted into the composer (M24.3), uploaded at once and staged as a chip; \`done\` settles when its
-// upload is in or refused, which a send made meanwhile waits on (chat core). The chat's state it reads (\`staged\`,
+// A file chosen or pasted into the composer (M24.3), staged as a chip with the page's own preview of an image; nothing
+// leaves the page until the person sends (chat core: Muse uploads on send). The chat's state it reads (\`staged\`,
 // \`ATTACH\`) is declared in its script and read only when a file is chosen.
-async function upload(file, pasted) {
-  const s = { id: null, name: file.name || "pasted image", ready: false, mime: file.type || "", url: /^image\\/(png|jpeg|gif|webp)$/.test(file.type || "") && URL.createObjectURL ? URL.createObjectURL(file) : null };
-  let settle; s.done = new Promise((ok) => { settle = ok; });
-  // An image shows as itself at once, from the page's own copy, with a spinner over it until the upload is in.
-  const thumb = s.url ? el("span") : null, spin = spinner();
-  if (thumb) { const pic = el("img"); pic.src = s.url; pic.alt = ""; thumb.className = "pic"; thumb.append(pic, spin); }
-  s.chip = el("span"); s.chip.className = "qf-chip chip"; s.chip.setAttribute("aria-busy", "true");
-  if (thumb) s.chip.append(thumb);
-  s.chip.append(s.name + " · " + ATTACH.uploading);
-  $("attached").append(s.chip); staged.push(s); drawStaged();
-  const fd = new FormData(); fd.append("file", file, file.name || "pasted.png"); if (pasted) fd.append("pasted", "1");
-  let r = null, b = {};
-  try { r = await api("/app/attachments", { method: "POST", body: fd }); b = await r.json().catch(() => ({})); } catch (e) {}
-  s.chip.setAttribute("aria-busy", "false");
+function stage(file, pasted) {
+  const s = { file, pasted, id: null, name: file.name || "pasted image", ready: false, done: null, going: false, mime: file.type || "", url: /^image\\/(png|jpeg|gif|webp)$/.test(file.type || "") && URL.createObjectURL ? URL.createObjectURL(file) : null };
+  s.chip = el("span"); s.chip.className = "qf-chip chip";
+  if (s.url) { const pic = el("img"); pic.src = s.url; pic.alt = ""; s.thumb = el("span"); s.thumb.className = "pic"; s.thumb.append(pic); s.chip.append(s.thumb); }
   // type=button: an untyped button in the form is its default, so Enter in the composer would press it and drop the file.
   const x = el("button", "×"); x.type = "button"; x.setAttribute("aria-label", ATTACH.remove);
   x.onclick = () => { staged = staged.filter((o) => o !== s); s.chip.remove(); drawStaged(); if (s.url) URL.revokeObjectURL(s.url); };
-  if (r && r.ok && b.attachment) {
-    s.id = b.attachment.id; s.name = b.attachment.name; s.ready = true;
-    s.chip.replaceChildren();
-    if (thumb) { spin.remove(); s.chip.append(thumb); }
-    s.chip.append(s.name, x); settle(); return;
-  }
-  // Refused or lost: said in the route's words on the chip, with its code; it is not sent with the message.
-  staged = staged.filter((o) => o !== s);
-  s.chip.replaceChildren(); coded(s.chip, (b && b.words) || ATTACH.failed, (b && b.code) || (r ? "HTTP_" + r.status : "DOWN")); s.chip.className = "qf-chip chip refused"; s.chip.append(x);
-  drawSend(); settle();
+  s.x = x; s.chip.append(s.name, x);
+  $("attached").append(s.chip); staged.push(s); drawStaged();
+}
+// A staged file's upload, started by the send that carries it and once only; \`done\` settles when it is in or refused.
+function upload(s) {
+  if (s.done) return s.done;
+  s.done = (async () => {
+    s.chip.setAttribute("aria-busy", "true");
+    const fd = new FormData(); fd.append("file", s.file, s.file.name || "pasted.png"); if (s.pasted) fd.append("pasted", "1");
+    let r = null, b = {};
+    try { r = await api("/app/attachments", { method: "POST", body: fd }); b = await r.json().catch(() => ({})); } catch (e) {}
+    s.chip.setAttribute("aria-busy", "false");
+    if (r && r.ok && b.attachment) { s.id = b.attachment.id; s.name = b.attachment.name; s.ready = true; return; }
+    // Refused or lost: said in the route's words on the chip, with its code; the message it was on does not go.
+    staged = staged.filter((o) => o !== s);
+    s.chip.replaceChildren(); coded(s.chip, (b && b.words) || ATTACH.failed, (b && b.code) || (r ? "HTTP_" + r.status : "DOWN")); s.chip.className = "qf-chip chip refused"; s.chip.append(s.x);
+    drawSend();
+  })();
+  return s.done;
 }
 // The design system's spinner, over an image or file until its upload is in; said as "Uploading" to a screen reader.
 function spinner() { const s = el("span"); s.className = "qf-spinner"; s.setAttribute("role", "status"); s.setAttribute("aria-label", ATTACHED.uploading); return s; }

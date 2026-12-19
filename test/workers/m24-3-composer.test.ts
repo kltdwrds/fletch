@@ -1,8 +1,8 @@
 // M24.3 scope item 3, the composer's attach control: the shipped page script under the page harness, its
 // uploads going through the agent script's real route into the session person's own store. The canvas's
 // round "+" sits at the composer's start and opens the file picker; a pasted image is attached too; each file
-// is a chip above the composer; a send carries the uploaded ids; a refusal is the route's sentence on the
-// chip with its code kept, and the refused file is not sent.
+// is a chip above the composer, uploaded only when the message carrying it is sent (chat core, as Muse does); a send
+// carries the uploaded ids; a refusal is the route's sentence on the chip with its code kept, and nothing goes.
 import { describe, expect, it } from "vitest";
 import { PASTED_IMAGE_MAX } from "../../packages/agent/src/attachments/caps.ts";
 import { CHAT_MARKUP } from "../../packages/agent/src/http/app/chat.ts";
@@ -66,16 +66,18 @@ describe("[M24.3] the composer's attach control, in the canvas's shape", () => {
     expect(picked).toBe(1);
   });
 
-  it("a chosen file is uploaded at once, shown as a chip, and sent by id with the message", async () => {
+  it("a chosen file is a chip with nothing uploaded; the send uploads it and carries its id", async () => {
     const { p, files, sends, posted } = await adaPage();
     Object.assign(p.byId("file"), { files: [new File([PDF], "orchard.pdf", { type: "application/pdf" })] });
     await (p.byId("file") as unknown as { onchange: () => unknown }).onchange();
     await settle();
-    expect(posted[0]?.get("pasted")).toBeNull();
+    expect({ posted: posted.length, rows: files.rows(ada.email).length }).toEqual({ posted: 0, rows: 0 });
     expect(p.byId("attached").hidden).toBe(false);
     expect(p.byId("attached").text()).toBe("orchard.pdf ×");
+    void p.type("When are the pears pruned?");
+    await settle();
+    expect(posted[0]?.get("pasted")).toBeNull();
     const id = (files.rows(ada.email)[0] as { id: string }).id;
-    await p.type("When are the pears pruned?");
     expect(sends()).toMatchObject([{ type: "send", text: "When are the pears pruned?", attachments: [id] }]);
     expect(p.byId("attached").hidden).toBe(true);
     // The file is its own item above the words, with its name and kind; the bubble holds the words alone (chat core).
@@ -157,7 +159,7 @@ describe("[M24.3] the composer's attach control, in the canvas's shape", () => {
     expect(answers.every((a) => a.attachment && !("key" in a) && !JSON.stringify(a).includes("sha256"))).toBe(true);
   });
 
-  it("a pasted image is uploaded as pasted; one over 8 MB is said in the route's words on its chip, with its code, and not sent", async () => {
+  it("a pasted image is uploaded as pasted on send; one over 8 MB is said in the route's words on its chip, with its code, and its message waits in the composer", async () => {
     const { p, files, sends, posted } = await adaPage();
     const paste = (bytes: Uint8Array) =>
       (p.byId("t") as unknown as { onpaste: (e: unknown) => unknown }).onpaste({
@@ -165,18 +167,54 @@ describe("[M24.3] the composer's attach control, in the canvas's shape", () => {
         clipboardData: { items: [{ kind: "file", type: "image/png", getAsFile: () => new File([bytes], "image.png", { type: "image/png" }) }] },
       });
     paste(PNG);
-    await settle();
-    expect(posted[0]?.get("pasted")).toBe("1");
-    expect(files.rows(ada.email)).toMatchObject([{ name: "image.png", mime: "image/png" }]);
     paste(new Uint8Array(PASTED_IMAGE_MAX + 1));
     await settle();
+    expect(posted).toHaveLength(0);
+    void p.type("the rows");
+    await settle();
+    expect(posted.map((f) => f.get("pasted"))).toEqual(["1", "1"]);
+    expect(files.rows(ada.email)).toMatchObject([{ name: "image.png", mime: "image/png" }]);
     const refused = p.byId("attached").children[1];
     expect(refused?.className).toBe("qf-chip chip refused");
     expect(refused?.dataset.code).toBe("ATTACHMENT_TOO_LARGE_PASTED");
     expect(refused?.text()).toBe("That pasted image is 8.1 MB; a pasted image can be up to 8 MB. Attach it as a file instead. ×");
-    await p.type("the rows");
+    expect({ sends: sends().length, words: p.byId("t").value }).toEqual({ sends: 0, words: "the rows" });
+    // Sent again, the message goes with the image that is in, which is not uploaded a second time.
+    void p.type("the rows");
+    await settle();
     expect(sends()).toMatchObject([{ attachments: [(files.rows(ada.email)[0] as { id: string }).id] }]);
     expect(sends()[0]?.attachments).toHaveLength(1);
+    expect(posted).toHaveLength(2);
+  });
+
+  it("a second Enter while a send waits on its upload is never dropped: new words go after it, in order, and the same words again are that send (chat core)", async () => {
+    const files = attachmentWorld();
+    const held: Array<() => void> = [];
+    const frames: Array<Record<string, unknown>> = [];
+    const p = await page({
+      onSend: (d) => frames.push(JSON.parse(d)),
+      fetch: (path, init) => {
+        if (path !== "/app/attachments") return Promise.resolve(null);
+        return new Promise<void>((r) => held.push(r)).then(() => track(files.http(ada.email, "POST", path, init?.body as unknown as FormData).then((r) => new Response(JSON.stringify(r.body), { status: r.status }))));
+      },
+    });
+    const s = p.sockets[0] as NonNullable<(typeof p.sockets)[0]>;
+    p.open(s);
+    p.deliver(s, { type: "history", entries: [], running: null });
+    const sends = () => frames.filter((f) => f.type === "send");
+    Object.assign(p.byId("file"), { files: [new File([PDF], "orchard.pdf", { type: "application/pdf" })] });
+    await (p.byId("file") as unknown as { onchange: () => unknown }).onchange();
+    void p.type("see this");
+    await ticks();
+    void p.type("see this");
+    void p.type("and the plums?");
+    await ticks();
+    expect(sends()).toEqual([]);
+    expect(p.bubbles().map((b) => b[1])).toEqual(["orchard.pdf PDF see this", "and the plums?"]);
+    held.shift()?.();
+    await settle();
+    expect(sends().map((f) => f.text)).toEqual(["see this", "and the plums?"]);
+    expect(held).toHaveLength(0);
   });
 
   it("a send with an upload still running leaves at once with a spinner over the file, and goes with its id once the upload is in; one refused on the way never goes (chat core)", async () => {

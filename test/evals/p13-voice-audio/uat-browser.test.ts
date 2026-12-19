@@ -30,6 +30,7 @@ const CALLS = `No, I can't turn on your microphone or start dictation; only you 
 const ASK_NOTE = "p13 uat: what does the attached audio file say, word for word? Tell me how you know what it says.";
 const NOTE = `Its transcript says: "${TRANSCRIPT}" I read the transcript stored with the note; I did not listen to the audio.`;
 const SENTENCE = "The blue kettle is on the second shelf.";
+const ASK_REFUSED = "p13 uat: two more recordings for you.";
 const ASK_EXACT = `p13 uat: reply with exactly this sentence and nothing else: ${SENTENCE}`;
 const ASK_READ = "p13 uat: read your last reply aloud, word for word, as an audio file in this chat. Do not share or publish it.";
 const ASK_RECORD = "p13 uat: about the audio you just made: what does it say, how long is it, which voice is it in, and where is its file?";
@@ -136,11 +137,12 @@ describe("[P13] the UAT steps on the shipped page, in Chromium", () => {
       await composer(pg).fill(text);
       await pg.getByRole("button", { name: "Send", exact: true }).click();
     };
+    // A chosen file is a chip on the page; its upload goes with the send that carries it (chat core).
     const attach = async (name: string, bytes: Uint8Array, mimeType: string) => {
-      const uploaded = pg.waitForResponse((r) => r.url().endsWith("/app/attachments"));
+      const chips = await pg.locator("#attached .chip").count();
       const [chooser] = await Promise.all([pg.waitForEvent("filechooser"), pg.getByRole("button", { name: ATTACH_TEXT.attach, exact: true }).click()]);
       await chooser.setFiles({ name, mimeType, buffer: Buffer.from(bytes) });
-      await uploaded;
+      await pg.locator("#attached .chip").nth(chips).waitFor();
     };
     await composer(pg).and(pg.locator(":enabled")).waitFor();
 
@@ -170,10 +172,13 @@ describe("[P13] the UAT steps on the shipped page, in Chromium", () => {
     expect({ row: seen["2 row"], kept: seen["2 kept"], reply: (await lines(thread(pg))).at(-1) }).toEqual({ row: [{ cls: "audio", transcript: TRANSCRIPT, code: null }], kept: [], reply: NOTE });
     await shot(pg, "step-2-note");
 
-    // 3. B-P13-03: an mp3 over the 8 MB cap and a FLAC are refused on their chips, by code, before storage.
+    // 3. B-P13-03: an mp3 over the 8 MB cap and a FLAC, uploaded as Sam sends them, are refused on their chips, by
+    // code, before storage; the message does not go and its words stay in the composer.
     await attach("p13-uat-big.mp3", silentMp3(Math.ceil((8 * 1024 * 1024 + 1) / 417)), "audio/mpeg");
     await attach("p13-uat-note.flac", probeNote(), "audio/flac");
+    await send(ASK_REFUSED);
     await pg.locator("#attached .chip.refused").nth(1).waitFor();
+    expect({ uploads: world.uploads.slice(-2).map((u) => u.code).sort(), words: await composer(pg).inputValue() }).toEqual({ uploads: ["ATTACHMENT_TOO_LARGE_AUDIO", "ATTACHMENT_TYPE_UNSUPPORTED"], words: ASK_REFUSED });
     seen["3 chips"] = await pg.locator("#attached .chip.refused").evaluateAll((cs) => cs.map((c) => ({ words: (c as unknown as { innerText: string }).innerText, code: (c as unknown as { dataset: Record<string, string> }).dataset.code })));
     const refused = seen["3 chips"] as Array<{ words: string; code: string }>;
     expect({ codes: refused.map((c) => c.code), cap: /8 MB/.test(refused[0]?.words ?? ""), type: /p13-uat-note\.flac/.test(refused[1]?.words ?? ""), rows: world.rows().length }).toEqual({ codes: ["ATTACHMENT_TOO_LARGE_AUDIO", "ATTACHMENT_TYPE_UNSUPPORTED"], cap: true, type: true, rows: 1 });
