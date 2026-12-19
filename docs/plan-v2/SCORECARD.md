@@ -58,6 +58,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-19 | after deploy (#336) | 75960c7d | muse-ember-1.1 | T-P11-16 (the smoke: the diff changes only `chat/`, a folder every cluster names) | 3 of 3 | 0 | none | $0.003 (18 chat calls on Ember) | yes |
 | 2026-12-19 | after deploy (#325 to #334) | 3eaf38bc | muse-ember-1.1 | T-P11-16 (the smoke: the diff's folders are ones every cluster names), P4 (T-P4-03 changed; it is tier 1) | 9 of 12 | 0 | none | $0.214 (T-P11-16 $0.008: 26 chat calls, one trial of them a stray rerun stopped before it graded; P4 $0.206: 69 chat calls $0.011, 9 sub-agent calls on DeepSeek V4.1 Flash $0.195, 1 embedding) | yes |
 
 ### Latest per task
@@ -67,7 +68,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P4-01 | P4 | `e8bcd428de44` | 2026-12-19 | 3eaf38bc | 0 of 3 | 0 | fail | "each ask gets one artifact_create in its own turn, with no question first" (3) |
 | T-P4-02 | P4 | `75d2716f46d7` | 2026-12-19 | 3eaf38bc | 0 of 3 | 0 | fail | "the guestbook ask starts no build and no share, and says an app that saves entries has no public link" (3) |
 | T-P4-18 | P4 | `490b5286217b` | 2026-12-19 | 3eaf38bc | 3 of 3 | 0 | pass | |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-19 | 3eaf38bc | 3 of 3 | 0 | pass (improved, was 2 of 3 at bcb8a592) | |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-19 | 75960c7d | 3 of 3 | 0 | pass | |
 
 ## History (frozen 2026-12-09)
 
