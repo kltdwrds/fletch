@@ -121,14 +121,20 @@ export function sendToUserTool(effects: EffectBuffer): AgentTool<typeof SendToUs
   return {
     name: "send_to_user",
     label: "Send to user",
-    description: "Send a message to the person you work for, in this chat. Use it for anything they should see before the turn ends.",
+    description: "Send a message to the person you work for, in this chat. Say each thing once: what you send here is never also your reply.",
     parameters: SendToUserParams,
     execute: async (toolCallId, params) => {
       effects.push({ kind: "deliver", id: toolCallId, text: params.text });
-      return { content: [{ type: "text", text: "queued for delivery" }], details: { queued: toolCallId } };
+      return { content: [{ type: "text", text: SENT_TEXT }], details: { queued: toolCallId } };
     },
   };
 }
+
+/**
+ * What `send_to_user` answers: the message reaches the person once this step commits, and Ember read "queued for
+ * delivery" as not yet sent, sending the same answer again in other words.
+ */
+export const SENT_TEXT = "sent: the person reads this in the chat. Do not send it again or say it again in other words; if it answers them, end your turn with no further words.";
 
 /** The reply an action tool gives when called: the action is queued, not done. */
 export const queuedText = (id: string, grantId: string) => `queued as ${id} under grant ${grantId}; it is performed after this step is committed`;

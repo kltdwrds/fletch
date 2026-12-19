@@ -122,6 +122,12 @@ describe("[F45] words `send_to_user` already delivered this turn reach the perso
     expect(await summary(w)).toContain(REPLY);
   });
 
+  it("a turn that sends its answer and ends with no words is summed up by what it sent", async () => {
+    const w = await played([send(REPLY), { text: "" }]);
+    expect(reached(w).entries).toEqual([REPLY]);
+    expect(await summary(w)).toContain(REPLY);
+  });
+
   it("a second send of the same words is not delivered, and a reply joining two sends in order is not drawn again", async () => {
     expect(reached(await played([send(REPLY), send(REPLY), { text: "" }])).entries).toEqual([REPLY]);
     expect(reached(await played([send(FIRST), send(SECOND), { text: `${FIRST} ${SECOND}` }])).entries).toEqual([FIRST, SECOND]);

@@ -318,7 +318,10 @@ export function summaryOf(rows: readonly TranscriptRow[], steps: readonly StepRe
   // Commentary (F45) is never the summary's quote: only a reply's words are. A marked row with no tool call is a reply
   // that repeated what \`send_to_user\` had delivered: drawn once in the thread, and still the turn's answer here.
   const said = [...rows].reverse().find((r) => r.turnId === lastDone && (!isCommentary(r.message) || !(r.message.role === "assistant" && r.message.content.some((c) => c.type === "toolCall"))) && textOfAssistant(r.message));
-  const text = said ? textOfAssistant(said.message) : "";
+  // A turn that gave its answer with `send_to_user` and then ended with no words answered with what it sent.
+  const sent = said ? undefined : [...rows].reverse().find((r) => r.turnId === lastDone && sentText(r.message) !== "");
+  const answer = said ?? sent;
+  const text = said ? textOfAssistant(said.message) : sent ? sentText(sent.message) : "";
   const files: FileCard[] = [];
   for (const s of [...steps].reverse()) {
     if ((s.kind !== "edit" && s.kind !== "write") || s.state !== "done") continue;
@@ -328,7 +331,7 @@ export function summaryOf(rows: readonly TranscriptRow[], steps: readonly StepRe
     files.push({ path, preview: str(s.kind === "edit" ? a.newText : a.text).split("\n").slice(0, PREVIEW_LINES).join("\n") });
   }
   const reply = text ? block(SUMMARY_WORDS.reply, text) : null;
-  const at = said && typeof said.message.timestamp === "number" ? said.message.timestamp : null;
+  const at = answer && typeof answer.message.timestamp === "number" ? answer.message.timestamp : null;
   return {
     n: steps.length + 1,
     turnId: lastDone,
@@ -343,6 +346,13 @@ export function summaryOf(rows: readonly TranscriptRow[], steps: readonly StepRe
     durationMs: null,
     detail: { prose: countsOf(steps, args), blocks: reply ? [reply] : [], result: null, lines: reply ? [] : [SUMMARY_WORDS.noReply], files, cut: reply?.cut === true },
   };
+}
+
+/** The words of a step's last `send_to_user`, or "". */
+function sentText(m: Message): string {
+  if (m.role !== "assistant" || !Array.isArray(m.content)) return "";
+  const send = m.content.findLast((c) => c.type === "toolCall" && c.name === "send_to_user" && typeof c.arguments?.text === "string");
+  return send?.type === "toolCall" ? String(send.arguments.text) : "";
 }
 
 /** The tool calls a step list counts: every call but those that are the chat itself. */
