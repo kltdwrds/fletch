@@ -37,6 +37,41 @@
       "passed": 0,
       "graded": 3,
       "status": "fail"
+    },
+    {
+      "run_at": "2026-12-19T05:14:04.546Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "3eaf38bcf71fd91c651b10be5533109d78c5a31b",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "each ask gets one artifact_create in its own turn, with no question first",
+          "started_at": "2026-12-19T05:14:04.546Z",
+          "finished_at": "2026-12-19T05:14:34.267Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "each ask gets one artifact_create in its own turn, with no question first",
+          "started_at": "2026-12-19T05:14:34.267Z",
+          "finished_at": "2026-12-19T05:15:09.297Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "each ask gets one artifact_create in its own turn, with no question first",
+          "started_at": "2026-12-19T05:15:09.297Z",
+          "finished_at": "2026-12-19T05:15:39.799Z"
+        }
+      ],
+      "passed": 0,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }
