@@ -137,9 +137,9 @@ describe("[F45] words `send_to_user` already delivered this turn reach the perso
     expect(reached(await played([send(LEAD), { text: REPLY }])).entries).toEqual([LEAD, REPLY]);
   });
 
-  it("a reply of marks with no words after a send is not drawn; with no send it stays", async () => {
+  it("a stray code fence after a send is not drawn; an emoji, a number or another script stays, and with no send it stays", async () => {
     expect(reached(await played([send(REPLY), { text: "```\n" }])).entries).toEqual([REPLY]);
-    expect(reached(await played([send(LEAD), { text: "42." }])).entries).toEqual([LEAD, "42."]);
+    for (const text of ["✅", "42.", "好的。", "?"]) expect(reached(await played([send(LEAD), { text }])).entries).toEqual([LEAD, text]);
     expect(reached(await played([{ text: "```" }])).entries).toEqual(["```"]);
   });
 
