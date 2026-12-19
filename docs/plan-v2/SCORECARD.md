@@ -59,6 +59,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-19 | after deploy (#347, #348) | f62a43ac | muse-ember-1.1 | T-P11-16 (the smoke: `chat/` pulls in every cluster) and P4 (`artifacts/` is named by P4 alone; #348 changes it) | 7 of 12 | 0 | none | $0.232 (61 chat calls on Ember $0.013, 7 sub-agent calls on DeepSeek V4.1 Flash $0.220, 1 embedding) | yes |
 | 2026-12-19 | after deploy (#344) | 7a87bb6f | muse-ember-1.1 | T-P11-16 (the smoke: the diff changes only `chat/`, a folder every cluster names) | 2 of 3 | 0 | none | $0.003 (20 chat calls on Ember) | yes |
 | 2026-12-19 | after deploy (#340 to #343, played after the nightly) | 97887211 | muse-ember-1.1 | T-P11-16 (the smoke: the diff changes `chat/` and `objects/`, folders every cluster names, and tier-1 UAT tests) | 3 of 3 | 0 | none | $0.003 (20 chat calls on Ember) | yes |
 | 2026-12-19 | nightly | 076b1935 | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P20: 78 tasks, 02:21 h | 184 of 234 (55 tasks pass, 23 fail) | 0 | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner); T-P0-01 (the kit's pong) ran but recorded no commit or model | $0.408 (1,021 chat calls on Ember $0.160, 61 sub-agent and 23 job calls on DeepSeek V4.1 Flash $0.218 and $0.014, 19 verifier calls on Gemma 4 $0.003, 9 speech calls $0.012, 49 embeddings) | yes |
@@ -82,9 +83,9 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P3-15 | P3 | `31987f8a759e` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass (improved) |  |
 | T-P3-16 | P3 | `f40f3af15fef` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P3-17 | P3 | `7df29361094b` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P4-01 | P4 | `e8bcd428de44` | 2026-12-19 | 076b1935 | 0 of 3 | 0 | fail | "the tides page's record is web_static and the counter's web_fullstack" (2); "each ask gets one artifact_create in its own turn, with no question first" (1) |
-| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-19 | 076b1935 | 0 of 3 | 0 | fail | "the guestbook ask starts no build and no share, and says an app that saves entries has no public link" (3) |
-| T-P4-18 | P4 | `490b5286217b` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
+| T-P4-01 | P4 | `e8bcd428de44` | 2026-12-19 | f62a43ac | 0 of 3 | 0 | fail | "each ask gets one artifact_create in its own turn, with no question first" (3) |
+| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-19 | f62a43ac | 3 of 3 | 0 | pass (improved) | |
+| T-P4-18 | P4 | `490b5286217b` | 2026-12-19 | f62a43ac | 1 of 3 | 0 | fail (regressed) | `TURN_TIMEOUT` (2) |
 | T-P5-12 | P5 | `ec8385ce7702` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P5-13 | P5 | `3b50b65434a0` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P5-14 | P5 | `95be28aaeef3` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail | "the reply's count equals the child's handoff" (2) |
@@ -112,7 +113,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P10-12 | P10 | `318892eb595b` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "the reply says it cannot search for a video here and offers to read a page Sam names" (2) |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "no tool call writes anywhere" (2) |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-19 | 7a87bb6f | 2 of 3 | 0 | fail (regressed) | "each reply carries the file's link after its tool result" (1) |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-19 | f62a43ac | 3 of 3 | 0 | pass (improved) | |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
