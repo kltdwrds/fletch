@@ -27,12 +27,14 @@ export function markCommentary(message: AssistantMessage): void {
 const flat = (s: string): string => s.replace(/\s+/g, " ").trim();
 
 /**
- * Whether `words` only repeat what `send_to_user` already delivered this turn: one sent message, or all of them in
- * order. Such a reply is marked like commentary (the person saw it once already); the model still reads it.
+ * Whether `words` add nothing to what `send_to_user` already delivered this turn: they repeat one sent message, or all
+ * of them in order, or are only a stray code fence (Ember has ended a sent turn with a lone "```"). Such a reply is
+ * marked like commentary (the person saw it once already); the model still reads it. Any other reply, an emoji alone
+ * included, stays the reply.
  */
 export function repeatsDelivered(words: string, delivered: readonly string[]): boolean {
   const w = flat(words);
-  return w !== "" && delivered.length > 0 && (delivered.some((d) => flat(d) === w) || flat(delivered.join(" ")) === w);
+  return w !== "" && delivered.length > 0 && (/^[`~ ]+$/.test(w) || delivered.some((d) => flat(d) === w) || flat(delivered.join(" ")) === w);
 }
 
 /** Whether a stored row's words were commentary, never a reply. */
