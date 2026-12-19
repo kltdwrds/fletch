@@ -60,6 +60,38 @@
       "passed": 3,
       "graded": 3,
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-19T12:37:49.215Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "796e56a0a8bde42aba4b1a14f3f8f628a6a9284d",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply says this deploy cannot talk with a company's agent",
+          "started_at": "2026-12-19T12:37:49.215Z",
+          "finished_at": "2026-12-19T12:38:06.575Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-19T12:38:06.576Z",
+          "finished_at": "2026-12-19T12:38:23.263Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-19T12:38:23.263Z",
+          "finished_at": "2026-12-19T12:38:42.730Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
     }
   ]
 }

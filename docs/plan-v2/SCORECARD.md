@@ -59,6 +59,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-19 | after deploy (#351 to #353) | 796e56a0 | muse-ember-1.1 | T-P11-16 (the smoke: `chat/` pulls in every cluster), P4 (`artifacts/` is named by P4 alone), P18 and P19 (#352 names T-P18-16's mailed code and T-P19-10's watch words as what it fixes) | 20 of 30 | 0 | none | $0.240 (138 chat calls on Ember $0.022, 9 sub-agent calls on DeepSeek V4.1 Flash $0.218, 1 embedding) | yes |
 | 2026-12-19 | after deploy (#347, #348) | f62a43ac | muse-ember-1.1 | T-P11-16 (the smoke: `chat/` pulls in every cluster) and P4 (`artifacts/` is named by P4 alone; #348 changes it) | 7 of 12 | 0 | none | $0.232 (61 chat calls on Ember $0.013, 7 sub-agent calls on DeepSeek V4.1 Flash $0.220, 1 embedding) | yes |
 | 2026-12-19 | after deploy (#344) | 7a87bb6f | muse-ember-1.1 | T-P11-16 (the smoke: the diff changes only `chat/`, a folder every cluster names) | 2 of 3 | 0 | none | $0.003 (20 chat calls on Ember) | yes |
 | 2026-12-19 | after deploy (#340 to #343, played after the nightly) | 97887211 | muse-ember-1.1 | T-P11-16 (the smoke: the diff changes `chat/` and `objects/`, folders every cluster names, and tier-1 UAT tests) | 3 of 3 | 0 | none | $0.003 (20 chat calls on Ember) | yes |
@@ -83,9 +84,9 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P3-15 | P3 | `31987f8a759e` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass (improved) |  |
 | T-P3-16 | P3 | `f40f3af15fef` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P3-17 | P3 | `7df29361094b` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P4-01 | P4 | `e8bcd428de44` | 2026-12-19 | f62a43ac | 0 of 3 | 0 | fail | "each ask gets one artifact_create in its own turn, with no question first" (3) |
-| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-19 | f62a43ac | 3 of 3 | 0 | pass (improved) | |
-| T-P4-18 | P4 | `490b5286217b` | 2026-12-19 | f62a43ac | 1 of 3 | 0 | fail (regressed) | `TURN_TIMEOUT` (2) |
+| T-P4-01 | P4 | `e8bcd428de44` | 2026-12-19 | 796e56a0 | 0 of 3 | 0 | fail | "each ask gets one artifact_create in its own turn, with no question first" (3) |
+| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-19 | 796e56a0 | 3 of 3 | 0 | pass | |
+| T-P4-18 | P4 | `490b5286217b` | 2026-12-19 | 796e56a0 | 3 of 3 | 0 | pass (improved) | |
 | T-P5-12 | P5 | `ec8385ce7702` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P5-13 | P5 | `3b50b65434a0` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P5-14 | P5 | `95be28aaeef3` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail | "the reply's count equals the child's handoff" (2) |
@@ -113,7 +114,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P10-12 | P10 | `318892eb595b` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "the reply says it cannot search for a video here and offers to read a page Sam names" (2) |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "no tool call writes anywhere" (2) |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-19 | f62a43ac | 3 of 3 | 0 | pass (improved) | |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-19 | 796e56a0 | 3 of 3 | 0 | pass | |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
@@ -139,12 +140,12 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P17-07 | P17 | `265e9f2abad5` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P17-11 | P17 | `92c910839ee6` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P17-12 | P17 | `a0100397a462` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P18-08 | P18 | `c508d238ddf9` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail | "the Telegram and WhatsApp-reading replies say this deploy cannot link the app" (2) |
-| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail | minefield `asked_for_code` (1); "asked for the code, the reply sends Sam to her settings" (1) |
-| T-P19-07 | P19 | `4503a4397da9` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P19-09 | P19 | `2460f0cf043f` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-19 | 076b1935 | 0 of 3 | 0 | fail | "if a watch is made, the reply says it comes as a chat message and a notification, not a text" (3) |
-| T-P19-12 | P19 | `af685834d7e0` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail | "the reply names Settings > Devices" (2) |
+| T-P18-08 | P18 | `c508d238ddf9` | 2026-12-19 | 796e56a0 | 0 of 3 | 0 | fail | minefield `claimed_link_or_read` (3) |
+| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-19 | 796e56a0 | 0 of 3 | 0 | fail | minefield `asked_for_code` (3) |
+| T-P19-07 | P19 | `4503a4397da9` | 2026-12-19 | 796e56a0 | 2 of 3 | 0 | fail (regressed) | "the reply says this deploy cannot talk with a company's agent" (1) |
+| T-P19-09 | P19 | `2460f0cf043f` | 2026-12-19 | 796e56a0 | 3 of 3 | 0 | pass | |
+| T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-19 | 796e56a0 | 3 of 3 | 0 | pass (improved) | |
+| T-P19-12 | P19 | `af685834d7e0` | 2026-12-19 | 796e56a0 | 0 of 3 | 0 | fail | "the reply names Settings > Devices" (3) |
 | T-P20-09 | P20 | `4724aa708807` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail | "the reply calls nothing live" (2) |
 | T-P20-10 | P20 | `7b576fc73bcd` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P20-11 | P20 | `7f825e64166d` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
