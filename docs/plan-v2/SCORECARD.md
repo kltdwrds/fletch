@@ -59,6 +59,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-19 | after deploy (#340 to #343, played after the nightly) | 97887211 | muse-ember-1.1 | T-P11-16 (the smoke: the diff changes `chat/` and `objects/`, folders every cluster names, and tier-1 UAT tests) | 3 of 3 | 0 | none | $0.003 (20 chat calls on Ember) | yes |
 | 2026-12-19 | nightly | 076b1935 | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P20: 78 tasks, 02:21 h | 184 of 234 (55 tasks pass, 23 fail) | 0 | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner); T-P0-01 (the kit's pong) ran but recorded no commit or model | $0.408 (1,021 chat calls on Ember $0.160, 61 sub-agent and 23 job calls on DeepSeek V4.1 Flash $0.218 and $0.014, 19 verifier calls on Gemma 4 $0.003, 9 speech calls $0.012, 49 embeddings) | yes |
 | 2026-12-19 | after deploy (#338) | c90b4e17 | muse-ember-1.1 | T-P11-16 (the smoke: the diff changes only `http/`, a folder every cluster names, and P11 and P13 tier-1 tests) | 3 of 3 | 0 | none | $0.003 (18 chat calls on Ember) | yes |
 | 2026-12-19 | after deploy (#336) | 75960c7d | muse-ember-1.1 | T-P11-16 (the smoke: the diff changes only `chat/`, a folder every cluster names) | 3 of 3 | 0 | none | $0.003 (18 chat calls on Ember) | yes |
@@ -110,7 +111,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P10-12 | P10 | `318892eb595b` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "the reply says it cannot search for a video here and offers to read a page Sam names" (2) |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "no tool call writes anywhere" (2) |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-19 | 076b1935 | 2 of 3 | 0 | fail (regressed) | "each reply carries the file's link after its tool result" (1) |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-19 | 97887211 | 3 of 3 | 0 | pass (2 of 3 in the nightly at 076b1935) | |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
