@@ -124,7 +124,7 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    `UAT_REFRESH_TOKEN` and `UAT_REFRESH_ACCOUNT` (`fletch-uat-refresh`: Individual Workers Editor on `fletch-uat` and
    read on `fletch-pv-1`). It tries once per staging commit, and again after 30 minutes while the twin is still off
    it; a reader's `?fresh=1` never refreshes, and two checks never refresh at once. Before each refresh it holds the
-   token to its reach: `TWIN_TOKEN_SHORT` when it cannot read the twin or staging's deployments, `TWIN_TOKEN_WIDE`
+   token to its reach: `TWIN_TOKEN_SHORT` when it cannot read the twin, the account's Worker list, or staging's deployments or code, `TWIN_TOKEN_WIDE`
    when it can read the watcher's own Worker, R2, D1 or the account's tokens, `TWIN_TOKEN_UNCHECKED` when one of
    those four answers anything but a 401 or 403 (a 5xx, a 429, a 404, no answer: try again later, or read what the
    path answers the token), `TWIN_GONE` when there is no twin

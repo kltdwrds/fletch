@@ -703,12 +703,13 @@ describe('the twin of staging', () => {
     assert.deepEqual([r401.ok, r401.commit], [true, 'd'.repeat(40)]);
     a.staging.bindings.find((b) => b.name === 'DEPLOY_COMMIT').text = 'e'.repeat(40);
     await refused({ refuse: ['/workers/scripts/staging/deployments'] }, 'TWIN_TOKEN_SHORT', /cannot GET \/workers\/scripts\/fletch-pv-1\/deployments \(403\)/);
-    // The one account-level read a refresh still makes (the Worker list, for the twin's migration tag), refused:
-    // named, nothing written.
-    await refused({ refuse: ['/workers/scripts'] }, 'TWIN_REFRESH_FAILED', /^GET \/workers\/scripts answered 403$/);
+    // Every read a refresh makes before its first write is checked first: the account's Worker list (for the twin's
+    // migration tag) and staging's code, refused, are a short token before any try, named, with nothing written.
+    await refused({ refuse: ['/workers/scripts'] }, 'TWIN_TOKEN_SHORT', /^the token cannot GET \/workers\/scripts \(403\)$/);
+    await refused({ refuse: ['/workers/scripts/staging/content/v2'] }, 'TWIN_TOKEN_SHORT', /cannot GET \/workers\/scripts\/fletch-pv-1\/content\/v2 \(403\)/);
     await refused({ throwOn: '' }, 'TWIN_TOKEN_SHORT', /cannot GET/);
     // An error that is not the refresh's own is never quoted: the fetch's message holds the URL and the token.
-    await refused({ throwOn: '/content/v2' }, 'TWIN_REFRESH_FAILED', /^the refresh stopped on an error of its own$/);
+    await refused({ throwOn: '/versions/' }, 'TWIN_REFRESH_FAILED', /^the refresh stopped on an error of its own$/);
     // A twin that goes between the reach check and the refresh is not made anew: the refresh runs refresh-only.
     await refused({ vanish: true }, 'TWIN_REFRESH_FAILED', /^twin: there is no twin to refresh/);
     assert.equal(a.scripts.has('fletch-uat'), false);
