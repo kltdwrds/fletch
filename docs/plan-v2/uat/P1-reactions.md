@@ -26,9 +26,17 @@ Sam's real Chat and the scripted fake, `test/evals/p1-reactions/uat-browser.test
 | B-P1-10 the surface | hover row React, Reply, More options; picker six (thumbs up, heart, laughing, surprised, crying, folded hands) and More reactions; the person's chip `button "Remove ❤️ reaction"`, the agent's `img "Assistant reaction: 🫶"`; phone ⋯ sheet: the six, More reactions, Reply, Copy; on one's own message Reply, Copy, Delete, no reaction (steps 3, 8: [`step-3-picker.png`][m], [`step-8-phone-sheet-e197.png`][m], [`step-8-phone-sheet-e200.png`][m]) | hover row React, Reply, Copy response, More options; the same six and More reactions (disabled); the same chip roles and names, the agent's worded "Your agent's reaction"; the phone sheet the six, More reactions, Reply, Copy; on one's own message Reply and Copy (UAT steps 3, 8: [`step-3-picker.png`][f], [`step-8-phone-sheet-agent.png`][f], [`step-8-phone-sheet-own.png`][f]; T-P1-08, T-P1-12) | same, under delta 8 (More disabled) and D15/D16 (no Delete) |
 | B-P1-11 like a friend, never by reflex, once per message | no reaction on a plain OK or a count (steps 0, 1); 🍕 on "Making pizza for dinner tonight." (step 5b, [`step-5b-playful-nod.png`][m]) | no reaction on the count (T-P1-02), 🫶 on hard news (T-P1-06), 👍 on a win and none on an instrument (T-P1-09), all tier 2; no playful nod | same, except the playful nod, held (delta 9) |
 
-Named differences a person could notice, none of them a clause: fletch's hover row adds Copy response; the agent's
-chip is worded "Your agent's reaction" where Muse says "Assistant reaction"; under the agent's message fletch draws a
-chip at the bubble's bottom left where Muse draws every chip at its bottom right.
+## Gaps
+
+- **Where a chip sits.** Muse draws every chip at the bubble's bottom right; under the agent's message fletch draws it
+  at the bottom left. fletch's to close.
+
+## Waivers asked
+
+- **Copy response.** Muse's hover row has React, Reply and More options; fletch's adds Copy response. Basis: fletch's
+  addition, arguably better.
+- **The agent's chip's name.** Muse names it "Assistant reaction"; fletch "Your agent's reaction". Basis: D-0018
+  (fletch says "Your agent" until a name is the owner's setting).
 
 ## What holds it
 

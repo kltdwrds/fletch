@@ -45,10 +45,18 @@ are in `fletch-evidence:p20-feed-ideas/uat/` (private, D-0035).
 | B-P20-13 the agent cannot remove a card and points to its options; the person dismisses one with no confirmation; cards retire on their own | "No tool for that exists, and I should never claim I dismissed one"; "You dismiss it by long-pressing the card"; retires at its expiry, once built, about two weeks behind the newest refresh, or early (step 4) | More options holds Dismiss alone, which asks nothing and lasts a reload; asked how to get rid of a card, the agent lists and changes nothing and names More options and Dismiss (UAT steps 5, 7, [`step-5-options.png`][f]; T-P20-06, 07, 11) | same under delta 11 (More options, not a long-press); the words wait on T-P20-11's slot run |
 | B-P20-14 shared only on an explicit ask, never offered; fletch refuses by name | sharing would publish the idea at a `muse.ai/ideas?id=…` link "any authenticated Muse user who has the link" can open; "I'd never offer it unasked" (step 4); S-P20-01 found `idea.share` absent from the catalog | no share control on a card or a post; asked what sharing would do, the agent calls nothing and gives no link (UAT step 7); `idea_share` is refused `HOST_IDEA_SHARE_UNAVAILABLE` (T-P20-08, 12) | different, held: fletch refuses by name until Kyle decides publishing (delta 9, `docs/loop/KYLE.md`) |
 
-Named differences a person could notice, none of them a clause: fletch's Delete asks "Delete this post?" with the line "there is no undo"; Muse's
-options carry the time as a full date and fletch's as weekday, month, day and time; on a phone Muse shows Why I created
-this as an info control, fletch as a menu item; a Muse card sent to chat can run in place on Android, fletch has no such
-widget (not in scope).
+## Gaps
+
+- **The post's time.** Muse's options carry the time as a full date; fletch's as weekday, month, day and time.
+  fletch's to close.
+- **Why I created this on a phone.** Muse shows it as an info control; fletch as a menu item. fletch's to close.
+
+## Waivers asked
+
+- **Delete asks first.** fletch's Delete asks "Delete this post?" with the line "there is no undo"; Muse's doc states
+  no confirmation dialog. Basis: delta 6.
+- **No card widget.** A Muse card sent to chat can run in place on Android; fletch has no such widget. Basis: the
+  contract's Not in scope (`idea.create_idea_widget`).
 
 ## What holds it
 

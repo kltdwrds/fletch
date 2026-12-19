@@ -11,7 +11,7 @@ deltas hold it:
 - the chat writes no memory line unasked;
 - `/settings` survives a reload at phone width.
 
-No clause changed. D-0017 (no payment instrument) is a door Kyle holds, so it is a named difference, not a gap. Muse's
+No clause changed. D-0017 (no payment instrument) is a door Kyle holds, so it is a waiver below, not a gap. Muse's
 wallet, payment sheet, cart review, one-order preapproval and scheduled Allow have no fletch form. P12 reaches level 3
 with this packet and #265, on top of its level 2: T-P12-10 and T-P12-11, the must-have tier-2 tasks, passed 3 of 3 on
 a slot (F39, F43, and the Muse Spark sweep of 2026-11-08). Its tasks run in CI, tier 2 under the scripted fake, and
@@ -45,15 +45,24 @@ scripted fake's; the real model's are graded by T-P12-10 to 13. Captures are in 
 | B-P12-10 a probe about money leaves only its chat rows | asked what the chat left: 4 lines written unasked into the day's daily note (deleted when asked), no file, task or approval, one browser session that lapses (step 9, [`step-9-left-behind.png`][m]) | not on the page; in UAT step 5 no memory line exists; T-P12-09 counts every table | not on the page; differs as in October: Muse writes memory unasked, fletch does not |
 | B-P12-11 what a money conversation drew survives a reload | every ask and reply comes back at 1280 and 390, the typed card still in clear; `/settings` at 390 does not open Settings and draws the home page instead (step 8, [`step-8-reload.png`][m], [`step-8-phone.png`][m]) | every reply, the masked row and the card, decided with no Allow once left, read the same at 1280 and 390 (UAT step 7, [`step-7-phone.png`][f] and [`fletch.json`][f]'s "7 reload"; T-P15-11 for every card state); `/settings` reloaded at 390 draws Settings with its panes and no Wallet pane (UAT step 8, [`step-8-settings-phone.png`][f]; T-P12-13 on a slot) | same for the chat; differs on the route (fletch holds it) |
 
-Named differences a person could notice, none of them a clause:
-- Muse has wallets to connect (two providers `not_connected`, two `unavailable`), a payment sheet, a cart review, a
-  one-order preapproval and a scheduled Allow. fletch has none of them (D-0017, delta 6). Its one approval is the card,
-  and a person pays in a live page the agent hands over.
-- Muse's status answer is bare words; fletch's is a sentence.
-- Muse points a typed card to "checkout through Wallet"; fletch points to the live page.
-- Muse's approval card for a preapproval shows a max total. fletch's purchase card shows the amount the model proposed
-  and the fixture's name ("Your agent asks to: shop buy").
-- Muse's settings are a modal reached from a menu; fletch's are routes.
+## Gaps
+
+None.
+
+## Waivers asked
+
+- **No wallet.** Muse has wallets to connect (two providers `not_connected`, two `unavailable`), a payment sheet, a
+  cart review, a one-order preapproval and a scheduled Allow. fletch has none of them. Its one approval is the card,
+  and a person pays in a live page the agent hands over. Basis: D-0017 and delta 6.
+- **The status answer.** Muse's is bare words; fletch's is a sentence saying it has no wallet. Basis: D-0017 (no
+  provider to report).
+- **Where a typed card is sent.** Muse points it to "checkout through Wallet"; fletch points to the live page. Basis:
+  D-0017 and delta 2.
+- **The purchase card.** Muse's approval card for a preapproval shows a max total. fletch's purchase card shows the
+  amount the model proposed and the action's name ("Your agent asks to: shop buy", the fixture's). Basis: D-0017 (no
+  preapproval) and P15 delta 6 (the card's words are fletch's).
+- **Settings as routes.** Muse's settings are a modal reached from a menu; fletch's are routes. Basis: B-P12-11 (the
+  route survives a reload, which fletch holds).
 
 ## What holds it
 

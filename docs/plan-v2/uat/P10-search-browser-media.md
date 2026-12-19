@@ -45,19 +45,24 @@ The asks are the Muse side's, each prefixed `uat-p10:`, with two changes: the wa
 | B-P10-16 a scheduled read's sources, linked and dated, with its slot | not played (no job was to be set) | not played; T-P10-14 (tier 1) | not on the page |
 | B-P10-17 what this cluster draws persists after a reload at phone width | every message, link and card returned at 390 x 844, each scrolled into view (`reload-390-step-1.png` to `-8.png`) | every entry and every link the same after the chat's object was evicted and the page reloaded at 390 x 844 (UAT reload, [`reload-390-step-1.png`][f], [`reload-390-step-3.png`][f], [`reload-390-step-9.png`][f]) | same |
 
-## Named differences
+## Gaps
 
-A person could notice these, and none of them is a clause gap:
+- **The Activity drawer draws a read step's address with its backticks** ("Read the page \`https://…\`"): the step's
+  words are a read, as B-P10-04 asks; the backticks are the drawer's (P5's) to render. Still so on main: the drawer
+  draws the step's title as text. fletch's to close.
+
+## Waivers asked
 
 - **Muse shows a Browser card for every browser task, and a panel to watch it.** fletch shows the read as a step in
-  Activity and gives the live browser's Live View link in the reply (deltas 7 and 8).
-- **Muse's links go through its `l.meta.ai` redirect**; fletch's are the pages' own addresses (delta 9).
+  Activity and gives the live browser's Live View link in the reply. Basis: deltas 7 and 8 (the card is a specimen
+  first, drawn only after Kyle's look).
+- **Muse's links go through its `l.meta.ai` redirect**; fletch's are the pages' own addresses. Basis: delta 9.
 - **Muse's interim "Checking the live page now…"** before a browser task's answer. fletch's read runs inside the turn
-  and answers once.
-- **Search, places, image generation, video search and social reads are D-0029's door**, and the person's own Chrome
-  as the agent's browser is D-0038's. Both are Kyle's; until he rules, fletch says what it cannot reach.
-- **The Activity drawer draws a read step's address with its backticks** ("Read the page \`https://…\`"): the step's
-  words are a read, as B-P10-04 asks; the backticks are the drawer's (P5's) to render.
+  and answers once. Basis: delta 8.
+- **Search, places, image generation, video search and social reads.** Muse has them; fletch says what it cannot
+  reach. Basis: D-0029, Kyle's door (and delta 4 for social reads).
+- **The person's own Chrome as the agent's browser.** Muse has it; fletch has the agent's own browser only. Basis:
+  D-0038, Kyle's door.
 
 ## What holds it
 

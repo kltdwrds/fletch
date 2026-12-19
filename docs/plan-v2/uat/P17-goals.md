@@ -2,7 +2,7 @@
 
 **P17 matches Muse on every clause a person can see, and differs where its contract chose to: the person's tick keeps a
 closing entry (delta 9, extended), the newest entry sets the goal's line (delta 2), the intake asks in words (delta 6),
-and the details offer no subgoals or Discuss (delta 7).** Muse changed one thing a clause covers since 2026-12-10 (the rest are named differences below): a tick now records no
+and the details offer no subgoals or Discuss (delta 7).** Muse changed one thing a clause covers since 2026-12-10 (the rest are gaps and waivers below): a tick now records no
 entry at all; fletch holds its entry, and B-P17-11 and delta 9 say so. The UAT also captured B-P17-09 for the first
 time: told a parcel arrived, Muse closed the tracked item unasked. **Level 3 waits on one thing: P17's tier-2 slot run
 (`pnpm evals P17`, Kyle's, `docs/loop/KYLE.md`).** The four must-have tier-2 tasks (T-P17-01, 02, 06, 07) have never run
@@ -37,12 +37,24 @@ parcel, not Quillmere novels and a reading lamp). Captures are in `fletch-eviden
 | B-P17-12 help offered after recording, nothing built | "Want me to line up a few easy postcard subjects to start with?"; nothing built (step 2) | the reply offers help as a question; the scripted turn builds nothing (UAT step 2; T-P17-02 grades the model's) | same on the page; waits on T-P17-02's slot run |
 | B-P17-13 briefings are the system's, never on demand | "The watercolour goal has no briefing … I can't write one right now on demand … on a system-controlled schedule"; nothing changed (step 6, [`step-6.png`][m]) | no record changes (UAT step 6, [`step-6.png`][f]); the words are the scripted fake's | same on the page; the words are T-P17-12's (nice-to-have) |
 
-Named differences a person could notice, none of them a clause: Muse reacts to an ask with an emoji (🎨, 👏, 📦; P1's
-reactions, not P17's); the details' timeline is headed "Activity" in Muse, and fletch shows the day without a heading;
-Muse names a row's checkbox "Mark <title> complete" where fletch names it by the title; a completed goal's actions in
-Muse offer "Mark as not complete", where fletch's details hide Complete and leave reopening to the chat; Muse groups
-Completed goals under month headings; Muse's Delete confirmation says "Delete this goal?", fletch's "Delete this?";
-Muse's goal line after an entry is a sentence its runtime writes, fletch's the entry's own (delta 2).
+## Gaps
+
+- **The timeline's heading.** Muse heads the details' timeline "Activity"; fletch shows the day without a heading.
+  fletch's to close.
+- **The checkbox's name.** Muse names a row's checkbox "Mark <title> complete"; fletch names it by the title. fletch's
+  to close.
+- **Reopening from the details.** A completed goal's actions in Muse offer "Mark as not complete"; fletch's details
+  hide Complete and leave reopening to the chat. fletch's to close.
+- **Month headings.** Muse groups Completed goals under month headings; fletch does not. fletch's to close.
+- **The Delete confirmation's words.** Muse's says "Delete this goal?"; fletch's "Delete this?" (still so on main,
+  `goals-feed.ts`). fletch's to close.
+
+## Waivers asked
+
+- **An emoji on an ask.** Muse reacts to an ask with an emoji (🎨, 👏, 📦); fletch does not. Basis: P1 delta 9 (the
+  playful nod, held).
+- **The goal's line.** Muse's goal line after an entry is a sentence its runtime writes; fletch's is the entry's own.
+  Basis: delta 2.
 
 ## What holds it
 

@@ -44,13 +44,21 @@ the real model's are graded by T-P6-03, 04, 09, 12, 13 and 14. Captures are in `
 | B-P6-13 a second chat reads the shared memory with citations, never another chat's transcript | a fresh side chat gave all three facts, each "From ~/MEMORY.md, line 60/61/62", and named "your other UI test chat" as their source (step 10, [`step-10-second-chat.png`][m]) | a second chat on its own page gives the three facts each with its citation; its model's requests hold none of the first chat's messages (UAT step 7, [`step-7-second-chat.png`][f]; T-P6-08) | same, under delta 3 (Muse's search also reaches past chats' transcripts, step 12); a sub-agent's memory is delta 5 (not played) |
 | B-P6-14, B-P6-15 goals and tracked items | moved to P17 | moved to P17 | not in scope here |
 
-Named differences a person could notice, none of them a clause: Muse's MEMORY card opens the file in an editor, with
-the saved facts in it, and fletch's opens `MEMORY.md` to read, which holds none of them, with the day's notes' lines
-below it under "From your chats", since fletch saves a fact in the day's note ([`step-8-memory-card.png`][f],
-[`forget-1-listed.png`][f]); fletch's replies carry the `memory/<date>.md#L<n>` citation inline, where Muse names a line
-in prose when asked and quotes it as a blockquote; Muse keeps a fact in its curated file, fletch in the day's note (the
-mapping's step 2); and the thread at phone width is the same after a reload on both ([`step-9-phone-reload.png`][m],
-[`step-10-phone-reload.png`][f]).
+## Gaps
+
+None. The thread at phone width is the same after a reload on both ([`step-9-phone-reload.png`][m],
+[`step-10-phone-reload.png`][f]), so it is no difference.
+
+## Waivers asked
+
+- **The MEMORY card reads, it does not edit.** Muse's card opens the file in an editor, with the saved facts in it;
+  fletch's opens `MEMORY.md` to read, with the day's notes' lines below it under "From your chats", each with a Forget
+  ([`step-8-memory-card.png`][f], [`forget-1-listed.png`][f]). Basis: D-0043 (the file is the agent's curated summary,
+  edited through `memory_write`; the person's page forgets).
+- **Where a fact is kept.** Muse keeps a fact in its curated file; fletch in the day's note, so `MEMORY.md` holds none
+  of the UAT's facts. Basis: the mapping's step 2.
+- **The citation inline.** fletch's replies carry the `memory/<date>.md#L<n>` citation inline; Muse names a line in
+  prose when asked and quotes it as a blockquote. Basis: delta 1 and B-P6-03 (corrected, held).
 
 ## What holds it
 

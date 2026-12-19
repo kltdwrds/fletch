@@ -38,17 +38,25 @@ UAT.
 | B-P15-14 after a reload no resolved card stays in the thread; the history holds it | after the timeout and a reload: no stub in the thread; the history holds the row (step 4, [`step-4-reload.png`][m]) | after a reload and at 390 the declined card keeps "Declined." where it was asked; the history agrees (UAT steps 4, 5, 8; T-P15-11) | differs: the decided card stays (delta 5) |
 | B-P15-15 Allow once runs the action once; the same ask makes a new card; after a Deny the turn says so | Allow once: "It worked this time — 200.", one POST; the same ask again raised a new card; after a second Deny: "You declined this one too, so I won't retry it." (step 3, [`step-3-allowed.png`][m], [`step-3-third-card.png`][m], [`step-3-phone.png`][m]) | Allow once from the Approvals tab: one request and the scripted reply that it went through; the same ask again, sent to that chat by the test and not typed on the page, raises a new pending card (UAT step 3b, [`step-3b-allowed-once.png`][f]; T-P15-04) | same; the clause is now captured, no longer attested |
 
-Named differences a person could notice, none of them a clause: fletch draws the card in the thread where Muse draws it
-above the composer; fletch's card names the action ("share post") and its recipients where Muse's names the host and the
-tool and offers See details; Muse's avatar shows "Needs approval · <host>", and fletch shows nothing like it (the tab
-title's count is B-P15-03's, under delta 7).
+## Gaps
 
-A known gap, fletch's own and not a difference from Muse: a card decided while the Approvals tab is open reads its
-outcome there at once but stays under Waiting on you, beside a history that says "No decisions yet." until the tab opens
-again ([`step-3-asked-again.png`][f]). That is an empty view shown over data that is not empty (D-0001). It predates
-this packet. Moving the card to the history would undo QYVR-173's choice, held by `m20-approval-cards.test.ts`, that a
-card decided in the tab reads its outcome there; the likelier fix is the history reading again. The UAT test leaves
-where the card sits unasserted, so either fix needs no gate change.
+- **See details.** Muse's card offers See details, with the command it would run; fletch's offers none. fletch's to
+  close.
+- **A waiting sign by the avatar.** Muse's avatar shows "Needs approval · <host>"; fletch shows nothing like it (the
+  tab title's count is B-P15-03's, under delta 7). fletch's to close.
+- **fletch's own.** A known gap, fletch's own and not a difference from Muse: a card decided while the Approvals tab
+  is open reads its outcome there at once but stays under Waiting on you, beside a history that says "No decisions
+  yet." until the tab opens again ([`step-3-asked-again.png`][f]). That is an empty view shown over data that is not
+  empty (D-0001). It predates this packet. Moving the card to the history would undo QYVR-173's choice, held by
+  `m20-approval-cards.test.ts`, that a card decided in the tab reads its outcome there; the likelier fix is the
+  history reading again. The UAT test leaves where the card sits unasserted, so either fix needs no gate change.
+
+## Waivers asked
+
+- **The card in the thread.** fletch draws the card in the thread where Muse draws it above the composer. Basis:
+  delta 5 (a decided card keeps its words where it was asked) and delta 1 (the composer stays open).
+- **What the card names.** fletch's card names the action ("share post") and its recipients where Muse's names the
+  host and the tool. Basis: delta 6 (fletch's choices and words are its own).
 
 ## What holds it
 

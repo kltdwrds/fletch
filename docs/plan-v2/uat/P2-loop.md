@@ -50,14 +50,26 @@ asks differ from every tier-2 prompt (T-P2-12, 13, 14).
 | B-P2-20 /usage on or off, one line, tokens in and out, never a cost | one notice; "<n>k in / <n> out" under each reply; off stops new lines, drawn ones stay until a reload ([`step-4-usage-on.png`][s], [`step-8-usage-off.png`][s]) | "Usage display is on…"; one line "12.7k in / 8 out" under the next reply, named with its exact tokens; off adds no line to the next reply and the drawn one stays (slash step 3, [`slash-3-usage-on.png`][f]; T-P2-21) | same, under delta 11 |
 | B-P2-21 /activity and /latest are the page's alone | Activity opens (a bottom sheet at 390); /latest scrolls to the newest message; no event, message or row ([`step-7-activity.png`][s], [`step-7-activity-phone.png`][s], [`step-7-latest.png`][s]) | /latest brings the newest message back on screen; /activity opens the panel on Activity, a sheet at 390; no turn and no message drawn (slash steps 7, 8, [`slash-7-activity.png`][f], [`slash-8-phone-activity.png`][f]; T-P2-22) | same |
 
-Named differences a person could notice, none of them a clause: Muse's status sits under the avatar beside typing dots
-in the thread, fletch's in the thread where the reply will stand, with "Working in the background" beside Stop; Muse
-draws a file card as its own item with its own React, Reply and More options, fletch inside the reply's bubble; Muse
-shows a jump pill ("6 messages ⌄") when scrolled up, fletch none; Muse's bubbles carry a usage caption ("78.5k in / 96
-out") on this account. Muse stores /status, /usage and /clear as a message and a reply; fletch draws the result and
-never the command (delta 8). Muse's command list is plain rows under a text box; fletch's is a listbox of options under
-a combobox (T-P2-16). Muse's thread is a live log that reads new replies out; fletch's is a region named "Chat
-messages", so a redraw from history is never read out as new messages (a logged choice).
+## Gaps
+
+- **Where the status sits.** Muse's status sits under the avatar beside typing dots; fletch's sits in the thread where
+  the reply will stand, with "Working in the background" beside Stop. Delta 6 holds the words, not the place. fletch's
+  to close.
+- **A file card as its own item.** Muse draws a file card as its own item with its own React, Reply and More options;
+  fletch draws it inside the reply's bubble (still so on main: `thread-work.ts` appends it to the bubble; #332 parted
+  only the person's attachments). fletch's to close.
+- **A jump pill.** Muse shows "6 messages ⌄" when scrolled up; fletch shows none. fletch's to close.
+
+## Waivers asked
+
+- **The usage caption.** Muse's bubbles carry "78.5k in / 96 out" on this account; fletch draws the line only after
+  `/usage on`. Basis: delta 11 (the setting is the person's, off until they turn it on).
+- **A command is never a message.** Muse stores /status, /usage and /clear as a message and a reply; fletch draws the
+  result and never the command. Basis: delta 8.
+- **The command list's roles.** Muse's list is plain rows under a text box; fletch's is a listbox of options under a
+  combobox. Basis: B-P2-14 (keyboard and screen reader alike, T-P2-16), arguably better.
+- **The thread's role.** Muse's thread is a live log that reads new replies out; fletch's is a region named "Chat
+  messages", so a redraw from history is never read out as new messages. Basis: `docs/decisions/log.md`, 2026-12-10.
 
 ## What holds it
 

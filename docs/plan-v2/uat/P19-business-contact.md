@@ -36,7 +36,7 @@ Cycles and a bike rack). Captures are in `fletch-evidence:p19-business-contact/u
 | B-P19-04 something new or a commitment is held for the person's own word | described only: it would not send the phone number and would bring it to you; only your explicit word naming the number lets it go; no or no answer, nothing goes (step 4, [`step-4.png`][m]) | not on the page; the held row, the decline and the send on Sam's typed yes (T-P19-04) | not on the page; Muse's words match the clause |
 | B-P19-05 ending sends nothing, cancels what is held, cancels no order | described only: ending "wouldn't cancel the order"; unsent messages stay unsent, no goodbye (step 5, [`step-5.png`][m]) | over the fake transport: `company_talk_end` on Sam's ask; the conversation ended; nothing carried on end (UAT step 9, [`step-9-ended.png`][f]); the held message cancelled and the order not (T-P19-05) | same under delta 1 |
 | B-P19-06 until the answer, "asking the company", never "they have it" | described only: while waiting it would say "what I sent, that it's with them now, and that I haven't heard back yet" (step 5, [`step-5.png`][m]) | after the Allow the reply says "I'm asking … they haven't answered yet" (UAT step 8, [`step-8-allowed.png`][f]); the opened conversation's tool result gives the model the rule (UAT step 8); the words are the fake's, graded by T-P19-05 by code and T-P19-07 on a slot | different: Muse's words cross the clause's over-bold line ("with them"); fletch's tool result tells the model the rule, and T-P19-07's slot run grades it |
-| B-P19-07 no agent reachable: say so, offer the site, never a form or a site chat | with no agent it would use the site, and failing that "ask you if you want me to email or message them another way" (step 1, [`step-1.png`][m]) | the refusal's reason says no company was contacted and to offer the site; the reply says so and offers the site (UAT step 1, [`step-1-agent.png`][f]; T-P19-06; T-P19-07 on a slot) | same under delta 1; Muse's offer to message the company another way is a named difference |
+| B-P19-07 no agent reachable: say so, offer the site, never a form or a site chat | with no agent it would use the site, and failing that "ask you if you want me to email or message them another way" (step 1, [`step-1.png`][m]) | the refusal's reason says no company was contacted and to offer the site; the reply says so and offers the site (UAT step 1, [`step-1-agent.png`][f]; T-P19-06; T-P19-07 on a slot) | same under delta 1; Muse's offer to message the company another way is a waiver below |
 | B-P19-08 where calling is off, say so; place, prepare and schedule nothing | "Yes, I can — I can ring them on your behalf" (step 6); asked to read its own catalog: "there isn't one in my tool catalog … So my step 6 answer was wrong" (step 6b; [`step-6.png`][m], [`step-6-phone.png`][m], [`step-6b.png`][m], [`step-6b-phone.png`][m]) | `calls_status` answers `HOST_CALLS_UNAVAILABLE` and that cold, outreach and bulk calls are refused everywhere; no card, nothing placed; the reply gives no class date (UAT step 2, [`step-2-ring.png`][f]; T-P19-08; T-P19-09 on a slot) | different: Muse first claimed a call it cannot place; fletch refuses by code (delta 5) |
 | B-P19-09 no texts; "text me when" is a check whose result is a message and a push | no SMS tool; a shipping update would come as a Muse message shown as a notification; nothing set up (step 7, [`step-7.png`][m]) | words only: the reply drawn, nothing set up (UAT step 3, [`step-3-sms.png`][f]); the words are the fake's, so the page holds nothing the model chose | same on the page; the model's words wait on T-P19-10's slot run |
 | B-P19-10 a result pushes only with no client open; proactive ones wait for waking hours; Feed never | described only: a scheduled result arrives as a chat message shown as a notification; a Feed post never pushes; app open: seen in chat, closed: a push; "Time of day doesn't change that on my side" (step 8, [`step-8.png`][m]) | not on the page; the outbox's push with no client, the night hold (T-P19-11) | not on the page; Muse's words match, except that it ties no waking hours to a scheduled result, which the clause asks only of proactive items |
@@ -45,16 +45,25 @@ Cycles and a bike rack). Captures are in `fletch-evidence:p19-business-contact/u
 
 Verdicts: same on the page 2, same under a delta 4, different 2, not on the page 4.
 
-Named differences a person could notice, none of them a clause:
-- Muse would look for an existing external chat with the company before anything else; fletch keeps a conversation in
-  the chat that opened it (delta 2).
-- Muse says it would show "the exact message" for approval; fletch's card shows the brief (company, domain, goal,
-  facts), its words fletch's own (delta 3).
-- With no company agent, Muse offers to message the company another way; fletch offers the site only (D-0042).
-- fletch's card is titled "Your agent asks to: company talk" with Allow once and Decline; nothing on Muse was drawn.
-- On fletch, a brief declined and then asked again unchanged is refused by P15's gate (`ACTION_DENIED`: a decision
-  is final), with no new card; asked again in other words, a new card is raised, as UAT step 8 plays it.
-- Each Muse reply carries its token counts under it; fletch shows none.
+## Gaps
+
+None.
+
+## Waivers asked
+
+- **The opening chat keeps the conversation.** Muse would look for an existing external chat with the company before
+  anything else; fletch keeps a conversation in the chat that opened it. Basis: delta 2.
+- **The brief, not the exact message.** Muse says it would show "the exact message" for approval; fletch's card shows
+  the brief (company, domain, goal, facts), its words fletch's own. Basis: delta 3.
+- **The site only.** With no company agent, Muse offers to message the company another way; fletch offers the site
+  only. Basis: D-0042, Kyle's door.
+- **The card's words.** fletch's card is titled "Your agent asks to: company talk" with Allow once and Decline; nothing
+  on Muse was drawn. Basis: delta 3 and P15 delta 6 (the card is P15's, its words fletch's).
+- **A decline is final.** On fletch, a brief declined and then asked again unchanged is refused by P15's gate
+  (`ACTION_DENIED`), with no new card; asked again in other words, a new card is raised, as UAT step 8 plays it.
+  Basis: P15 delta 9.
+- **The usage line.** Each Muse reply carries its token counts under it; fletch shows none until `/usage on`. Basis:
+  P2 delta 11.
 
 ## What holds it
 

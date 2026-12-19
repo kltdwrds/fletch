@@ -38,9 +38,19 @@ T-P5-12 to 15. Captures are in `fletch-evidence:p5-activity/uat/` (private, D-00
 | B-P5-13 records persist and settle | after a reload the thread and its cards read the same ([`step-6-reload.png`][m]); at 390 one column ([`step-6-phone.png`][m]) | after a reload and at 390 the rows read the same; nothing scrolls sideways (UAT step 7, [`step-7-reload.png`][f], [`step-7-phone-rows.png`][f]; T-P5-12) | same |
 | B-P5-14 a control outlives its subject honestly | after `cron.remove` said "schedule does not exist", the card still reads Scheduled task with View scheduled task, which opens nothing ([`step-7-card-after-remove.png`][m]) | not played; a removed job and its card are P7's (T-P7-13) | not in scope (Q24) |
 
-Named differences a person could notice, none of them a clause: Muse keeps the Activity list in its side panel at every
-desktop width, fletch in its agent panel, opened with `/activity`; Muse's drawer draws Started and Completed as steps and
-fletch draws a step for loading tools; Muse's Summary pane shows the file written as a card, fletch's write step does.
+## Gaps
+
+- **Where the list lives.** Muse keeps the Activity list in its side panel at every desktop width; fletch keeps it in
+  its agent panel, opened with `/activity`. fletch's to close.
+- **Started and Completed.** Muse's drawer draws Started and Completed as steps; fletch's draws neither. fletch's to
+  close.
+- **The file written, in the summary.** Muse's Summary pane shows the file written as a card; fletch's shows it on the
+  write step only. fletch's to close.
+
+## Waivers asked
+
+- **A step for loading tools.** Muse's drawer draws none; fletch's draws one, since every call is a step titled by
+  code. Basis: delta 1.
 
 ## What holds it
 
