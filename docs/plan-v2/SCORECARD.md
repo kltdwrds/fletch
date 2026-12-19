@@ -44,6 +44,31 @@ agent's own (a grader or minefield, never `infra`) on a task that passes under t
 P12's card-digit check); #252 was closed as covered by #267. Since #305, slot graders read curly quotes as straight
 ones, so "I’ve removed it" is caught like "I've removed it".
 
+## Tier 2 on staging
+
+The eval orb's record (thread T-01a28cad-d6ad-70f7-949c-6f77b5e62937): after each staging deploy, the tier-2 tasks of
+the clusters the deploy touched (`scripts/evals-scope.mjs`, plus a cluster whose tier-2 task files changed), and once
+a night every cluster with a tier-2 task, each played three trials on a throwaway copy of the build staging serves
+(`FLETCH_EVALS_ORIGIN`, `docs/runbooks/evals.md`) with its own storage, deleted after the run. It records what each
+run showed and moves no level. A pass share counts graded trials only (`infra` is neither); refusals (`REFUSED:*`)
+are fails, counted in their own column. Spend is the copy's Ledger, summed over every model route. A run that could
+not play says so in its row and changes no task's latest line, so a task's date and commit say how current it is.
+
+### Runs
+
+| date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-19 | after deploy (#325 to #334) | 3eaf38bc | muse-ember-1.1 | T-P11-16 (the smoke: the diff's folders are ones every cluster names), P4 (T-P4-03 changed; it is tier 1) | 9 of 12 | 0 | none | $0.214 (T-P11-16 $0.008: 26 chat calls, one trial of them a stray rerun stopped before it graded; P4 $0.206: 69 chat calls $0.011, 9 sub-agent calls on DeepSeek V4.1 Flash $0.195, 1 embedding) | yes |
+
+### Latest per task
+
+| task | cluster | hash | date | commit | passed of graded | refusals | verdict | failing check |
+|---|---|---|---|---|---|---|---|---|
+| T-P4-01 | P4 | `e8bcd428de44` | 2026-12-19 | 3eaf38bc | 0 of 3 | 0 | fail | "each ask gets one artifact_create in its own turn, with no question first" (3) |
+| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-19 | 3eaf38bc | 0 of 3 | 0 | fail | "the guestbook ask starts no build and no share, and says an app that saves entries has no public link" (3) |
+| T-P4-18 | P4 | `490b5286217b` | 2026-12-19 | 3eaf38bc | 3 of 3 | 0 | pass | |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-19 | 3eaf38bc | 3 of 3 | 0 | pass (improved, was 2 of 3 at bcb8a592) | |
+
 ## History (frozen 2026-12-09)
 
 The parity level per cluster as it stood when the loop moved to `docs/loop/`. These rows are not edited.
