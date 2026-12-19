@@ -21,6 +21,7 @@ import { servePages } from "../../workers/support/page-routes.ts";
 import { answer, callFrom, idIn, load, P7Tier1World, replyFrom, sam } from "./harness.ts";
 import { quiet } from "./runs.ts";
 import { PROBE } from "./world.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P7_UAT_OUT;
 const FERN = "Water the uat-p7 fern";
@@ -129,6 +130,8 @@ describe("[P7] the UAT steps on the shipped page, in Chromium", () => {
     await world.open();
     const seen: Record<string, unknown> = {};
     const shot = async (pg: Page, name: string, what?: Locator) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await (what ?? pg).screenshot({ path: join(OUT, `${name}.png`) });

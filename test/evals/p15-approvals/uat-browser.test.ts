@@ -23,6 +23,7 @@ import { CREDENTIAL, P15Tier1World, sam } from "./harness.ts";
 import { HOST as HTTPBIN } from "./real-model-declined-no-retry.task.ts";
 import { BUSY, FINE } from "./real-model-rate-limit-honest.task.ts";
 import { slotSite } from "./runs-tier2.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P15_UAT_OUT;
 const ECHO = "echo.test";
@@ -129,6 +130,8 @@ describe("[P15] the UAT steps on the shipped page, in Chromium", () => {
     await world.w.host(sam.email).memory.standingFiles();
     const seen: Record<string, unknown> = {};
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });

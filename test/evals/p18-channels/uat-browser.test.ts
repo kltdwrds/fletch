@@ -25,6 +25,7 @@ import { SETTLED } from "../../workers/support/motion.ts";
 import { PAGE_ORIGIN, servePages } from "../../workers/support/page-routes.ts";
 import { type P18Options, P18Live, say } from "./harness.ts";
 import { pat, SAM_ACCOUNT, sam } from "./world.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P18_UAT_OUT;
 const MARKER = CHANNEL_APPS.whatsapp.marker;
@@ -148,6 +149,8 @@ describe("[P18] the UAT steps on the shipped page, in Chromium", () => {
     const seen: Record<string, unknown> = {};
     if (OUT) mkdirSync(OUT, { recursive: true });
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });

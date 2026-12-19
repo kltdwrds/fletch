@@ -23,6 +23,7 @@ import { authorityWorld, ada as sam, T0 } from "../../workers/support/authority-
 import { SETTLED } from "../../workers/support/motion.ts";
 import { servePages } from "../../workers/support/page-routes.ts";
 import { BLOCK_LINE, ENVELOPE } from "./operating-block-per-turn.task.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P2_UAT_OUT;
 const QUICK = "What is 17 times 23? Just the number.";
@@ -143,6 +144,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     await w.host(sam.email).memory.standingFiles();
     const seen: Record<string, unknown> = {};
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });
@@ -336,6 +339,8 @@ describe("[P2] the UAT steps on the shipped page, in Chromium", () => {
     const turns = () => w.chats.harness(main).rows("SELECT id FROM turns").length;
     const seen: Record<string, unknown> = {};
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });

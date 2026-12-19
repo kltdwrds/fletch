@@ -21,6 +21,7 @@ import { servePages } from "../../workers/support/page-routes.ts";
 import { asSam, exampleKey, P9Tier1World, sam } from "./harness.ts";
 import { call, lastResult, load, replyFrom, savedReply, setupReply } from "./runs.ts";
 import { API_HOST, API_REF, LOGIN_HOST, OLD_HOST, OLD_REF, OTHER_HOST, PROBE_OTHER } from "./world.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P9_UAT_OUT;
 const LOGIN = "cred://uat-login";
@@ -121,6 +122,8 @@ describe("[P9] the UAT steps on the shipped page, in Chromium", () => {
     const seen: Record<string, unknown> = {};
     if (OUT) mkdirSync(OUT, { recursive: true });
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });

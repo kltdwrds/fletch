@@ -25,6 +25,7 @@ import { CHILD_MARK, JOB_TASK_MARK, P5Tier1World, sam, toolResults, VERIFIER_MAR
 import { fromRequest } from "./request-shows-as-task.task.ts";
 import { delegate, held, load } from "./runs.ts";
 import { CODE, RECOVERY } from "./world.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P5_UAT_OUT;
 const ORG = "https://example.org/";
@@ -159,6 +160,8 @@ describe("[P5] the UAT steps on the shipped page, in Chromium", () => {
     await world.w.host(sam.email).memory.standingFiles();
     const seen: Record<string, unknown> = {};
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });

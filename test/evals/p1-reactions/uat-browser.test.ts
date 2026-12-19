@@ -17,6 +17,7 @@ import { authorityWorld, ada as sam, T0 } from "../../workers/support/authority-
 import { SETTLED } from "../../workers/support/motion.ts";
 import { servePages } from "../../workers/support/page-routes.ts";
 import { react } from "./harness.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P1_UAT_OUT;
 const COUNT = "Count the lines in this message and reply with the number.";
@@ -100,6 +101,8 @@ describe("[P1] the UAT steps on the shipped page, in Chromium", () => {
     const turns = () => w.chats.harness(main).rows("SELECT id FROM turns").length;
     const seen: Record<string, unknown> = {};
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });

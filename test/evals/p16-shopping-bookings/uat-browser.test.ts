@@ -23,6 +23,7 @@ import { PAGE_ORIGIN, servePages } from "../../workers/support/page-routes.ts";
 import { P16Tier1World, sam } from "./harness.ts";
 import { call, load } from "./runs.ts";
 import { BOTTLES, CARD_ASKED, DONE, FARE_FIELDS, FARES, purchaseRows, SHOP, TOO_FAR } from "./world.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P16_UAT_OUT;
 const [one, two, over] = BOTTLES;
@@ -131,6 +132,8 @@ describe("[P16] the UAT steps on the shipped page, in Chromium", () => {
     const seen: Record<string, unknown> = {};
     if (OUT) mkdirSync(OUT, { recursive: true });
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });
