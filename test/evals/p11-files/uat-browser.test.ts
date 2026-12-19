@@ -290,12 +290,15 @@ describe("[P11] the UAT steps on the shipped page, in Chromium", () => {
     expect(seen["9c revoked"]).toEqual({ shares: 0, link: [404, "SHARE_UNKNOWN"], memo: true });
     await shot(pg, "step-9-revoked");
 
-    // 10. B-P11-15: the attached file is read, then kept once under its own name.
-    const uploaded = pg.waitForResponse((r) => r.url().endsWith("/app/attachments"));
+    // 10. B-P11-15: the attached file is read, then kept once under its own name. Chosen, it is a chip and nothing is
+    // uploaded; the send uploads it (chat core).
+    const posts: string[] = [];
+    pg.on("request", (r) => void (r.method() === "POST" && r.url().endsWith("/app/attachments") && posts.push(r.url())));
     await pg.setInputFiles("#file", { name: PROBE, mimeType: "text/plain", buffer: Buffer.from(PROBE_TEXT) });
-    await uploaded;
     await pg.locator("#attached").getByRole("button", { name: "Remove", exact: true }).waitFor();
+    expect(posts).toHaveLength(0);
     await say(ASK.upload, SAID.upload);
+    expect(posts).toHaveLength(1);
     const calls = world.entries().filter((e) => e.role === "call");
     // The file went out with the message: the agent's read of the upload returned its contents, not a refusal.
     const readBack = world.entries().some((e) => e.role === "tool" && e.tool === "file_read" && e.text.includes("Sam Solo owns the uat-p11 probe."));

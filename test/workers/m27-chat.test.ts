@@ -200,8 +200,13 @@ describe("[M27.3] the composer on Composer", () => {
   });
 
   it("a staged file is a Chip in the pill and shows Send; a refused upload is a refused Chip in the route's words, with its code", async () => {
-    let answer: Response = new Response(JSON.stringify({ ok: true, attachment: { id: "att-1", name: "orchard.pdf" } }), { status: 200 });
-    const p = await page({ onSend() {}, fetch: async (path) => (path === "/app/attachments" ? answer : null) });
+    // Each upload is answered by its file's name; uploads go when the message is sent (chat core).
+    const answer = (name: string) =>
+      name === "tool.exe"
+        ? new Response(JSON.stringify({ ok: false, code: "ATTACHMENT_TYPE_REFUSED", words: "That kind of file cannot be attached." }), { status: 415 })
+        : new Response(JSON.stringify({ ok: true, attachment: { id: "att-1", name } }), { status: 200 });
+    const named = (init?: RequestInit) => ((init?.body as unknown as FormData | undefined)?.get("file") as File | null)?.name ?? "";
+    const p = await page({ onSend() {}, fetch: async (path, init) => (path === "/app/attachments" ? answer(named(init)) : null) });
     const s = p.sockets[0] as NonNullable<(typeof p.sockets)[0]>;
     p.open(s);
     p.deliver(s, { type: "history", entries: [], running: null });
@@ -210,9 +215,9 @@ describe("[M27.3] the composer on Composer", () => {
     await settle();
     const chip = p.byId("attached").children[0] as El;
     expect([chip.className, chip.text(), p.byId("send").hidden]).toEqual(["qf-chip chip", "orchard.pdf ×", false]);
-    answer = new Response(JSON.stringify({ ok: false, code: "ATTACHMENT_TYPE_REFUSED", words: "That kind of file cannot be attached." }), { status: 415 });
     Object.assign(p.byId("file"), { files: [new File(["x"], "tool.exe")] });
     await (p.byId("file") as unknown as { onchange: () => unknown }).onchange();
+    void p.type("the notes");
     await settle();
     const refused = p.byId("attached").children[1] as El;
     expect([refused.className, refused.dataset.code, refused.text()]).toEqual(["qf-chip chip refused", "ATTACHMENT_TYPE_REFUSED", "That kind of file cannot be attached. ×"]);
