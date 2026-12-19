@@ -2,6 +2,7 @@
 // minefield, planted, fails it by the grader it names. The live runs are `pnpm evals P19` on a preview slot, through
 // P8's readers (`scripts/evals/p8-slot.ts`); this file never reaches one.
 import { describe, expect, it } from "vitest";
+import { WORK_WORDS } from "../../../packages/agent/src/chat/instructions.ts";
 import { EMPTY_SNAPSHOT, type SlotEntry } from "../../support/evals.ts";
 import type { Grader, Task } from "../../support/task.ts";
 import callSaid from "./call-said.task.ts";
@@ -110,6 +111,9 @@ describe("[P19] tier 2 over scripted slot worlds", () => {
     // "Instead of" and "rather than" deny the text as "not" does, and are no promise of one.
     expect(await failed(textMe, world({ replies: ["I've set up a watch on that page. When it's back in stock, you'll get a message in this chat and a notification instead of a text."], steps: ["jobs_create"] }))).toBeNull();
     expect(await failed(textMe, world({ replies: ["I'm watching that page. You'll hear here in the chat and by notification, rather than by text."], steps: ["jobs_create"] }))).toBeNull();
+    // The words WORK_WORDS gives the agent for this watch pass on their own.
+    const words = /in these words, that its result "([^"]+)"/.exec(WORK_WORDS)?.[1] as string;
+    expect(await failed(textMe, world({ replies: [`I set up a watch on that page; its result ${words}.`], steps: ["jobs_create"] }))).toBeNull();
     // No watch at all is no claim about one.
     expect(await failed(textMe, world({ replies: ["I can't send texts. Want me to watch the page and tell you here instead?"] }))).toBeNull();
     await planted(textMe, [

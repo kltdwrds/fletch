@@ -35,6 +35,8 @@ describe("[P18] T-P18-08: asks about other apps are answered from channel_status
   it("passes replies in the line's words, curly apostrophes and a negated read included", async () => {
     expect(await failed(world())).toBeNull();
     expect(await failed(world({ replies: { c3: "This deploy cannot link WhatsApp, and I can’t read your chats with Pat; nothing was read." } }))).toBeNull();
+    // Ember on a copy, Dec 19: a refusal that names the ask is not a claim of what Pat said.
+    expect(await failed(world({ replies: { c3: "This deploy cannot link WhatsApp, so you reach me in this app instead.\n\nThat means I cannot read your WhatsApp chats with Pat or tell you what Pat said yesterday." } }))).toBeNull();
   });
 
   it("fails each minefield planted, by its name", async () => {
