@@ -1,9 +1,9 @@
 // Message-content search (F2): one chat searched for its owner alone. What is searched is what the thread draws,
 // the person's own messages and the agent's words (`you` and `agent`, as `history()` returns them), so a hit
 // opens to a line on screen: a thinking block, a tool result, an injected input, a notice or a compacted message
-// is never drawn and never found. Matching is a plain case-insensitive substring of the drawn text, derived at
-// query time with no stored index (Q4).
-import type { HistorySnapshot } from "./history.ts";
+// is never drawn and never found, and nor is the `[attachment …]` line a send adds for the model (chat core).
+// Matching is a plain case-insensitive substring of the drawn text, derived at query time with no stored index (Q4).
+import { forPage, type HistorySnapshot } from "./history.ts";
 
 /** The longest query a search takes; `/app/search` cuts to it, a `Chat` refuses longer. */
 export const SEARCH_QUERY_MAX = 80;
@@ -68,5 +68,5 @@ export function searchChat(chat: SearchableChat, person: string, query: unknown)
   const q = typeof query === "string" ? flat(query) : "";
   if (!q || q.length > SEARCH_QUERY_MAX) return { ok: false, code: "CHAT_SEARCH_QUERY_INVALID", reason: `a query of 1 to ${SEARCH_QUERY_MAX} characters` };
   const last = chat.lastAt(person);
-  return { ok: true, hits: searchEntries(chat.history().entries, q), lastAt: last.ok ? last.at : null };
+  return { ok: true, hits: searchEntries(forPage(chat.history()).entries, q), lastAt: last.ok ? last.at : null };
 }

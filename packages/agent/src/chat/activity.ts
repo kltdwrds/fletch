@@ -12,7 +12,7 @@ import { statusWords } from "../obs/activity-words.ts";
 import { argsOf, countsOf, STEPS_PER_TASK, type StepRecord, stepCalls, stepsOf, timelineOf } from "./activity-steps.ts";
 import { type SubAgentRows, type SubAgentSection, subagentSections } from "./activity-subagents.ts";
 import { buildLine, buildsStarted, buildWords } from "./build-lines.ts";
-import { type TranscriptRow, TYPED_WITHOUT_ID } from "./history.ts";
+import { personWords, type TranscriptRow, TYPED_WITHOUT_ID } from "./history.ts";
 import type { Mailbox } from "./mailbox.ts";
 import { groupIdOf } from "./outbox.ts";
 import { promptTitle } from "./prompt-title.ts";
@@ -89,8 +89,11 @@ function record(store: ChatStore, mailbox: Mailbox, chatId: string, g: Group, ro
   const ids = new Set(g.turns.map((t) => t.id));
   const own = rows.filter((r) => ids.has(r.turnId));
   const first = own.find((r) => r.turnId === anchor.id && r.message.role === "user");
-  // A reply's quote is not the person's words (M29.4): the title is what they typed after it.
-  const words = g.request ?? (first ? store.actions.shown(g.typedId, textOf(first.message)) : "");
+  // A reply's quote is not the person's words (M29.4): the title is what they typed after it. Nor is the line a send's
+  // attachments add for the model (chat core): a send of files alone is titled by how many it carried.
+  const typed = first ? personWords(store.actions.shown(g.typedId, textOf(first.message))) : { text: "" };
+  const files = typed.attachments?.length ?? 0;
+  const words = g.request ?? (typed.text || (files ? (files === 1 ? "An attachment" : `${files} attachments`) : ""));
   const stepCount = own.reduce((n, r) => n + stepCalls(r.message), 0);
   const delegations = g.turns.flatMap((t) => store.committed(t.id).flatMap((o) => ((e: Effect) => (e.kind === "delegate" ? [{ grp: groupIdOf(t.id, e.id), callId: e.id }] : []))(JSON.parse(o.payload) as Effect)));
   const launched = delegations.map((d) => d.grp);
