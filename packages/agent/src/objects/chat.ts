@@ -14,7 +14,7 @@ import { type ChatFrame, ChatEngine, type ClaimResult, type RequestInput } from 
 import type { StopResult } from "../chat/frames.ts";
 import { displayNames } from "../company/members.ts";
 import { connectFrame, ownerOnly, type ProtocolFrame } from "../chat/protocol.ts";
-import { answerFrame } from "../chat/socket.ts";
+import { answerFrame, frameLine } from "../chat/socket.ts";
 import { companyTransportOf } from "../contact/talks.ts";
 import { appOnly, boundApp, type ChannelApp, type ChannelSent, chatChannelCalls, channelClients } from "../channels/apps.ts";
 import { codeFor, type CodeHost } from "../code/egress.ts";
@@ -323,6 +323,8 @@ export class Chat extends Agent<Env> {
     send(connection, first.frame);
   }
 
+  private readonly frames = frameLine();
+
   async onMessage(connection: Connection, message: WSMessage): Promise<void> {
     const person = (connection.state as ConnectionState | null)?.person;
     if (!person) {
@@ -331,13 +333,14 @@ export class Chat extends Agent<Env> {
     }
     // A send runs the turn; a `sync` (the page checking its socket, M18.1) is answered with the history.
     const app = boundApp(this.ctx.storage.sql);
+    // Sends go in the order they came (`frames`): one waiting on its files' binding keeps the next back until it is taken.
     const reply = await answerFrame(person, message as string | ArrayBuffer, appOnly(this.engine, app), () => {
       // The person is writing: their proactive items wait for a quiet stretch after this (M14.1).
       this.ctx.waitUntil(getAgentByName(this.env.PERSON, person).then((p) => p.deliveryActivity()).catch(() => {}));
     }, app
       // The app's chat refuses a page send, so its files are not bound to a message that never goes (P18).
       ? async () => ({ ok: false as const, code: "CHANNEL_CHAT_APP_ONLY" })
-      : async (p, ids, messageId) => (await (await getAgentByName(this.env.PERSON, p)).attachmentCall(p, { op: "bind", ids, chatId: this.name, messageId })) as { ok: true; lines: string[] });
+      : async (p, ids, messageId) => (await (await getAgentByName(this.env.PERSON, p)).attachmentCall(p, { op: "bind", ids, chatId: this.name, messageId })) as { ok: true; lines: string[] }, this.frames);
     if (reply) send(connection, reply);
   }
 
