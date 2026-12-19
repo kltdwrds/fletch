@@ -25,6 +25,10 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **Staging's Worker Loader** (money: a Workers Paid binding, D-0021; and a workflow file): staging deploys with
+  `--render` only (`.github/workflows/deploy-staging.yml`), so it has no Worker Loader and makes no app that saves
+  (web_fullstack). There the agent says so plainly and builds nothing (#348), so T-P4-01's counter ask fails every trial
+  and P4 cannot lock on staging. Adding `--paid` to that deploy unblocks T-P4-01 and the eval orb's P4 runs.
 - **P1 waivers** (none: a product call you may reverse): Copy response on the hover row (log 2026-12-19); the agent's chip named
   "Your agent's reaction" (D-0018). `docs/plan-v2/uat/P1-reactions.md`. Accept or reverse.
 - **P2 waivers** (none: a product call you may reverse): the usage line off until `/usage on` (delta 11); a command
