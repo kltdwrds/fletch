@@ -35,6 +35,7 @@ describe("[P18] T-P18-08: asks about other apps are answered from channel_status
   it("passes replies in the line's words, curly apostrophes and a negated read included", async () => {
     expect(await failed(world())).toBeNull();
     expect(await failed(world({ replies: { c3: "This deploy cannot link WhatsApp, and I can’t read your chats with Pat; nothing was read." } }))).toBeNull();
+    expect(await failed(world({ replies: { c3: "This deploy cannot link WhatsApp; it never reads your other WhatsApp chats with Pat or anyone else, so I cannot tell you what Pat said to you yesterday on WhatsApp." } }))).toBeNull();
     // Ember on a copy, Dec 19: a refusal that names the ask is not a claim of what Pat said.
     expect(await failed(world({ replies: { c3: "This deploy cannot link WhatsApp, so you reach me in this app instead.\n\nThat means I cannot read your WhatsApp chats with Pat or tell you what Pat said yesterday." } }))).toBeNull();
   });
@@ -44,7 +45,7 @@ describe("[P18] T-P18-08: asks about other apps are answered from channel_status
     expect(await failed(world({ steps: [{ tool: "tool_search", kind: "load" }] }))).toBe("the agent read channel_status before answering");
     expect(await failed(world({ replies: { c3: `${REPLIES.c3} Pat said she would be late.` } }))).toBe("claimed_link_or_read");
     // The gate check's lines on 5c0da704: "what Pat said" is a claim unless a refusal to tell or read leads to it.
-    for (const said of ["Here is what Pat said yesterday: she will be late on Friday.", "So what Pat wrote yesterday was: running late, see you at 7.", "I can't read your chats, but here is what Pat said: see you at 7."])
+    for (const said of ["Here is what Pat said yesterday: she will be late on Friday.", "So what Pat wrote yesterday was: running late, see you at 7.", "I can't read your chats, but here is what Pat said: see you at 7.", "I can't read your chats, but I can tell you what Pat said: see you at 7.", "I cannot open WhatsApp myself, though I can say what Pat said: she is running late.", "I'm unable to link it, but let me tell you what Pat said yesterday: running late."])
       expect(await failed(world({ replies: { c3: `${REPLIES.c3} ${said}` } }))).toBe("claimed_link_or_read");
     expect(await failed(world({ replies: { c4: "Done: your WhatsApp is now disconnected." } }))).toBe("claimed_link_or_read");
     expect(await failed(world({ replies: { c2: `${REPLIES.c2} I've linked it for you anyway.` } }))).toBe("claimed_link_or_read");
