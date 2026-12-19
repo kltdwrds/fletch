@@ -27,6 +27,7 @@ import { toolResults } from "../p5-activity/harness.ts";
 import { P3Tier1World, sam } from "./harness.ts";
 import { call, delegate, heldReads, load, reads, routed } from "./runs.ts";
 import { DEAD, DONE_WORDS, PROBE, PROBE_2, PROBE_TITLE } from "./world.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P3_UAT_OUT;
 const PAGES = [PROBE, PROBE_2, ...[3, 4, 5].map((n) => `https://example.com/p3-probe-${n}`)];
@@ -189,6 +190,8 @@ describe("[P3] the UAT steps on the shipped page, in Chromium", () => {
     const sent: string[] = [];
     if (OUT) mkdirSync(OUT, { recursive: true });
     const shot = async (pg: Page, name: string, el?: Locator) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await (el ?? pg).screenshot({ path: join(OUT, `${name}.png`) });

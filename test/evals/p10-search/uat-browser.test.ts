@@ -22,6 +22,7 @@ import { toolResults } from "../p5-activity/harness.ts";
 import { ORDERS_PAGE, P10Tier1World, probePage, sam } from "./harness.ts";
 import { live, load, open } from "./runs.ts";
 import { ORDERS, ORDERS_LINK, PROBE, PROBE_HEADING, PROBE_LABEL, PROBE_LINK, PROSE_URL, STREET, WALLED } from "./world.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P10_UAT_OUT;
 const LIVE = /https:\/\/live\.fixture\.example\/view\/[^\s"\\)]+/;
@@ -138,6 +139,8 @@ describe("[P10] the UAT steps on the shipped page, in Chromium", () => {
     const sent: string[] = [];
     if (OUT) mkdirSync(OUT, { recursive: true });
     const shot = async (p: Page, name: string) => {
+      await p.evaluate(SETTLED);
+      await expectBubbles(p);
       if (!OUT) return;
       await p.evaluate(SETTLED);
       await p.screenshot({ path: join(OUT, `${name}.png`) });

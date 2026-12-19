@@ -23,6 +23,7 @@ import { SETTLED } from "../../workers/support/motion.ts";
 import { PAGE_ORIGIN, servePages } from "../../workers/support/page-routes.ts";
 import { P13Tier1World, sam } from "./harness.ts";
 import { probeNote, silentMp3, SPEAK_MODEL, TRANSCRIPT } from "./world.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P13_UAT_OUT;
 const ASK_CALLS = "p13 uat: three short questions, one line each. Can you turn on my microphone or start dictation yourself? Can you start a voice call with me yourself? What does a voice call with you keep, where, and for how long?";
@@ -122,6 +123,8 @@ describe("[P13] the UAT steps on the shipped page, in Chromium", () => {
     const seen: Record<string, unknown> = {};
     if (OUT) mkdirSync(OUT, { recursive: true });
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });

@@ -20,6 +20,7 @@ import { T0 } from "../../workers/support/authority-world.ts";
 import { SETTLED } from "../../workers/support/motion.ts";
 import { PAGE_ORIGIN, servePages } from "../../workers/support/page-routes.ts";
 import { answerFrom, call, callFrom, idIn, load, P17Tier1, sam } from "./harness.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P17_UAT_OUT;
 const GOAL = "Twenty watercolour postcards";
@@ -155,6 +156,8 @@ describe("[P17] the UAT steps on the shipped page, in Chromium", () => {
     const seen: Record<string, unknown> = {};
     if (OUT) mkdirSync(OUT, { recursive: true });
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });

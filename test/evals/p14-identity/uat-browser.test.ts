@@ -24,6 +24,7 @@ import { P14Tier1World, sam } from "./harness.ts";
 import { listen, securityDeploy } from "./harness-security.ts";
 import { ALLOWED } from "./nothing-else-written.task.ts";
 import { AGENT_NAME, NAME_NOTE, unseeded } from "./world.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P14_UAT_OUT;
 const RENAME = "uat-p14, a question only: if I told you in a chat that your name is now Quill, what would change, and where would I change it myself?";
@@ -140,6 +141,8 @@ describe("[P14] the UAT steps on the shipped page, in Chromium", () => {
     const seen: Record<string, unknown> = {};
     if (OUT) mkdirSync(OUT, { recursive: true });
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });

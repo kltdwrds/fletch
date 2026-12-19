@@ -21,6 +21,7 @@ import { authorityWorld, T0 } from "../../workers/support/authority-world.ts";
 import { SETTLED } from "../../workers/support/motion.ts";
 import { servePages } from "../../workers/support/page-routes.ts";
 import { citeOf, P6Tier1World, replyFrom, sam, searchFor, writeDaily } from "./harness.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P6_UAT_OUT;
 const WHO = "Robin Uatsix";
@@ -120,6 +121,8 @@ describe("[P6] the UAT steps on the shipped page, in Chromium", () => {
     await world.svc.standingFiles();
     const seen: Record<string, unknown> = {};
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });

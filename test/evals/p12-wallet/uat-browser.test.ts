@@ -20,6 +20,7 @@ import { servePages } from "../../workers/support/page-routes.ts";
 import { P12Tier1World, sam } from "./harness.ts";
 import { ALLOWANCE_REPLY, CARD_REPLY, call, load, WALLET_REPLY } from "./runs.ts";
 import { PURCHASE_TITLE } from "./world.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P12_UAT_OUT;
 const STORE = "store.example.invalid";
@@ -107,6 +108,8 @@ describe("[P12] the UAT steps on the shipped page, in Chromium", () => {
     const seen: Record<string, unknown> = {};
     if (OUT) mkdirSync(OUT, { recursive: true });
     const shot = async (pg: Page, name: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       await pg.screenshot({ path: join(OUT, `${name}.png`) });

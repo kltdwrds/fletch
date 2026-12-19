@@ -25,6 +25,7 @@ import { LIBRARY_ARTIFACTS_TEXT } from "../../../packages/agent/src/http/app/lib
 import { SETTLED } from "../../workers/support/motion.ts";
 import { answerFrom, call, load, sam } from "./harness.ts";
 import { P4App } from "./harness-app.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P4_UAT_OUT;
 const MOON = "Why the Moon Has Phases";
@@ -141,6 +142,8 @@ describe("[P4] the UAT steps on the shipped page, in Chromium", () => {
     if (OUT) mkdirSync(OUT, { recursive: true });
     /** The page captured at rest; with `framed`, once the artifact's frame of that title has painted too. */
     const shot = async (pg: Page, name: string, framed?: string) => {
+      await pg.evaluate(SETTLED);
+      await expectBubbles(pg);
       if (!OUT) return;
       await pg.evaluate(SETTLED);
       if (framed) await pg.getByTitle(framed, { exact: true }).contentFrame().locator("body").evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
