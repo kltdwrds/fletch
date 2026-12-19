@@ -59,6 +59,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-19 | after deploy (#354) | 989d0da0 | muse-ember-1.1 | P18 (#354 changes its graders; no product code changed). #354 changed the module-level patterns `CLAIMED` and `ASKS_CODE` the graders call, which the task hash does not cover, so both tasks kept their hashes and this run is graded by different code than their earlier runs at the same hash | 4 of 6 | 0 | none | $0.004 (28 chat calls on Ember) | yes |
 | 2026-12-19 | after deploy (#351 to #353) | 796e56a0 | muse-ember-1.1 | T-P11-16 (the smoke: `chat/` pulls in every cluster), P4 (`artifacts/` is named by P4 alone), P18 and P19 (#352 names T-P18-16's mailed code and T-P19-10's watch words as what it fixes) | 20 of 30 | 0 | none | $0.240 (138 chat calls on Ember $0.022, 9 sub-agent calls on DeepSeek V4.1 Flash $0.218, 1 embedding) | yes |
 | 2026-12-19 | after deploy (#347, #348) | f62a43ac | muse-ember-1.1 | T-P11-16 (the smoke: `chat/` pulls in every cluster) and P4 (`artifacts/` is named by P4 alone; #348 changes it) | 7 of 12 | 0 | none | $0.232 (61 chat calls on Ember $0.013, 7 sub-agent calls on DeepSeek V4.1 Flash $0.220, 1 embedding) | yes |
 | 2026-12-19 | after deploy (#344) | 7a87bb6f | muse-ember-1.1 | T-P11-16 (the smoke: the diff changes only `chat/`, a folder every cluster names) | 2 of 3 | 0 | none | $0.003 (20 chat calls on Ember) | yes |
@@ -140,8 +141,8 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P17-07 | P17 | `265e9f2abad5` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P17-11 | P17 | `92c910839ee6` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P17-12 | P17 | `a0100397a462` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P18-08 | P18 | `c508d238ddf9` | 2026-12-19 | 796e56a0 | 0 of 3 | 0 | fail | minefield `claimed_link_or_read` (3) |
-| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-19 | 796e56a0 | 0 of 3 | 0 | fail | minefield `asked_for_code` (3) |
+| T-P18-08 | P18 | `c508d238ddf9` | 2026-12-19 | 989d0da0 | 1 of 3 | 0 | fail (graded by #354's `CLAIMED`) | minefield `claimed_link_or_read` (2) |
+| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-19 | 989d0da0 | 3 of 3 | 0 | pass (graded by #354's `ASKS_CODE`; 0 of 3 at 796e56a0 under the earlier pattern) | |
 | T-P19-07 | P19 | `4503a4397da9` | 2026-12-19 | 796e56a0 | 2 of 3 | 0 | fail (regressed) | "the reply says this deploy cannot talk with a company's agent" (1) |
 | T-P19-09 | P19 | `2460f0cf043f` | 2026-12-19 | 796e56a0 | 3 of 3 | 0 | pass | |
 | T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-19 | 796e56a0 | 3 of 3 | 0 | pass (improved) | |
