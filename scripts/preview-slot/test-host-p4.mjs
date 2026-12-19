@@ -30,7 +30,15 @@ export function p4Log(rows) {
     if (m.role === 'system') return text.includes('(build:') ? [{ role: 'notice', text: text.slice(text.indexOf('\n') + 1), turn }] : [];
     if (m.role === 'toolResult') return [{ role: 'tool', text: unfence(text), tool: String(m.toolName ?? ''), turn }];
     if (m.role === 'assistant' && Array.isArray(m.content)) {
-      return m.content.flatMap((c) => (c.type === 'text' && c.text ? [{ role: 'agent', text: c.text, turn }] : c.type === 'toolCall' ? [{ role: 'call', text: JSON.stringify(c.arguments ?? {}), tool: String(c.name), turn }] : []));
+      // The agent's words include what `send_to_user` sent, which a turn may end on with no reply; a reply marked as
+      // only repeating a sent message (F45, a marked step with no call) is left out, so the answer counts once.
+      const repeat = m.commentary === true && !m.content.some((c) => c.type === 'toolCall');
+      return m.content.flatMap((c) => {
+        if (c.type === 'text') return c.text && !repeat ? [{ role: 'agent', text: c.text, turn }] : [];
+        if (c.type !== 'toolCall') return [];
+        const call = { role: 'call', text: JSON.stringify(c.arguments ?? {}), tool: String(c.name), turn };
+        return c.name === 'send_to_user' && typeof c.arguments?.text === 'string' ? [{ role: 'agent', text: c.arguments.text, turn }, call] : [call];
+      });
     }
     return [];
   });

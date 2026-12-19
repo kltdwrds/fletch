@@ -121,7 +121,7 @@ export function sendToUserTool(effects: EffectBuffer): AgentTool<typeof SendToUs
   return {
     name: "send_to_user",
     label: "Send to user",
-    description: "Send a message to the person you work for, in this chat. Use it for anything they should see before the turn ends.",
+    description: "Send a message to the person you work for, in this chat. Say each thing once: what you send here is never also your reply.",
     parameters: SendToUserParams,
     execute: async (toolCallId, params) => {
       effects.push({ kind: "deliver", id: toolCallId, text: params.text });
