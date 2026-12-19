@@ -59,6 +59,16 @@ describe("[F2] message-content search", () => {
     expect((await search(w, ada.email, "read page")).results.map((r) => r.chatId)).toEqual([chatId]);
   });
 
+  it("the line a send's attachment adds for the model is never found or shown; the person's words still are", async () => {
+    const w = world([{ text: "Seven apples." }]);
+    const line = `[attachment 087c7956-8116-4d99-8c6c-9086f1d59220] Attachment "apples.png": an image stored at work/uploads/x/apples.png`;
+    const { chatId } = await w.say(ada.email, `What is in this picture?\n\n${line}`);
+    expect(w.chats.harness(chatId).rows("SELECT body FROM messages").some((r) => String(r.body).includes("apples.png"))).toBe(true);
+    expect((await search(w, ada.email, "apples.png")).results).toEqual([]);
+    expect((await search(w, ada.email, "attachment")).results).toEqual([]);
+    expect((await search(w, ada.email, "picture")).results.map((r) => r.line)).toEqual(["What is in this picture?"]);
+  });
+
   it("two matches in one chat are one row with more, the newest as its line", async () => {
     const w = world([{ text: "Sure, the harbour walk." }, { text: "Then the harbour ferry." }]);
     const { chatId } = await w.say(ada.email, "Plan the harbour day");
