@@ -2,11 +2,12 @@
 // Locked holds only while it is proven (docs/loop/README.md, Levels): a cluster at level 3 needs a real-model run
 // (a result whose run names its model) on a commit in main's history within the last FRESH_DAYS days. This names
 // each Locked row of docs/plan-v2/SCORECARD.md that has none, with its newest real-model run, and exits 1 if any.
-// The eval orb runs it after its nightly run and drops each named row back to 2. It reads the clock, so it is never
-// part of `pnpm check`.
+// Run it after a real-model run (`node scripts/scorecard-fresh.mjs`) and drop each named row back to 2. It reads the
+// clock, so it is never part of `pnpm check`.
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 export const FRESH_DAYS = 7;
 const DAY_MS = 86_400_000;
@@ -28,7 +29,7 @@ export function staleLocked({ locked, results, now, onMain }) {
   const newest = new Map();
   for (const file of results) {
     for (const run of file.runs ?? []) {
-      if (!run.model || !run.commit || !onMain(run.commit)) continue;
+      if (!run.model || !run.commit || !run.graded || !onMain(run.commit)) continue;
       const seen = newest.get(file.cluster);
       if (!seen || run.run_at > seen.run_at) newest.set(file.cluster, { task: file.task_id, run_at: run.run_at, commit: run.commit, model: run.model });
     }
@@ -38,7 +39,7 @@ export function staleLocked({ locked, results, now, onMain }) {
     .filter(({ newest: n }) => !n || now - Date.parse(n.run_at) > FRESH_DAYS * DAY_MS);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dir = 'docs/plan-v2/evidence/results';
   const results = readdirSync(dir)
     .filter((f) => f.endsWith('.json'))

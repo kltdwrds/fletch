@@ -33,8 +33,8 @@ Sam's real Chat and the scripted fake, `test/evals/p1-reactions/uat-browser.test
 
 ## Waivers asked
 
-- **Copy response.** Muse's hover row has React, Reply and More options; fletch's adds Copy response. Basis: fletch's
-  addition, arguably better.
+- **Copy response.** Muse's hover row has React, Reply and More options; fletch's adds Copy response. Basis: the decision
+  log's 2026-12-19 entry.
 - **The agent's chip's name.** Muse names it "Assistant reaction"; fletch "Your agent's reaction". Basis: D-0018
   (fletch says "Your agent" until a name is the owner's setting).
 

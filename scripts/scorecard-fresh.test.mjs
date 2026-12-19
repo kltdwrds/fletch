@@ -23,13 +23,13 @@ test('reads the Locked rows of Current levels alone', () => {
   assert.deepEqual(lockedClusters(card), ['P1', 'P2', 'P13']);
 });
 
-test('a Locked cluster lapses with no real-model run on main within 7 days; a run off main, or one naming no model, never counts', () => {
+test('a Locked cluster lapses with no real-model run on main within 7 days; a run off main, one naming no model, or one with no graded trial never counts', () => {
   const now = Date.parse('2026-12-19T12:00:00Z');
-  const run = (at, commit, model = 'muse-ember-1.1') => ({ run_at: at, commit, model });
+  const run = (at, commit, graded = 3) => ({ run_at: at, commit, model: 'muse-ember-1.1', graded });
   const results = [
     { cluster: 'P1', task_id: 'T-P1-02', runs: [run('2026-12-12T13:00:00Z', 'aaa'), run('2026-12-10T13:00:00Z', 'aaa')] },
     { cluster: 'P2', task_id: 'T-P2-13', runs: [run('2026-12-12T11:00:00Z', 'aaa'), run('2026-12-18T00:00:00Z', 'off')] },
-    { cluster: 'P13', task_id: 'T-P13-02', runs: [{ run_at: '2026-12-18T00:00:00Z', commit: 'aaa' }] },
+    { cluster: 'P13', task_id: 'T-P13-02', runs: [{ run_at: '2026-12-18T00:00:00Z', commit: 'aaa', graded: 3 }, run('2026-12-18T01:00:00Z', 'aaa', 0)] },
   ];
   const stale = staleLocked({ locked: ['P1', 'P2', 'P13'], results, now, onMain: (c) => c !== 'off' });
   assert.deepEqual(

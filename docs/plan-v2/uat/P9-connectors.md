@@ -50,14 +50,16 @@ that side are the scripted fake's; the real model's are graded by T-P9-13 to 17.
 ## Waivers asked
 
 - **The item's title.** fletch titles the item by the key's name ("uat-api"); Muse titles its card "Example /
-  Connector". Basis: D-0016 (no catalogue of named providers to title it by).
+  Connector". Basis: the contract's Not in scope (the catalogue's "Available" rows), so there is no named provider to
+  title it by.
 - **Settings as routes, no catalogue.** Muse's settings are a modal reached from a menu, with a catalogue of named
   providers; fletch's are routes, whose Available list offers "API key or token" and "Login password". Basis: B-P9-13
-  (the route, which fletch holds) and D-0016.
+  (the route, which fletch holds) and the contract's Not in scope (the catalogue's "Available" rows).
 - **OAuth.** Muse connects its named providers through their consent pages; fletch connects by a key or login entered
   on its own form, and an OAuth-only provider takes the route D-0016 accepted. Basis: D-0016.
 - **A host proposed on a card.** When asked to add a host, fletch's agent can propose it on a card the person decides;
-  Muse's says it cannot. Basis: B-P9-05 (only the person binds a host); the card is fletch's addition.
+  Muse's says it cannot. Basis: B-P9-05 (only the person binds a host); the card is the decision log's 2026-12-19
+  entry.
 
 ## What holds it
 

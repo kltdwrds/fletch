@@ -47,12 +47,13 @@ T-P7-09 to 11 and 14. Captures are in `fletch-evidence:p7-scheduling/uat/` (priv
 ## Waivers asked
 
 - **One zone for every time.** Muse's panel says times in the browser's zone where its chat and dialog say Kyle's
-  ("Tue 3:00 PM" beside "10:00 am"); fletch says every time in the job's zone. Basis: fletch's choice, arguably
-  better.
+  ("Tue 3:00 PM" beside "10:00 am"); fletch says every time in the job's zone. Basis: the decision log's
+  2026-12-19 entry.
 - **A new card for a change.** Muse's card stays the same after a change in place, and its View button opens the
   changed task; fletch draws a new card for the change. Basis: delta 8 (a change asks again).
 - **No Permissions; Turn off and Turn on.** Muse's dialog has Permissions; fletch's has none, and has Turn off and Turn
-  on. Basis: delta 4 (a job cannot act, so it holds no permissions); the pause control is fletch's addition.
+  on. Basis: delta 4 (a job cannot act, so it holds no permissions); the pause control is the decision log's
+  2026-12-19 entry.
 - **A removed task's card.** It stays in Muse's thread and its button then opens nothing; fletch's decided cards stay
   with their words. Basis: P15 delta 5 and B-P5-14 (a control outlives its subject honestly).
 

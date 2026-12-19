@@ -63,11 +63,11 @@ asks differ from every tier-2 prompt (T-P2-12, 13, 14).
 ## Waivers asked
 
 - **The usage caption.** Muse's bubbles carry "78.5k in / 96 out" on this account; fletch draws the line only after
-  `/usage on`. Basis: delta 11 (the setting is the person's, off until they turn it on).
+  `/usage on`. Basis: delta 11 (the setting is the person's) and B-P2-20 (off by default).
 - **A command is never a message.** Muse stores /status, /usage and /clear as a message and a reply; fletch draws the
   result and never the command. Basis: delta 8.
 - **The command list's roles.** Muse's list is plain rows under a text box; fletch's is a listbox of options under a
-  combobox. Basis: B-P2-14 (keyboard and screen reader alike, T-P2-16), arguably better.
+  combobox. Basis: B-P2-14 (keyboard and screen reader alike, T-P2-16).
 - **The thread's role.** Muse's thread is a live log that reads new replies out; fletch's is a region named "Chat
   messages", so a redraw from history is never read out as new messages. Basis: `docs/decisions/log.md`, 2026-12-10.
 

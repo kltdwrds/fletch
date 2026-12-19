@@ -39,6 +39,8 @@ parcel, not Quillmere novels and a reading lamp). Captures are in `fletch-eviden
 
 ## Gaps
 
+- **An emoji on an ask.** Muse reacts to an ask with an emoji (🎨, 👏, 📦); fletch does not. P1 delta 9 holds the
+  playful nod until a real-model run can measure it, which needs nothing from Kyle. fletch's to close.
 - **The timeline's heading.** Muse heads the details' timeline "Activity"; fletch shows the day without a heading.
   fletch's to close.
 - **The checkbox's name.** Muse names a row's checkbox "Mark <title> complete"; fletch names it by the title. fletch's
@@ -51,8 +53,6 @@ parcel, not Quillmere novels and a reading lamp). Captures are in `fletch-eviden
 
 ## Waivers asked
 
-- **An emoji on an ask.** Muse reacts to an ask with an emoji (🎨, 👏, 📦); fletch does not. Basis: P1 delta 9 (the
-  playful nod, held).
 - **The goal's line.** Muse's goal line after an entry is a sentence its runtime writes; fletch's is the entry's own.
   Basis: delta 2.
 

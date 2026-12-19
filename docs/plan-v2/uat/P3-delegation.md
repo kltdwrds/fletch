@@ -48,10 +48,11 @@ fletch's clauses ask; each clause's evidence names the UAT.
   ([`step-4-five.png`][f]); the drawer and the thread are current. The UAT test leaves the list's words unasserted, so
   the fix needs no gate change.
 
+The launch's words differ: Muse says "Spawning one sub-agent…" where fletch's line says "I started a sub-agent…". Those
+are the scripted fake's words, not a product choice; the real model's are graded by T-P3-14.
+
 ## Waivers asked
 
-- **The launch's words.** Muse says "Spawning one sub-agent…"; fletch's line says "I started a sub-agent…". Basis:
-  P5 delta 4 (an acknowledgement says launched, in plain words); the real model's words are T-P3-14's.
 - **The usage line.** Muse shows "158.8k in / 956 out" under each reply; fletch only after `/usage on`. Basis: P2
   delta 11 (B-P2-20).
 - **A task's row title.** Muse titles it by the model's words ("Read IANA domain and number titles" for a request

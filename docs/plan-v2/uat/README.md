@@ -48,7 +48,7 @@ asks. In order:
 - **Gaps** and **Waivers asked**: everything a person could notice that is no clause, each sorted into one list. A gap
   is where fletch does less or worse than Muse and could match it with nothing on Kyle's list (wording, placement, a
   missing control or label); it is fletch's to close. A waiver is where fletch differs on purpose (a contract delta, a
-  decision record, Kyle's door, or a choice that is arguably better), cites its basis and has a line in
+  decision record or a line in the decision log, or Kyle's door), cites its basis and has a line in
   `docs/loop/KYLE.md` for Kyle to accept or reverse. A gap of fletch's own that is no difference from Muse goes under
   Gaps, marked as fletch's own.
 - **What holds it**: the tasks under vitest, the tier-2 tasks and where they run, the planted tests, and any task

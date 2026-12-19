@@ -57,7 +57,8 @@ D-0035).
 
 The UAT also saw Muse draw a sent attachment as a chip where fletch drew the line the model reads (`[attachment …] …
 is at work/uploads/…`). That is fixed on main: #332 draws each attachment as its own item and keeps the line out of
-the person's bubble.
+the person's bubble. Muse's Library listing also left out the kept upload, where fletch's lists every Library file;
+that is Muse missing B-P11-16, which fletch holds, so there is nothing to waive.
 
 ## Waivers asked
 
@@ -65,9 +66,8 @@ the person's bubble.
   Basis: delta 2.
 - **The usage line.** Muse shows "257.2k in / 914 out" under each reply; fletch only after `/usage on`. Basis: P2
   delta 11.
-- **A link's life.** A link expires in 48 hours on Muse and 24 on fletch by default. Basis: delta 5.
-- **Every Library file listed.** Muse's listing left out the kept upload; fletch's lists every Library file. Basis:
-  B-P11-16, which fletch holds.
+- **A link's life.** A link expires in 48 hours on Muse and 24 on fletch by default. Basis: the mapping's step 8 (a
+  day by default, a week at most).
 - **The Renderer's container.** D-0031 (which superseded D-0030) is still `proposed` and Kyle's to confirm (money), so
   staging renders docx, odt, html and pptx since 2026-12-10 while a deploy without `--render` refuses every document
   with `HOST_RENDER_UNAVAILABLE` and makes Markdown, CSV and text alone; a slot leased without `--render` has no

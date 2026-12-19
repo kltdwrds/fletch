@@ -60,12 +60,15 @@ D-0035).
 - **A purged artifact's viewer head shows its id**, since the card keeps nothing else; the card itself reads "An
   artifact since deleted". fletch's to close.
 
+Two differences are no product difference. Muse's driver could not press the app's button inside the frame, so it
+used the agent, while fletch's test presses it in the viewer; that is the drivers'. Muse's All spaces list did not
+draw the moon page that Recent showed (step 6), where fletch's section lists it; that is Muse missing B-P4-11, which
+fletch holds.
+
 ## Waivers asked
 
-- **The card menu.** fletch's adds Rename; Muse's adds Download. Basis: Rename is fletch's addition; Download is out
-  of scope in the contract (Not in scope, with export).
-- **Every artifact listed.** Muse's All spaces list did not draw the moon page that Recent showed (step 6); fletch's
-  section lists it. Basis: B-P4-11, which fletch holds.
+- **The card menu.** fletch's adds Rename; Muse's adds Download. Basis: Rename is the log's 2026-12-19 entry; Download
+  is out of scope in the contract (Not in scope, with export).
 - **Share on a page from the Library or the viewer** says to ask in chat. Muse's Share works in one step from the
   menu. Basis: Kyle's open item "P4's Library Share as a card" (`docs/loop/KYLE.md`).
 - **An app's actions can fetch only the Vault's public hosts**, where Muse lets an app declare its own public reads.

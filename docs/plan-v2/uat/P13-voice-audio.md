@@ -53,7 +53,7 @@ None.
 - **No Dictate or Call.** Muse draws Dictate and Call in the composer; fletch draws neither. Basis: M26.2 (no control
   that does nothing; the browser's own dictation fills the box) and D-0026 (no calls).
 - **The read-aloud item names itself.** Muse's has no title or voice name; fletch's names its length and voice.
-  Basis: fletch's addition, arguably better.
+  Basis: the decision log's 2026-12-19 entry.
 - **A voice note is its transcript.** Muse shows an attachment as a player in the person's own bubble; fletch keeps
   the voice note as its transcript, and not its audio. Basis: delta 2 (D-0026).
 - **One transcript, from the deploy.** Muse's agent may re-transcribe a file itself and asks before reaching a model

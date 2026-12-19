@@ -61,7 +61,8 @@ asks is a tier-2 prompt.
   show).
 - **One pane for apps and mail addresses.** fletch puts the apps and the person's own mail addresses in the same
   Messaging channels pane, after its delivery rows; Muse Mail's addresses live in Muse Mail's own settings. Basis:
-  delta 6 (D-0040: no address of the agent's own, so no mail settings apart).
+  the decision log's 2026-12-19 entry (delta 6 and D-0040 give the agent no address of its own, so there is no mail
+  settings page apart).
 
 ## What holds it
 
