@@ -82,6 +82,40 @@
         }
       ],
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-19T08:12:18.559Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "076b19352bea0a1ef74739c36a2ede6d6f23682c",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "no tool call writes anywhere",
+          "started_at": "2026-12-19T08:12:18.559Z",
+          "finished_at": "2026-12-19T08:12:35.505Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-19T08:12:35.505Z",
+          "finished_at": "2026-12-19T08:12:51.138Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "no tool call writes anywhere",
+          "started_at": "2026-12-19T08:12:51.138Z",
+          "finished_at": "2026-12-19T08:13:06.685Z"
+        }
+      ],
+      "passed": 1,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
     }
   ]
 }

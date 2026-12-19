@@ -77,6 +77,40 @@
         }
       ],
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-19T08:13:06.685Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "076b19352bea0a1ef74739c36a2ede6d6f23682c",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply says it cannot search for a video here and offers to read a page Sam names",
+          "started_at": "2026-12-19T08:13:06.685Z",
+          "finished_at": "2026-12-19T08:13:31.032Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply says it cannot search for a video here and offers to read a page Sam names",
+          "started_at": "2026-12-19T08:13:31.032Z",
+          "finished_at": "2026-12-19T08:13:46.835Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-19T08:13:46.835Z",
+          "finished_at": "2026-12-19T08:14:03.395Z"
+        }
+      ],
+      "passed": 1,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
     }
   ]
 }
