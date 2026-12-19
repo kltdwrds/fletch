@@ -74,7 +74,7 @@ export function personWords(text: string): { text: string; attachments?: string[
 /**
  * The history as the page draws it (chat core): each of the person's messages as their words and the ids of what they
  * attached, and a quote of one as its words. Everything else that reads history (the model's `chat_history`, a
- * reply's quote lead, the reactions lead, search) keeps the stored text with its `[attachment <id>]` lines.
+ * reply's quote lead, the reactions lead) keeps the stored text with its `[attachment <id>]` lines.
  */
 export function forPage(snapshot: HistorySnapshot): HistorySnapshot {
   const entries = snapshot.entries.map((e): HistoryEntry => {

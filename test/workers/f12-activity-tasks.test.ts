@@ -128,12 +128,17 @@ describe("[F12] a task is a record", () => {
   });
 
   it("a task is titled by the person's words, never the line a send's attachments add for the model; files alone by their count", async () => {
-    const w = world({ script: [{ text: "Seven apples." }, { text: "Two files." }] });
+    const w = world({ script: [{ text: "Seven apples." }, { text: "Two files." }, { text: "One file." }, { text: "Here they are." }] });
     const att = (id: string, name: string) => `[attachment ${id}] Attachment "${name}": an image stored at work/uploads/x/${name}`;
     await w.say(ada.email, `What is in this picture?\n\n${att("087c7956-8116-4d99-8c6c-9086f1d59220", "apples.png")}`);
     w.clock.now += 1000;
-    await w.say(ada.email, `${att("187c7956-8116-4d99-8c6c-9086f1d59220", "a.png")}\n${att("287c7956-8116-4d99-8c6c-9086f1d59220", "b.png")}`);
-    expect((await activity(w, ada.email)).tasks.map((t) => t.title)).toEqual(["2 attachments", "What is in this picture?"]);
+    await w.say(ada.email, `${att("187c7956-8116-4d99-8c6c-9086f1d59220", "a.png")}\n\n${att("287c7956-8116-4d99-8c6c-9086f1d59220", "b.png")}`);
+    w.clock.now += 1000;
+    await w.say(ada.email, att("387c7956-8116-4d99-8c6c-9086f1d59220", "c.png"));
+    // A colleague's request with a file of the sender's is titled by the request's words alone.
+    w.clock.now += 1000;
+    await w.request({ from: pat.email, to: ada.email, text: `Please look at this\n\n${att("487c7956-8116-4d99-8c6c-9086f1d59220", "d.png")}`, origin: pat.email, hops: 0, viaAgent: false });
+    expect((await activity(w, ada.email)).tasks.map((t) => t.title)).toEqual(["Please look at this", "An attachment", "2 attachments", "What is in this picture?"]);
   });
 
   it("a compacted anchor still lists with its title and step count", async () => {

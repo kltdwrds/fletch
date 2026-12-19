@@ -1,5 +1,5 @@
 // Message-content search (F2): one chat searched for its owner alone. What is searched is what the thread draws,
-// the person's own messages and the agent's words (`you` and `agent`, as `history()` returns them), so a hit
+// the person's own messages and the agent's words (`you` and `agent`, as `forPage(history())` draws them), so a hit
 // opens to a line on screen: a thinking block, a tool result, an injected input, a notice or a compacted message
 // is never drawn and never found, and nor is the `[attachment …]` line a send adds for the model (chat core).
 // Matching is a plain case-insensitive substring of the drawn text, derived at query time with no stored index (Q4).

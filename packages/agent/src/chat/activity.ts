@@ -91,9 +91,10 @@ function record(store: ChatStore, mailbox: Mailbox, chatId: string, g: Group, ro
   const first = own.find((r) => r.turnId === anchor.id && r.message.role === "user");
   // A reply's quote is not the person's words (M29.4): the title is what they typed after it. Nor is the line a send's
   // attachments add for the model (chat core): a send of files alone is titled by how many it carried.
-  const typed = first ? personWords(store.actions.shown(g.typedId, textOf(first.message))) : { text: "" };
+  // A colleague's request carries the sender's files as the same lines.
+  const typed = personWords(g.request ?? (first ? store.actions.shown(g.typedId, textOf(first.message)) : ""));
   const files = typed.attachments?.length ?? 0;
-  const words = g.request ?? (typed.text || (files ? (files === 1 ? "An attachment" : `${files} attachments`) : ""));
+  const words = typed.text || (files ? (files === 1 ? "An attachment" : `${files} attachments`) : "");
   const stepCount = own.reduce((n, r) => n + stepCalls(r.message), 0);
   const delegations = g.turns.flatMap((t) => store.committed(t.id).flatMap((o) => ((e: Effect) => (e.kind === "delegate" ? [{ grp: groupIdOf(t.id, e.id), callId: e.id }] : []))(JSON.parse(o.payload) as Effect)));
   const launched = delegations.map((d) => d.grp);
