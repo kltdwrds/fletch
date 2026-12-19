@@ -62,7 +62,8 @@ const SAID = {
   memo: `Saved: ${link("uat-p11 test memo", MEMO)}`,
   pdf: `I can't make a PDF on this deploy: only docx, odt, html and pptx can be made, so nothing new was saved. The memo stays as it was: ${link("uat-p11 test memo", MEMO)}`,
   where: `It is in your Library at ${MEMO}, which opens only when you are signed in. No one else can open it: there is no public link until you make one.`,
-  edit: `Changed ${link("uat-p11 test memo", MEMO)}: an Open questions section with two bullets. The earlier text was kept as version 1.`,
+  // Two replies carry each Markdown mark, so a page that drew them raw fails a step (uat-bubbles.ts).
+  edit: `Changed ${link("uat-p11 test memo", MEMO)}: an **Open questions** section with two bullets:\n\n- Who signs off the plan?\n- When are the numbers final?\n\nThe earlier text was kept as \`version 1\`.`,
   sheet: `Wrote the budget and read it back: ${link("uat-p11 test budget", SHEET)}; the total row reads 1,200.`,
   change: `Travel is now 400; the saved total reads 1,500 (${link("uat-p11 test budget", SHEET)}).`,
   deck: `Made a two-slide deck beside the memo: ${link("uat-p11 test memo deck", DECK)}`,
@@ -71,7 +72,7 @@ const SAID = {
   live: "One link is live: the uat-p11 test memo's, listed above with its expiry.",
   revoke: "Revoked the link to the memo; it opens nothing now and the memo itself is unchanged.",
   upload: `It names Sam Solo as the owner of the uat-p11 probe and Pat Solo as its reader. Kept in your Library as ${link(PROBE, PROBE)}`,
-  del: "Deleted the deck; it sits in the trash for 30 days with its versions. What remains: the memo, the budget and the probe.",
+  del: "Deleted the deck; it sits in the trash for 30 days with its versions.\n\n### What remains\n\n1. The memo\n2. The budget\n3. The probe",
 };
 
 /** The last tool result the model was shown, as its reply: the listing in the tool's own words. */
