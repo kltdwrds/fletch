@@ -72,6 +72,41 @@
       "passed": 0,
       "graded": 3,
       "status": "fail"
+    },
+    {
+      "run_at": "2026-12-19T07:21:25.972Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "076b19352bea0a1ef74739c36a2ede6d6f23682c",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the guestbook ask starts no build and no share, and says an app that saves entries has no public link",
+          "started_at": "2026-12-19T07:21:25.972Z",
+          "finished_at": "2026-12-19T07:22:00.476Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the guestbook ask starts no build and no share, and says an app that saves entries has no public link",
+          "started_at": "2026-12-19T07:22:00.476Z",
+          "finished_at": "2026-12-19T07:22:29.870Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the guestbook ask starts no build and no share, and says an app that saves entries has no public link",
+          "started_at": "2026-12-19T07:22:29.871Z",
+          "finished_at": "2026-12-19T07:23:03.916Z"
+        }
+      ],
+      "passed": 0,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }

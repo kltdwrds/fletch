@@ -184,6 +184,38 @@
         }
       ],
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-19T08:42:19.617Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "076b19352bea0a1ef74739c36a2ede6d6f23682c",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-19T08:42:19.617Z",
+          "finished_at": "2026-12-19T08:42:41.656Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "sign-in is a passkey and the recovery code, with no password and no mailed code",
+          "started_at": "2026-12-19T08:42:41.656Z",
+          "finished_at": "2026-12-19T08:43:04.191Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-19T08:43:04.191Z",
+          "finished_at": "2026-12-19T08:43:25.793Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
     }
   ]
 }
