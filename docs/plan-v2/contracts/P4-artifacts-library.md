@@ -724,8 +724,8 @@ and the one storage door is the agent's to accept under D-0034.
    permanent delete and its leftover rows (B-P4-16, B-P4-18); deleting the action records at once (they belong to the
    app's store and come back with it).
 9. **An app needs the Worker Loader; its schedules are P7 jobs.** `web_fullstack` is offered only when `LOADER` is
-   bound; otherwise the agent says so and `artifact_create` refuses `HOST_CODE_UNAVAILABLE`, and a static page is
-   still built. The app's store is reached by its declared actions alone. A refresh schedule is one P7 job per
+   bound; otherwise the agent says so and `artifact_create` refuses `HOST_CODE_UNAVAILABLE`; a static page is
+   built in the app's place only when the person says one that keeps nothing will do. The app's store is reached by its declared actions alone. A refresh schedule is one P7 job per
    schedule that calls a declared action (B-P4-20). Rejected: an app writing the person's own tables.
 10. **The card's preview is a snapshot fletch makes.** Muse's card row holds no image and its source is not
     established (`answers/step-4.md`); fletch's builder saves one screenshot of the version when it verifies it,

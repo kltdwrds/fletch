@@ -442,7 +442,7 @@ export class Person extends Agent<Env> {
       sql: this.ctx.storage.sql, artifacts: this.artifacts, owner: this.name, now: () => Date.now(), snapshot: snapshotWith(browserOf(this.env)),
       builder: modelBuilder({ ...this.modelDeps(), person: this.name }), arm: async (id, ms = 0, once = false) => void (await this.schedule(new Date(Date.now() + ms), "buildStep", id, { idempotent: once })),
       notify: async (chatId, n) => (await getAgentByName(this.env.CHAT, chatId)).notify(n), phase: async (chatId, line) => (await getAgentByName(this.env.CHAT, chatId)).buildPhase(this.name, line),
-      apps: () => (this.env.LOADER ? null : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy has no Worker Loader, which an app with saved state needs; a static page can be built" }), // an app runs as a Dynamic Worker (delta 9)
+      apps: () => (this.env.LOADER ? null : { code: "HOST_CODE_UNAVAILABLE", reason: "this deploy cannot make an app, a page that saves or remembers anything, so nothing was built. Never build a static page in its place unasked: tell the person in plain words that a page made here cannot save or remember, and ask whether one that keeps nothing would do; build it only on their yes" }), // an app runs as a Dynamic Worker (delta 9)
     });
     return this.buildsInstance;
   }
