@@ -25,6 +25,59 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **P1 waivers** (none: a product call you may reverse): Copy response on the hover row (log 2026-12-19); the agent's chip named
+  "Your agent's reaction" (D-0018). `docs/plan-v2/uat/P1-reactions.md`. Accept or reverse.
+- **P2 waivers** (none: a product call you may reverse): the usage line off until `/usage on` (delta 11); a command
+  never drawn as a message (delta 8); the command list a listbox under a combobox; the thread a region, not a live log
+  (log 2026-12-10). `docs/plan-v2/uat/P2-loop.md`. Accept or reverse.
+- **P3 waivers** (none: a product call you may reverse): the usage line off until asked (P2 delta 11); a task's row
+  titled by the person's words (P5 delta 1).
+  `docs/plan-v2/uat/P3-delegation.md`. Accept or reverse.
+- **P4 waivers** (none: a product call you may reverse; the two P4 doors are their own lines below): Rename added (log
+  2026-12-19) and no Download (out of scope).
+  `docs/plan-v2/uat/P4-artifacts-library.md`. Accept or reverse.
+- **P5 waivers** (none: a product call you may reverse): a step drawn for loading tools (delta 1).
+  `docs/plan-v2/uat/P5-activity.md`. Accept or reverse.
+- **P6 waivers** (none: a product call you may reverse): the MEMORY card reads and forgets, never edits (D-0043); a fact
+  kept in the day's note, not the curated file (the mapping's step 2); the citation inline (delta 1).
+  `docs/plan-v2/uat/P6-memory.md`. Accept or reverse.
+- **P7 waivers** (none: a product call you may reverse): every time in the job's zone (log 2026-12-19); a new card for a change (delta
+  8); no Permissions, with Turn off and Turn on (delta 4, log 2026-12-19); a removed job's card keeps its words (P15 delta 5).
+  `docs/plan-v2/uat/P7-scheduling.md`. Accept or reverse.
+- **P9 waivers** (none: a product call you may reverse; D-0016 is under "Rulings recorded" below): the item titled by
+  the key's name and settings as routes with no catalogue (the contract's Not in scope); OAuth only by D-0016's route;
+  a host proposed on a card the person decides (B-P9-05, log 2026-12-19). `docs/plan-v2/uat/P9-connectors.md`. Accept or reverse.
+- **P10 waivers** (none: a product call you may reverse; D-0029 is under "Product doors" and D-0038 its own line
+  below): no Browser card or panel yet, and no interim message (deltas 7 and 8); links go direct (delta 9).
+  `docs/plan-v2/uat/P10-search-browser-media.md`. Accept or reverse.
+- **P11 waivers** (none: a product call you may reverse; D-0031 is its own line below): one answer for a build (delta
+  2); the usage line off until asked (P2 delta 11); a link lasts 24 hours, not 48 (the mapping's step 8). `docs/plan-v2/uat/P11-files-documents.md`. Accept or reverse.
+- **P12 waivers** (money: D-0017; the rest none): no wallet, payment sheet, cart review, preapproval or scheduled Allow
+  (D-0017, delta 6); the status said as a sentence; a typed card pointed to the live page (delta 2); the purchase card
+  shows the amount and the action's words (P15 delta 6); settings as routes.
+  `docs/plan-v2/uat/P12-wallet.md`. Accept or reverse.
+- **P13 waivers** (none: a product call you may reverse; D-0026's doors are under "Product doors" below): no Dictate
+  or Call control (M26.2); the read-aloud item names its length and voice (log 2026-12-19); a voice note kept as its transcript, one
+  transcript from the deploy (delta 2). `docs/plan-v2/uat/P13-voice-audio.md`. Accept or reverse.
+- **P14 waivers** (none: a product call you may reverse; D-0018 is under "Rulings recorded" below): "Your agent" with
+  no editor (D-0018, delta 2); "they" for unknown pronouns (B-P14-04); Settings' panes follow fletch's clusters, with
+  Security added (delta 4). `docs/plan-v2/uat/P14-identity.md`. Accept or reverse.
+- **P15 waivers** (none: a product call you may reverse): the card in the thread, not above the composer (deltas 5 and
+  1); the card names the action and its recipients (delta 6). `docs/plan-v2/uat/P15-approvals.md`. Accept or reverse.
+- **P16 waivers** (money and outside reach: D-0027; the rest none): a cited comparison, no results card (the specimen
+  note); no payment approval, the live page handed over, no secure traveller card, no booking lookup (D-0027,
+  B-P16-11); no choice buttons (P17 delta 6); no background note-taker (delta 4).
+  `docs/plan-v2/uat/P16-shopping-bookings.md`. Accept or reverse.
+- **P17 waivers** (none: a product call you may reverse): the goal's line is the newest entry's (delta 2). `docs/plan-v2/uat/P17-goals.md`. Accept or reverse.
+- **P18 waivers** (credential, contract and outside reach: D-0040; the rest none): an app's entry drawn in place, with
+  no provider's terms to show; apps and mail addresses in one pane (log 2026-12-19). `docs/plan-v2/uat/P18-channels.md`.
+  Accept or reverse.
+- **P19 waivers** (outside reach, money and contract: D-0042; the rest none): the conversation stays in its opening
+  chat (delta 2); the card shows the brief in fletch's words (delta 3, P15 delta 6); the site only, no other channel
+  (D-0042); a decline is final (P15 delta 9); the usage line off until asked (P2 delta 11).
+  `docs/plan-v2/uat/P19-business-contact.md`. Accept or reverse.
+- **P20 waivers** (none: a product call you may reverse): Delete asks first (delta 6); no card widget (not in scope).
+  `docs/plan-v2/uat/P20-feed-ideas.md`. Accept or reverse.
 - **The watcher's real reply check, on by your yes** (money; D-0047, `decider: orchestrator`): since 2026-12-14
   the watcher sends one short chat turn on the twin per commit it serves, at most 3 a commit and 6 a UTC day, on Meta's
   key. The caps count turns, not calls. To stop it now: set `UAT_MODEL_TURN` to `off` on the `fletch-ops` Worker in

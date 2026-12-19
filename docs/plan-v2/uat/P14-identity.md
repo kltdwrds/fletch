@@ -9,7 +9,7 @@ renames itself from a chat turn, hands the person's name to every sub-agent and 
 sentence, and writes five lines about the probe to the owner's daily note unasked. Its Settings is a dialog with no
 route, and it clips its theme swatches at 390. One clause changed in Muse: its draft to a third party now names itself
 as the person's assistant, so B-P14-04 is corrected. D-0018 (the agent's name as the owner's setting) is a door Kyle
-holds and is named below as a difference, not a gap. **With this packet and the planted minefields (#264), P14 meets
+holds and is a waiver below, not a gap. **With this packet and the planted minefields (#264), P14 meets
 level 3**, on top of its level 2 (T-P14-10, 11 and 12, the must-have tier-2 tasks, 3 of 3 on a slot). Nothing waits on
 Kyle.
 
@@ -40,14 +40,21 @@ that side are the scripted fake's; the real model's are graded by T-P14-10 to 14
 | B-P14-11 reload, phone width, same origin | Settings a dialog, the address stays the chat's; after a reload the chat's items return; requests to `connect.facebook.net`, `www.facebook.com` and two AWS hosts; at 390 the Theme color row runs past its card, one swatch half drawn (steps 9 to 11, [`step-10-request-hosts.txt`][m], [`step-11-phone-appearance.png`][m]) | General and Security keep their routes through a reload at 390, Devices opens by its route at 1280; the chat and the header return after a reload; no control past the edge that cuts it at 390; every request, the Security pane's too, to the deploy's own origin (UAT steps 9 to 11, [`step-10-reload.png`][f], [`step-11-phone-appearance.png`][f]; T-P14-07) | differs, as in October: fletch has routes, no clipping and no third-party host |
 | B-P14-12 sign-in is a page the person can see | no sign-in, passkey or session pane; General's first row "Meta Account — Password, security, personal details" links out; Devices 3 rows where `device.list` gave 4 (step 9, [`step-9-settings-general.png`][m], [`step-9-settings-devices.png`][m]) | Settings > Security from the host's routes, the passkeys by date, the sessions and recovery words (UAT step 4; T-P14-04) | differs: fletch draws the pane (delta 4) |
 
-## Named differences
+## Gaps
 
-None of these is a clause. **The agent's name (D-0018, Kyle's door):** Muse draws a name the person can change through a
-chat message, with an avatar and an Edit; fletch draws "Your agent" and no editor until a name becomes the owner's
-setting. Muse refers to someone whose pronouns it does not know by name alone; fletch may also say "they". Muse's
-Settings has Browser, Wallet, Secure store, Data controls and Voice and avatar panes, which belong to other clusters;
-fletch's has Security, which Muse's lacks. Muse's chat header at 390 draws the chat's title clipped; fletch's draws "Your
-agent".
+- **The chat's title at 390.** Muse's chat header at 390 draws the chat's title, clipped; fletch's draws "Your agent"
+  and no title. fletch's to close (whether fletch names the chat elsewhere at 390 was not read again here).
+
+## Waivers asked
+
+- **The agent's name.** Muse draws a name the person can change through a chat message, with an avatar and an Edit;
+  fletch draws "Your agent" and no editor until a name becomes the owner's setting. Basis: D-0018, Kyle's door, and
+  delta 2.
+- **"They".** Muse refers to someone whose pronouns it does not know by name alone; fletch may also say "they".
+  Basis: B-P14-04 (named or "they", never a guessed "he" or "she").
+- **Settings' panes.** Muse's Settings has Browser, Wallet, Secure store, Data controls and Voice and avatar panes;
+  fletch's has Security, which Muse's lacks. Basis: delta 4 (Security); the others follow their own clusters' doors
+  (D-0017 no wallet, D-0038 no own browser, P9's Connectors for keys, P13's Voice).
 
 ## What holds it
 

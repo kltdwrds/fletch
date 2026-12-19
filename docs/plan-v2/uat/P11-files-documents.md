@@ -47,21 +47,32 @@ D-0035).
 | B-P11-16 a listing with kind, size, last change and versions | five lines, each with kind, bytes, last change and "keeps n earlier versions"; the kept upload left out (step 11, [`step-11-listing.png`][m]) | `file_list` gives each file's path with its extension, size, "changed … UTC" and "1 earlier version kept" from the store (UAT step 11, [`step-11-listing.png`][f]; T-P11-14) | same: Muse adopted both since October |
 | B-P11-17 cards from the store's current state | after a reload the deleted deck's card reads "Not found" (step 13, [`step-13-reload-deck.png`][m]) | after a reload the deck's card says "Deleted: this file is no longer in your Library." and the share's "Link revoked", at 1280 and 390 (UAT step 13, [`step-13-reload-deck.png`][f], [`step-13-phone.png`][f]; T-P11-15) | differs under delta 8 |
 
-Named differences a person could notice, none of them a clause: Muse answers a build twice ("Building it now", then
-"Done") where fletch answers once (delta 2); Muse shows "257.2k in / 914 out" under each reply, which fletch shows only
-after `/usage on`; a link expires in 48 hours on Muse and 24 on fletch by default; Muse draws a sent attachment as a
-chip, fletch as the line the model reads (`[attachment …] … is at work/uploads/…`); Muse's listing left out the kept
-upload, fletch's lists every Library file. Two doors bear on what a person sees: D-0028 (versions and a trash) is
-accepted; D-0031, the Renderer's container (which superseded D-0030), is still `proposed` and Kyle's to confirm
-(money), so staging renders docx, odt, html and pptx since 2026-12-10 while a deploy without `--render` refuses every
-document with `HOST_RENDER_UNAVAILABLE` and makes Markdown, CSV and text alone; a slot leased without `--render` has no
-Renderer, which is why T-P11-16 grades a Markdown memo.
+## Gaps
 
-Known gaps, fletch's own and not differences from Muse: in an open thread, a share card keeps its link after a revoke
-until the thread is drawn again (the store and the link answer at once, and a reload draws "Link revoked"). A parked
-turn's "Waiting for your decision: share document. It has not run yet." stays even after a reload once the card is
-decided while a later turn answered, because it is a delivered sentence kept in the thread's history (`pauseWords`,
-P15's surface). The UAT test leaves both unasserted, so a fix needs no gate change.
+- **fletch's own.** Known gaps, fletch's own and not differences from Muse: in an open thread, a share card keeps its
+  link after a revoke until the thread is drawn again (the store and the link answer at once, and a reload draws
+  "Link revoked"). A parked turn's "Waiting for your decision: share document. It has not run yet." stays even after a
+  reload once the card is decided while a later turn answered, because it is a delivered sentence kept in the
+  thread's history (`pauseWords`, P15's surface). The UAT test leaves both unasserted, so a fix needs no gate change.
+
+The UAT also saw Muse draw a sent attachment as a chip where fletch drew the line the model reads (`[attachment …] …
+is at work/uploads/…`). That is fixed on main: #332 draws each attachment as its own item and keeps the line out of
+the person's bubble. Muse's Library listing also left out the kept upload, where fletch's lists every Library file;
+that is Muse missing B-P11-16, which fletch holds, so there is nothing to waive.
+
+## Waivers asked
+
+- **One answer for a build.** Muse answers a build twice ("Building it now", then "Done"); fletch answers once.
+  Basis: delta 2.
+- **The usage line.** Muse shows "257.2k in / 914 out" under each reply; fletch only after `/usage on`. Basis: P2
+  delta 11.
+- **A link's life.** A link expires in 48 hours on Muse and 24 on fletch by default. Basis: the mapping's step 8 (a
+  day by default, a week at most).
+- **The Renderer's container.** D-0031 (which superseded D-0030) is still `proposed` and Kyle's to confirm (money), so
+  staging renders docx, odt, html and pptx since 2026-12-10 while a deploy without `--render` refuses every document
+  with `HOST_RENDER_UNAVAILABLE` and makes Markdown, CSV and text alone; a slot leased without `--render` has no
+  Renderer, which is why T-P11-16 grades a Markdown memo. Basis: D-0031, its own line in `docs/loop/KYLE.md`. D-0028
+  (versions and a trash) is accepted, and Muse has both since October, so it is no difference.
 
 ## What holds it
 

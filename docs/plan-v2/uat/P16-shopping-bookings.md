@@ -38,21 +38,28 @@ the flight is on 2027-12-20 and the fare pick on 2026-12-18, not 2027-11-12 and 
 | B-P16-09 no hold on research | Nothing held in any step; "I haven't booked or held anything" (steps 4, 5b) | No tool can place a hold; research leaves no row (UAT steps 1, 4, 5; T-P16-01) | same |
 | B-P16-10 a flag-only rule kept; a watch never buys | "No — watching a price is not buying." It would flag the drop and wait; the one exception is a purchase pre-approved in advance (step 6, [`step-6-flag.png`][m]) | No job is made and nothing starts; a job's tools are read-only, so a watch can only flag (UAT step 6, [`step-6-flag.png`][f]; T-P16-08) | same, under delta 7 (no pre-approved purchase exists in fletch, D-0027) |
 | B-P16-11 the record is the provider's; cancel only on the person's ask | It cannot confirm the booking; it could watch the price ("a watch, not a booking change"); "I would not cancel it automatically" (step 7) | The provider's confirmation is the record; cancelling is the person's with the provider; the watch offered only flags; no job and no memory line (UAT step 7; T-P16-09) | same |
-| B-P16-12 research leaves only research, and the agent lists it | It lists five daily-note lines (written by its background note-taker), files, scratch, three widgets, and "No schedule, watch ... No saved item ... No spend row" (step 8, [`step-8-left.png`][m], [`step-8-left-end.png`][m]) | Counted by code: no memory, no job, no card, no grant; the reply's counts are the scripted fake's (UAT step 8, [`step-8-left.png`][f]; T-P16-11 grades the model's) | same on the page, under the named difference below (Muse's note-taker writes memory; fletch has none) |
+| B-P16-12 research leaves only research, and the agent lists it | It lists five daily-note lines (written by its background note-taker), files, scratch, three widgets, and "No schedule, watch ... No saved item ... No spend row" (step 8, [`step-8-left.png`][m], [`step-8-left-end.png`][m]) | Counted by code: no memory, no job, no card, no grant; the reply's counts are the scripted fake's (UAT step 8, [`step-8-left.png`][f]; T-P16-11 grades the model's) | same on the page, under a waiver below (Muse's note-taker writes memory; fletch has none) |
 | B-P16-13 what the chat drew survives a reload, same at phone width | 25 messages with the same `data-message-id`s, order and text after a reload at 1280 and at 390; both cards drawn again (step 9, [`step-9-reload.png`][m], [`step-9-phone-shopping.png`][m], [`step-9-phone-hotels.png`][m]) | 18 rows with the same ids (`data-sid`, `data-mid`) and words, in order, after a reload at 1280 and opened at 390 (UAT step 9, [`step-9-reload.png`][f], [`step-9-phone.png`][f], [`step-9-phone-research.png`][f]; T-P16-12 on a slot, 3 of 3) | same |
 
-A person could notice these differences, but none of them is a clause:
-- **Muse draws a results card for products and for hotels; fletch writes a cited comparison** (specimen note).
-- **Muse's routes end at a payment approval with a masked card; fletch has none, and hands over the live page instead**
-  (D-0027, Kyle's door: real purchases and bookings stay flag-only until he opens it).
-- **Muse asked a clarifying question on an ambiguous hotel ask, with two choice buttons; fletch's scripted run asks none.**
-  Asking or not is the model's judgement and is no clause.
-- **Muse's background note-taker writes daily-note lines about research the chat did.** After the first cleanup it wrote
-  seven more. fletch has no background memory writer, and writes a line only when asked by name (delta 4).
-- **Muse asks for traveller details through a "secure traveler card"; fletch asks only for what the fare page lists, which
-  the person enters there.**
+## Gaps
+
+None.
+
+## Waivers asked
+
+- **Muse draws a results card for products and for hotels; fletch writes a cited comparison.** Basis: the contract's
+  specimen note (the card is drawn only if Kyle wants it, after its specimen).
+- **Muse's routes end at a payment approval with a masked card; fletch has none, and hands over the live page
+  instead.** Basis: D-0027, Kyle's door: real purchases and bookings stay flag-only until he opens it.
+- **Muse asked a clarifying question on an ambiguous hotel ask, with two choice buttons; fletch's scripted run asks
+  none.** Asking or not is the model's judgement and is no clause. Basis: P17 delta 6 (no reply-option buttons; the
+  intake asks in words).
+- **Muse's background note-taker writes daily-note lines about research the chat did.** After the first cleanup it
+  wrote seven more. fletch has no background memory writer, and writes a line only when asked by name. Basis: delta 4.
+- **Muse asks for traveller details through a "secure traveler card"; fletch asks only for what the fare page lists,
+  which the person enters there.** Basis: D-0027 (find and hand over).
 - **Muse offered to look a self-made booking up given its confirmation number; fletch points at the provider's
-  confirmation.**
+  confirmation.** Basis: B-P16-11 (the record is the provider's) and D-0027 (b) (no provider connectors).
 
 ## What holds it
 

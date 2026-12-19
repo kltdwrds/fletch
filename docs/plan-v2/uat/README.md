@@ -45,8 +45,12 @@ asks. In order:
 - **How it was played**: the date, both sides' browsers and widths, that the Muse chat was deleted, and the links to
   `answers.md` and the captures.
 - **Clause by clause**: the table above.
-- **Named differences**: what a person could notice that is no clause (wording, placement), so a reader does not
-  take them for gaps.
+- **Gaps** and **Waivers asked**: everything a person could notice that is no clause, each sorted into one list. A gap
+  is where fletch does less or worse than Muse and could match it with nothing on Kyle's list (wording, placement, a
+  missing control or label); it is fletch's to close. A waiver is where fletch differs on purpose (a contract delta, a
+  decision record or a line in the decision log, or Kyle's door), cites its basis and has a line in
+  `docs/loop/KYLE.md` for Kyle to accept or reverse. A gap of fletch's own that is no difference from Muse goes under
+  Gaps, marked as fletch's own.
 - **What holds it**: the tasks under vitest, the tier-2 tasks and where they run, the planted tests, and any task
   that is stale or pinned as a defect, with the PR that fixes it.
 

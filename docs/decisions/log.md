@@ -226,3 +226,12 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
 - 2026-12-11, P16 UAT: Muse now refuses terms and cookie banners in words, so B-P16-08's evidence is corrected (fletch's no-click guard is unchanged); Muse's background note-taker writing daily-note lines about research is a named difference, not adopted: fletch writes memory only when asked by name (delta 4). No task changes.
 - 2026-12-11, the scorecard: `docs/plan-v2/SCORECARD.md` gains a hand-kept Current levels table, one row per cluster naming its level, PRs, packet and what level 3 waits on, updated in the PR that moves a level; the frozen rows stay below as history. A stopgap beside D-0033's "no ledgers": each row states a level that the contract's own Scorecard row and packet back, and the table goes when the generated scorecard exists. Rejected: leaving the file frozen (every row read below level 3 after twelve locks), and a record superseding D-0033 (this does not reopen ledgers for anything else).
 - 2026-12-11, P20 UAT: Muse now describes `idea.share` as publishing an idea to any signed-in Muse user with the link, where S-P20-01 found it absent from the catalog; fletch keeps `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9, KYLE.md item 4). Muse also names a fourth idea rating, value; fletch keeps relevance, novelty and feasibility (delta 4). No clause or task changes.
+- 2026-12-19, the UAT packets' waivers: fletch keeps six things it does on purpose where Muse differs, each listed for
+  Kyle to accept or reverse in `docs/loop/KYLE.md`. P1's hover row adds Copy response (a reply is copied whole, with no
+  selection to drag). P4's card menu adds Rename (a name is the person's, and a build's guess is often wrong). P7 says
+  every time in the job's zone (Muse mixed two zones on one screen) and adds Turn off and Turn on (a job can pause
+  without being deleted). P9's agent may propose a host on a card the person decides (B-P9-05: only the person binds
+  it). P13's read-aloud item names its length and voice (the person can tell two readings apart). P18 draws the apps
+  and the person's own mail addresses in one Messaging channels pane (the agent has no mail settings of its own, delta
+  6 and D-0040). No task changes. Rejected: matching Muse on each (each takes away something a person uses, or splits
+  one setting across two pages).

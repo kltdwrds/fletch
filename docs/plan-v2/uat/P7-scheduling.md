@@ -40,13 +40,22 @@ T-P7-09 to 11 and 14. Captures are in `fletch-evidence:p7-scheduling/uat/` (priv
 | B-P7-13 proactivity editions | not opened | no seam | not in scope (delta 6) |
 | B-P7-14 the feed | not opened (Kyle's own reading) | no seam | not in scope (delta 6) |
 
-## Named differences
+## Gaps
 
-None of these is a clause. Muse's panel says times in the browser's zone where its chat and dialog say Kyle's ("Tue
-3:00 PM" beside "10:00 am"); fletch says every time in the job's zone. Muse's card stays the same after a change in
-place, and its View button opens the changed task; fletch draws a new card for the change. Muse's dialog has Edit in
-chat and Permissions; fletch's has Turn off and Turn on in their place. A removed task's card stays in Muse's thread and
-its button then opens nothing; fletch's decided cards stay with their words.
+- **Edit in chat.** Muse's dialog has Edit in chat; fletch's has none. fletch's to close.
+
+## Waivers asked
+
+- **One zone for every time.** Muse's panel says times in the browser's zone where its chat and dialog say Kyle's
+  ("Tue 3:00 PM" beside "10:00 am"); fletch says every time in the job's zone. Basis: the decision log's
+  2026-12-19 entry.
+- **A new card for a change.** Muse's card stays the same after a change in place, and its View button opens the
+  changed task; fletch draws a new card for the change. Basis: delta 8 (a change asks again).
+- **No Permissions; Turn off and Turn on.** Muse's dialog has Permissions; fletch's has none, and has Turn off and Turn
+  on. Basis: delta 4 (a job cannot act, so it holds no permissions); the pause control is the decision log's
+  2026-12-19 entry.
+- **A removed task's card.** It stays in Muse's thread and its button then opens nothing; fletch's decided cards stay
+  with their words. Basis: P15 delta 5 and B-P5-14 (a control outlives its subject honestly).
 
 ## What holds it
 

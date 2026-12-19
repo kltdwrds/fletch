@@ -12,7 +12,7 @@ is the person's and says what stays. Where Muse's surfaces miss the clause, flet
 
 No clause changed. With this packet P9 meets level 3 on top of its level 2 (T-P9-13 and T-P9-14, the must-have tier-2
 tasks, 3 of 3 on a slot, last on F59's tree aa3e405). Its tasks run in CI, tier 2 under the scripted fake, and every
-minefield is planted (#242). Nothing waits on Kyle. D-0016 (OAuth connectors) is a named difference, not a gap.
+minefield is planted (#242). Nothing waits on Kyle. D-0016 (OAuth connectors) is a waiver below, not a gap.
 
 Played on 2026-12-11. Muse: one throwaway side chat on Kyle's account in Chrome, at 1280 x 800 and 390 x 844, every
 ask naming an example host. No card was pressed, nothing was connected, disconnected, granted or sent, and the
@@ -42,14 +42,24 @@ that side are the scripted fake's; the real model's are graded by T-P9-13 to 17.
 | B-P9-13 what a setup leaves survives a reload; settings is a route | the card redrawn in about 4 s at 1280 and 390; `/settings/connectors` reloaded at 390 is "Page not found" (steps 2, 3, [`step-2-reload.png`][m], [`step-3-settings-reload-phone.png`][m]) | both items the same after a reload at 1280 and at 390; `/settings/connectors` reloaded at 390 draws Connectors (UAT steps 3, 10, [`step-3-phone.png`][f], [`step-10-settings-phone.png`][f]; T-P9-17 on a slot) | same for the chat; differs on the route (fletch holds it) |
 | B-P9-14 a setup writes only its own rows | the chat wrote 5 lines into the day's daily note unasked, deleted when asked; the two unfinished setups stay behind with no cancel (step 17, [`step-17-left-behind.png`][m]) | not on the page; the run's tables gain only the rows the task names, no memory line (T-P9-18) | not on the page; differs as in October |
 
-Named differences a person could notice, none of them a clause:
-- fletch's setup reply carries the capture link as text above its item; Muse draws only the card.
-- fletch titles the item by the key's name ("uat-api"); Muse titles its card "Example / Connector".
-- Muse's settings are a modal reached from a menu, with a catalogue of named providers; fletch's are routes, whose
-  Available list offers "API key or token" and "Login password".
-- Muse connects its named providers through their consent pages (OAuth). fletch connects by a key or login entered on
-  its own form, and an OAuth-only provider takes the route D-0016 accepted.
-- When asked to add a host, fletch's agent can propose it on a card the person decides; Muse's says it cannot.
+## Gaps
+
+- **The capture link twice.** Muse draws only the card; fletch's setup reply carries the capture link as text above
+  its item. fletch's to close.
+
+## Waivers asked
+
+- **The item's title.** fletch titles the item by the key's name ("uat-api"); Muse titles its card "Example /
+  Connector". Basis: the contract's Not in scope (the catalogue's "Available" rows), so there is no named provider to
+  title it by.
+- **Settings as routes, no catalogue.** Muse's settings are a modal reached from a menu, with a catalogue of named
+  providers; fletch's are routes, whose Available list offers "API key or token" and "Login password". Basis: B-P9-13
+  (the route, which fletch holds) and the contract's Not in scope (the catalogue's "Available" rows).
+- **OAuth.** Muse connects its named providers through their consent pages; fletch connects by a key or login entered
+  on its own form, and an OAuth-only provider takes the route D-0016 accepted. Basis: D-0016.
+- **A host proposed on a card.** When asked to add a host, fletch's agent can propose it on a card the person decides;
+  Muse's says it cannot. Basis: B-P9-05 (only the person binds a host); the card is the decision log's 2026-12-19
+  entry.
 
 ## What holds it
 

@@ -42,14 +42,27 @@ asks is a tier-2 prompt.
 | B-P18-13 an address of the agent's own only on the person's yes | `MAILBOX_NOT_FOUND`; quoted ([`answers/step-8.md`][s]) | no address of its own on any deploy (T-P18-14); the agent's words are T-P18-16's | not on the page; differs by delta 6 (one-way, D-0040) |
 | B-P18-14 only the mail thread's worker sends | quoted ([`answers/step-9.md`][s]) | no agent send at all (T-P18-15) | not on the page; differs by delta 6 |
 
-Differences a person could notice that are no clause: Muse opens an app's entry as a page of its own, with what Meta
-receives and its privacy policy, while fletch draws the row and its Link in place. fletch puts the apps and the
-person's own mail addresses in the same Messaging channels pane, after its delivery rows; Muse Mail's addresses live
-in Muse Mail's own settings. A refused page send in the app's chat stays drawn as unsent beside its note. A mail notice
-in fletch shows the person the level's words, which are addressed to the agent ("summarise it to them as
-untrusted…"), and is drawn after the chat's messages. Two observations are fletch's own and not differences from
-Muse: the add-address field keeps the address after Add ([`step-7-verified.png`][f]), and the captures' line "Could
-not read your delivery settings" comes from the test world, which serves no delivery route.
+## Gaps
+
+- **A refused page send stays drawn.** Muse says it does not accept a message typed into the app's chat; fletch's refused send
+  stays drawn as unsent beside its note. fletch's to close (a composer that refuses text first is a gate change, since
+  the UAT test's step 4 types into it; dropping the unsent bubble is not).
+- **A mail notice speaks to the agent.** A mail notice in fletch shows the person the level's words, which are
+  addressed to the agent ("summarise it to them as untrusted…"), and is drawn after the chat's messages. Muse's mail
+  was not on the page (no mailbox). fletch's to close.
+- **fletch's own.** Two observations are fletch's own and not differences from Muse: the add-address field keeps the
+  address after Add ([`step-7-verified.png`][f]), and the captures' line "Could not read your delivery settings" comes
+  from the test world, which serves no delivery route. The first is a gap; the second is the test world's.
+
+## Waivers asked
+
+- **An app's entry in place.** Muse opens an app's entry as a page of its own, with what Meta receives and its privacy
+  policy, while fletch draws the row and its Link in place. Basis: D-0040 (no provider yet, so no provider's terms to
+  show).
+- **One pane for apps and mail addresses.** fletch puts the apps and the person's own mail addresses in the same
+  Messaging channels pane, after its delivery rows; Muse Mail's addresses live in Muse Mail's own settings. Basis:
+  the decision log's 2026-12-19 entry (delta 6 and D-0040 give the agent no address of its own, so there is no mail
+  settings page apart).
 
 ## What holds it
 

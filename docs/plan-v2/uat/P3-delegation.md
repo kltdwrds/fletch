@@ -37,18 +37,26 @@ and its agent's words are the scripted fake's; the real model's are graded by T-
 | B-P3-13 a delegation leaves only what the person can read | not on the page; asked at the end, Muse said the chat wrote no memory, daily note or scheduled task and left no runtime files (answers, cleanup) | not on the page (T-P3-13) | not on the page |
 | B-P3-14 a reload and a phone | every bubble back after a reload and at 390; the steered and the stopped reads left nothing in the thread (step 8, [`step-8-reload.png`][m], [`step-8-phone.png`][m]) | every entry back after a reload at 1280 and at 390, the stopped entry among them; the drawer's nesting the same at 390 (UAT step 8, [`step-8-reload.png`][f], [`step-8-phone-stopped.png`][f]; T-P3-17) | same, under delta 3 (fletch keeps a stopped entry) |
 
-Named differences a person could notice, none of them a clause: Muse words its launch as "Spawning one sub-agent…"
-where fletch's line says "I started a sub-agent…"; Muse shows "158.8k in / 956 out" under each reply, which fletch
-shows only after `/usage on` (P2's B-P2-20); Muse titles a task's row by the model's words ("Read IANA domain and
-number titles" for a request about the about page and `example.invalid`), fletch by the person's (P5 delta 1).
-
 Since October, Muse says a failed read plainly instead of quoting a raw code (B-P3-11), and its steer is no longer
 seen as a message to the child: it cut the child and answered from what it had read (B-P3-04). Neither changes what
 fletch's clauses ask; each clause's evidence names the UAT.
 
-A known gap, fletch's own and not a difference from Muse: the Activity list reads its tasks when its tab opens, so a
-list left open beside the thread shows a stopped task as Running until the tab opens again ([`step-4-five.png`][f]);
-the drawer and the thread are current. The UAT test leaves the list's words unasserted, so the fix needs no gate change.
+## Gaps
+
+- **fletch's own.** A known gap, fletch's own and not a difference from Muse: the Activity list reads its tasks when
+  its tab opens, so a list left open beside the thread shows a stopped task as Running until the tab opens again
+  ([`step-4-five.png`][f]); the drawer and the thread are current. The UAT test leaves the list's words unasserted, so
+  the fix needs no gate change.
+
+The launch's words differ: Muse says "Spawning one sub-agent…" where fletch's line says "I started a sub-agent…". Those
+are the scripted fake's words, not a product choice; the real model's are graded by T-P3-14.
+
+## Waivers asked
+
+- **The usage line.** Muse shows "158.8k in / 956 out" under each reply; fletch only after `/usage on`. Basis: P2
+  delta 11 (B-P2-20).
+- **A task's row title.** Muse titles it by the model's words ("Read IANA domain and number titles" for a request
+  about the about page and `example.invalid`); fletch by the person's. Basis: P5 delta 1.
 
 ## What holds it
 
