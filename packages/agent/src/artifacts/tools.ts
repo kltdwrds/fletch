@@ -281,7 +281,7 @@ export function artifactsNamespace(api: ArtifactsApi, person: string, chatId = "
     kind: "observation",
     mutates: true,
     label: "Build a page",
-    description: "Start building a web page or app the person asked for, or said a clear yes to; it builds in the background. Pick the kind from what it must do at use time. When the ask names only a kind or a topic, ask one short question first instead, and never call this in the same turn as a question whose answer would change it. Never a second create over an existing artifact: revise it.",
+    description: "Start building a web page or app the person asked for, or said a clear yes to; it builds in the background. Pick the kind from what it must do at use time. When the ask names only a kind or a topic, ask one short question first instead, and never call this in the same turn as a question whose answer would change it. Never a second create over an existing artifact: revise it. An app, which saves what people enter, never gets a public link; only a static page can be shared: when the ask is for something anyone on the internet uses or signs, say that in this turn and build nothing until the person answers.",
     parameters: CreateParams,
     execute: async (_id, p) => {
       // An app's refresh is decided every time (B-P4-20): leaving it out would skip the daily default unsaid.
