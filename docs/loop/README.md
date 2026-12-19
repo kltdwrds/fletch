@@ -38,7 +38,7 @@ whole method. It replaced the plan-v2 ledgers and prompts on 2026-12-09, after a
 | 0 | Absent | No equivalent; refusal, fallback or silence. |
 | 1 | Partial | Something exists; the observable contract differs in a way a user can hit. |
 | 2 | Equivalent | The cluster's must-have tasks pass on a preview slot with the real model, every trial of three. |
-| 3 | Locked | Equivalent, the tasks run in CI, the planted-violation tests are in, and a UAT packet (Muse and fletch side by side, clause by clause) is attached. No human tick. |
+| 3 | Locked | Equivalent, the tasks run in CI, the planted-violation tests are in, and a UAT packet (Muse and fletch side by side, clause by clause) is attached. No human tick. It lapses to 2 when the cluster has no real-model run, naming its model, on a commit in main's history in the last 7 days (`node scripts/scorecard-fresh.mjs` names the rows). |
 
 What is not parity, and the clusters, are in `docs/plan-v2/2026-10-29-parity-framework-design.md`. The clusters'
 clauses are in `docs/plan-v2/contracts/`; where a contract's prose and its task files disagree, the task files and
