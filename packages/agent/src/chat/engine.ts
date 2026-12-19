@@ -204,18 +204,19 @@ export class ChatEngine {
         this.broadcast({ type: "queued", turn: running, ordinal: row.ordinal, ...personWords(held.text), mid: `q${row.ordinal}`, ...(input.clientId ? { id } : {}) });
         return { status: "queued", id, ordinal: row.ordinal, turnId: running };
       }
-      return await this.begin(row, false);
+      return await this.begin(row, false, input.started);
     } finally {
       if (!queue) this.opening = false;
     }
   }
 
   /** Starts the turn a person's row asks for; `queued` when it waited in the mailbox, so a refusal still says what happened. */
-  private async begin(row: MailRow, queued: boolean): Promise<SendResult> {
+  private async begin(row: MailRow, queued: boolean, started?: () => void): Promise<SendResult> {
     const opened = await openTurn({ store: this.store, mailbox: this.mailbox, hooks: this.hooks, ledger: this.ledger(), tenant: this.env.TENANT_ID, now: this.now, models: modelConfig(this.env) }, row, queued);
     if (opened.kind === "refused") return { status: "refused", code: opened.code };
-    // Stored as running now, which marks the chat busy; a drain when it ends must not see it still opening.
+    // Stored as running now, so the chat is busy: a drain at its end must not see it opening, and the next send queues.
     this.opening = false;
+    started?.();
     // A reaction's turn names no words of the person's (F10): the page draws it as a continuation.
     if (row.kind === "reaction") this.broadcast({ type: "turn_started", turn: opened.turnId });
     else this.started(opened.turnId, this.store.actions.shown(row.messageId, row.text), opened.mid, clientIdOf(row));

@@ -25,6 +25,8 @@ export interface SendInput {
   quote?: string;
   /** Called once the message is kept, before its turn runs: a caller that must not wait out the turn learns it was taken (P18). */
   accepted?: () => void;
+  /** Called once the message's own turn is stored as running, so the chat's send line lets the next send in (chat core); a queued send returns at once. */
+  started?: () => void;
 }
 
 /** The turn context of a colleague's request: the colleague as counterpart, with its origin and hops. */

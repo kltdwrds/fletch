@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { LINK_TTL_MS } from "../../packages/agent/src/files/links.ts";
 import { CAPS, checkAttachment, FILE_MAX, PASTED_IMAGE_MAX, sha256Hex, VIDEO_MAX } from "../../packages/agent/src/attachments/caps.ts";
 import { attachmentKey } from "../../packages/agent/src/attachments/store.ts";
-import { answerFrame, type SocketChat } from "../../packages/agent/src/chat/socket.ts";
+import { answerFrame, frameLine, type SocketChat } from "../../packages/agent/src/chat/socket.ts";
 import { ada, attachmentWorld, HEIC, JPEG } from "./support/attachment-world.ts";
 import { authorityWorld } from "./support/authority-world.ts";
 
@@ -208,6 +208,65 @@ describe("[M24.3] the sent message carries its attachments", () => {
     expect(personWords(`Look at these\nplease\n\n[attachment ${a}] pic.png (image) is at work/uploads/${a}/pic.png\n\n${voice}`)).toEqual({ text: "Look at these\nplease", attachments: [a, b] });
     expect(personWords(`[attachment ${a}] pic.png (image) is at work/uploads/${a}/pic.png`)).toEqual({ text: "", attachments: [a] });
     expect(personWords("I typed [attachment x] myself")).toEqual({ text: "I typed [attachment x] myself" });
+  });
+
+  it("a send whose files are still being bound keeps a later send back until it is kept, so the two stay in order; frames taken as they come swap them (chat core)", async () => {
+    const played = async (inLine: boolean) => {
+      const files = attachmentWorld();
+      const id = ((await files.upload(ada.email, "rows.pdf", PDF)).body.attachment as { id: string }).id;
+      const w = authorityWorld({ script: [{ text: "Read it." }, { text: "Blue." }] });
+      const opened = (await w.host(ada.email).chats.open(w.clock.now)) as { chatId: string };
+      const real = w.chats.harness(opened.chatId).instance;
+      let bound!: () => void;
+      const binding = new Promise<void>((r) => {
+        bound = r;
+      });
+      const attach = async (p: string, ids: string[], messageId: string) => {
+        await binding;
+        return files.store(p).call(p, { op: "bind", ids, chatId: opened.chatId, messageId }) as never;
+      };
+      // Taken as they come, the second send starts while the first's files are still binding; the binding ends then.
+      const started = (i: Parameters<SocketChat["send"]>[0]) => {
+        i.started?.();
+        if (i.clientId === "send-2") bound();
+      };
+      const chat: SocketChat = { owner: () => real.owner(), history: () => real.history(), stop: (p) => real.stop(p), react: (p, m, e) => real.react(p, m, e), send: (i) => real.send({ ...i, started: () => started(i) }) };
+      const line = frameLine();
+      const frame = (f: object) => answerFrame(ada.email, JSON.stringify(f), chat, () => {}, attach, inLine ? line : undefined);
+      const first = frame({ type: "send", text: "What does this say?", id: "send-1", attachments: [id] });
+      const second = frame({ type: "send", text: "And the plate's colour?", id: "send-2" });
+      // In line, the second send waits behind the first, which waits on its binding: both are in, so it ends now.
+      if (inLine) bound();
+      await Promise.all([first, second]);
+      await real.settled();
+      const said = (connectFrame(ada.email, ada.email, () => real.history()) as { frame: { entries: HistoryEntry[] } }).frame.entries.filter((e) => e.kind === "you").map((e) => e.text);
+      return { said, turns: w.chats.harness(opened.chatId).rows("SELECT id FROM turns").length };
+    };
+    // In line, the second is taken into the first's turn, which is stored as running before the line lets it in.
+    expect(await played(true)).toEqual({ said: ["What does this say?", "And the plate's colour?"], turns: 1 });
+    expect((await played(false)).said).toEqual(["And the plate's colour?", "What does this say?"]);
+  });
+
+  it("the line waits for a send to be taken, never for its turn: a send while a turn runs still reaches the chat, and a Stop never waits", async () => {
+    const sent: string[] = [];
+    const chat: SocketChat = {
+      ...recorder(),
+      send: async (i) => {
+        sent.push(i.text);
+        i.started?.();
+        // The first's turn runs on and never ends here.
+        if (i.text === "first") await new Promise(() => {});
+        return { status: "queued", id: "x", ordinal: 1, turnId: "t" } as never;
+      },
+    };
+    const line = frameLine();
+    void answerFrame(ada.email, JSON.stringify({ type: "send", text: "first", id: "s1" }), chat, () => {}, undefined, line);
+    await answerFrame(ada.email, JSON.stringify({ type: "send", text: "second", id: "s2" }), chat, () => {}, undefined, line);
+    expect(sent).toEqual(["first", "second"]);
+    // A Stop never waits in the line, even behind a send that is never taken.
+    const stuck = frameLine();
+    void stuck(() => new Promise(() => {}));
+    expect(await answerFrame(ada.email, JSON.stringify({ type: "stop" }), chat, () => {}, undefined, stuck)).toBeNull();
   });
 
   it("an empty message with an attachment is sent as the attachment's line alone", async () => {
