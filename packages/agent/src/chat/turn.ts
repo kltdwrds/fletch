@@ -8,7 +8,7 @@
 import { type AgentEvent, type AgentTool, runAgentLoopContinue, type StreamFn } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, Message, Model, ToolResultMessage } from "@earendil-works/pi-ai";
 import { fence } from "../context/fence.ts";
-import { isCommentaryStep, markCommentary, saysWords } from "./commentary.ts";
+import { isCommentaryStep, markCommentary, repeatsDelivered, saysWords } from "./commentary.ts";
 import { cutOnStop, type TurnCut } from "./stop.ts";
 import { type Effect, type EffectBuffer, refuseMalformed } from "./tools.ts";
 import { parseCode } from "../obs/code.ts";
@@ -86,6 +86,8 @@ async function turnLoop(o: TurnLoopOptions): Promise<TurnOutcome> {
   let barrierError: unknown;
   // The step's words as they stream, held until the step ends: a reply's are released, commentary's dropped (F45).
   let held = "";
+  // The words this turn's committed steps delivered (`send_to_user`, a gate's announcement), in order.
+  const delivered: string[] = [];
 
   const emit = async (event: AgentEvent) => {
     if (event.type === "message_start" && event.message.role === "assistant") held = "";
@@ -135,9 +137,19 @@ async function turnLoop(o: TurnLoopOptions): Promise<TurnOutcome> {
         const isFinal = ends || !message.content.some((c) => c.type === "toolCall");
         const stop = o.stopRequested?.() ?? false;
         const pause = !stop && !isFinal && (o.pauseAfter?.(message) ?? false);
+        // A `send_to_user` that repeats words already delivered this turn is not delivered again.
+        const sends = new Set(message.content.flatMap((c) => (c.type === "toolCall" && c.name === "send_to_user" ? [c.id] : [])));
+        const effects = o.effects.drain().filter((e) => {
+          if (e.kind !== "deliver") return true;
+          if (sends.has(e.id) && repeatsDelivered(e.text, delivered)) return false;
+          delivered.push(e.text);
+          return true;
+        });
         // Words beside a call in a step that continues are commentary (F45, B-P2-03): kept for the model, marked on the
         // row, never streamed and never counted as said. A reply's held words reach the sockets before the barrier.
-        if (said && isCommentaryStep(message, { paused: pause, ends })) markCommentary(message);
+        // Words that only repeat what `send_to_user` already delivered this turn are marked too: Ember sends its answer
+        // and then gives it again as its final reply, and the person should read it once.
+        if (said && (isCommentaryStep(message, { paused: pause, ends }) || repeatsDelivered(words, delivered))) markCommentary(message);
         else {
           saidBefore ||= said;
           if (words) o.onFrame({ type: "delta", turn: o.turnId, text: words });
@@ -145,7 +157,9 @@ async function turnLoop(o: TurnLoopOptions): Promise<TurnOutcome> {
         // Input the person added meanwhile is taken at this boundary while a step remains to answer it;
         // otherwise it waits in the mailbox and starts the next turn.
         const steer = !stop && !pause && steps < o.maxSteps && (o.queued?.() ?? false);
-        const step: Step = { message, toolResults, effects: o.effects.drain(), final: isFinal && !steer && !stop, paused: pause, stopped: stop, steer };
+        // A steer brings a new question: an answer to it is new even in the same words as one already delivered.
+        if (steer) delivered.length = 0;
+        const step: Step = { message, toolResults, effects, final: isFinal && !steer && !stop, paused: pause, stopped: stop, steer };
         try {
           o.barrier(step);
         } catch (err) {
