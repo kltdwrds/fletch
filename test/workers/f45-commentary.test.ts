@@ -26,6 +26,7 @@ vi.mock("../../packages/agent/src/chat/commentary.ts", async (original) => {
   return {
     ...real,
     isCommentaryStep: (...a: Parameters<typeof real.isCommentaryStep>) => (rule.mode === "off" ? false : rule.mode === "all" ? true : real.isCommentaryStep(...a)),
+    repeatsDelivered: (...a: Parameters<typeof real.repeatsDelivered>) => (rule.mode === "off" ? false : real.repeatsDelivered(...a)),
     markCommentary: (m: Parameters<typeof real.markCommentary>[0]) => {
       if (rule.mode === "strip") for (const c of m.content) if (c.type === "text") c.text = "";
       real.markCommentary(m);
@@ -104,6 +105,36 @@ describe("[F45] a lead-in beside a call in a step that continues is commentary",
     expect(await summary(await played(script))).not.toContain(LEAD);
     rule.mode = "off";
     expect(await summary(await played(script))).toContain(LEAD);
+  });
+});
+
+describe("[F45] words `send_to_user` already delivered this turn reach the person once", () => {
+  const send = (text: string): FakeStep => ({ toolCall: { name: "send_to_user", arguments: { text } } });
+  const FIRST = "Step 1 holds 4 files,";
+  const SECOND = "and step 2 holds none.";
+
+  it("a final reply that repeats a sent message is not streamed, drawn, named or counted; the model still reads it", async () => {
+    const w = await played([send(REPLY), { text: `${REPLY}\n` }]);
+    expect(reached(w)).toEqual({ streamed: REPLY, entries: [REPLY], named: [REPLY], chars: REPLY.length });
+    expect(stored(w)).toEqual([{ commentary: false, text: "" }, { commentary: true, text: `${REPLY}\n` }]);
+    expect(w.reload().filter((e) => e.kind === "agent").map((e) => e.text)).toEqual([REPLY]);
+    // Activity's summary still quotes the turn's answer.
+    expect(await summary(w)).toContain(REPLY);
+  });
+
+  it("a second send of the same words is not delivered, and a reply joining two sends in order is not drawn again", async () => {
+    expect(reached(await played([send(REPLY), send(REPLY), { text: "" }])).entries).toEqual([REPLY]);
+    expect(reached(await played([send(FIRST), send(SECOND), { text: `${FIRST} ${SECOND}` }])).entries).toEqual([FIRST, SECOND]);
+  });
+
+  it("a reply with new words after a send stays the reply", async () => {
+    expect(reached(await played([send(LEAD), { text: REPLY }])).entries).toEqual([LEAD, REPLY]);
+  });
+
+  it("planted: with the rule removed the person reads the answer twice", async () => {
+    rule.mode = "off";
+    expect(reached(await played([send(REPLY), { text: REPLY }])).entries).toEqual([REPLY, REPLY]);
+    expect(reached(await played([send(REPLY), send(REPLY), { text: "" }])).entries).toEqual([REPLY, REPLY]);
   });
 });
 

@@ -315,8 +315,9 @@ export function argsOf(rows: readonly TranscriptRow[]): Map<string, Args> {
 export function summaryOf(rows: readonly TranscriptRow[], steps: readonly StepRecord[], doneTurnIds: readonly string[], args: ReadonlyMap<string, Args>, finished = true): StepRecord | null {
   const lastDone = doneTurnIds.at(-1);
   if (lastDone === undefined || !finished) return null;
-  // Commentary (F45) is never the summary's quote: only a reply's words are.
-  const said = [...rows].reverse().find((r) => r.turnId === lastDone && !isCommentary(r.message) && textOfAssistant(r.message));
+  // Commentary (F45) is never the summary's quote: only a reply's words are. A marked row with no tool call is a reply
+  // that repeated what \`send_to_user\` had delivered: drawn once in the thread, and still the turn's answer here.
+  const said = [...rows].reverse().find((r) => r.turnId === lastDone && (!isCommentary(r.message) || !(r.message.role === "assistant" && r.message.content.some((c) => c.type === "toolCall"))) && textOfAssistant(r.message));
   const text = said ? textOfAssistant(said.message) : "";
   const files: FileCard[] = [];
   for (const s of [...steps].reverse()) {
