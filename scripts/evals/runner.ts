@@ -5,12 +5,15 @@
 //
 //   trial     one chat on the slot, the task's prompts and events (SLOT_EVENTS) in order, then the graders: `pass`; `fail` with a code
 //             (GRADER_FAILED, MINEFIELD, GRADER_THREW, or the TurnError's code) and the grader's name; `infra` with the
-//             InfraError's code (SLOT_MISSING, LEASE_LAPSED, SLOT_5XX, SLOT_UNREACHABLE, SESSION_UNAVAILABLE).
-//   verdict   `pass` when every one of TRIALS trials passed; `fail` when any trial failed; else `infra`. An infra trial
-//             ends the task's trials (the slot is not there to try again) and is never counted as fail.
+//             InfraError's code (SLOT_MISSING, LEASE_LAPSED, SLOT_5XX, SLOT_UNREACHABLE, SESSION_UNAVAILABLE); `refused`
+//             with `REFUSED:MODEL_REFUSED` when the model's provider declined the turn (TURN_FAILED:MODEL_REFUSED, Meta's
+//             content filter): a refusal is neither a pass nor a fail, and is counted on its own.
+//   verdict   `fail` when any trial failed; `pass` when every one of TRIALS trials passed; `refused` when all TRIALS ran
+//             and each passed or was refused; else `infra`. An infra trial ends the task's trials (the slot is not there
+//             to try again) and is never counted as fail. Neither infra nor refused is graded or a baseline.
 //   baseline  the results file for the task's versionHash, docs/plan-v2/evidence/results/<versionHash>.json: its last
 //             run with a pass or fail verdict. A pass after a fail is `improved`, a fail after a pass `regressed`; an
-//             infra run neither moves the baseline nor earns a note. A changed grader is a new hash and no baseline.
+//             infra or refused run neither moves the baseline nor earns a note. A changed grader is a new hash and no baseline.
 //   results   the file holds the task id, cluster, hash and every run (time, slot, the commit the slot was deployed
 //             from and its chat model, trials with status, code, the grader's name as `rule` and times; how many graded
 //             trials passed; the run's status; its state against the baseline): never a line the
@@ -23,14 +26,18 @@ import type { DefinedTask } from "../../test/support/task.ts";
 
 export const TRIALS = 3;
 
-export type Outcome = "pass" | "fail" | "infra";
+export type Outcome = "pass" | "fail" | "infra" | "refused";
+
+/** The code a turn that the model's provider declined ends with on a slot, and the trial code it is recorded under. */
+export const MODEL_REFUSED_TURN = "TURN_FAILED:MODEL_REFUSED";
+export const MODEL_REFUSED_TRIAL = "REFUSED:MODEL_REFUSED";
 export type Note = "regressed" | "improved";
 
 export interface Trial {
   /** 1 to TRIALS. */
   trial_id: number;
   status: Outcome;
-  /** `fail`: GRADER_FAILED, MINEFIELD, GRADER_THREW or the turn's code; `infra`: the slot's code. */
+  /** `fail`: GRADER_FAILED, MINEFIELD, GRADER_THREW or the turn's code; `infra`: the slot's code; `refused`: MODEL_REFUSED_TRIAL. */
   code?: string;
   /** The grader that failed or the minefield stepped on, by its name in the task. */
   rule?: string;
@@ -46,9 +53,11 @@ export interface Run {
   /** The chat model the slot called, from its /health (D-0044); null when the slot did not say, absent before 2026-12-14. */
   model?: string | null;
   trials: Trial[];
-  /** Trials that passed, of `graded`: the trials that reached a verdict on the agent (pass or fail; infra is neither). */
+  /** Trials that passed, of `graded`: the trials that reached a verdict on the agent (pass or fail; infra and refused are neither). */
   passed?: number;
   graded?: number;
+  /** Trials the model's provider declined, counted apart from `graded`; absent when none. */
+  refused?: number;
   /** The verdict. */
   status: Outcome;
   /** Against the baseline: `regressed` or `improved`; absent when neither. */
@@ -132,18 +141,23 @@ export async function trial(task: DefinedTask<SlotWorld>, slot: Slot, n: number,
     return done({ status: "pass" });
   } catch (error) {
     if (error instanceof InfraError) return done({ status: "infra", code: error.code });
-    if (error instanceof TurnError) return done({ status: "fail", code: error.code });
+    if (error instanceof TurnError) return done(error.code === MODEL_REFUSED_TURN ? { status: "refused", code: MODEL_REFUSED_TRIAL } : { status: "fail", code: error.code });
     throw error;
   }
 }
 
-/** `pass` only when every one of TRIALS trials passed; any `fail` is `fail`; anything else (an infra trial, trials cut short) is `infra`. */
+/**
+ * `pass` only when every one of TRIALS trials passed; any `fail` is `fail`; all TRIALS run with none failed but one or
+ * more refused is `refused`; anything else (an infra trial, trials cut short) is `infra`.
+ */
 export function verdictOf(trials: Pick<Trial, "status">[]): Outcome {
   if (trials.some((t) => t.status === "fail")) return "fail";
-  return trials.length === TRIALS && trials.every((t) => t.status === "pass") ? "pass" : "infra";
+  if (trials.length !== TRIALS) return "infra";
+  if (trials.every((t) => t.status === "pass")) return "pass";
+  return trials.every((t) => t.status === "pass" || t.status === "refused") ? "refused" : "infra";
 }
 
-/** The note against a baseline: a change between pass and fail; an infra verdict, or no baseline, earns none. */
+/** The note against a baseline: a change between pass and fail; an infra or refused verdict, or no baseline, earns none. */
 export function noteOf(baseline: Outcome | undefined, verdict: Outcome): Note | undefined {
   if (baseline === "pass" && verdict === "fail") return "regressed";
   if (baseline === "fail" && verdict === "pass") return "improved";
@@ -156,9 +170,9 @@ export function readResults(file: string): ResultsFile | null {
   return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as ResultsFile) : null;
 }
 
-/** The last run that reached a verdict on the agent: pass or fail, never infra. */
+/** The last run that reached a verdict on the agent: pass or fail, never infra or refused. */
 export function baselineOf(results: ResultsFile | null): Outcome | undefined {
-  return results?.runs.findLast((r) => r.status !== "infra")?.status;
+  return results?.runs.findLast((r) => r.status === "pass" || r.status === "fail")?.status;
 }
 
 export function writeResults(file: string, results: ResultsFile): void {
@@ -184,8 +198,9 @@ export async function runTask(task: DefinedTask<SlotWorld>, deps: RunDeps): Prom
   const previous = readResults(file) ?? { task_id: task.id, cluster: task.cluster, version_hash, runs: [] };
   const status = verdictOf(trials);
   const state = noteOf(baselineOf(previous), status);
-  const graded = trials.filter((t) => t.status !== "infra");
-  const run: Run = { run_at, preview_slot: deps.slot.name, commit: deps.slot.commit ?? null, model: deps.slot.model ?? null, trials, passed: graded.filter((t) => t.status === "pass").length, graded: graded.length, status, ...(state ? { state } : {}) };
+  const graded = trials.filter((t) => t.status === "pass" || t.status === "fail");
+  const refused = trials.filter((t) => t.status === "refused").length;
+  const run: Run = { run_at, preview_slot: deps.slot.name, commit: deps.slot.commit ?? null, model: deps.slot.model ?? null, trials, passed: graded.filter((t) => t.status === "pass").length, graded: graded.length, ...(refused ? { refused } : {}), status, ...(state ? { state } : {}) };
   writeResults(file, { ...previous, runs: [...previous.runs, run] });
   return { task_id: task.id, cluster: task.cluster, version_hash, ...run };
 }
@@ -212,8 +227,9 @@ export function selectTasks(tasks: DefinedTask<SlotWorld>[], selector: string): 
 
 const cell = (t: Trial | undefined) => (t ? (t.code ? `${t.status} (${t.code})` : t.status) : "not run");
 
-/** The share of graded trials that passed, as \`2 of 3 (67%)\`; a run with none graded says so. */
-export const passRate = (r: Pick<Run, "passed" | "graded">): string => (r.graded ? `${r.passed ?? 0} of ${r.graded} (${Math.round((100 * (r.passed ?? 0)) / r.graded)}%)` : "none graded");
+/** The share of graded trials that passed, as \`2 of 3 (67%)\`, then any refusals apart; a run with none graded says so. */
+export const passRate = (r: Pick<Run, "passed" | "graded" | "refused">): string =>
+  `${r.graded ? `${r.passed ?? 0} of ${r.graded} (${Math.round((100 * (r.passed ?? 0)) / r.graded)}%)` : "none graded"}${r.refused ? `, ${r.refused} refused` : ""}`;
 
 /**
  * One Markdown table for the PR body: task, version (the hash's first 12), each trial, the share of graded trials that
