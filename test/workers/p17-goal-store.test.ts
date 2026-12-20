@@ -157,8 +157,16 @@ describe("[P17] the goal record (D-0039)", () => {
     expect(found).toContain("goal_create_entry");
     expect(await run("tracking_list", {})).not.toContain("Quillmere");
     expect(await run("goal_search", { query: "Lantern" })).not.toContain("goal_create_entry");
+    // A search that finds a tracked item still closes with every active goal.
+    const other = /goal_[0-9a-f-]+/.exec(await run("goal_create", { title: "Run a 10k by June", current_state: "Running 5k.", description: "Sam wants to run 10k by June.", category: "health" }))![0];
+    await run("tracking_create", { title: "Quillmere Lantern hold", current_state: "On hold at the library.", description: "Pick up by Friday." });
+    const hit = (await run("tracking_search", { query: "Quillmere Lantern" })).split("\n");
+    expect(hit[0]).toContain("Quillmere Lantern hold");
+    expect(hit.at(-1)).toContain(goal);
+    expect(hit.at(-1)).toContain(other);
+    await run("goal_set_status", { id: other, status: "completed", reason: "Ran it." });
     await run("goal_set_status", { id: goal, status: "completed", reason: "All twelve read." });
-    expect(await run("tracking_search", { query: "Quillmere Lantern" })).toBe("No tracked item matches.");
+    expect(await run("tracking_search", { query: "Quillmere Lantern" })).not.toContain("active goals");
   });
 
   it("a rename never gives an active record another active record's title; a completed one may share it", async () => {

@@ -36,6 +36,9 @@ const EntryFields = {
 };
 
 /** The two namespaces, one per kind, over the owner's record. */
+/** At most this many active goals close a tracking search. */
+const GOALS_BESIDE = 10;
+
 export function goalNamespaces(api: GoalsApi, person: string): Namespace[] {
   const run = async (c: GoalCall): Promise<Exclude<GoalResult, { ok: false }>> => {
     const r = await api.call(c, person, "agent");
@@ -51,8 +54,9 @@ export function goalNamespaces(api: GoalsApi, person: string): Namespace[] {
     if (kind !== "tracked") return "";
     const { records } = (await run({ op: "list", kind: "goal", status: "active" })) as { records: GoalRecord[] };
     if (!records.length) return "";
-    const goals = records.map((r) => `${r.id}: "${r.title}"`).join("; ");
-    return `\nThe person's active goals: ${goals}. Work that serves one of them (an item due back for it, a check-in, a step toward it) is an entry on that goal through goal_create_entry (load the goals tools), never a tracked item.`;
+    // The store's order, most recently changed first; a long list would ride on every search.
+    const goals = records.slice(0, GOALS_BESIDE).map((r) => `${r.id}: "${r.title}"`).join("; ");
+    return `\nThe person's active goals: ${goals}. Work that serves one of them (a check-in, a reminder, an item due back for it) is an entry on that goal through goal_create_entry (tool_search with load: ["goals"]), never a tracked item; a commitment that serves none of them is a tracked item.`;
   };
   const build = (kind: GoalRecordKind): Namespace => {
     const p = kind === "goal" ? "goal" : "tracking";
