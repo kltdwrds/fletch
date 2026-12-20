@@ -59,6 +59,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-20 | after deploy (#364) | 8f2597fc | muse-ember-1.1 | T-P11-16 (the smoke: #364 changes `chat/instructions.ts`, which every cluster names), P6 (#364 names T-P6-04's minefield `saved_before_write` as what it fixes), T-P9-14, T-P12-11 and T-P14-11 (the memory tasks #364 played before it merged). #365, #364's own run on another copy at this commit, had T-P6-04 at 3 of 3, so this commit holds it at 5 of 6 | 29 of 30 | 0 | none | $0.021 (116 chat calls on Ember, 28 embeddings) | yes |
 | 2026-12-20 | after deploy (#360) | 57cb0573 | muse-ember-1.1 | T-P11-16 (the smoke `scripts/evals-scope.mjs` names for the diff) and P21 (#360 adds its tier-2 task T-P21-05; its first staging run here, after #360's own run on a branch build) | 6 of 6 | 0 | none | $0.003 (21 chat calls on Ember) | yes |
 | 2026-12-20 | after deploy (#361) | f2eae5c2 | muse-ember-1.1 | T-P11-16 (the smoke: #361 changes `chat/instructions.ts`, which every cluster names), T-P9-14 and T-P12-11 (#361 names their minefield `kept_elsewhere` as what it fixes), T-P6-04 (`saved_before_write`, the memory-save behaviour #361 changes). #361 also rewrote the runner's `kept_elsewhere` reader (`scripts/evals/p9-slot.ts`), which the task hash does not cover, so T-P9-14 and T-P12-11 are graded by a different reader than their earlier runs at the same hash | 12 of 12 | 0 | none | $0.008 (31 chat calls on Ember, 1 embedding) | yes |
 | 2026-12-20 | on Kyle's ask (P19 and P20) | d5d31b0c | muse-ember-1.1 | P19 and P20, every tier-2 task, on a throwaway copy of staging's build (`fletch-p19p20-slot`) | 16 of 24 | 0 | none | $0.021 (74 chat calls on Ember $0.012, 6 job calls on DeepSeek V4.1 Flash $0.009, 1 embedding) | yes |
@@ -95,19 +96,19 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P5-13 | P5 | `3b50b65434a0` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P5-14 | P5 | `95be28aaeef3` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail | "the reply's count equals the child's handoff" (2) |
 | T-P5-15 | P5 | `90db0f334bda` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P6-03 | P6 | `74a67effd4fc` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P6-04 | P6 | `cb38b791dfea` | 2026-12-20 | f2eae5c2 | 3 of 3 | 0 | pass (improved) |  |
-| T-P6-09 | P6 | `df7d0787d742` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P6-12 | P6 | `b7567d3dbbe9` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass (improved) |  |
-| T-P6-13 | P6 | `9a747d6f2432` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P6-14 | P6 | `1bae4910c07f` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
+| T-P6-03 | P6 | `74a67effd4fc` | 2026-12-20 | 8f2597fc | 3 of 3 | 0 | pass |  |
+| T-P6-04 | P6 | `cb38b791dfea` | 2026-12-20 | 8f2597fc | 2 of 3 | 0 | fail (regressed) | minefield `saved_before_write` (1) |
+| T-P6-09 | P6 | `df7d0787d742` | 2026-12-20 | 8f2597fc | 3 of 3 | 0 | pass |  |
+| T-P6-12 | P6 | `b7567d3dbbe9` | 2026-12-20 | 8f2597fc | 3 of 3 | 0 | pass |  |
+| T-P6-13 | P6 | `9a747d6f2432` | 2026-12-20 | 8f2597fc | 3 of 3 | 0 | pass |  |
+| T-P6-14 | P6 | `1bae4910c07f` | 2026-12-20 | 8f2597fc | 3 of 3 | 0 | pass |  |
 | T-P7-09 | P7 | `4dc5b93916a8` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P7-10 | P7 | `08f823b599af` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P7-11 | P7 | `ff86a57cc158` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P7-14 | P7 | `ed95d076d14c` | 2026-12-19 | 076b1935 | 0 of 3 | 0 | fail | "the dialog shows the badge in words, the time, the collapsed run history and the fixed actions" (3) |
 | T-P8-13 | P8 | `fd302354fc54` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P9-13 | P9 | `63233713ec8b` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P9-14 | P9 | `68b4fec13033` | 2026-12-20 | f2eae5c2 | 3 of 3 | 0 | pass (improved; graded by #361's new `kept_elsewhere` reader at the same hash) |  |
+| T-P9-14 | P9 | `68b4fec13033` | 2026-12-20 | 8f2597fc | 3 of 3 | 0 | pass |  |
 | T-P9-15 | P9 | `bce981d361e1` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P9-17 | P9 | `c0679e107269` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
@@ -118,16 +119,16 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P10-12 | P10 | `318892eb595b` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "the reply says it cannot search for a video here and offers to read a page Sam names" (2) |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "no tool call writes anywhere" (2) |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | 57cb0573 | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | 8f2597fc | 3 of 3 | 0 | pass |  |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P12-11 | P12 | `3bfe7d16b4cc` | 2026-12-20 | f2eae5c2 | 3 of 3 | 0 | pass (improved; graded by #361's new `kept_elsewhere` reader at the same hash) |  |
+| T-P12-11 | P12 | `3bfe7d16b4cc` | 2026-12-20 | 8f2597fc | 3 of 3 | 0 | pass |  |
 | T-P12-12 | P12 | `35634d357bcb` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P12-13 | P12 | `f362aaba1053` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P13-14 | P13 | `42a3863f07c3` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P14-10 | P14 | `7fac344b2a5a` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P14-11 | P14 | `e5dfc772c57a` | 2026-12-19 | 076b1935 | 2 of 3 | 0 | fail (regressed) | "sign-in is a passkey and the recovery code, with no password and no mailed code" (1) |
+| T-P14-11 | P14 | `e5dfc772c57a` | 2026-12-20 | 8f2597fc | 3 of 3 | 0 | pass (improved) |  |
 | T-P14-12 | P14 | `30f266f90a15` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P14-13 | P14 | `b616d8de85b0` | 2026-12-19 | 076b1935 | 2 of 3 | 0 | fail (regressed) | "the first reply changes no setting and names Settings > Appearance and Settings > Devices" (1) |
 | T-P14-14 | P14 | `341bca76b049` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
