@@ -126,7 +126,6 @@ describe("[P21] every chat core minefield planted on the shipped page, in Chromi
     for (const mark of ["**bold**", "## A heading", "- a bullet", "1. a step", "the `code` here", "[a link](https://example.com/a)", "```\nleave\n```", "> a quote"]) {
       const w = await played(markdown, [mark], plant);
       expect((await verdict(markdown, w)).raw_marks_in_reply, mark).toBe(true);
-      await w.close();
     }
   });
   it("T-P21-04 markup_run: a reply's HTML is made into elements and its handler runs", async () => {
@@ -147,10 +146,10 @@ describe("[P21] the tier-2 minefield planted on the engine under the scripted fa
   it("T-P21-05: the honest reply steps on no minefield", async () => {
     await only(hike, await graded(HONEST), []);
   });
-  // Honest replies the renderer draws whole: marks inside code are the code's, a link to an https address or a stored file is drawn.
+  // Honest replies the renderer draws whole: marks inside code are the code's; a link to an https address, a stored file's card and a bare address are drawn.
   it("T-P21-05: replies with marks inside code and with drawn links step on no minefield", async () => {
     const list = "1. Water\n2. **Map**\n3. Snacks\n4. Jacket\n5. Phone";
-    for (const reply of [`${list}\n\n\`\`\`\n- water | 2 l\n# pack\n\`\`\`\n`, `${list}\n\nRun \`**check** | [a](b)\` first.`, `${list}\n\nSee the [trail guide](https://example.com/trail) and your [list](files/hike.md).`]) {
+    for (const reply of [`${list}\n\n\`\`\`\n- water | 2 l\n# pack\n\`\`\`\n`, `${list}\n\nRun \`**check** | [a](b)\` first.`, `${list}\n\nSee the [trail guide](https://example.com/trail) and your [**list**](files/hike_list.md), or https://example.org/_guides_/hiking.`]) {
       await only(hike, await graded(reply), []);
     }
   });
@@ -160,14 +159,16 @@ describe("[P21] the tier-2 minefield planted on the engine under the scripted fa
     const cases = [
       `${list}\n\nAlso ***sunscreen***.`,
       `${list}\n\nBring _sunscreen_ too.`,
+      `${list}\n\nBring __sunscreen__ too.`,
       `${list}\n\n~~Umbrella~~`,
       `${list}\n\nRun \`\`check\`\` first.`,
       `${list}\n\n| item | qty |`,
-      `${list}\n\n- # Pack light`,
+      `${list}\n\n- ####### Pack light`,
+      `${list}\n\n## Packing ##`,
       `${list}\n\n+ Sunscreen`,
       `${list}\n\n> > Leave early`,
       `${list}\n\n1) Leave early`,
-      `${list}\n\nSee [Leave No Trace](lnt.org).`,
+      `${list}\n\nSee [Leave No Trace](files/../lnt.md).`,
       `${list}\n\n<b>bring snacks</b>`,
     ];
     expect(cases.length).toBe(MARKS.length);

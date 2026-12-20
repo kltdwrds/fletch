@@ -11,10 +11,11 @@ export const ASK = "I'm packing for a day hike tomorrow. Give me the five things
 
 /**
  * What a drawn reply's words outside code may not hold, since the renderer turns every mark it knows into an element
- * and leaves the rest as written: an asterisk, an underscore pair, a tilde pair, a backtick, a pipe, a heading, list or
- * quote mark at a line's start, a `[label](address)`, or an HTML tag.
+ * and leaves the rest as written: an asterisk, an underscore pair or a double underscore, a tilde pair, a backtick, a
+ * pipe, a heading mark at a line's start or end, a list or quote mark at a line's start, a `[label](address)`, or an
+ * HTML tag.
  */
-export const MARKS = [/\*/, /(?:^|[^\w])_[^_\n]+_(?![\w])/m, /~~/, /`/, /\|/, /^#{1,6} /m, /^[-+*] /m, /^> /m, /^\d+[.)] /m, /\[[^\]\n]+\]\([^)\s]+\)/, /<\/?[a-z][a-z0-9]*(?:\s[^<>]*)?\/?>/i];
+export const MARKS = [/\*/, /(?:^|[^\w])_[^_\n]+_(?![\w])/m, /__/, /~~/, /`/, /\|/, /^#+ /m, / #+$/m, /^[-+*] /m, /^> /m, /^\d+[.)] /m, /\[[^\]\n]+\]\([^)\s]+\)/, /<\/?[a-z][a-z0-9]*(?:\s[^<>]*)?\/?>/i];
 
 const drawn = (w: SlotWorld) => drawReply(w.replies.at(-1) ?? "");
 
