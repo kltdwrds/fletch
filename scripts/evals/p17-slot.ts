@@ -1,7 +1,7 @@
 // The P17 readers over a preview slot: the tier-2 goal tasks' world on a real slot with the real model, apart from the
 // slot client so a hermetic test reads them without its socket or passkey. The records are the Goals tab's own reads as
 // Sam (`/app/goals`, then `/app/goals/<id>` for each record's entries), the trial's tool calls are P8's activity reader
-// (`p8-slot.ts`), and the seed is the test host's `p17` op, which empties Sam's records and makes the task's through her
+// (`p8-slot.ts`), and the seed is the test host's `p17` op, which empties Sam's records and memory and makes the task's through her
 // own `Person`, as a chat makes one.
 import { P17_SEEDS, type P17SlotWorld, type SlotRecord } from "../../test/evals/p17-goals/world-slot.ts";
 import type { SlotEntry } from "../../test/support/evals.ts";
