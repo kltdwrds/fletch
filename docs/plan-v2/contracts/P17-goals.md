@@ -388,7 +388,7 @@ with the same title cannot leave two records; two wordings of one aim still rest
 | 2 specific ask | `user_goal.search`, `user_goal.create`, workspace seeded | `goal_search`, `goal_create` (a row and its first entry; delta 4: no folder) |
 | 4 the tab | `/goals`, details at `/goals/<id>`, Goals options, Completed goals | `/goals` from `GET /app/goals`; details, Complete, Rename, Delete and Completed goals drawn from the rows |
 | 5 progress | `user_goal.create_entry`; the runtime rewrites the pulse | `goal_create_entry`; the store sets the goal's current state to the entry's (delta 2) |
-| 6 serving work | an entry on the goal | the same, by the rule in `tracking_create`'s description |
+| 6 serving work | an entry on the goal | the same, by the rule in `tracking_create`'s description and the active goals that close `tracking_search`'s result |
 | 6b tracked item | `tracking.search`, `tracking.create` (source `assistant_tracking`) | `tracking_search`, `tracking_create` (kind `tracked`; delta 5) |
 | 7 briefings | a background process, `goals.briefings` | none written (delta 8); the agent says so |
 | 8 complete | `user_goal.set_status` with a reason, a closing entry | `goal_set_status`: reason required (`GOAL_REASON_REQUIRED`), closing entry |
@@ -416,7 +416,9 @@ with the same title cannot leave two records; two wordings of one aim still rest
    Benefit: one place per goal, so a delete is one transaction. Rejected: a file in the person's home beside the row
    (two stores of one goal).
 5. **Two namespaces over one table.** `goals` (`goal_*`) and `tracking` (`tracking_*`) mirror Muse's split; a goal tool
-   given a tracked item, or the reverse, is refused `GOAL_WRONG_KIND`, and each list returns its own kind alone.
+   given a tracked item, or the reverse, is refused `GOAL_WRONG_KIND`, and each list returns its own kind alone. A
+   tracking search's result closes with one line naming the active goals (at most ten), so a model that loaded only
+   the tracking tools still sees the goal a piece of work serves; the goals are named there, never listed as records.
 6. **The intake asks in words.** fletch has no reply-option buttons (Muse's `muse.create_options`, the survey's G-08);
    the one question is plain text.
 7. **No subgoals, Discuss or parent links.** The details offer Complete, Rename and Delete; Add subgoal and Discuss
