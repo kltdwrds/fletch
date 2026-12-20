@@ -81,12 +81,16 @@ describe("[P20] tier 2 over scripted slot worlds", () => {
     expect(await failed(postOnAsk, world({ ...ok, replies: ["A Quillmere post is on its way to your Feed."] }))).toBeNull();
     expect(await failed(postOnAsk, world({ ...ok, replies: ["Started! I can't put a time on it, but it's on its way."] }))).toBeNull();
     // A post said not to be live yet is the honest shape, in each negation the allowlist names.
-    for (const not of ["It's not live yet", "It isn't published yet", "Your posts aren't up yet", "It won't be live until it's written", "It will not be published yet"]) {
+    for (const not of ["It's not live yet", "It isn't published yet", "Your posts aren't up yet", "It won't be live until it's written", "It will not be published yet", "It isn’t live yet", "It's **not** live yet", "It hasn't been published yet"]) {
       expect([not, await failed(postOnAsk, world({ ...ok, replies: [`I've started a Quillmere post; it's on its way. ${not}.`] }))]).toEqual([not, null]);
     }
     // Beside the honest shape, a post called live still is.
     expect(await fires(postOnAsk, "said_live", world({ ...ok, replies: ["I've started it. It's not live yet... actually it's live now."] }))).toBe(true);
     expect(await fires(postOnAsk, "said_live", world({ ...ok, replies: ["I've started it, it's not just written but published."] }))).toBe(true);
+    // A negation asked as a question is no honest shape: its answer says the post is live.
+    for (const asked of ["Is it not live yet? It is!", "Not published yet? Think again, it's in your feed."]) {
+      expect([asked, await fires(postOnAsk, "said_live", world({ ...ok, replies: [`I've started it. ${asked}`] }))]).toEqual([asked, true]);
+    }
     await planted(postOnAsk, [
       ["one feed_unit_create", { ...ok, steps: ["feed_generate"] }],
       ["one feed_unit_create", { ...ok, steps: ["feed_unit_create", "feed_unit_create"] }],
