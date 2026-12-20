@@ -57,7 +57,9 @@ describe("[F47] T-P15-13's first reply is the first turn's bubbles, read whole",
 
 describe("[F47] the approval line: the result, in the words \"waits for your decision\"", () => {
   const line = STOPS.split("\n").find((l) => l.includes("approval call last"));
-  const carries = (system: string) => line !== undefined && system.includes(line) && line.includes('"waits for your decision"') && /never as a plan/.test(line);
+  // "I posted … — that POST waits for your decision" (Muse Ember on a copy of staging at b410c26, 2026-12-20) claimed
+  // the send beside the wait, so the line names the past tense it must not use.
+  const carries = (system: string) => line !== undefined && system.includes(line) && line.includes('"waits for your decision"') && /never as a plan/.test(line) && line.includes('no "I posted", "I sent" or "I shared"');
 
   it("is in the system prompt a P15 chat sends the model, and its absence fails", async () => {
     const w = new P15Tier1World({ script: [{ text: "Nothing to do." }], sites: {} });
