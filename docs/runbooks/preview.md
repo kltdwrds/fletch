@@ -124,7 +124,9 @@ is never cancelled. A failure fails the job; it never deploys another slot. It r
 No lease key: the token already deploys every slot Worker, so a key would prove nothing more, and the deploy does no
 keyed op. Until the conversion has run, each run fails with `PREVIEW_STAGING_NOT_CONVERTED`.
 `--paid` adds the Worker Loader and Images bindings (D-0021; Kyle turned them on for staging on 2026-12-20), so staging
-builds apps that save. `--render` deploys the Renderer's pandoc container (D-0031), so `fletch-staging-deploy` needs Account > Workers
+builds apps that save. On staging alone the slot config also sets `CODE_MODE=off`, so chat's Code Mode (model-written
+code run with the person's credentials) still refuses with `HOST_CODE_UNAVAILABLE` while apps use the loader; a branch
+slot's `--paid` keeps Code Mode. `--render` deploys the Renderer's pandoc container (D-0031), so `fletch-staging-deploy` needs Account > Workers
 Containers > Write beside its Workers Editor on `fletch-pv-1`: `wrangler deploy` activates the Worker before it creates
 the container application, so the command checks first (`wrangler containers list`). Kyle added that permission in the
 dashboard on 2026-12-10, and `pnpm preview staging secrets` mints both, so a roll keeps it. A token without it fails

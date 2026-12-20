@@ -175,7 +175,9 @@ export function slotConfig(raw, plan, { accountId, placeholder = false, staging 
     name: plan.worker,
     r2: plan.r2,
     vectorize: plan.vectorize,
-    vars: { ...vars, TENANT_ID: plan.name, OWNER_EMAIL: SLOT_OWNER, PREVIEW_SERVING: placeholder ? 'placeholder' : 'app', PREVIEW_DEPLOY: deploy, DEPLOY_COMMIT: commit },
+    // Staging's `--paid` binds the loader for apps alone: Code Mode, model code run with the person's credentials,
+    // stays refused there until Kyle says otherwise (docs/decisions/log.md, 2026-12-20).
+    vars: { ...vars, TENANT_ID: plan.name, OWNER_EMAIL: SLOT_OWNER, PREVIEW_SERVING: placeholder ? 'placeholder' : 'app', PREVIEW_DEPLOY: deploy, DEPLOY_COMMIT: commit, ...(staging && paid && !placeholder ? { CODE_MODE: 'off' } : {}) },
     paid: paid && !placeholder,
     render: render && !placeholder,
     label: 'preview',

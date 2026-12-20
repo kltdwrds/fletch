@@ -109,6 +109,15 @@ describe('preview plan: the slot config', () => {
     assert.deepEqual(paid.worker_loaders, [{ binding: 'LOADER' }]);
     assert.deepEqual(paid.images, { binding: 'IMAGES' });
     assert.equal(slotConfig(BASE, plan, { accountId: ACCT, deploy: 'x', paid: true, placeholder: true }).worker_loaders, undefined);
+    assert.equal(paid.vars.CODE_MODE, undefined, 'a branch slot keeps Code Mode');
+  });
+
+  it("staging's --paid binds the loader for apps and turns Code Mode off; staging without --paid sets nothing", () => {
+    const staged = slotConfig(BASE, plan, { accountId: ACCT, deploy: 'x', paid: true, staging: true });
+    assert.deepEqual(staged.worker_loaders, [{ binding: 'LOADER' }]);
+    assert.equal(staged.vars.CODE_MODE, 'off');
+    assert.equal(slotConfig(BASE, plan, { accountId: ACCT, deploy: 'x', staging: true }).vars.CODE_MODE, undefined);
+    assert.throws(() => slotConfig(BASE, plan, { accountId: ACCT, deploy: 'x', paid: true, staging: true, vars: { CODE_MODE: 'on' } }), /--var takes only/);
   });
 
   it('[F56] adds the Renderer binding and its pandoc container only with render (D-0031), beside the lease, never to the placeholder', () => {

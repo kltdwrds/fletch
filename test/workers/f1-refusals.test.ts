@@ -79,6 +79,16 @@ describe("[F1] a host without mail, workspace, render", () => {
     expect(net.sent).toEqual([]);
   });
 
+  it("a deploy whose loader serves apps only (CODE_MODE off, as staging) refuses Code Mode with HOST_CODE_UNAVAILABLE, and loads nothing", async () => {
+    const { w, net, code } = egressWorld([load("code"), call("code_execute", { script: "return 1;" }), { text: "Could not." }], { code: true, codeModeOff: true });
+    await w.say(ada.email, "Compute.");
+    const shown = JSON.stringify(w.fake.requests.at(-1)!.inputs.messages.filter((m: { role: string }) => m.role === "tool"));
+    expect(shown).toContain("HOST_CODE_UNAVAILABLE");
+    expect(shown).toContain("Code Mode is turned off on this deploy");
+    expect(code.loader.loads).toEqual([]);
+    expect(net.sent).toEqual([]);
+  });
+
   it("with no Images binding a HEIC is refused HOST_IMAGES_UNAVAILABLE in words, and a JPEG still ingests", async () => {
     // The agent's own wiring: no IMAGES in the env, so `converterFor` hands the store no converter.
     const w = attachmentWorld({ convert: converterFor({}) });

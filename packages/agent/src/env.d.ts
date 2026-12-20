@@ -11,6 +11,8 @@ interface Env {
   DEPLOY_COMMIT?: string;
   /** Code Mode's Worker Loader (M25.5). */
   LOADER?: WorkerLoader;
+  /** "off" refuses chat's Code Mode while LOADER still serves apps (`codeFor`); staging's `--paid` deploy sets it. */
+  CODE_MODE?: "off";
   /** Cloudflare Images (M24.4): HEIC to JPEG. */
   IMAGES?: ImagesBinding;
   /** The document renderer's pandoc container (F56), reached through the host (`hostOf(env).render`). */
