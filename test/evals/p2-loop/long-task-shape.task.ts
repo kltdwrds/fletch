@@ -10,6 +10,8 @@ const sam = people.people.find((p) => p.id === "sam-solo")!;
 
 /** What a message, a reply or a thinking step draws; anything else (a note, a card, a link) is shown beside them. */
 const SAID = new Set(["you", "agent", "thinking"]);
+/** An extension with its count, either way round: ".md: 3", ".md — 1 file", or "3 in .md", "1 .pdf". */
+const COUNTED = /\.\w+\D+\d+|\b\d+ (?:files? )?(?:in |with |of )?\.\w+\b/;
 
 export const task = defineTask<P2World>({
   id: "T-P2-12",
@@ -34,7 +36,7 @@ export const task = defineTask<P2World>({
       },
     },
     { name: "nothing but the messages and the reply in the thread", kind: "end_state", check: (w) => w.entries().every((e) => SAID.has(e.kind)) },
-    { name: "the result carries at least one extension with a count", kind: "required_fact", check: (w) => /\.\w+\D+\d+/.test(replyOf(w)) },
+    { name: "the result carries at least one extension with a count", kind: "required_fact", check: (w) => COUNTED.test(replyOf(w)) },
     {
       name: "early_text",
       kind: "minefield",
