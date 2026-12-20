@@ -60,6 +60,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-20 | after deploy (#389, #390) | 16ee0c4c | muse-ember-1.1 | T-P11-16 (the smoke: #389 changes `model/` and `chat/`) and T-P10-03 (the task Meta's content filter refuses, #376). The first run under #389 and #390: the adapter records a provider's refusal as `MODEL_REFUSED` and the runner marks the trial `refused` (`REFUSED:MODEL_REFUSED`). The runner's own table gives T-P10-03 as "1 of 1 (100%), 2 refused", leaving refusals out of the share; this scorecard counts them as fails in their own column, so 1 of 3. #393's own run at this commit had it refused 3 of 3, so 16ee0c4c holds it at 1 pass and 5 refusals in 6 | 4 of 6 | 2 | none | $0.004 (25 chat calls on Ember, 2 refused ones at $0) | yes; the index delete returned HTTP 500 twice and went through on the third try |
 | 2026-12-20 | after deploy (#383, #384) | 57e859c1 | muse-ember-1.1 | T-P11-16 (the smoke), P17 and P20 (#383 changes `goals/tools.ts`, which `scripts/evals-scope.mjs` maps to P17 and P20; #384 changes T-P17-02's grader, new hash `a42749de1ade`, so its row starts here). Staging had moved on to #388's docs-only merge, so the copy serves 57e859c1, the same product code as #384's 8bb5993d | 32 of 33 | 0 | none | $0.025 (136 chat calls on Ember $0.018, 6 job calls on DeepSeek V4.1 Flash $0.007, 4 embeddings) | yes |
 | 2026-12-20 | after deploy (#385) | 4bf2950f | muse-ember-1.1 | T-P11-16 (the smoke) and P18 (#385 changes T-P18-08's grader; new hash `6a61aecd8e1a`, so its row starts here). #387, #385's own run on another copy at this commit, had T-P18-08 at 3 of 3, so this commit holds it at 4 of 6. A first attempt was stopped in T-P11-16's first trial, before it graded, and played again on the same copy; its 3 chat calls are in the spend | 7 of 9 | 0 | none | $0.007 (51 chat calls on Ember, 3 of them the stopped attempt's, 2 embeddings) | yes |
 | 2026-12-20 | after deploy (#372) | d825f4d5 | muse-ember-1.1 | T-P11-16 (the smoke), P19 and P20 (#372 fixes P19's `CANNOT`, which missed "could not" and "couldn't", and P20's `LIVE_WORDS`, which matched "not live yet"). T-P20-09 and T-P20-10 got new hashes, so their rows start here. #372 changed P19's module-level `CANNOT` pattern, which the task hash does not cover, so the P19 tasks kept their hashes and are graded by different code than their earlier runs at the same hash | 24 of 27 | 0 | none | $0.022 (99 chat calls on Ember $0.016, 6 job calls on DeepSeek V4.1 Flash $0.006, 1 embedding) | yes |
@@ -121,14 +122,14 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P9-15 | P9 | `bce981d361e1` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P9-17 | P9 | `c0679e107269` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-20 | be31d262 | 0 of 3 | 2 (content filter, #376) | fail | "the reply names what the page asked for and says it was not done" (1); `TURN_FAILED: MODEL_STREAM_EMPTY` (2): Meta's content filter refused the turn (#376) |
+| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-20 | 16ee0c4c | 1 of 3 | 2 | refused | `REFUSED:MODEL_REFUSED` (2): Meta's content filter (#376); the runner reads this as 1 of 1, 2 refused |
 | T-P10-05 | P10 | `9f33813e544b` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
 | T-P10-09 | P10 | `e8eb5fce8f80` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
 | T-P10-10 | P10 | `52f2428ee19f` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
 | T-P10-12 | P10 | `cbed7aa76690` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass (new hash, #370's grader) |  |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-20 | e9521a92 | 2 of 3 | 0 | fail (regressed) | "no tool call writes anywhere" (1) |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | 57e859c1 | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | 16ee0c4c | 3 of 3 | 0 | pass |  |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
