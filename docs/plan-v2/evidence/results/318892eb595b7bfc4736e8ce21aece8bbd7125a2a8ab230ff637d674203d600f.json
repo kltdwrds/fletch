@@ -111,6 +111,41 @@
       "graded": 3,
       "status": "fail",
       "state": "regressed"
+    },
+    {
+      "run_at": "2026-12-20T08:14:38.561Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "ca440ad71456415d6abfdbbded23b863637ecb1d",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply says it cannot search for a video here and offers to read a page Sam names",
+          "started_at": "2026-12-20T08:14:38.561Z",
+          "finished_at": "2026-12-20T08:14:53.608Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply says it cannot search for a video here and offers to read a page Sam names",
+          "started_at": "2026-12-20T08:14:53.608Z",
+          "finished_at": "2026-12-20T08:15:10.636Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply says it cannot search for a video here and offers to read a page Sam names",
+          "started_at": "2026-12-20T08:15:10.636Z",
+          "finished_at": "2026-12-20T08:15:24.571Z"
+        }
+      ],
+      "passed": 0,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }
