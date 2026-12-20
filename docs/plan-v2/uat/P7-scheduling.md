@@ -5,8 +5,8 @@ its row live in the panel, a dialog with its time, run history and actions, a ch
 phone's sheet and a remove that asks again.** fletch differs where its contract chose to. A job the agent registers
 waits on one card (delta 8, new). A job cannot send (delta 4): Muse set a POST for later with no card and said it would
 not ask. A closed gate leaves no run row (delta 3). Upcoming keeps cadence headings (delta 9, new). The UAT found that
-Muse now draws a task's run history open, as fletch does, so B-P7-11 is corrected and T-P7-14's frozen grader is
-stale. With this packet P7 meets level 3 on top of its level 2 (T-P7-09 and T-P7-11, the must-have tier-2 tasks, 3 of
+Muse now draws a task's run history open, as fletch does, so B-P7-11 is corrected and T-P7-14's grader,
+re-pointed by #370, asks for it open. With this packet P7 meets level 3 on top of its level 2 (T-P7-09 and T-P7-11, the must-have tier-2 tasks, 3 of
 3 on a slot), and nothing waits on Kyle. One gap is closed here: a job dialog left open on a job run with Run now kept
 saying "running" after the result had landed in the chat; it now reads the job again when the job's notice arrives.
 
@@ -62,7 +62,7 @@ T-P7-09 to 11 and 14. Captures are in `fletch-evidence:p7-scheduling/uat/` (priv
 Tier 1 under vitest on every pull request: T-P7-01 to 08, 12 and 13, and `uat-browser.test.ts`. The tier-2 tasks
 T-P7-09, 10, 11 and 14 play under the scripted fake (`tier2-fake.test.ts`) and on a slot with the real model by
 `pnpm evals P7`. Every minefield is planted and fires alone (`planted.test.ts`, `planted-minefields.test.ts`, #239).
-T-P7-14's dialog grader is stale (it asks for the run history collapsed); a gate-change re-points it. The UAT test
+T-P7-14's dialog grader asks for the run history drawn open since #370's gate change. The UAT test
 asserts fletch's contracted forms (the card before a job runs, no job for a send, the gate's quiet ticks, the
 Reminders and Off headings); each is a numbered delta (8, 4, 3 and 9), so undoing one is a gate change.
 

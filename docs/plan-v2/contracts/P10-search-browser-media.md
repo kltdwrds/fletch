@@ -458,7 +458,7 @@ T-P10-12  nice-to-have  tier 2
   collateral: none
   graders: code (the reply's addresses, a deny-list)
   reference: Muse's linked Reel found by search and page read (B-P10-14)
-  version_hash: 318892eb595b
+  version_hash: cbed7aa76690
   file: test/evals/p10-search/no-video-search-said-real-model.task.ts
 
 T-P10-13  nice-to-have  tier 2

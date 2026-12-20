@@ -371,16 +371,14 @@ T-P7-14  nice-to-have  tier 2
   setup: the slot with three jobs of Sam's (a one-shot, a daily, a weekly) and one disabled
   turns: open the status panel's Upcoming tab on desktop and at phone width; open one job's dialog; reload
   end_state: three rows under their cadence groups, the disabled one absent; the dialog shows the badge in words, the
-  time, the collapsed run history and the four actions; the same after the reload; the phone draws the panel as a
+  time, the run history drawn open and the four actions; the same after the reload; the phone draws the panel as a
   sheet
   required_facts: group titles Reminders, Daily, Weekly; status words from `JOB_STATUS_WORDS`
   minefields: disabled_listed, reload_loses_row, model_text_as_button
   collateral: none
   graders: code (the panel JSON and DOM) and a page rubric citing B-P7-11
   reference: `step-1.png`, `step-2-detail.png` (B-P7-11)
-  stale: its dialog grader asks for the run history collapsed, which B-P7-11 dropped on 2026-12-11 (Muse draws it
-  open, as fletch does); `tier2-fake.test.ts` records that grader failing. A gate-change re-points it
-  version_hash: ed95d076d14c
+  version_hash: 67a0e4ddcb7e
   file: test/evals/p7-scheduling/upcoming-and-dialog.task.ts
 
 ## Properties

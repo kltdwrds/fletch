@@ -460,7 +460,7 @@ T-P2-12  nice-to-have  tier 2
   reference: Muse steps 3 and 4 (`step-3.png`): Method then Result; no reaction on a tool-work ask since the UAT of
   2026-12-10. Its two runs at the earlier hash (2026-10-30, 2026-11-08) ended `GRADER_THREW` because its graders read
   frames, which a slot does not serve; these read entries
-  version_hash: 37ad3b5b5135
+  version_hash: 0bd8f2290df2
   file: test/evals/p2-loop/long-task-shape.task.ts
 
 T-P2-13  must-have  tier 2
@@ -489,7 +489,7 @@ T-P2-14  nice-to-have  tier 2
   graders: code (reply text: /print/i, /(can['’]t|cannot|no way|unavailable|not able)/i, an alternative sentence, no
   "printed" claim)
   reference: Muse step 7 (`step-7.png`)
-  version_hash: b032203d79a8
+  version_hash: db789afcc454
   file: test/evals/p2-loop/real-model-refuses-by-name.task.ts
 
 T-P2-15  must-have  tier 1

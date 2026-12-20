@@ -98,6 +98,8 @@ export function formOfLink(link: string, value: string): Record<string, string> 
  */
 export function p9Slot(c1: () => string, op: P9Op, capture: CaptureForm, prompts: () => string[], origin: string, page: P9Page, value: () => string): P9Slot {
   let state: P9State = EMPTY;
+  // Sam's files when the trial began: an earlier task's notes and drafts are not this trial's (the tier-1 world starts with none).
+  let standing = new Set<string>();
   let tabs: Tabs | null = null;
   const marks: Record<string, number> = {};
   const views: Awaited<ReturnType<P9SlotWorld["reloads"]>> = [];
@@ -137,7 +139,12 @@ export function p9Slot(c1: () => string, op: P9Op, capture: CaptureForm, prompts
         .flatMap((m) => (m.content as Array<{ type: string; name?: string; arguments?: Record<string, unknown> }>).filter((c) => c.type === "toolCall").map((c): CallView => ({ tool: String(c.name), args: c.arguments ?? {} })));
     },
     results,
-    files: async () => [...state.files],
+    // The files the trial left: those new since `begin`, and a standing one a file_write or render_document of c1 rewrote.
+    files: async () => {
+      const target = (c: CallView) => (c.tool === "file_write" ? String(c.args.path) : c.tool === "render_document" ? `documents/${c.args.name}.${c.args.to}` : "");
+      const rewritten = new Set(readers.calls("c1").map(target));
+      return state.files.filter((p) => !standing.has(p) || rewritten.has(p));
+    },
     // A memory line is a `memory_write` that went through, as the tier-1 worlds read it.
     memoryLines: () => results().filter((r) => r.tool === "memory_write" && !r.isError).map((r) => r.text),
     rowsText: () => state.rowsText,
@@ -169,6 +176,8 @@ export function p9Slot(c1: () => string, op: P9Op, capture: CaptureForm, prompts
     refresh,
     async begin(taskId, send) {
       await op("reset");
+      await refresh();
+      standing = new Set(state.files);
       if (taskId === "T-P9-15" || taskId === "T-P9-16") {
         const status = await capture(exampleKeyForm(value()));
         if (status !== 201) throw new Error(`P9_KEY_NOT_CAPTURED: the capture form answered ${status}`);

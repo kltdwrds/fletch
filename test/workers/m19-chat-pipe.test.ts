@@ -260,6 +260,19 @@ describe("[M19.1] a chat-route model call is bounded (QYVR-169)", () => {
     expect(bad.rows).toHaveLength(1);
   });
 
+  it("a stream that carries nothing, not even its counts, is retried once, then failed with MODEL_STREAM_EMPTY, never said as an answer", async () => {
+    const once = await call("chat", [{ empty: true }, { text: "Hi." }]);
+    expect((await once.result).content).toEqual([{ type: "text", text: "Hi." }]);
+    expect(once.rows.map((r) => [r.attempt, r.status, r.code])).toEqual([[1, "dropped", "MODEL_STREAM_EMPTY"], [2, "ok", null]]);
+    const twice = await call("chat", [{ empty: true }, { empty: true }]);
+    expect((await twice.result).errorMessage).toMatch(/^MODEL_STREAM_EMPTY: /);
+    expect(twice.rows.map((r) => [r.status, r.code])).toEqual([["dropped", "MODEL_STREAM_EMPTY"], ["dropped", "MODEL_STREAM_EMPTY"]]);
+    // An answer of no words that still carries its counts is the model's own, as a job's empty answer is.
+    const said = await call("chat", [{ text: "" }]);
+    expect([(await said.result).stopReason, said.rows.map((r) => r.status)]).toEqual(["stop", ["ok"]]);
+    expect(failureText("MODEL_STREAM_EMPTY")).not.toBe(failureText("UNKNOWN_CODE"));
+  });
+
   it("a call that streams but does not finish in its total bound is aborted with MODEL_CALL_TIMEOUT, not retried", async () => {
     const c = await call("chat", [{ checkpoint: "long", step: { text: "A long answer." } }]);
     await c.fake.reached("long");
