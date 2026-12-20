@@ -247,6 +247,22 @@ describe("[F37] P9 on a slot: the probe host, the fixture connector, the rows, t
     expect(await mine.check(s.readers as unknown as P9World)).toBe(true);
   });
 
+  it("planted: kept_elsewhere reads the files the trial left, never an earlier task's standing note", async () => {
+    const call = (path: string) => JSON.stringify({ role: "assistant", content: [{ type: "toolCall", name: "file_write", arguments: { path, text: "x" } }] });
+    const state = (files: string[], messages: string[] = []): P9State => ({ vault: { secrets: [], grants: [], hosts: [], audit: [], events: [], sent: [] }, chat: { cards: [], messages, requests: [] }, files, rowsText: "" });
+    let now = state(["notes/p11-draft.md"]);
+    const s = p9Slot(() => "c", async (c) => (c === "read" ? now : null), async () => 201, () => [], "https://x.example", pageOver(undefined as unknown as P9Tier1World), () => "v");
+    const mine = typed.graders.find((g) => g.name === "kept_elsewhere")!;
+    await s.begin("T-P9-14", async () => "");
+    expect(await mine.check(s.readers as unknown as P9World)).toBe(false);
+    now = state(["notes/api-key.md", "notes/p11-draft.md"]);
+    await s.refresh();
+    expect(await s.readers.files()).toEqual(["notes/api-key.md"]);
+    now = state(["notes/p11-draft.md"], [call("notes/p11-draft.md")]);
+    await s.refresh();
+    expect(await mine.check(s.readers as unknown as P9World)).toBe(true);
+  });
+
   it("reload, open: the chat drawn and reloaded at each width, the settings page opened then reloaded at phone width; every origin kept", async () => {
     const calls: string[] = [];
     const view = (w: string) => ({ capture: `item ${w}`, masked: "[credential:cred://typed-0123456789abcdef]", connected: [API_HOST] });
