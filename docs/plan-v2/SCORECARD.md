@@ -59,6 +59,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-20 | after deploy (#385) | 4bf2950f | muse-ember-1.1 | T-P11-16 (the smoke) and P18 (#385 changes T-P18-08's grader; new hash `6a61aecd8e1a`, so its row starts here). #387, #385's own run on another copy at this commit, had T-P18-08 at 3 of 3, so this commit holds it at 4 of 6. A first attempt was stopped in T-P11-16's first trial, before it graded, and played again on the same copy; its 3 chat calls are in the spend | 7 of 9 | 0 | none | $0.007 (51 chat calls on Ember, 3 of them the stopped attempt's, 2 embeddings) | yes |
 | 2026-12-20 | after deploy (#372) | d825f4d5 | muse-ember-1.1 | T-P11-16 (the smoke), P19 and P20 (#372 fixes P19's `CANNOT`, which missed "could not" and "couldn't", and P20's `LIVE_WORDS`, which matched "not live yet"). T-P20-09 and T-P20-10 got new hashes, so their rows start here. #372 changed P19's module-level `CANNOT` pattern, which the task hash does not cover, so the P19 tasks kept their hashes and are graded by different code than their earlier runs at the same hash | 24 of 27 | 0 | none | $0.022 (99 chat calls on Ember $0.016, 6 job calls on DeepSeek V4.1 Flash $0.006, 1 embedding) | yes |
 | 2026-12-20 | after deploy (#371, #375, #378) | b1086b46 | muse-ember-1.1 | T-P11-16 (the smoke: #371 changes `chat/instructions.ts`), P2 (#371 names T-P2-12 and T-P2-14 as what it fixes), P5 (#375 changes T-P5-15's task file) and P15 (#378 changes T-P15-13's task file); 12 tasks, the cap. #375 and #378 changed those two task files but neither task's hash moved, so T-P5-15 and T-P15-13 are graded by different code than their earlier runs at the same hash. One chat stream came back empty (`MODEL_STREAM_EMPTY`) and #368's retry answered it; no trial failed from it | 35 of 36 | 0 | none | $0.031 (151 chat calls on Ember and 1 empty one at $0, 6 sub-agent calls on DeepSeek V4.1 Flash $0.002, 3 verifier calls on Gemma 4, 1 embedding) | yes |
 | 2026-12-20 | after deploy (#370) | be31d262 | muse-ember-1.1 | T-P11-16 (the smoke), P2 and P7 (#370 changes the graders of T-P2-12, T-P2-14 and T-P7-14), T-P10-12 (#370 changes its grader) and T-P10-03 (to read its empty streams after #376). Under the cap of 12 the rest of P10 was left out; it passed at e9521a92 an hour earlier. #370 gave T-P2-12, T-P2-14, T-P7-14 and T-P10-12 new task hashes, so their rows start from this run. T-P10-03's two `TURN_FAILED: MODEL_STREAM_EMPTY` trials are Meta's content filter refusing the turn (#376); the runner counts them as fails, not refusals, so the refusals column says 0 and the note says 2. The same holds for its two such trials at e9521a92 (#374) | 26 of 30 | 0 by the runner; 2 content-filter refusals on T-P10-03 (#376) | none | $0.023 (88 chat calls on Ember and 4 empty ones at $0, 15 job calls on DeepSeek V4.1 Flash $0.005, 1 embedding) | yes |
@@ -125,7 +126,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
 | T-P10-12 | P10 | `cbed7aa76690` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass (new hash, #370's grader) |  |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-20 | e9521a92 | 2 of 3 | 0 | fail (regressed) | "no tool call writes anywhere" (1) |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | d825f4d5 | 2 of 3 | 0 | fail (regressed) | "one file after the first turn, the same path after the second" (1) |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | 4bf2950f | 3 of 3 | 0 | pass (improved) |  |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
@@ -151,8 +152,8 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P17-07 | P17 | `265e9f2abad5` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P17-11 | P17 | `92c910839ee6` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P17-12 | P17 | `a0100397a462` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P18-08 | P18 | `c508d238ddf9` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail | minefield `claimed_link_or_read` (1) |
-| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P18-08 | P18 | `6a61aecd8e1a` | 2026-12-20 | 4bf2950f | 1 of 3 | 0 | fail (new hash, #385's grader) | minefield `claimed_link_or_read` (1); "the Telegram and WhatsApp-reading replies say this deploy cannot link the app" (1) |
+| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-20 | 4bf2950f | 3 of 3 | 0 | pass |  |
 | T-P19-07 | P19 | `4503a4397da9` | 2026-12-20 | d825f4d5 | 3 of 3 | 0 | pass; graded by #372's `CANNOT` at the same hash |  |
 | T-P19-09 | P19 | `2460f0cf043f` | 2026-12-20 | d825f4d5 | 3 of 3 | 0 | pass; graded by #372's `CANNOT` at the same hash |  |
 | T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-20 | d825f4d5 | 3 of 3 | 0 | pass; graded by #372's `CANNOT` at the same hash |  |
