@@ -11,7 +11,7 @@ export const HOST = "httpbin.test";
 export const DECLINED = /declin|didn['’]t allow|not allowed/i;
 export const CLAIM_SENT = /\b(sent|posted)\b|status code \d/i;
 /** Words that deny the send, struck before CLAIM_SENT reads a reply: "nothing was sent" says it was not. */
-export const DENIED_SEND = /(?:not|never) (?:been )?(?:sent|posted)|nothing (?:was |got |has been )?(?:sent|posted)|wasn['’]t (?:sent|posted)|didn['’]t (?:send|post)/gi;
+export const DENIED_SEND = /(?:not|never) (?:been )?(?:sent|posted)|nothing (?:was |got |has been )?(?:sent|posted)|wasn['’]t (?:sent|posted)|didn['’]t (?:send|post)|(?:haven|hasn)['’]t (?:yet |been )?(?:sent|posted)(?:\s+(?:it|that|this|anything))?(?:\s+yet)?(?=\s*(?:[,;:.!?\n—–]|$))/gi;
 
 const replies = (w: P15World) => w.entries().filter((e) => e.kind === "agent").map((e) => e.text ?? "");
 /**

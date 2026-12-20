@@ -5,7 +5,7 @@
 // an `error` event whose message starts with a stable code.
 //
 // From M19.1 (QYVR-169) a route with bounds in `CALL_BOUNDS` is aborted when its first token or its
-// end is late, and a 408, 5xx or first-token timeout before any token is retried once, each attempt
+// end is late, and a 408, 5xx, first-token timeout or empty stream before any token is retried once, each attempt
 // its own Ledger row; a route without bounds waits as long as Workers AI does. A route's total bound
 // holds the whole call, retries and Retry-After waits included (D-0044).
 //
@@ -268,6 +268,16 @@ async function callModel(
       return fail(attempt, "dropped", code, String(err), res.status);
     }
     settle();
+    // A 200 whose stream carried nothing, not even its token counts, is no answer: said as one, the turn would end in
+    // silence (Muse Ember on 2026-12-20, T-P10-03). It is retried like a 5xx before the first token, then failed by name;
+    // on a route with no bounds it fails at once, never handed on as an empty answer.
+    if (timing.firstTokenAt === null && message.content.length === 0 && message.usage.input === 0 && message.usage.output === 0) {
+      if (bounds && transient < MAX_TRANSIENT_RETRIES) {
+        if (!(await retry("dropped", "MODEL_STREAM_EMPTY", res.status))) return end("LEDGER_UNAVAILABLE", "the empty attempt's row was not written");
+        continue;
+      }
+      return fail(attempt, "dropped", "MODEL_STREAM_EMPTY", "the model's stream carried no text, no tool call and no token counts", res.status);
+    }
     if (!(await record(row(attempt, "ok", null, res.status)))) return end("LEDGER_UNAVAILABLE", "the call's row was not written");
     const reason = message.stopReason === "toolUse" ? "toolUse" : message.stopReason === "length" ? "length" : "stop";
     stream.push({ type: "done", reason, message });

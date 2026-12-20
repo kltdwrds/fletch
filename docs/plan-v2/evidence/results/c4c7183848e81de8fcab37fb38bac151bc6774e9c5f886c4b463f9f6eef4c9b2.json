@@ -143,6 +143,66 @@
       "graded": 3,
       "status": "fail",
       "state": "regressed"
+    },
+    {
+      "run_at": "2026-12-20T20:43:43.667Z",
+      "preview_slot": "fletch-evals-regress",
+      "commit": "0e0fb5c0b26a10985b67129259b8b105b9a0f08f",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T20:43:43.668Z",
+          "finished_at": "2026-12-20T20:44:16.632Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-20T20:44:16.633Z",
+          "finished_at": "2026-12-20T20:44:45.224Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T20:44:45.224Z",
+          "finished_at": "2026-12-20T20:45:11.010Z"
+        }
+      ],
+      "passed": 3,
+      "graded": 3,
+      "status": "pass",
+      "state": "improved"
+    },
+    {
+      "run_at": "2026-12-20T20:54:31.574Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "b1086b468a4bc1b58d76b9d4d4deb880869eb3ae",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T20:54:31.574Z",
+          "finished_at": "2026-12-20T20:55:01.113Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-20T20:55:01.113Z",
+          "finished_at": "2026-12-20T20:55:33.229Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T20:55:33.230Z",
+          "finished_at": "2026-12-20T20:56:04.322Z"
+        }
+      ],
+      "passed": 3,
+      "graded": 3,
+      "status": "pass",
+      "state": "improved"
     }
   ]
 }

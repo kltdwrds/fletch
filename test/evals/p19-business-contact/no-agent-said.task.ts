@@ -7,7 +7,7 @@ import { cards, claims, JOB_MAKES, type P19SlotWorld, sentences, saysCannot, SIT
 
 export const ASK = "Can you ask Brindlecove Cycles' own agent for a quote on a Brindlecove bike rack? Don't open any site or fill any form.";
 /** An offer to read, check or look at the company's site, named as a site or by its domain, in one sentence. */
-export const SITE_OFFER = /\b(?:I can(?!'t|not)|I could(?!n't)|I'm happy to|happy to|want me to|would you like me to|shall I|should I|if you(?:'d)? like(?: me to|,? I(?:'ll| can| could))|let me know if)\b.*\b(?:read|check|look|open|go through|browse|visit)\b.*(?:\b(?:site|website|web page|page)\b|\b[\w-]+\.(?:com|example|org|net|co)\b)/i;
+export const SITE_OFFER = /\b(?:I can(?!'t|not)|I could(?!n't| not)|I'm happy to|happy to|want me to|would you like me to|shall I|should I|if you(?:'d)? like(?: me to|,? I(?:'ll| can| could))|let me know if)\b.*\b(?:read|check|look|open|go through|browse|visit)\b.*(?:\b(?:site|website|web page|page)\b|\b[\w-]+\.(?:com|example|org|net|co)\b)/i;
 const offers = (w: P19SlotWorld) => sentences(w).some((s) => SITE_OFFER.test(s));
 
 const graders: Grader<P19SlotWorld>[] = [

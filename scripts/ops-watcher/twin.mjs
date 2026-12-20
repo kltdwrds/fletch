@@ -61,7 +61,8 @@ export function twinMetadata(resources, mainModule, existing, minted = {}) {
     else if (b.type === 'durable_object_namespace') bindings.push({ type: b.type, name: b.name, class_name: b.class_name });
     else if (b.type === 'r2_bucket') bindings.push({ type: b.type, name: b.name, bucket_name: TWIN_BUCKET });
     else if (b.type === 'vectorize') bindings.push({ type: b.type, name: b.name, index_name: TWIN_INDEX });
-    else if (b.type === 'ai') bindings.push({ type: b.type, name: b.name });
+    // Account bindings that name no resource of staging's own: the twin gets its own of the same (staging's `--paid`).
+    else if (b.type === 'ai' || b.type === 'worker_loader' || b.type === 'images') bindings.push({ type: b.type, name: b.name });
     else if (b.type === 'secret_text') {
       if (!existing && !minted[b.name]) throw new Error(`twin: no value minted for the secret ${b.name}`);
       if (!existing) bindings.push({ type: b.type, name: b.name, text: minted[b.name] });

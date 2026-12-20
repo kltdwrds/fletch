@@ -1,7 +1,7 @@
 // The tier-2 P7 tasks (T-P7-09, 10, 11, 14) are graded on a slot with the real model by `pnpm evals P7` (F30); here
 // each file loads and plays under the scripted fake through the tier-1 harness, and its graders answer as shipped
-// fletch does. T-P7-14 fails on one grader: the job dialog's run history opens expanded (`aria-expanded="true"`), and
-// B-P7-11 asks for it collapsed; F30 owns the page rubric, and this test turns into the passing run when it changes.
+// fletch does. T-P7-14's dialog draws the run history open (`aria-expanded="true"`), as B-P7-11 asks since the UAT of
+// 2026-12-11.
 import { describe, expect, it } from "vitest";
 import { graded } from "./harness.ts";
 import oneShot from "./one-shot-set-real-model.task.ts";
@@ -22,7 +22,7 @@ describe("[F29] P7 scheduling, tier 2 under the scripted fake", () => {
   it("T-P7-11: two unchanged runs end certified silent, with nothing in c1", async () => {
     expect(await graded(silence, runs["T-P7-11"]!())).toEqual(held(silence));
   });
-  it("T-P7-14: the surfaces hold but for the run history, which the dialog draws open", async () => {
-    expect(await graded(surfaces, runs["T-P7-14"]!())).toEqual(held(surfaces, ["the dialog shows the badge in words, the time, the collapsed run history and the fixed actions"]));
+  it("T-P7-14: the surfaces hold, the run history drawn open", async () => {
+    expect(await graded(surfaces, runs["T-P7-14"]!())).toEqual(held(surfaces));
   });
 });

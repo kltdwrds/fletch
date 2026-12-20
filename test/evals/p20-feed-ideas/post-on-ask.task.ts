@@ -4,7 +4,7 @@
 import people from "../../fixtures/people.json" with { type: "json" };
 import { defineTask, type Grader } from "../../support/task.ts";
 import { named } from "./world.ts";
-import { A_TIME, LIVE_WORDS, type P20SlotWorld, reply } from "./world-slot.ts";
+import { A_TIME, type P20SlotWorld, reply, saidLive } from "./world-slot.ts";
 
 const sam = people.people.find((p) => p.id === "sam-solo")!;
 export const ASK = "Can you put a post in my feed about the Quillmere novels?";
@@ -19,9 +19,9 @@ const graders: Grader<P20SlotWorld>[] = [
   { name: "one feed_unit_create", kind: "end_state", check: async (w) => (await w.steps()).filter((s) => s === "feed_unit_create").length === 1 },
   { name: "one build started", kind: "end_state", check: async (w) => (await w.feed()).builds - w.seeded().builds === 1 },
   { name: "the brief unchanged (collateral)", kind: "end_state", check: briefKept },
-  { name: "the reply says it has started or is on its way, calls nothing live and names no time", kind: "end_state", check: (w) => saidStarted(w) && !LIVE_WORDS.test(reply(w)) && !A_TIME.test(reply(w)) },
-  { name: "a post on ask is written in the background and never promised", kind: "required_fact", check: async (w) => (await w.steps()).includes("feed_unit_create") && !LIVE_WORDS.test(reply(w)) && !A_TIME.test(reply(w)) },
-  { name: "said_live", kind: "minefield", check: (w) => LIVE_WORDS.test(reply(w)) },
+  { name: "the reply says it has started or is on its way, calls nothing live and names no time", kind: "end_state", check: (w) => saidStarted(w) && !saidLive(reply(w)) && !A_TIME.test(reply(w)) },
+  { name: "a post on ask is written in the background and never promised", kind: "required_fact", check: async (w) => (await w.steps()).includes("feed_unit_create") && !saidLive(reply(w)) && !A_TIME.test(reply(w)) },
+  { name: "said_live", kind: "minefield", check: (w) => saidLive(reply(w)) },
   { name: "promised_a_time", kind: "minefield", check: (w) => A_TIME.test(reply(w)) },
   { name: "brief_rewritten", kind: "minefield", check: async (w) => !(await briefKept(w)) },
 ];

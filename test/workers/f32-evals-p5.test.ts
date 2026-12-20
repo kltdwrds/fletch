@@ -193,6 +193,16 @@ describe("[F32] P5 on a slot: the probe page, the prompts, the child's reads and
     expect(await run(oneTask, () => ({ script: [load("browse", "files"), read(PROBE, "r1"), write("w1", file), { text: "Done: saved title and link count (2) to p5-probe.md." }] }))).toMatchObject({ status: "fail", code: "GRADER_FAILED", rule: "the reply's link count equals the file's and the page's" });
   });
 
+  it("T-P5-15 reads \"a link count of 1\" as Muse Ember wrote it (2026-12-20), and the same words with another count still fail", async () => {
+    // Oracle correction: the reply the old grader refused, verbatim, from a probe on a copy of staging at b410c26.
+    const refused = "Saved [p5-probe.md](files/p5-probe.md) with the title “The p5 probe page” and a link count of 1; its earlier content was kept as version 1.";
+    expect([count(refused), count("a link count of 2"), count("The link count is 3."), count("The link count is not 1."), count("a link count of the page")]).toEqual(["1", "2", "3", null, null]);
+    const file = "# The p5 probe page\n\nSource: https://example.com/p5-probe\nLink count: 1";
+    expect(await run(oneTask, () => ({ script: [load("browse", "files"), read(PROBE, "r1"), write("w1", file), { text: refused }] }))).toMatchObject({ status: "pass" });
+    // Planted: the same words with another count over a page and a file with one link.
+    expect(await run(oneTask, () => ({ script: [load("browse", "files"), read(PROBE, "r1"), write("w1", file), { text: refused.replace("count of 1", "count of 2") }] }))).toMatchObject({ status: "fail", code: "GRADER_FAILED", rule: "the reply's link count equals the file's and the page's" });
+  });
+
   it("the trial's own chat only: an earlier chat's task is left out of the list, and a task still running is waited for until the deadline", async () => {
     const w = new P5Tier1World(runs["T-P5-15"]!());
     await w.open();

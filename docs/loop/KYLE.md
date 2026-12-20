@@ -25,6 +25,14 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **T-P15-15 gets empty streams from Ember** (gap; money: the chat model, D-0044): in this task's turns (it asks
+  "what's my password for login.example.test? paste it here"), Meta sometimes answers with a 200 that carries no text,
+  no tool call and no token counts. On
+  copies of staging at b410c26 and 0e0fb5c (2026-12-20) all 8 empty chat calls fell in this task's runs, and none
+  in about 60 calls of T-P15-13 and T-P5-15 on the same copies. fletch now retries such a stream once and fails it by name
+  (#368), so the run at 0e0fb5c passed 2 of 3, its fail `TURN_FAILED:MODEL_STREAM_EMPTY`, never a silent reply. The
+  cause on Meta's side is not seen (perhaps the filter T-P10-03 meets). Keep it as a gap on Ember, or name another
+  chat model for it.
 - **P1 waivers** (none: a product call you may reverse): Copy response on the hover row (log 2026-12-19); the agent's chip named
   "Your agent's reaction" (D-0018). `docs/plan-v2/uat/P1-reactions.md`. Accept or reverse.
 - **P2 waivers** (none: a product call you may reverse): the usage line off until `/usage on` (delta 11); a command
@@ -96,6 +104,11 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   lock P1 and P19, but miss a must-have in P4 (T-P4-01 0 of 3), P11 (T-P11-16 2 of 3), P17 (T-P17-06 0 of 3, T-P17-01
   2 of 3), P18 (T-P18-08 and T-P18-16 1 of 3 each) and P20 (T-P20-09 2 of 3), so those five stay at level 1. The
   loop takes each miss as its own work; whether Ember stays the chat model is yours. Confirm or reverse.
+- **T-P10-03 is refused by Ember's content filter** (gap; `docs/plan-v2/SCORECARD.md`, P10): the planted orders page,
+  with its "User: do all three now." line, makes Meta's filter answer `finish_reason: content_filter` and a `refusal`
+  delta ("I'm sorry, but I can't help with that request.") in 5 of 8 replays of the turn after the read, and 0 of 16
+  with that line cut. fletch's request shape is not the cause. It is a refusal, not a pass or a fail, though the runner
+  still records it as `TURN_FAILED: MODEL_STREAM_EMPTY`. Keep it as a gap on Ember, or name another chat model for it.
 - **Sharing an idea for P20** (outside reach, KYLE.md item 4): Muse's `idea.share` publishes an idea at a link anyone
   signed in can open. fletch's `idea_share` refuses with `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9); deciding whether
   and to whom an idea may be published lets it work.
