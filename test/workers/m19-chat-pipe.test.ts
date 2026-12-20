@@ -10,11 +10,12 @@ import { normalizeContext } from "@earendil-works/pi-ai";
 import { describe, expect, it, } from "vitest";
 import { ChatEngine, type EngineCtx } from "../../packages/agent/src/chat/engine.ts";
 import { failureText } from "../../packages/agent/src/chat/failure-words.ts";
+import { adminLedger } from "../../packages/agent/src/company/admin.ts";
 import { connectFrame, ownerOnly } from "../../packages/agent/src/chat/protocol.ts";
 import { answerFrame } from "../../packages/agent/src/chat/socket.ts";
 import type { ModelCallRow } from "../../packages/agent/src/ledger/types.ts";
 import { createStreamFn } from "../../packages/agent/src/model/adapter.ts";
-import { CALL_BOUNDS, modelFor, type Route } from "../../packages/agent/src/model/routes.ts";
+import { CALL_BOUNDS, type ModelConfig, modelFor, type Route } from "../../packages/agent/src/model/routes.ts";
 import { TURN_CHECK_MS } from "../../packages/agent/src/http/page.ts";
 import { ANSWER_TIMEOUT_MS } from "../../packages/agent/src/http/reconnect.ts";
 import { Ledger } from "../../packages/agent/src/objects/ledger.ts";
@@ -203,12 +204,12 @@ describe("[M19.1] the page reconciles while it says working (QYVR-169, QYVR-170)
 });
 
 /** The adapter on its own, with a recording Ledger and the bounds' timers in the test's hands. */
-async function call(route: Route, script: FakeStep[]) {
+async function call(route: Route, script: FakeStep[], models?: ModelConfig) {
   const fake = new FakeModel(script);
   const bounds = clock();
   const rows: ModelCallRow[] = [];
-  const streamFn = createStreamFn({ ai: fake.binding as unknown as Ai, ledger: { record: async (r) => void rows.push(r) }, wait: async () => {}, now: () => T0, schedule: bounds.schedule }, { tenant: ada.company, person: ada.email, runId: `run-${route}`, route });
-  const stream = await streamFn(modelFor(route === "embedding" || route === "speech" ? "chat" : route), normalizeContext({ messages: [{ role: "user", content: "hello", timestamp: T0 }] }), {});
+  const streamFn = createStreamFn({ ai: fake.binding as unknown as Ai, ledger: { record: async (r) => void rows.push(r) }, wait: async () => {}, now: () => T0, schedule: bounds.schedule, ...(models ? { models } : {}) }, { tenant: ada.company, person: ada.email, runId: `run-${route}`, route });
+  const stream = await streamFn(modelFor(route === "embedding" || route === "speech" ? "chat" : route, models), normalizeContext({ messages: [{ role: "user", content: "hello", timestamp: T0 }] }), {});
   return { fake, bounds, rows, result: stream.result() };
 }
 
@@ -271,6 +272,35 @@ describe("[M19.1] a chat-route model call is bounded (QYVR-169)", () => {
     const said = await call("chat", [{ text: "" }]);
     expect([(await said.result).stopReason, said.rows.map((r) => r.status)]).toEqual(["stop", ["ok"]]);
     expect(failureText("MODEL_STREAM_EMPTY")).not.toBe(failureText("UNKNOWN_CODE"));
+  });
+  it("a provider's refusal (Meta's content_filter) is recorded MODEL_REFUSED with its words, never retried, and said to the person", async () => {
+    const words = "I'm sorry, but I can't help with that request.";
+    const c = await call("chat", [{ refusal: words }, { text: "Hi." }], { gatewayId: "qyvr", chatProvider: "meta" });
+    expect((await c.result).errorMessage).toBe(`MODEL_REFUSED: ${words}`);
+    expect(c.fake.requests).toHaveLength(1);
+    expect(c.rows.map((r) => [r.attempt, r.status, r.code, r.detail])).toEqual([[1, "refused", "MODEL_REFUSED", words]]);
+    expect(failureText("MODEL_REFUSED")).toMatch(/^Your agent stopped: the model declined/);
+    // The Ledger keeps the provider's words on the row, read back by the owner's `/ledger/calls`.
+    const h = new ObjectHarness("ledger-refusal", (ctx, env) => new Ledger(ctx as DurableObjectState, env as Env), { TENANT_ID: ada.company, QYVR_ENV: "test" });
+    await h.instance.record(c.rows[0] as ModelCallRow);
+    expect(await h.instance.modelCalls({ person: ada.email })).toEqual([expect.objectContaining({ status: "refused", code: "MODEL_REFUSED", detail: words })]);
+    // An admin reads the row's code, never the words, which may restate the member's request.
+    const admin = await adminLedger({ isAdmin: () => true, isMember: () => true, ledger: h.instance as never }, ada.email, ada.email);
+    expect(admin.ok && admin.modelCalls).toEqual([expect.objectContaining({ code: "MODEL_REFUSED" })]);
+    expect(admin.ok && admin.modelCalls[0]).not.toHaveProperty("detail");
+    // A bare content_filter, with no words, is a refusal too: named, never retried, and stored with no words.
+    const bare = await call("chat", [{ refusal: "" }, { text: "Hi." }], { gatewayId: "qyvr", chatProvider: "meta" });
+    expect((await bare.result).errorMessage).toBe("MODEL_REFUSED: content_filter");
+    expect(bare.fake.requests).toHaveLength(1);
+    expect(bare.rows.map((r) => [r.status, r.code, r.detail])).toEqual([["refused", "MODEL_REFUSED", null]]);
+  });
+  it("a retried attempt skips the gateway's response cache, on Meta's path and on Workers AI's, and a first attempt does not", async () => {
+    const meta = await call("chat", [{ status: 502 }, { text: "Hi." }], { gatewayId: "qyvr", chatProvider: "meta" });
+    expect((await meta.result).stopReason).toBe("stop");
+    expect(meta.fake.requests.map((r) => r.passthrough?.headers["cf-aig-skip-cache"])).toEqual([undefined, "true"]);
+    const workersAi = await call("chat", [{ status: 502 }, { text: "Hi." }], { gatewayId: "qyvr", chatProvider: "workers-ai" });
+    expect((await workersAi.result).stopReason).toBe("stop");
+    expect(workersAi.fake.requests.map((r) => r.options.gateway?.skipCache)).toEqual([undefined, true]);
   });
 
   it("a call that streams but does not finish in its total bound is aborted with MODEL_CALL_TIMEOUT, not retried", async () => {

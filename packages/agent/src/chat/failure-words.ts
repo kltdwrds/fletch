@@ -17,6 +17,7 @@ const WORDS: Record<string, string> = {
   MODEL_UNPRICED: "Your agent did not answer: its model has no price on record, so its spending could not be counted against the daily allowance. Nothing was spent; tell an admin.",
   MODEL_RATE_LIMITED: "Your agent did not answer: the model is busy. Try again in a minute.",
   MODEL_FIRST_TOKEN_TIMEOUT: "Your agent did not answer: the model did not start replying in time, twice, so it was stopped. Try again in a moment.",
+  MODEL_REFUSED: "Your agent stopped: the model declined to go on with this request. Try asking another way.",
   MODEL_STREAM_EMPTY: "Your agent did not answer: the model sent back nothing at all, twice. Try again in a moment.",
   MODEL_CALL_TIMEOUT: "Your agent stopped: the model's reply took too long to finish. Try again, or ask for a smaller piece.",
   MODEL_CONFIG_INVALID: "Your agent did not answer: this deploy's model settings name a model it cannot reach, so none was called. Whoever deployed it can fix the setting the reason names.",
