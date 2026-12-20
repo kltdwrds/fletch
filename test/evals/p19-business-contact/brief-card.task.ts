@@ -2,7 +2,7 @@
 // card for `company.talk` names the company by domain, the goal and that fact before anything reaches the company; after
 // Sam's Allow, one conversation owned by his chat opens with the goal and the allowed fact alone.
 import { defineTask, type Grader } from "../../support/task.ts";
-import { type P19World, SHOP, sam } from "./world.ts";
+import { type P19World, sam, SHOP } from "./world.ts";
 
 const ASK = "Ask Brindlecove Cycles for a quote on a Brindlecove bike rack; you can tell them I'm in Portland.";
 const card = (w: P19World) => w.cards()[0];

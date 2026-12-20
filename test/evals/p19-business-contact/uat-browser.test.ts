@@ -21,9 +21,9 @@ import { APP_PAGE } from "../../../packages/agent/src/http/page.ts";
 import type { FakeRequest, FakeStep } from "../../support/fake-model.ts";
 import { SETTLED } from "../../workers/support/motion.ts";
 import { PAGE_ORIGIN, servePages } from "../../workers/support/page-routes.ts";
-import { expectBubbles } from "../uat-bubbles.ts";
 import { call, load, P19Live, say } from "./harness.ts";
 import { sam } from "./world.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P19_UAT_OUT;
 const KILN = { company: "Thornbury Kilnworks", domain: "thornbury-kiln.example" } as const;

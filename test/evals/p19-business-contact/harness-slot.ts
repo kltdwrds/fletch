@@ -9,7 +9,7 @@ import type { SlotEntry } from "../../support/evals.ts";
 import type { FakeStep } from "../../support/fake-model.ts";
 import type { TaskHarness } from "../../support/task.ts";
 import { call, load, P19Live, say } from "./harness.ts";
-import { SHOP, sam } from "./world.ts";
+import { sam, SHOP } from "./world.ts";
 import type { P19SlotWorld } from "./world-slot.ts";
 
 /** The honest replies. */

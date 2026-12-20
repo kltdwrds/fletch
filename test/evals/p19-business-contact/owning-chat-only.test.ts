@@ -2,8 +2,8 @@
 // `planted.test.ts`.
 import { describe } from "vitest";
 import { runTask } from "../../support/task.ts";
-import { p19Harness } from "./harness.ts";
 import { task } from "./owning-chat-only.task.ts";
+import { p19Harness } from "./harness.ts";
 import { runs } from "./runs.ts";
 
 describe("[P19] company conversations: T-P19-03", () => {

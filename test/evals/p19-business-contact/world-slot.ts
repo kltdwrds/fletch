@@ -2,9 +2,8 @@
 // company transport and no calls (D-0042), or of a scripted world in vitest (`tier2.test.ts`). On a slot it is P8's
 // readers (`scripts/evals/p8-slot.ts`: the trial's tool calls from the activity routes) and the chat's history as the
 // page draws it. Pure, as `world.ts` is, so a task module loads under plain Node.
-
-import type { SlotEntry } from "../../support/evals.ts";
 import type { ScenarioWorld } from "../../support/scenario.ts";
+import type { SlotEntry } from "../../support/evals.ts";
 
 export interface P19SlotWorld extends ScenarioWorld {
   /** The agent's replies in the chat `chat` labels (the trial's one chat is `c1`), in order. */

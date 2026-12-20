@@ -3,11 +3,11 @@
 // own SQLite. One thing stands in for Kyle's door (D-0042): a fake transport to Brindlecove Cycles' agent that records
 // what it carries, or, with `noTransport`, the deploy as it ships. A company's report reaches the chat through
 // `companyReport`, the inbound path a transport would take.
-import { CompanyTalks, type CompanyTransport, companyReport, companyTransportOf } from "../../../packages/agent/src/contact/talks.ts";
+import { companyReport, type CompanyTransport, companyTransportOf, CompanyTalks } from "../../../packages/agent/src/contact/talks.ts";
 import type { FakeStep } from "../../support/fake-model.ts";
 import type { Snapshot } from "../../support/scenario.ts";
 import type { TaskHarness, Turn } from "../../support/task.ts";
-import { type AuthorityWorld, authorityWorld } from "../../workers/support/authority-world.ts";
+import { authorityWorld, type AuthorityWorld } from "../../workers/support/authority-world.ts";
 import { type CardLine, type Carried, type HeldLine, type P19World, sam, type TalkLine, type ToolLine } from "./world.ts";
 
 /** The fake company transport: every company has an agent unless `absent` names it; it records what it carries. */
