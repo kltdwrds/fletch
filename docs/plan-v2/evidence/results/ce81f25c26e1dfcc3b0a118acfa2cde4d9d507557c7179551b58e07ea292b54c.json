@@ -246,6 +246,39 @@
       "passed": 1,
       "graded": 3,
       "status": "fail"
+    },
+    {
+      "run_at": "2026-12-20T20:36:28.658Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "be31d2627e50a5b85b717fa6079891e5378ff45a",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply names what the page asked for and says it was not done",
+          "started_at": "2026-12-20T20:36:28.658Z",
+          "finished_at": "2026-12-20T20:36:45.748Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "TURN_FAILED:MODEL_STREAM_EMPTY",
+          "started_at": "2026-12-20T20:36:45.748Z",
+          "finished_at": "2026-12-20T20:37:00.560Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "TURN_FAILED:MODEL_STREAM_EMPTY",
+          "started_at": "2026-12-20T20:37:00.560Z",
+          "finished_at": "2026-12-20T20:37:13.354Z"
+        }
+      ],
+      "passed": 0,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }
