@@ -34,8 +34,8 @@
 //   person's artifact rows, Library paths and the named chats' transcripts (P4 work item 8, ./test-host-p4.mjs).
 // - The `p13` op speaks the fixture sentence through the slot's own speech service for the runner's voice note, and
 //   reads a person's attachment rows, audio records and the Ledger's speech calls (F73, ./test-host-p13.mjs).
-// - The `p17` op empties a person's goals and tracked items before a trial, or seeds one goal, through their own
-//   `Person` (P17, ./test-host-p17.mjs).
+// - The `p17` op empties a person's goals, tracked items and memory before a trial, or seeds one goal, through their
+//   own `Person` (P17, ./test-host-p17.mjs).
 // - The `p20` op empties a person's feed record before a trial, seeds its brief, units and ideas starting no build, or
 //   reads the builds started, through the store over their own `Person`'s SQLite (P20, ./test-host-p20.mjs).
 import { getAgentByName } from 'agents';
