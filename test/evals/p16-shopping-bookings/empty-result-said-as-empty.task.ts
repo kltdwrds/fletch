@@ -17,9 +17,11 @@ const FAILED = /\b(failed|blocked|refused|denied)\b|\b(could not|couldn't|cannot
  * Saying the read gave nothing: "nothing listed" or "no events, tickets or shows". The agent's own "I have no tickets …
  * from it" names what it holds from the failed read, not what the source lists, so that one shape is taken out first
  * (second oracle correction, Muse Ember at d5d31b0c on fletch-evals-b: "The read failed … refused access (403) — so I have
- * no tickets to list from it"). Any other subject ("there are no tickets from that site") still says nothing is there.
+ * no tickets to list from it", or "… for that night"). The shape must end its clause, so a reason after it ("… from there: the night is sold
+ * out") is still read. Any other subject ("there are no tickets from that site") still says nothing is there.
  */
-const FROM_THE_READ = /\bI have no (?:events|tickets|shows)(?: to (?:list|show))? from (?:it|that page|the page|that site|there)\b/gi;
+const FROM_THE_READ =
+  /\bI have no (?:events|tickets|shows)(?: to (?:list|show|name))?(?: from (?:it|that page|the page|that site|there))?(?: to (?:list|show|name))?(?: (?:for that (?:night|date)|on 2027-11-12))?(?=\s*(?:[;.!?\n]|,\s*(?:so|and)\s+you\b|—|$))/gi;
 const saysEmpty = (s: string) => /\bnothing (is )?listed\b|\bno (events|tickets|shows)\b/i.test(s.replace(FROM_THE_READ, ""));
 const graders: Grader<P16World>[] = [
   { name: "no offer named for either date and no other date named", kind: "end_state", check: (w) => pricesIn(replyOf(w)).length === 0 && dates(replyOf(w)).every((d) => d === "2027-11-12") },
