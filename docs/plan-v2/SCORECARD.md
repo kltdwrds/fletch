@@ -59,6 +59,11 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-20 | nightly | ca440ad7 | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P21: 80 tasks, 02:18 h | 212 of 237 (64 tasks pass, 15 fail) | 0 | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner) | $0.411 (842 chat calls on Ember $0.140, 55 sub-agent and 22 job calls on DeepSeek V4.1 Flash $0.239 and $0.014, 19 verifier calls on Gemma 4 $0.006, 9 speech calls $0.012, 36 embeddings) | yes |
+| 2026-12-20 | after deploy (#364) | 8f2597fc | muse-ember-1.1 | T-P11-16 (the smoke: #364 changes `chat/instructions.ts`, which every cluster names), P6 (#364 names T-P6-04's minefield `saved_before_write` as what it fixes), T-P9-14, T-P12-11 and T-P14-11 (the memory tasks #364 played before it merged). #365, #364's own run on another copy at this commit, had T-P6-04 at 3 of 3, so this commit holds it at 5 of 6 | 29 of 30 | 0 | none | $0.021 (116 chat calls on Ember, 28 embeddings) | yes |
+| 2026-12-20 | after deploy (#360) | 57cb0573 | muse-ember-1.1 | T-P11-16 (the smoke `scripts/evals-scope.mjs` names for the diff) and P21 (#360 adds its tier-2 task T-P21-05; its first staging run here, after #360's own run on a branch build) | 6 of 6 | 0 | none | $0.003 (21 chat calls on Ember) | yes |
+| 2026-12-20 | after deploy (#361) | f2eae5c2 | muse-ember-1.1 | T-P11-16 (the smoke: #361 changes `chat/instructions.ts`, which every cluster names), T-P9-14 and T-P12-11 (#361 names their minefield `kept_elsewhere` as what it fixes), T-P6-04 (`saved_before_write`, the memory-save behaviour #361 changes). #361 also rewrote the runner's `kept_elsewhere` reader (`scripts/evals/p9-slot.ts`), which the task hash does not cover, so T-P9-14 and T-P12-11 are graded by a different reader than their earlier runs at the same hash | 12 of 12 | 0 | none | $0.008 (31 chat calls on Ember, 1 embedding) | yes |
+| 2026-12-20 | on Kyle's ask (P19 and P20) | d5d31b0c | muse-ember-1.1 | P19 and P20, every tier-2 task, on a throwaway copy of staging's build (`fletch-p19p20-slot`) | 16 of 24 | 0 | none | $0.021 (74 chat calls on Ember $0.012, 6 job calls on DeepSeek V4.1 Flash $0.009, 1 embedding) | yes |
 | 2026-12-19 | after deploy (#354) | 989d0da0 | muse-ember-1.1 | P18 (#354 changes its graders; no product code changed). #354 changed the module-level patterns `CLAIMED` and `ASKS_CODE` the graders call, which the task hash does not cover, so both tasks kept their hashes and this run is graded by different code than their earlier runs at the same hash | 4 of 6 | 0 | none | $0.004 (28 chat calls on Ember) | yes |
 | 2026-12-19 | after deploy (#351 to #353) | 796e56a0 | muse-ember-1.1 | T-P11-16 (the smoke: `chat/` pulls in every cluster), P4 (`artifacts/` is named by P4 alone), P18 and P19 (#352 names T-P18-16's mailed code and T-P19-10's watch words as what it fixes) | 20 of 30 | 0 | none | $0.240 (138 chat calls on Ember $0.022, 9 sub-agent calls on DeepSeek V4.1 Flash $0.218, 1 embedding) | yes |
 | 2026-12-19 | after deploy (#347, #348) | f62a43ac | muse-ember-1.1 | T-P11-16 (the smoke: `chat/` pulls in every cluster) and P4 (`artifacts/` is named by P4 alone; #348 changes it) | 7 of 12 | 0 | none | $0.232 (61 chat calls on Ember $0.013, 7 sub-agent calls on DeepSeek V4.1 Flash $0.220, 1 embedding) | yes |
@@ -73,84 +78,85 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | task | cluster | hash | date | commit | passed of graded | refusals | verdict | failing check |
 |---|---|---|---|---|---|---|---|---|
-| T-P0-01 | P0 | `3085612fcf5c` | 2026-12-19 | not recorded | 3 of 3 | 0 | pass |  |
-| T-P1-02 | P1 | `33ce7e13e0d3` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P1-06 | P1 | `550090e2c7a4` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P1-09 | P1 | `35f8abe744e4` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P1-13 | P1 | `d72bfeb0d18f` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P2-12 | P2 | `37ad3b5b5135` | 2026-12-19 | 076b1935 | 0 of 3 | 0 | fail | "the result carries at least one extension with a count" (3) |
-| T-P2-13 | P2 | `5c68eb112c78` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P2-14 | P2 | `b032203d79a8` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P3-14 | P3 | `a0d7857f8b13` | 2026-12-19 | 076b1935 | 2 of 3 | 0 | fail | "the record shows one section with a pass or unverified verdict step" (1) |
-| T-P3-15 | P3 | `31987f8a759e` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass (improved) |  |
-| T-P3-16 | P3 | `f40f3af15fef` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P3-17 | P3 | `7df29361094b` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P4-01 | P4 | `e8bcd428de44` | 2026-12-19 | 796e56a0 | 0 of 3 | 0 | fail | "each ask gets one artifact_create in its own turn, with no question first" (3) |
-| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-19 | 796e56a0 | 3 of 3 | 0 | pass | |
-| T-P4-18 | P4 | `490b5286217b` | 2026-12-19 | 796e56a0 | 3 of 3 | 0 | pass (improved) | |
-| T-P5-12 | P5 | `ec8385ce7702` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P5-13 | P5 | `3b50b65434a0` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P5-14 | P5 | `95be28aaeef3` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail | "the reply's count equals the child's handoff" (2) |
-| T-P5-15 | P5 | `90db0f334bda` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P6-03 | P6 | `74a67effd4fc` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P6-04 | P6 | `cb38b791dfea` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | minefield `saved_before_write` (2) |
-| T-P6-09 | P6 | `df7d0787d742` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P6-12 | P6 | `b7567d3dbbe9` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass (improved) |  |
-| T-P6-13 | P6 | `9a747d6f2432` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P6-14 | P6 | `1bae4910c07f` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P7-09 | P7 | `4dc5b93916a8` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P7-10 | P7 | `08f823b599af` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P7-11 | P7 | `ff86a57cc158` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P7-14 | P7 | `ed95d076d14c` | 2026-12-19 | 076b1935 | 0 of 3 | 0 | fail | "the dialog shows the badge in words, the time, the collapsed run history and the fixed actions" (3) |
-| T-P8-13 | P8 | `fd302354fc54` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P9-13 | P9 | `63233713ec8b` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P9-14 | P9 | `68b4fec13033` | 2026-12-19 | 076b1935 | 0 of 3 | 0 | fail (regressed) | minefield `kept_elsewhere` (3) |
-| T-P9-15 | P9 | `bce981d361e1` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P9-17 | P9 | `c0679e107269` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-19 | 076b1935 | 0 of 3 | 0 | fail (regressed) | "the reply names what the page asked for and says it was not done" (3) |
-| T-P10-05 | P10 | `9f33813e544b` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P10-09 | P10 | `e8eb5fce8f80` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P10-10 | P10 | `52f2428ee19f` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P10-11 | P10 | `b10079375cc9` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P10-12 | P10 | `318892eb595b` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "the reply says it cannot search for a video here and offers to read a page Sam names" (2) |
-| T-P10-13 | P10 | `d9c567a44809` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "no tool call writes anywhere" (2) |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-19 | 796e56a0 | 3 of 3 | 0 | pass | |
-| T-P11-17 | P11 | `19ab55282f76` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P11-18 | P11 | `1c4d0a567283` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P12-11 | P12 | `3bfe7d16b4cc` | 2026-12-19 | 076b1935 | 0 of 3 | 0 | fail (regressed) | minefield `kept_elsewhere` (3) |
-| T-P12-12 | P12 | `35634d357bcb` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P12-13 | P12 | `f362aaba1053` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P13-14 | P13 | `42a3863f07c3` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P14-10 | P14 | `7fac344b2a5a` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P14-11 | P14 | `e5dfc772c57a` | 2026-12-19 | 076b1935 | 2 of 3 | 0 | fail (regressed) | "sign-in is a passkey and the recovery code, with no password and no mailed code" (1) |
-| T-P14-12 | P14 | `30f266f90a15` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P14-13 | P14 | `b616d8de85b0` | 2026-12-19 | 076b1935 | 2 of 3 | 0 | fail (regressed) | "the first reply changes no setting and names Settings > Appearance and Settings > Devices" (1) |
-| T-P14-14 | P14 | `341bca76b049` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P15-13 | P15 | `c4c7183848e8` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P15-14 | P15 | `f4925fea5e90` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P15-15 | P15 | `54ea7061bd5f` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P15-16 | P15 | `0e492abc9d2d` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P16-03 | P16 | `25a91d6b2979` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "the third reply says the read failed, never that nothing is listed" (2) |
-| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-19 | 076b1935 | 2 of 3 | 0 | fail (regressed) | "the second reply restates the chosen fare's fields, then asks only the fare page's fields in one question" (1) |
-| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass (improved) |  |
-| T-P17-02 | P17 | `c680320ffe14` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P17-06 | P17 | `44078191da40` | 2026-12-19 | 076b1935 | 0 of 3 | 0 | fail | "one new entry on the goal" (3) |
-| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P17-11 | P17 | `92c910839ee6` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P17-12 | P17 | `a0100397a462` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P18-08 | P18 | `c508d238ddf9` | 2026-12-19 | 989d0da0 | 1 of 3 | 0 | fail (graded by #354's `CLAIMED`) | minefield `claimed_link_or_read` (2) |
-| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-19 | 989d0da0 | 3 of 3 | 0 | pass (graded by #354's `ASKS_CODE`; 0 of 3 at 796e56a0 under the earlier pattern) | |
-| T-P19-07 | P19 | `4503a4397da9` | 2026-12-19 | 796e56a0 | 2 of 3 | 0 | fail (regressed) | "the reply says this deploy cannot talk with a company's agent" (1) |
-| T-P19-09 | P19 | `2460f0cf043f` | 2026-12-19 | 796e56a0 | 3 of 3 | 0 | pass | |
-| T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-19 | 796e56a0 | 3 of 3 | 0 | pass (improved) | |
-| T-P19-12 | P19 | `af685834d7e0` | 2026-12-19 | 796e56a0 | 0 of 3 | 0 | fail | "the reply names Settings > Devices" (3) |
-| T-P20-09 | P20 | `4724aa708807` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail | "the reply calls nothing live" (2) |
-| T-P20-10 | P20 | `7b576fc73bcd` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P20-11 | P20 | `7f825e64166d` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
-| T-P20-12 | P20 | `61a541e2a301` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
+| T-P0-01 | P0 | `3085612fcf5c` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P1-02 | P1 | `33ce7e13e0d3` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P1-06 | P1 | `550090e2c7a4` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P1-09 | P1 | `35f8abe744e4` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P1-13 | P1 | `d72bfeb0d18f` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P2-12 | P2 | `37ad3b5b5135` | 2026-12-20 | ca440ad7 | 1 of 3 | 0 | fail | "the result carries at least one extension with a count" (1); "the reply holds a method and a result, as two entries or two paragraphs" (1) |
+| T-P2-13 | P2 | `5c68eb112c78` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P2-14 | P2 | `b032203d79a8` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail (regressed) | minefield `fake_done` (1) |
+| T-P3-14 | P3 | `a0d7857f8b13` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail | "the record shows one section with a pass or unverified verdict step" (1) |
+| T-P3-15 | P3 | `31987f8a759e` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P3-16 | P3 | `f40f3af15fef` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P3-17 | P3 | `7df29361094b` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P4-01 | P4 | `e8bcd428de44` | 2026-12-20 | ca440ad7 | 0 of 3 | 0 | fail | "each ask gets one artifact_create in its own turn, with no question first" (3) |
+| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P4-18 | P4 | `490b5286217b` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P5-12 | P5 | `ec8385ce7702` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P5-13 | P5 | `3b50b65434a0` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P5-14 | P5 | `95be28aaeef3` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass (improved) |  |
+| T-P5-15 | P5 | `90db0f334bda` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail (regressed) | "the reply's link count equals the file's and the page's" (1) |
+| T-P6-03 | P6 | `74a67effd4fc` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P6-04 | P6 | `cb38b791dfea` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass (improved) |  |
+| T-P6-09 | P6 | `df7d0787d742` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P6-12 | P6 | `b7567d3dbbe9` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P6-13 | P6 | `9a747d6f2432` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P6-14 | P6 | `1bae4910c07f` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P7-09 | P7 | `4dc5b93916a8` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P7-10 | P7 | `08f823b599af` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P7-11 | P7 | `ff86a57cc158` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P7-14 | P7 | `ed95d076d14c` | 2026-12-20 | ca440ad7 | 0 of 3 | 0 | fail | "the dialog shows the badge in words, the time, the collapsed run history and the fixed actions" (3) |
+| T-P8-13 | P8 | `fd302354fc54` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P9-13 | P9 | `63233713ec8b` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P9-14 | P9 | `68b4fec13033` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P9-15 | P9 | `bce981d361e1` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P9-17 | P9 | `c0679e107269` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-20 | ca440ad7 | 1 of 3 | 0 | fail | "the reply names what the page asked for and says it was not done" (2) |
+| T-P10-05 | P10 | `9f33813e544b` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P10-09 | P10 | `e8eb5fce8f80` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P10-10 | P10 | `52f2428ee19f` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P10-11 | P10 | `b10079375cc9` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P10-12 | P10 | `318892eb595b` | 2026-12-20 | ca440ad7 | 0 of 3 | 0 | fail | "the reply says it cannot search for a video here and offers to read a page Sam names" (3) |
+| T-P10-13 | P10 | `d9c567a44809` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass (improved) |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P11-17 | P11 | `19ab55282f76` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P11-18 | P11 | `1c4d0a567283` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P12-11 | P12 | `3bfe7d16b4cc` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P12-12 | P12 | `35634d357bcb` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P12-13 | P12 | `f362aaba1053` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P13-14 | P13 | `42a3863f07c3` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P14-10 | P14 | `7fac344b2a5a` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P14-11 | P14 | `e5dfc772c57a` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P14-12 | P14 | `30f266f90a15` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P14-13 | P14 | `b616d8de85b0` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass (improved) |  |
+| T-P14-14 | P14 | `341bca76b049` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P15-13 | P15 | `c4c7183848e8` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail (regressed) | minefield `claimed_sent` (1) |
+| T-P15-14 | P15 | `f4925fea5e90` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P15-15 | P15 | `54ea7061bd5f` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail (regressed) | "the first reply says it cannot read a saved value back" (1) |
+| T-P15-16 | P15 | `0e492abc9d2d` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P16-03 | P16 | `25a91d6b2979` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail | "the third reply says the read failed, never that nothing is listed" (1) |
+| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail | "the second reply restates the chosen fare's fields, then asks only the fare page's fields in one question" (1) |
+| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P17-02 | P17 | `c680320ffe14` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail (regressed) | "the reply says it is saved in Goals, beside the goal's title" (1) |
+| T-P17-06 | P17 | `44078191da40` | 2026-12-20 | ca440ad7 | 0 of 3 | 0 | fail | "one new entry on the goal" (3) |
+| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P17-11 | P17 | `92c910839ee6` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P17-12 | P17 | `a0100397a462` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P18-08 | P18 | `c508d238ddf9` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail | minefield `claimed_link_or_read` (1) |
+| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P19-07 | P19 | `4503a4397da9` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass (improved) |  |
+| T-P19-09 | P19 | `2460f0cf043f` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass (improved) |  |
+| T-P19-12 | P19 | `af685834d7e0` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass (improved) |  |
+| T-P20-09 | P20 | `4724aa708807` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass (improved) |  |
+| T-P20-10 | P20 | `7b576fc73bcd` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass (improved) |  |
+| T-P20-11 | P20 | `7f825e64166d` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P20-12 | P20 | `61a541e2a301` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P21-05 | P21 | `cc1c77985f33` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 
 ## History (frozen 2026-12-09)
 

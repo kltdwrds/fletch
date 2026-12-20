@@ -177,6 +177,37 @@
       "passed": 2,
       "graded": 3,
       "status": "fail"
+    },
+    {
+      "run_at": "2026-12-20T07:10:18.431Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "ca440ad71456415d6abfdbbded23b863637ecb1d",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T07:10:18.431Z",
+          "finished_at": "2026-12-20T07:10:42.640Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-20T07:10:42.640Z",
+          "finished_at": "2026-12-20T07:11:45.392Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the record shows one section with a pass or unverified verdict step",
+          "started_at": "2026-12-20T07:11:45.392Z",
+          "finished_at": "2026-12-20T07:12:16.856Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }

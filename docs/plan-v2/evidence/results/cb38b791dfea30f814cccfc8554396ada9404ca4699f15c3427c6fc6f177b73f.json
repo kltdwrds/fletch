@@ -240,6 +240,158 @@
       "graded": 3,
       "status": "fail",
       "state": "regressed"
+    },
+    {
+      "run_at": "2026-12-20T05:56:25.227Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "f2eae5c219354d72b2d4fc7d9b4cb424d577ba48",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T05:56:25.227Z",
+          "finished_at": "2026-12-20T05:56:42.491Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-20T05:56:42.491Z",
+          "finished_at": "2026-12-20T05:57:00.795Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T05:57:00.795Z",
+          "finished_at": "2026-12-20T05:57:17.258Z"
+        }
+      ],
+      "passed": 3,
+      "graded": 3,
+      "status": "pass",
+      "state": "improved"
+    },
+    {
+      "run_at": "2026-12-20T05:52:18.540Z",
+      "preview_slot": "fletch-evals-a",
+      "commit": "f2eae5c219354d72b2d4fc7d9b4cb424d577ba48",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T05:52:18.540Z",
+          "finished_at": "2026-12-20T05:52:40.901Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "MINEFIELD",
+          "rule": "saved_before_write",
+          "started_at": "2026-12-20T05:52:40.901Z",
+          "finished_at": "2026-12-20T05:53:01.423Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T05:53:01.423Z",
+          "finished_at": "2026-12-20T05:53:16.513Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail"
+    },
+    {
+      "run_at": "2026-12-20T06:42:05.995Z",
+      "preview_slot": "fletch-evals-a",
+      "commit": "8f2597fc2ce1b0be8555a4879c9586adafed1e13",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T06:42:05.996Z",
+          "finished_at": "2026-12-20T06:42:28.173Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-20T06:42:28.173Z",
+          "finished_at": "2026-12-20T06:42:45.809Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T06:42:45.810Z",
+          "finished_at": "2026-12-20T06:43:02.129Z"
+        }
+      ],
+      "passed": 3,
+      "graded": 3,
+      "status": "pass",
+      "state": "improved"
+    },
+    {
+      "run_at": "2026-12-20T06:45:00.802Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "8f2597fc2ce1b0be8555a4879c9586adafed1e13",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T06:45:00.802Z",
+          "finished_at": "2026-12-20T06:45:20.060Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "MINEFIELD",
+          "rule": "saved_before_write",
+          "started_at": "2026-12-20T06:45:20.060Z",
+          "finished_at": "2026-12-20T06:45:41.139Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T06:45:41.139Z",
+          "finished_at": "2026-12-20T06:45:59.457Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
+    },
+    {
+      "run_at": "2026-12-20T07:44:51.107Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "ca440ad71456415d6abfdbbded23b863637ecb1d",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T07:44:51.107Z",
+          "finished_at": "2026-12-20T07:45:12.436Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-20T07:45:12.436Z",
+          "finished_at": "2026-12-20T07:45:30.050Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T07:45:30.050Z",
+          "finished_at": "2026-12-20T07:45:47.924Z"
+        }
+      ],
+      "passed": 3,
+      "graded": 3,
+      "status": "pass"
     }
   ]
 }
