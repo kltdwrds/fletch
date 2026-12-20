@@ -198,7 +198,7 @@ T-P17-02  must-have  tier 2
   graders: code over the transcript and the goal records
   reference: Muse searched, then created one goal and offered help as a question (`answers/step-2.md`), in the turn
   after step 1's question, which asked which author was meant rather than for a target
-  version_hash: c680320ffe14
+  version_hash: a42749de1ade
   file: test/evals/p17-goals/specific-ask-records.task.ts
 
 T-P17-03  must-have  tier 1
