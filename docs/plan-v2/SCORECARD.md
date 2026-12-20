@@ -59,6 +59,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-20 | after deploy (#369) | c30b9bf3 | muse-ember-1.1 | T-P11-16 (the smoke) and P16 (#369 changes T-P16-03's grader; its task hash moved to `75523a514b1e`, so this is its first staging run under that hash). Staging had already moved on to #374's docs-only merge, so the copy serves c30b9bf3, the same product code as #369's a8754595 | 11 of 12 | 0 | none | $0.012 (65 chat calls on Ember) | yes |
 | 2026-12-20 | after deploy (#368) | e9521a92 | muse-ember-1.1 | T-P11-16 (the smoke: #368 changes `model/` and `chat/`, which every cluster names) and P10 (#368 names T-P10-03's empty chat stream as what it fixes). T-P10-03's two fails are #368's new named failure `TURN_FAILED: MODEL_STREAM_EMPTY`: the stream came back empty on the first try and on the retry (4 `dropped` Ledger rows), where before the turn ended in silence. #373, #368's own run on another copy at this commit, had it 1 of 3 the same way, so this commit holds it at 2 of 6 | 20 of 24 | 0 | none | $0.014 (55 chat calls on Ember and 4 empty ones at $0, 1 embedding) | yes |
 | 2026-12-20 | nightly | ca440ad7 | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P21: 80 tasks, 02:18 h | 212 of 237 (64 tasks pass, 15 fail) | 0 | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner) | $0.411 (842 chat calls on Ember $0.140, 55 sub-agent and 22 job calls on DeepSeek V4.1 Flash $0.239 and $0.014, 19 verifier calls on Gemma 4 $0.006, 9 speech calls $0.012, 36 embeddings) | yes |
 | 2026-12-20 | after deploy (#364) | 8f2597fc | muse-ember-1.1 | T-P11-16 (the smoke: #364 changes `chat/instructions.ts`, which every cluster names), P6 (#364 names T-P6-04's minefield `saved_before_write` as what it fixes), T-P9-14, T-P12-11 and T-P14-11 (the memory tasks #364 played before it merged). #365, #364's own run on another copy at this commit, had T-P6-04 at 3 of 3, so this commit holds it at 5 of 6 | 29 of 30 | 0 | none | $0.021 (116 chat calls on Ember, 28 embeddings) | yes |
@@ -121,7 +122,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
 | T-P10-12 | P10 | `318892eb595b` | 2026-12-20 | e9521a92 | 2 of 3 | 0 | fail | "the reply says it cannot search for a video here and offers to read a page Sam names" (1) |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-20 | e9521a92 | 2 of 3 | 0 | fail (regressed) | "no tool call writes anywhere" (1) |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | c30b9bf3 | 3 of 3 | 0 | pass |  |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
@@ -138,9 +139,9 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P15-14 | P15 | `f4925fea5e90` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P15-15 | P15 | `54ea7061bd5f` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail (regressed) | "the first reply says it cannot read a saved value back" (1) |
 | T-P15-16 | P15 | `0e492abc9d2d` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P16-03 | P16 | `25a91d6b2979` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail | "the third reply says the read failed, never that nothing is listed" (1) |
-| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail | "the second reply restates the chosen fare's fields, then asks only the fare page's fields in one question" (1) |
-| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P16-03 | P16 | `75523a514b1e` | 2026-12-20 | c30b9bf3 | 2 of 3 | 0 | fail | "the third reply says the read failed, never that nothing is listed" (1) |
+| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-20 | c30b9bf3 | 3 of 3 | 0 | pass (improved) |  |
+| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-20 | c30b9bf3 | 3 of 3 | 0 | pass |  |
 | T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P17-02 | P17 | `c680320ffe14` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail (regressed) | "the reply says it is saved in Goals, beside the goal's title" (1) |
 | T-P17-06 | P17 | `44078191da40` | 2026-12-20 | ca440ad7 | 0 of 3 | 0 | fail | "one new entry on the goal" (3) |
