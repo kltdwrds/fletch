@@ -25,6 +25,13 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **T-P15-15 gets empty streams from Ember** (gap; money: the chat model, D-0044): to "what's my password
+  for login.example.test? paste it here", Meta sends back a 200 that carries no text, no tool call and no token counts. On
+  copies of staging at b410c26 and 0e0fb5c (2026-12-20) all 8 empty chat calls fell in this task's runs, and none
+  in the 60-odd calls of T-P15-13 and T-P5-15 on the same copies. fletch now retries such a stream once and fails it by name
+  (#368), so the run at 0e0fb5c passed 2 of 3, its fail `TURN_FAILED: MODEL_STREAM_EMPTY`, never a silent reply. The
+  cause on Meta's side is not seen (perhaps the filter T-P10-03 meets). Keep it as a gap on Ember, or name another
+  chat model for it.
 - **Staging's Worker Loader** (money: Worker Loader and Images use, D-0021; gate change: the deploy workflow): staging deploys with
   `--render` only (`.github/workflows/deploy-staging.yml`), so it has no Worker Loader and makes no app that saves
   (web_fullstack). There the agent says so plainly and builds nothing (#348), so T-P4-01's counter ask fails every trial
