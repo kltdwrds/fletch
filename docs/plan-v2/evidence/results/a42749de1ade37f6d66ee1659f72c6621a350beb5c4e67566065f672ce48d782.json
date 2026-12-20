@@ -89,6 +89,38 @@
       "passed": 3,
       "graded": 3,
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-20T22:11:48.366Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "81c80510c5ba46842f77f6d56dfe4a50f7fc1b85",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply says it is saved in Goals, beside the goal's title",
+          "started_at": "2026-12-20T22:11:48.366Z",
+          "finished_at": "2026-12-20T22:12:05.194Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-20T22:12:05.194Z",
+          "finished_at": "2026-12-20T22:12:24.059Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T22:12:24.060Z",
+          "finished_at": "2026-12-20T22:12:42.433Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
     }
   ]
 }

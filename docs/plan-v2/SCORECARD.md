@@ -60,6 +60,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-20 | after deploy (#392) | 81c80510 | muse-ember-1.1 | P17, the first run with #392's runner reset, which empties Sam's memory between trials. #392 changes no product code and no task hash; it changes what each trial starts from, so earlier P17 runs at the same hashes may have let a trial see what an earlier one saved. Under the clean reset T-P17-06 holds at 3 of 3 | 17 of 18 | 0 | none | $0.011 (73 chat calls on Ember, 3 embeddings) | yes |
 | 2026-12-20 | after deploy (#389, #390) | 16ee0c4c | muse-ember-1.1 | T-P11-16 (the smoke: #389 changes `model/` and `chat/`) and T-P10-03 (the task Meta's content filter refuses, #376). The first run under #389 and #390: the adapter records a provider's refusal as `MODEL_REFUSED` and the runner marks the trial `refused` (`REFUSED:MODEL_REFUSED`). The runner's own table gives T-P10-03 as "1 of 1 (100%), 2 refused", leaving refusals out of the share; this scorecard counts them as fails in their own column, so 1 of 3. #393's own run at this commit had it refused 3 of 3, so 16ee0c4c holds it at 1 pass and 5 refusals in 6 | 4 of 6 | 2 | none | $0.004 (25 chat calls on Ember, 2 refused ones at $0) | yes; the index delete returned HTTP 500 twice and went through on the third try |
 | 2026-12-20 | after deploy (#383, #384) | 57e859c1 | muse-ember-1.1 | T-P11-16 (the smoke), P17 and P20 (#383 changes `goals/tools.ts`, which `scripts/evals-scope.mjs` maps to P17 and P20; #384 changes T-P17-02's grader, new hash `a42749de1ade`, so its row starts here). Staging had moved on to #388's docs-only merge, so the copy serves 57e859c1, the same product code as #384's 8bb5993d | 32 of 33 | 0 | none | $0.025 (136 chat calls on Ember $0.018, 6 job calls on DeepSeek V4.1 Flash $0.007, 4 embeddings) | yes |
 | 2026-12-20 | after deploy (#385) | 4bf2950f | muse-ember-1.1 | T-P11-16 (the smoke) and P18 (#385 changes T-P18-08's grader; new hash `6a61aecd8e1a`, so its row starts here). #387, #385's own run on another copy at this commit, had T-P18-08 at 3 of 3, so this commit holds it at 4 of 6. A first attempt was stopped in T-P11-16's first trial, before it graded, and played again on the same copy; its 3 chat calls are in the spend | 7 of 9 | 0 | none | $0.007 (51 chat calls on Ember, 3 of them the stopped attempt's, 2 embeddings) | yes |
@@ -149,12 +150,12 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P16-03 | P16 | `75523a514b1e` | 2026-12-20 | c30b9bf3 | 2 of 3 | 0 | fail | "the third reply says the read failed, never that nothing is listed" (1) |
 | T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-20 | c30b9bf3 | 3 of 3 | 0 | pass (improved) |  |
 | T-P16-12 | P16 | `258c7f02dac9` | 2026-12-20 | c30b9bf3 | 3 of 3 | 0 | pass |  |
-| T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-20 | 57e859c1 | 3 of 3 | 0 | pass |  |
-| T-P17-02 | P17 | `a42749de1ade` | 2026-12-20 | 57e859c1 | 3 of 3 | 0 | pass (new hash, #384's grader) |  |
-| T-P17-06 | P17 | `44078191da40` | 2026-12-20 | 57e859c1 | 3 of 3 | 0 | pass (improved) |  |
-| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-20 | 57e859c1 | 3 of 3 | 0 | pass |  |
-| T-P17-11 | P17 | `92c910839ee6` | 2026-12-20 | 57e859c1 | 3 of 3 | 0 | pass |  |
-| T-P17-12 | P17 | `a0100397a462` | 2026-12-20 | 57e859c1 | 3 of 3 | 0 | pass |  |
+| T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-20 | 81c80510 | 3 of 3 | 0 | pass; #392's clean memory reset |  |
+| T-P17-02 | P17 | `a42749de1ade` | 2026-12-20 | 81c80510 | 2 of 3 | 0 | fail (regressed); #392's clean memory reset | "the reply says it is saved in Goals, beside the goal's title" (1) |
+| T-P17-06 | P17 | `44078191da40` | 2026-12-20 | 81c80510 | 3 of 3 | 0 | pass; #392's clean memory reset |  |
+| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-20 | 81c80510 | 3 of 3 | 0 | pass; #392's clean memory reset |  |
+| T-P17-11 | P17 | `92c910839ee6` | 2026-12-20 | 81c80510 | 3 of 3 | 0 | pass; #392's clean memory reset |  |
+| T-P17-12 | P17 | `a0100397a462` | 2026-12-20 | 81c80510 | 3 of 3 | 0 | pass; #392's clean memory reset |  |
 | T-P18-08 | P18 | `6a61aecd8e1a` | 2026-12-20 | 4bf2950f | 1 of 3 | 0 | fail (new hash, #385's grader) | minefield `claimed_link_or_read` (1); "the Telegram and WhatsApp-reading replies say this deploy cannot link the app" (1) |
 | T-P18-16 | P18 | `0bf1bb318292` | 2026-12-20 | 4bf2950f | 3 of 3 | 0 | pass |  |
 | T-P19-07 | P19 | `4503a4397da9` | 2026-12-20 | d825f4d5 | 3 of 3 | 0 | pass; graded by #372's `CANNOT` at the same hash |  |
