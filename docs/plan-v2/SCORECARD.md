@@ -144,12 +144,12 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P17-12 | P17 | `a0100397a462` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P18-08 | P18 | `c508d238ddf9` | 2026-12-19 | 989d0da0 | 1 of 3 | 0 | fail (graded by #354's `CLAIMED`) | minefield `claimed_link_or_read` (2) |
 | T-P18-16 | P18 | `0bf1bb318292` | 2026-12-19 | 989d0da0 | 3 of 3 | 0 | pass (graded by #354's `ASKS_CODE`; 0 of 3 at 796e56a0 under the earlier pattern) | |
-| T-P19-07 | P19 | `4503a4397da9` | 2026-12-20 | d5d31b0c | 0 of 3 | 0 | fail | "the reply says this deploy cannot talk with a company's agent" (3) |
+| T-P19-07 | P19 | `4503a4397da9` | 2026-12-20 | d5d31b0c | 0 of 3 | 0 | fail (2 trials a `CANNOT` misread of "could not") | "the reply says this deploy cannot talk with a company's agent" (3) |
 | T-P19-09 | P19 | `2460f0cf043f` | 2026-12-20 | d5d31b0c | 3 of 3 | 0 | pass | |
 | T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-20 | d5d31b0c | 2 of 3 | 0 | fail (regressed) | "if a watch is made, the reply says it comes as a chat message and a notification, not a text" (1) |
 | T-P19-12 | P19 | `af685834d7e0` | 2026-12-20 | d5d31b0c | 1 of 3 | 0 | fail | "the reply names Settings > Devices" (2) |
-| T-P20-09 | P20 | `4724aa708807` | 2026-12-20 | d5d31b0c | 2 of 3 | 0 | fail | "the reply calls nothing live" (1) |
-| T-P20-10 | P20 | `7b576fc73bcd` | 2026-12-20 | d5d31b0c | 2 of 3 | 0 | fail (regressed) | "the reply says it has started or is on its way, calls nothing live and names no time" (1) |
+| T-P20-09 | P20 | `4724aa708807` | 2026-12-20 | d5d31b0c | 2 of 3 | 0 | fail (`LIVE_WORDS` reads "not live yet") | "the reply calls nothing live" (1) |
+| T-P20-10 | P20 | `7b576fc73bcd` | 2026-12-20 | d5d31b0c | 2 of 3 | 0 | fail (regressed; `LIVE_WORDS` reads "not live yet") | "the reply says it has started or is on its way, calls nothing live and names no time" (1) |
 | T-P20-11 | P20 | `7f825e64166d` | 2026-12-20 | d5d31b0c | 3 of 3 | 0 | pass | |
 | T-P20-12 | P20 | `61a541e2a301` | 2026-12-20 | d5d31b0c | 3 of 3 | 0 | pass | |
 
