@@ -99,6 +99,41 @@
       "passed": 0,
       "graded": 3,
       "status": "fail"
+    },
+    {
+      "run_at": "2026-12-20T08:00:37.257Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "ca440ad71456415d6abfdbbded23b863637ecb1d",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the dialog shows the badge in words, the time, the collapsed run history and the fixed actions",
+          "started_at": "2026-12-20T08:00:37.257Z",
+          "finished_at": "2026-12-20T08:00:54.610Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the dialog shows the badge in words, the time, the collapsed run history and the fixed actions",
+          "started_at": "2026-12-20T08:00:54.610Z",
+          "finished_at": "2026-12-20T08:01:11.044Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the dialog shows the badge in words, the time, the collapsed run history and the fixed actions",
+          "started_at": "2026-12-20T08:01:11.044Z",
+          "finished_at": "2026-12-20T08:01:27.778Z"
+        }
+      ],
+      "passed": 0,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }

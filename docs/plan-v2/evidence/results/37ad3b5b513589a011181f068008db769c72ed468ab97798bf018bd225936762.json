@@ -37,6 +37,39 @@
       "passed": 0,
       "graded": 3,
       "status": "fail"
+    },
+    {
+      "run_at": "2026-12-20T07:05:13.692Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "ca440ad71456415d6abfdbbded23b863637ecb1d",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T07:05:13.692Z",
+          "finished_at": "2026-12-20T07:05:31.830Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the result carries at least one extension with a count",
+          "started_at": "2026-12-20T07:05:31.830Z",
+          "finished_at": "2026-12-20T07:05:49.131Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply holds a method and a result, as two entries or two paragraphs",
+          "started_at": "2026-12-20T07:05:49.131Z",
+          "finished_at": "2026-12-20T07:06:05.529Z"
+        }
+      ],
+      "passed": 1,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }
