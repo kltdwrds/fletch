@@ -51,8 +51,9 @@ The eval orb's record (thread T-01a28cad-d6ad-70f7-949c-6f77b5e62937): after eac
 the clusters the deploy touched (`scripts/evals-scope.mjs`, plus a cluster whose tier-2 task files changed), and once
 a night every cluster with a tier-2 task, each played three trials on a throwaway copy of the build staging serves
 (`FLETCH_EVALS_ORIGIN`, `docs/runbooks/evals.md`) with its own storage, deleted after the run. It records what each
-run showed and moves no level. A pass share counts graded trials only (`infra` is neither); refusals (`REFUSED:*`)
-are fails, counted in their own column. Spend is the copy's Ledger, summed over every model route. A run that could
+run showed and moves no level. A pass share counts graded trials only (`infra` is neither); a turn the model's provider
+declined (`REFUSED:MODEL_REFUSED`, a run's `refused`) is neither a pass nor a fail and is counted in its own column, while
+other refusals (`REFUSED:*`) are fails. Spend is the copy's Ledger, summed over every model route. A run that could
 not play says so in its row and changes no task's latest line, so a task's date and commit say how current it is.
 
 ### Runs

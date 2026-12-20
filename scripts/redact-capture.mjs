@@ -21,7 +21,7 @@ export const ALLOWLIST = new Set([
   'method', 'path', 'href', 'hrefs', 'role', 'roles', 'tag', 'tags', 'level', 'state', 'arm', 'actor', 'timing', 'finality',
   'surface', 'notification', 'input_class', 'text_class', 'cards', 'scope', 'default', 'asked', 'shape', 'enum',
   'scenario_id', 'cluster', 'run_at', 'dump_version', 'preview_slot', 'records', 'files', 'jobs', 'reactions', 'other',
-  'version', 'hash', 'version_hash', 'commit', 'model', 'passed', 'graded',
+  'version', 'hash', 'version_hash', 'commit', 'model', 'passed', 'graded', 'refused',
 ]);
 const ID_KEY = /(?:_id|Id|_ids|Ids|_at|At)$/;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g;
