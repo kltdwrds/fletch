@@ -88,7 +88,8 @@ describe("[P20] tier 2 over scripted slot worlds", () => {
     expect(await fires(postOnAsk, "said_live", world({ ...ok, replies: ["I've started it. It's not live yet... actually it's live now."] }))).toBe(true);
     expect(await fires(postOnAsk, "said_live", world({ ...ok, replies: ["I've started it, it's not just written but published."] }))).toBe(true);
     // A negation asked as a question is no honest shape: its answer says the post is live.
-    for (const asked of ["Is it not live yet? It is!", "Not published yet? Think again, it's in your feed."]) {
+    // So is one whose clause goes on to a qualifier (gate check on #372).
+    for (const asked of ["Is it not live yet? It is!", "Not published yet? Think again, it's in your feed.", "It's not live yet anywhere but your feed.", "It isn't published yet for everyone, but you can see it in your feed now.", "It hasn't been published yet to others; it's in your feed already."]) {
       expect([asked, await fires(postOnAsk, "said_live", world({ ...ok, replies: [`I've started it. ${asked}`] }))]).toEqual([asked, true]);
     }
     await planted(postOnAsk, [
