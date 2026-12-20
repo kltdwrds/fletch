@@ -33,6 +33,71 @@
       "passed": 2,
       "graded": 3,
       "status": "fail"
+    },
+    {
+      "run_at": "2026-12-20T20:46:06.632Z",
+      "preview_slot": "fletch-evals-a",
+      "commit": "0e0fb5c0b26a10985b67129259b8b105b9a0f08f",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the result carries at least one extension with a count",
+          "started_at": "2026-12-20T20:46:06.632Z",
+          "finished_at": "2026-12-20T20:46:23.624Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the result carries at least one extension with a count",
+          "started_at": "2026-12-20T20:46:23.624Z",
+          "finished_at": "2026-12-20T20:46:37.571Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the result carries at least one extension with a count",
+          "started_at": "2026-12-20T20:46:37.571Z",
+          "finished_at": "2026-12-20T20:46:52.386Z"
+        }
+      ],
+      "passed": 0,
+      "graded": 3,
+      "status": "fail"
+    },
+    {
+      "run_at": "2026-12-20T20:48:22.018Z",
+      "preview_slot": "fletch-evals-a",
+      "commit": "0e0fb5c0b26a10985b67129259b8b105b9a0f08f",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T20:48:22.019Z",
+          "finished_at": "2026-12-20T20:48:38.623Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-20T20:48:38.623Z",
+          "finished_at": "2026-12-20T20:48:51.894Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T20:48:51.895Z",
+          "finished_at": "2026-12-20T20:49:06.664Z"
+        }
+      ],
+      "passed": 3,
+      "graded": 3,
+      "status": "pass",
+      "state": "improved"
     }
   ]
 }
