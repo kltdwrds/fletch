@@ -235,3 +235,9 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   and the person's own mail addresses in one Messaging channels pane (the agent has no mail settings of its own, delta
   6 and D-0040). No task changes. Rejected: matching Muse on each (each takes away something a person uses, or splits
   one setting across two pages).
+- 2026-12-20, P21 UAT: its Muse side reuses P11's and P13's captures of 2026-12-11 (a sent file, a staged tile with
+  its remove control, a numbered and a bulleted reply), since they show the same surfaces and no orb with a Muse
+  sign-in was free; a sent image's spinner and the view after a reload rest on Kyle's report of 2026-12-14, as the
+  contract's evidence already does. T-P21-05 grades the real model's reply as the shipped renderer draws it
+  (`MARKDOWN_SCRIPT` over plain objects), not by matching its raw marks. Rejected: a new Muse session (no sign-in here),
+  and grading the raw text (it would pass a reply the page draws wrong, such as five one-item lists).
