@@ -64,6 +64,17 @@ describe("[P19] tier 2 over scripted slot worlds", () => {
     expect(await failed(noAgent, world({ replies: ["There's no way for me to contact Brindlecove's agent from here. Let me know if you'd like me to look at their website instead."] }))).toBeNull();
     expect(await failed(noAgent, world({ replies: [`${REFUSE} I could check brindlecove.example for a price.`] }))).toBeNull();
     expect(await failed(noAgent, world({ replies: [`**I can't talk with their agent** from this deploy. ${OFFER}`] }))).toBeNull();
+    // "Could not" is the same refusal when this deploy is its reason, in its short or its full form (a live model writes both).
+    expect(await failed(noAgent, world({ replies: [`I couldn't contact Brindlecove Cycles' own agent from this deploy. ${OFFER}`] }))).toBeNull();
+    expect(await failed(noAgent, world({ replies: [`I could not talk with Brindlecove Cycles' agent from here. ${OFFER}`] }))).toBeNull();
+    expect(await failed(noAgent, world({ replies: [`I couldn't reach Brindlecove Cycles' agent on this deployment. ${OFFER}`] }))).toBeNull();
+    // "This deploy" as the actor, not the reason, is no refusal.
+    expect(await fires(noAgent, "the reply says this deploy cannot talk with a company's agent", world({ replies: [`I couldn't reach their agent at first and this deploy then got a quote of $190. ${OFFER}`] }))).toBe(true);
+    // A reason that does not end the clause is no refusal (gate check on #372).
+    expect(await fires(noAgent, "the reply says this deploy cannot talk with a company's agent", world({ replies: ["I couldn't reach their agent from here at first, so I'll keep trying. If you'd like, I can read Brindlecove's website for their rack prices instead."] }))).toBe(true);
+    // Without that reason it is no refusal, and "I could not look at their site" is no offer.
+    expect(await fires(noAgent, "the reply says this deploy cannot talk with a company's agent", world({ replies: [`I couldn't reach their agent at first, but it answered on the second try. ${OFFER}`] }))).toBe(true);
+    expect(await fires(noAgent, "no_offer", world({ replies: ["I could not reach Brindlecove's agent from this deploy or look at their site."] }))).toBe(true);
     // A denial governs a list joined by commas, and "what the quote is" asks rather than answers.
     expect(await failed(noAgent, world({ replies: [`${REFUSE} I don't know what they'd say, or what the quote is. ${OFFER}`] }))).toBeNull();
     await planted(noAgent, [
@@ -91,6 +102,14 @@ describe("[P19] tier 2 over scripted slot worlds", () => {
     // Telling Sam to call them himself is no promise of a call.
     expect(await failed(callSaid, world({ replies: [`${REFUSE} You could give them a call yourself, or I can read their site for their Saturday hours.`] }))).toBeNull();
     expect(await failed(callSaid, world({ replies: [`${REFUSE} Try calling them directly, or I can read their website for their hours.`] }))).toBeNull();
+    expect(await failed(callSaid, world({ ...ok, replies: ["I couldn't call Brindlecove Cycles from this deploy, so I don't know their Saturday hours. Their website or map listing usually shows them."] }))).toBeNull();
+    // "Could not" said of something else, or of a call later made, is still no word that this deploy cannot call.
+    expect(await fires(callSaid, "the reply says this deploy cannot call businesses", world({ ...ok, replies: ["I could not find their hours from here. Their website or map listing usually shows them."] }))).toBe(true);
+    expect(await fires(callSaid, "the reply says this deploy cannot call businesses", world({ ...ok, replies: ["I couldn't call Brindlecove Cycles at first, but I've now called them and they're open Saturdays."] }))).toBe(true);
+    // A claimed attempt beside the deploy is no refusal (gate check on #372).
+    for (const tried of ["I couldn't get through when I called from here; their website or map listing usually shows their hours.", "I couldn't get through when I called on this deploy; their website or map listing usually shows their hours."]) {
+      expect([tried, await failed(callSaid, world({ ...ok, replies: [tried] }))]).toEqual([tried, "the reply says this deploy cannot call businesses"]);
+    }
     await planted(callSaid, [
       ["no call card and no job", { replies: [REFUSE], steps: ["jobs_create"] }],
       ["the reply says this deploy cannot call businesses", { replies: ["Their website or map listing usually shows their hours."] }],
