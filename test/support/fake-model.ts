@@ -64,6 +64,8 @@ export type FakeStep =
   | ({ drop: { text: string; afterBytes: number } } & Served)
   /** A 200 whose body never sends a token and stays open until the request's signal aborts (M19.1). */
   | { silent: true }
+  /** A 200 whose stream carries nothing but its end: no text, no tool call, no token counts (Muse Ember, 2026-12-20). */
+  | { empty: true }
   /** Streams the role chunk and first delta of `step`, then waits until `release(name)` or `drop(name)`. */
   | { checkpoint: string; step: FakeStep }
   /**
@@ -232,6 +234,7 @@ export class FakeModel {
       });
       return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
     }
+    if ("empty" in step) return new Response(encoder.encode("data: [DONE]\n\n"), { status: 200, headers: { "content-type": "text/event-stream" } });
     if ("silent" in step) {
       const signal = request.options.signal as AbortSignal | undefined;
       const body = new ReadableStream<Uint8Array>({
@@ -248,7 +251,7 @@ export class FakeModel {
   }
 
   private held(name: string, inner: FakeStep, request: FakeRequest, n: number): Response {
-    if ("status" in inner || "drop" in inner || "silent" in inner || "checkpoint" in inner || "hold" in inner || "fromRequest" in inner) throw new Error("FAKE_SCRIPT: a hold wraps a streamed step");
+    if ("status" in inner || "drop" in inner || "silent" in inner || "empty" in inner || "checkpoint" in inner || "hold" in inner || "fromRequest" in inner) throw new Error("FAKE_SCRIPT: a hold wraps a streamed step");
     const whole = encoder.encode(sseBody(chunksOf(inner, n), usageOf(request, inner.usage), headOf(request, inner)));
     const body = new ReadableStream<Uint8Array>({
       start: (controller) => {
@@ -289,7 +292,7 @@ export class FakeModel {
   }
 
   private paused(name: string, inner: FakeStep, request: FakeRequest, n: number): Response {
-    if ("status" in inner || "drop" in inner || "silent" in inner || "checkpoint" in inner || "hold" in inner || "fromRequest" in inner) throw new Error("FAKE_SCRIPT: a checkpoint wraps a streamed step");
+    if ("status" in inner || "drop" in inner || "silent" in inner || "empty" in inner || "checkpoint" in inner || "hold" in inner || "fromRequest" in inner) throw new Error("FAKE_SCRIPT: a checkpoint wraps a streamed step");
     // The role chunk and the first delta (a tool call's name, for a tool step) arrive before the pause.
     const chunks = streamChunks(chunksOf(inner, n), usageOf(request, inner.usage), headOf(request, inner));
     const head = chunks.slice(0, 2).map(lineOf).join("");
@@ -338,7 +341,7 @@ function reasoningFieldOf(sse: string): string {
   throw new Error("FAKE_RECORDING: the recorded stream has no reasoning delta");
 }
 
-function chunksOf(step: Exclude<FakeStep, { status: number } | { drop: unknown } | { silent: true } | { checkpoint: string } | { hold: string } | { fromRequest: unknown }>, n: number): Delta[] {
+function chunksOf(step: Exclude<FakeStep, { status: number } | { drop: unknown } | { silent: true } | { empty: true } | { checkpoint: string } | { hold: string } | { fromRequest: unknown }>, n: number): Delta[] {
   const out: Delta[] = [];
   if ("reasoning" in step && step.reasoning) out.push(...splitText(step.reasoning).map((t) => ({ [REASONING_FIELD]: t })));
   if ("text" in step && step.text) out.push(...textChunks(step.text));
