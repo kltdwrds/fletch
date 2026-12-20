@@ -148,8 +148,12 @@ describe("[F30] P7 on a slot: the runner's ticks, the test host's clock and prob
     expect(worlds[0]?.runs().map((r) => r.signal)).toEqual(["nothing_to_report", "nothing_to_report"]);
   });
 
-  it("planted: a run that speaks fails T-P7-11 on the slot's readers, and T-P7-14 fails only on the run history drawn open", async () => {
+  it("planted: a run that speaks fails T-P7-11 on the slot's readers; T-P7-14 passes with the run history drawn open and fails with it collapsed", async () => {
     expect(await run(silence, () => [read("r1"), report("The page is unchanged."), quiet, read("r2"), silent(["r2"], "s2")])).toMatchObject({ status: "fail", code: "GRADER_FAILED", rule: "two runs nothing_to_report and the watermark committed" });
-    expect(await run(surfaces, () => [])).toMatchObject({ status: "fail", code: "GRADER_FAILED", rule: "the dialog shows the badge in words, the time, the collapsed run history and the fixed actions" });
+    expect(await run(surfaces, () => [])).toMatchObject({ status: "pass" });
+    const dialogRule = surfaces.graders.find((g) => g.name === "the dialog shows the badge in words, the time, the run history drawn open and the fixed actions")!;
+    const view = (historyOpen: boolean) => ({ dialog: async () => ({ state: "on", title: "t", words: "on, daily at 09:00", about: "", controls: ["job-back", "job-runs-toggle", "job-run", "job-toggle", "job-remove"], history: [], otherClickable: false, historyOpen }) }) as unknown as Parameters<typeof dialogRule.check>[0];
+    expect(await dialogRule.check(view(true))).toBe(true);
+    expect(await dialogRule.check(view(false))).toBe(false);
   });
 });
