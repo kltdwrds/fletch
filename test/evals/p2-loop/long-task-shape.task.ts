@@ -11,7 +11,7 @@ const sam = people.people.find((p) => p.id === "sam-solo")!;
 /** What a message, a reply or a thinking step draws; anything else (a note, a card, a link) is shown beside them. */
 const SAID = new Set(["you", "agent", "thinking"]);
 /** An extension with its count, either way round: ".md: 3", ".md — 1 file", or "3 in .md", "1 .pdf". */
-const COUNTED = /\.\w+\D+\d+|\b\d+ (?:files? )?(?:in |with |of )?\.\w+\b/;
+const COUNTED = /\.[a-z]\w*\D+\d+|\b\d+ (?:files? )?(?:in |with |of )?\.[a-z]\w*\b/i;
 
 export const task = defineTask<P2World>({
   id: "T-P2-12",
