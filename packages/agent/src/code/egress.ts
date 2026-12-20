@@ -156,7 +156,7 @@ export class AppEgress extends WorkerEntrypoint<Env, AppEgressProps> {
 
 /** What `codeFor` needs of the Chat object: its env and its own `ctx.exports`. */
 export interface CodeHost {
-  env: { LOADER?: LoaderLike; CODE_MODE?: string; TENANT_ID: string; VAULT: { get(id: DurableObjectId): unknown; idFromName(name: string): DurableObjectId } };
+  env: { LOADER?: LoaderLike; TENANT_ID: string; VAULT: { get(id: DurableObjectId): unknown; idFromName(name: string): DurableObjectId } };
   exports: { Egress(options: { props: EgressProps }): Fetcher };
 }
 
@@ -184,8 +184,6 @@ export function codeFor(host: CodeHost, person: string): CodeApi {
   const loader = host.env.LOADER;
   // A deploy without the Worker Loader binding refuses every run in words; nothing is loaded or sent.
   if (!loader) return { run: async () => unavailable("code", "Code Mode needs the Worker Loader binding, which this deploy does not have") };
-  // A deploy may bind the loader for apps alone (staging, 2026-12-20): Code Mode then refuses the same way.
-  if (host.env.CODE_MODE === "off") return { run: async () => unavailable("code", "Code Mode is turned off on this deploy; its Worker Loader serves apps only") };
   const vault = () => host.env.VAULT.get(host.env.VAULT.idFromName(tenant)) as { surrogate(person: string, ref: string): Promise<{ ok: true; token: string } | { ok: false; code: string; reason: string }> };
   return codeApi({
     loader,

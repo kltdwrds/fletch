@@ -58,7 +58,7 @@ export type RunResult =
       loaded: boolean;
     }
   | RunFailure
-  /** HOST_CODE_UNAVAILABLE: the deploy has no Worker Loader binding, or sets CODE_MODE=off for chat (`codeFor`). */
+  /** HOST_CODE_UNAVAILABLE: the deploy has no Worker Loader binding (`codeFor`). */
   | HostFailure;
 
 /** What the runner needs of the loader; the real `LOADER` binding and a test fake both fit. */

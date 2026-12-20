@@ -244,7 +244,10 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
 - 2026-12-20, staging's paid features: asked in KYLE.md whether staging should turn on the Worker Loader and Images
   (D-0021) so P4's app-building case can pass there, Kyle answered, in his words, "Turn them on". The staging deploy
   now runs `pnpm preview staging deploy --paid --render`, so staging builds apps that save and T-P4-01 can pass on
-  its build. The cost is Worker Loader and Images use on staging. Code Mode stays off on staging: the same loader
-  would also let chat run model-written code with the person's credentials, and his answer covered spend and apps
-  that save, not that. Staging's slot config sets `CODE_MODE=off`, so Code Mode refuses there as it did before, and
-  it turns on only if Kyle says so. Rejected: keeping staging on the free bindings (P4 could never lock there).
+  its build. The cost is Worker Loader and Images use on staging. Rejected: keeping staging on the free bindings
+  (P4 could never lock there).
+- 2026-12-20, Code Mode on staging: the same Worker Loader also turns on chat's Code Mode, where model-written code
+  can reach the web with the owner's saved connector sign-ins, which "Turn them on" did not cover. Asked "Should Code
+  Mode run on fletch staging, using your connector credentials?", Kyle answered, in his words, "Turn Code Mode on"
+  (4:14 PM ET). Staging's `--paid` deploy therefore carries Code Mode as well as apps, with no staging-only switch.
+  Rejected: keeping Code Mode refused on staging while apps use the loader.

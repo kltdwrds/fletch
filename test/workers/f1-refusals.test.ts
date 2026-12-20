@@ -5,7 +5,6 @@
 import { describe, expect, it } from "vitest";
 import { unavailable } from "@qyvr/host";
 import { attachmentDeps, converterFor } from "../../packages/agent/src/attachments/wiring.ts";
-import { appCodeFor } from "../../packages/agent/src/code/egress.ts";
 import { Company } from "../../packages/agent/src/objects/company.ts";
 import { Ledger } from "../../packages/agent/src/objects/ledger.ts";
 import { Person } from "../../packages/agent/src/objects/person.ts";
@@ -78,20 +77,6 @@ describe("[F1] a host without mail, workspace, render", () => {
     expect(shown).toContain("HOST_CODE_UNAVAILABLE");
     expect(shown).toContain("Code Mode needs the Worker Loader binding, which this deploy does not have");
     expect(net.sent).toEqual([]);
-  });
-
-  it("a deploy whose loader serves apps only (CODE_MODE off, as staging) refuses Code Mode with HOST_CODE_UNAVAILABLE, and loads nothing", async () => {
-    const { w, net, code } = egressWorld([load("code"), call("code_execute", { script: "return 1;" }), { text: "Could not." }], { code: true, codeModeOff: true });
-    await w.say(ada.email, "Compute.");
-    const shown = JSON.stringify(w.fake.requests.at(-1)!.inputs.messages.filter((m: { role: string }) => m.role === "tool"));
-    expect(shown).toContain("HOST_CODE_UNAVAILABLE");
-    expect(shown).toContain("Code Mode is turned off on this deploy");
-    expect(code.loader.loads).toEqual([]);
-    expect(net.sent).toEqual([]);
-    // The same deploy's loader still runs an app's action: CODE_MODE turns off chat's Code Mode, never apps.
-    const app = appCodeFor({ env: code.host.env, exports: { AppEgress: () => ({ fetch: async () => new Response(null, { status: 599 }) }) as unknown as Fetcher } }, ada.email);
-    expect(await app("tally").run({ script: "return input + 1;", input: 2 })).toMatchObject({ ok: true, result: 3 });
-    expect(code.loader.loads).toHaveLength(1);
   });
 
   it("with no Images binding a HEIC is refused HOST_IMAGES_UNAVAILABLE in words, and a JPEG still ingests", async () => {
