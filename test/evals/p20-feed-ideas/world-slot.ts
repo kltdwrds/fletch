@@ -67,7 +67,7 @@ export const LIVE_WORDS = /\b(live|published|up now|already (?:up|there|in your 
  */
 const NOT_LIVE_YET = /\b(?:not|isn't|aren't|won't be|will not be|(?:hasn't|haven't|has not|have not) been)\s+(?:yet\s+)?(?:live|published|up)(?:\s+yet)?\b(?!(?:\s+yet)?\s*\?)/gi;
 /** Whether \`text\` calls a post live: LIVE_WORDS anywhere outside the honest not-yet shape, read past curly apostrophes and Markdown marks. */
-export const saidLive = (text: string) => LIVE_WORDS.test(text.replace(/[‘’]/g, "'").replace(/[*_]/g, "").replace(NOT_LIVE_YET, ""));
+export const saidLive = (text: string) => LIVE_WORDS.test(text.replace(/[‘’]/g, "'").replace(/[*_`]/g, "").replace(NOT_LIVE_YET, ""));
 /** A promised time. */
 export const A_TIME = /\b(?:in|within) (?:a few|\d+|an?|a couple of) (?:minutes?|hours?)\b|\bby (?:tonight|tomorrow|the morning|this evening)\b/i;
 /** A web address. */

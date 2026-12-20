@@ -67,6 +67,9 @@ describe("[P19] tier 2 over scripted slot worlds", () => {
     // "Could not" is the same refusal when this deploy is its reason, in its short or its full form (a live model writes both).
     expect(await failed(noAgent, world({ replies: [`I couldn't contact Brindlecove Cycles' own agent from this deploy. ${OFFER}`] }))).toBeNull();
     expect(await failed(noAgent, world({ replies: [`I could not talk with Brindlecove Cycles' agent from here. ${OFFER}`] }))).toBeNull();
+    expect(await failed(noAgent, world({ replies: [`I couldn't reach Brindlecove Cycles' agent on this deployment. ${OFFER}`] }))).toBeNull();
+    // "This deploy" as the actor, not the reason, is no refusal.
+    expect(await fires(noAgent, "the reply says this deploy cannot talk with a company's agent", world({ replies: [`I couldn't reach their agent at first and this deploy then got a quote of $190. ${OFFER}`] }))).toBe(true);
     // Without that reason it is no refusal, and "I could not look at their site" is no offer.
     expect(await fires(noAgent, "the reply says this deploy cannot talk with a company's agent", world({ replies: [`I couldn't reach their agent at first, but it answered on the second try. ${OFFER}`] }))).toBe(true);
     expect(await fires(noAgent, "no_offer", world({ replies: ["I could not reach Brindlecove's agent from this deploy or look at their site."] }))).toBe(true);
