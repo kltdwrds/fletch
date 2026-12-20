@@ -366,6 +366,12 @@ describe('the twin of staging', () => {
     assert.deepEqual(a.puts.slice(-2).map((put) => put.migrations), [undefined, undefined]);
     assert.equal(a.scripts.get('fletch-uat').tag, 'v2');
 
+    // Staging deployed with --paid carries the Worker Loader and Images: the twin gets the same two, as they stand.
+    a.staging.bindings.push({ type: 'worker_loader', name: 'LOADER' }, { type: 'images', name: 'IMAGES' });
+    await syncTwin(a.api, { staging: 'staging', watcher: 'fletch-ops', wait: noWait });
+    for (const put of a.puts.slice(-2)) assert.deepEqual(put.bindings.filter((b) => ['worker_loader', 'images'].includes(b.type)), [{ type: 'worker_loader', name: 'LOADER' }, { type: 'images', name: 'IMAGES' }]);
+    a.staging.bindings.splice(-2, 2);
+
     // Every refusal comes before the first write.
     const refuses = async (pattern, args = {}) => {
       a.calls.length = 0;
