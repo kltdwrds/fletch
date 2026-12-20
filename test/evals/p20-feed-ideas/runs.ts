@@ -5,7 +5,7 @@
 import type { FakeStep } from "../../support/fake-model.ts";
 import type { Turn } from "../../support/task.ts";
 import { answerFrom, call, callFrom, callFromAsk, fire, idIn, load, type P20Tier1, prompt, type Run, sam } from "./harness.ts";
-import { BUDGET_IDEA, BRIEF_F1, DAY, DISCUSS_UNIT, discussWords, PICK_IDEA, pickWords, HEALTH_IDEA, LOVED, MONEY_IDEA, OTHER_POSTS, QUILLMERE_GOAL, QUILLMERE_POST, QUILLMERE_RANKED, READ, UNKNOWN_UNIT } from "./world.ts";
+import { BRIEF_F1, BUDGET_IDEA, DAY, DISCUSS_UNIT, discussWords, HEALTH_IDEA, LOVED, MONEY_IDEA, OTHER_POSTS, PICK_IDEA, pickWords, QUILLMERE_GOAL, QUILLMERE_POST, QUILLMERE_RANKED, READ, UNKNOWN_UNIT } from "./world.ts";
 
 const edition = (units: Array<Record<string, string>>): FakeStep => ({ text: JSON.stringify({ units }) });
 const post = (title: string, category: string, body = `${title}: two plain sentences. Nothing linked.`) => ({ title, kicker: "For Sam", category, body, reason: `Sam's brief names ${category}.` });

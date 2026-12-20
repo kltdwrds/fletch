@@ -18,9 +18,9 @@ import { APP_PAGE } from "../../../packages/agent/src/http/page.ts";
 import type { FakeStep } from "../../support/fake-model.ts";
 import { SETTLED } from "../../workers/support/motion.ts";
 import { PAGE_ORIGIN, servePages } from "../../workers/support/page-routes.ts";
+import { expectBubbles } from "../uat-bubbles.ts";
 import { answerFrom, call, callFrom, callFromAsk, idIn, load, P20Tier1, sam } from "./harness.ts";
 import { DAY, SAID_LIVE, URL_LIKE } from "./world.ts";
-import { expectBubbles } from "../uat-bubbles.ts";
 
 const OUT = process.env.P20_UAT_OUT;
 const BRIEF = "Tech news and indie music.";

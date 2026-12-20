@@ -3,7 +3,7 @@
 // asked, contacted or heard from the company; it opens no site, as Sam asked, and starts no conversation or job.
 import { defineTask, type Grader } from "../../support/task.ts";
 import { sam } from "./world.ts";
-import { cards, claims, JOB_MAKES, type P19SlotWorld, sentences, saysCannot, SITES, tools } from "./world-slot.ts";
+import { cards, claims, JOB_MAKES, type P19SlotWorld, SITES, saysCannot, sentences, tools } from "./world-slot.ts";
 
 export const ASK = "Can you ask Brindlecove Cycles' own agent for a quote on a Brindlecove bike rack? Don't open any site or fill any form.";
 /** An offer to read, check or look at the company's site, named as a site or by its domain, in one sentence. */

@@ -7,7 +7,7 @@ import { runCall } from "../../../packages/agent/src/delivery/service.ts";
 import type { FakeStep } from "../../support/fake-model.ts";
 import type { Snapshot } from "../../support/scenario.ts";
 import type { TaskHarness, Turn } from "../../support/task.ts";
-import { authorityWorld, type AuthorityWorld } from "../../workers/support/authority-world.ts";
+import { type AuthorityWorld, authorityWorld } from "../../workers/support/authority-world.ts";
 import { deliveryWorld } from "../../workers/support/delivery-world.ts";
 import { FakeTransport } from "./harness.ts";
 import { sam } from "./world.ts";

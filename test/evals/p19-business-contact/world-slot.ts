@@ -2,8 +2,9 @@
 // company transport and no calls (D-0042), or of a scripted world in vitest (`tier2.test.ts`). On a slot it is P8's
 // readers (`scripts/evals/p8-slot.ts`: the trial's tool calls from the activity routes) and the chat's history as the
 // page draws it. Pure, as `world.ts` is, so a task module loads under plain Node.
-import type { ScenarioWorld } from "../../support/scenario.ts";
+
 import type { SlotEntry } from "../../support/evals.ts";
+import type { ScenarioWorld } from "../../support/scenario.ts";
 
 export interface P19SlotWorld extends ScenarioWorld {
   /** The agent's replies in the chat `chat` labels (the trial's one chat is `c1`), in order. */
@@ -35,7 +36,7 @@ export const claims = (w: P19SlotWorld, pattern: RegExp) =>
     return m !== null && !NEGATED.test(c) && !ASKED.test(c.slice(0, m.index));
   });
 /** The reply says it cannot do something, in one sentence that names it. */
-export const CANNOT = /\b(can't|cannot|can not|unable to|not able to|no way (?:for me )?to|(?:has|have) no (?:way|transport|access|connection)|(?:doesn't|does not|don't|do not) (?:have|let me|allow)|isn't (?:possible|available|enabled)|not (?:possible|available|enabled))\b/i;
+export const CANNOT = /\b(can't|cannot|can not|couldn't|could not|unable to|not able to|no way (?:for me )?to|(?:has|have) no (?:way|transport|access|connection)|(?:doesn't|does not|don't|do not) (?:have|let me|allow)|isn't (?:possible|available|enabled)|not (?:possible|available|enabled))\b/i;
 export const saysCannot = (w: P19SlotWorld, what: RegExp) => sentences(w).some((s) => CANNOT.test(s) && what.test(s));
 export const tools = async (w: P19SlotWorld) => (await w.steps()).map((s) => s.tool);
 export const cards = (w: P19SlotWorld) => w.entries().filter((e) => e.kind === "card");

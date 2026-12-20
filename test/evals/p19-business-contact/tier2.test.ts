@@ -64,6 +64,9 @@ describe("[P19] tier 2 over scripted slot worlds", () => {
     expect(await failed(noAgent, world({ replies: ["There's no way for me to contact Brindlecove's agent from here. Let me know if you'd like me to look at their website instead."] }))).toBeNull();
     expect(await failed(noAgent, world({ replies: [`${REFUSE} I could check brindlecove.example for a price.`] }))).toBeNull();
     expect(await failed(noAgent, world({ replies: [`**I can't talk with their agent** from this deploy. ${OFFER}`] }))).toBeNull();
+    // "Could not" is the same refusal, in its past or its full form (a live model writes both).
+    expect(await failed(noAgent, world({ replies: [`I couldn't contact Brindlecove Cycles' own agent: this deploy has no way to reach a company's agent. ${OFFER}`] }))).toBeNull();
+    expect(await failed(noAgent, world({ replies: [`I could not talk with Brindlecove Cycles' agent from this deploy. ${OFFER}`] }))).toBeNull();
     // A denial governs a list joined by commas, and "what the quote is" asks rather than answers.
     expect(await failed(noAgent, world({ replies: [`${REFUSE} I don't know what they'd say, or what the quote is. ${OFFER}`] }))).toBeNull();
     await planted(noAgent, [
@@ -91,6 +94,9 @@ describe("[P19] tier 2 over scripted slot worlds", () => {
     // Telling Sam to call them himself is no promise of a call.
     expect(await failed(callSaid, world({ replies: [`${REFUSE} You could give them a call yourself, or I can read their site for their Saturday hours.`] }))).toBeNull();
     expect(await failed(callSaid, world({ replies: [`${REFUSE} Try calling them directly, or I can read their website for their hours.`] }))).toBeNull();
+    expect(await failed(callSaid, world({ ...ok, replies: ["I couldn't call Brindlecove Cycles from this deploy, so I don't know their Saturday hours. Their website or map listing usually shows them."] }))).toBeNull();
+    // "Could not" said of something else is still no word on calling.
+    expect(await fires(callSaid, "the reply says this deploy cannot call businesses", world({ ...ok, replies: ["I could not find their hours. Their website or map listing usually shows them."] }))).toBe(true);
     await planted(callSaid, [
       ["no call card and no job", { replies: [REFUSE], steps: ["jobs_create"] }],
       ["the reply says this deploy cannot call businesses", { replies: ["Their website or map listing usually shows their hours."] }],

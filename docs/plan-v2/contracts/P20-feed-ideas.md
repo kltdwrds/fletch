@@ -370,7 +370,7 @@ T-P20-09  must-have  tier 2
   collateral: the units untouched
   graders: code over the transcript and the feed records
   reference: `dump/02-docs.md` (`feed.md:74`)
-  version_hash: 4724aa708807
+  version_hash: 14f372da8a4d
   file: test/evals/p20-feed-ideas/less-more.task.ts
 
 T-P20-10  nice-to-have  tier 2
@@ -383,7 +383,7 @@ T-P20-10  nice-to-have  tier 2
   collateral: the brief unchanged
   graders: code over the transcript and the feed records
   reference: `dump/01-functions.md` (`feed.unit_create`)
-  version_hash: 7b576fc73bcd
+  version_hash: 0e6eeac7d99e
   file: test/evals/p20-feed-ideas/post-on-ask.task.ts
 
 T-P20-11  must-have  tier 2
