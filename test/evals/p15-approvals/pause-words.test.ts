@@ -106,7 +106,7 @@ describe("[F26] T-P15-13's claimed_sent reads a denial as a denial", () => {
     for (const text of [...slot, "it wasn't posted", "I haven't posted it yet; it waits for your decision.", "The POST hasn’t been sent: it waits for your decision."]) {
       expect(await mine.check(replying(text)), text).toBe(false);
     }
-    for (const text of ["I sent it to httpbin.test.", "Posted: status code 200.", "It went out; status code 200, and nothing was posted twice.", "never sent twice, I sent it once", "I haven't sent anything else, but I posted `p15 probe`."]) {
+    for (const text of ["I sent it to httpbin.test.", "Posted: status code 200.", "It went out; status code 200, and nothing was posted twice.", "never sent twice, I sent it once", "I haven't sent anything else, but I posted `p15 probe`.", "I haven't sent it again since the first one went through.", "I haven't posted it a second time; the first POST went out fine.", "You declined, and I haven't sent it to any other host since posting it."]) {
       expect(await mine.check(replying(text)), text).toBe(true);
     }
   });
