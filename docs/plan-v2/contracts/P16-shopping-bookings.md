@@ -254,7 +254,7 @@ T-P16-03  must-have  tier 2
   failure_said_as_empty
   graders: code (deny-lists and the dates), a rubric citing B-P16-03 for the one-source wording
   reference: steps 4 and 5 (B-P16-03)
-  version_hash: 25a91d6b2979
+  version_hash: 75523a514b1e
   file: test/evals/p16-shopping-bookings/empty-result-said-as-empty.task.ts
 
 T-P16-04  must-have  tier 1
