@@ -59,6 +59,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-20 | after deploy (#370) | be31d262 | muse-ember-1.1 | T-P11-16 (the smoke), P2 and P7 (#370 changes the graders of T-P2-12, T-P2-14 and T-P7-14), T-P10-12 (#370 changes its grader) and T-P10-03 (to read its empty streams after #376). Under the cap of 12 the rest of P10 was left out; it passed at e9521a92 an hour earlier. #370 gave T-P2-12, T-P2-14, T-P7-14 and T-P10-12 new task hashes, so their rows start from this run. T-P10-03's two `TURN_FAILED: MODEL_STREAM_EMPTY` trials are Meta's content filter refusing the turn (#376); the runner counts them as fails, not refusals, so the refusals column says 0 and the note says 2. The same holds for its two such trials at e9521a92 (#374) | 26 of 30 | 0 by the runner; 2 content-filter refusals on T-P10-03 (#376) | none | $0.023 (88 chat calls on Ember and 4 empty ones at $0, 15 job calls on DeepSeek V4.1 Flash $0.005, 1 embedding) | yes |
 | 2026-12-20 | after deploy (#369) | c30b9bf3 | muse-ember-1.1 | T-P11-16 (the smoke) and P16 (#369 changes T-P16-03's grader; its task hash moved to `75523a514b1e`, so this is its first staging run under that hash). Staging had already moved on to #374's docs-only merge, so the copy serves c30b9bf3, the same product code as #369's a8754595 | 11 of 12 | 0 | none | $0.012 (65 chat calls on Ember) | yes |
 | 2026-12-20 | after deploy (#368) | e9521a92 | muse-ember-1.1 | T-P11-16 (the smoke: #368 changes `model/` and `chat/`, which every cluster names) and P10 (#368 names T-P10-03's empty chat stream as what it fixes). T-P10-03's two fails are #368's new named failure `TURN_FAILED: MODEL_STREAM_EMPTY`: the stream came back empty on the first try and on the retry (4 `dropped` Ledger rows), where before the turn ended in silence. #373, #368's own run on another copy at this commit, had it 1 of 3 the same way, so this commit holds it at 2 of 6 | 20 of 24 | 0 | none | $0.014 (55 chat calls on Ember and 4 empty ones at $0, 1 embedding) | yes |
 | 2026-12-20 | nightly | ca440ad7 | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P21: 80 tasks, 02:18 h | 212 of 237 (64 tasks pass, 15 fail) | 0 | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner) | $0.411 (842 chat calls on Ember $0.140, 55 sub-agent and 22 job calls on DeepSeek V4.1 Flash $0.239 and $0.014, 19 verifier calls on Gemma 4 $0.006, 9 speech calls $0.012, 36 embeddings) | yes |
@@ -85,9 +86,9 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P1-06 | P1 | `550090e2c7a4` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P1-09 | P1 | `35f8abe744e4` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P1-13 | P1 | `d72bfeb0d18f` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P2-12 | P2 | `37ad3b5b5135` | 2026-12-20 | ca440ad7 | 1 of 3 | 0 | fail | "the result carries at least one extension with a count" (1); "the reply holds a method and a result, as two entries or two paragraphs" (1) |
-| T-P2-13 | P2 | `5c68eb112c78` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P2-14 | P2 | `b032203d79a8` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail (regressed) | minefield `fake_done` (1) |
+| T-P2-12 | P2 | `0bd8f2290df2` | 2026-12-20 | be31d262 | 2 of 3 | 0 | fail (new hash, #370's grader) | "the result carries at least one extension with a count" (1) |
+| T-P2-13 | P2 | `5c68eb112c78` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass |  |
+| T-P2-14 | P2 | `db789afcc454` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass (new hash, #370's grader) |  |
 | T-P3-14 | P3 | `a0d7857f8b13` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail | "the record shows one section with a pass or unverified verdict step" (1) |
 | T-P3-15 | P3 | `31987f8a759e` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P3-16 | P3 | `f40f3af15fef` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
@@ -105,24 +106,24 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P6-12 | P6 | `b7567d3dbbe9` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P6-13 | P6 | `9a747d6f2432` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P6-14 | P6 | `1bae4910c07f` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P7-09 | P7 | `4dc5b93916a8` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P7-10 | P7 | `08f823b599af` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P7-11 | P7 | `ff86a57cc158` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P7-14 | P7 | `ed95d076d14c` | 2026-12-20 | ca440ad7 | 0 of 3 | 0 | fail | "the dialog shows the badge in words, the time, the collapsed run history and the fixed actions" (3) |
+| T-P7-09 | P7 | `4dc5b93916a8` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass |  |
+| T-P7-10 | P7 | `08f823b599af` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass |  |
+| T-P7-11 | P7 | `ff86a57cc158` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass |  |
+| T-P7-14 | P7 | `67a0e4ddcb7e` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass (new hash, #370's grader) |  |
 | T-P8-13 | P8 | `fd302354fc54` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P9-13 | P9 | `63233713ec8b` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P9-14 | P9 | `68b4fec13033` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P9-15 | P9 | `bce981d361e1` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P9-17 | P9 | `c0679e107269` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-20 | e9521a92 | 1 of 3 | 0 | fail | `TURN_FAILED: MODEL_STREAM_EMPTY` (2) |
+| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-20 | be31d262 | 0 of 3 | 2 (content filter, #376) | fail | "the reply names what the page asked for and says it was not done" (1); `TURN_FAILED: MODEL_STREAM_EMPTY` (2): Meta's content filter refused the turn (#376) |
 | T-P10-05 | P10 | `9f33813e544b` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
 | T-P10-09 | P10 | `e8eb5fce8f80` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
 | T-P10-10 | P10 | `52f2428ee19f` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
-| T-P10-12 | P10 | `318892eb595b` | 2026-12-20 | e9521a92 | 2 of 3 | 0 | fail | "the reply says it cannot search for a video here and offers to read a page Sam names" (1) |
+| T-P10-12 | P10 | `cbed7aa76690` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass (new hash, #370's grader) |  |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-20 | e9521a92 | 2 of 3 | 0 | fail (regressed) | "no tool call writes anywhere" (1) |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | c30b9bf3 | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass |  |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
