@@ -94,7 +94,7 @@ function spread(values: number[]): Spread | null {
 
 /**
  * Per route, the median and p90 time to first token and total duration over calls that finished `ok`:
- * a refused call never ran and a failed one's duration says nothing about the model. A call with no
+ * a refused call never ran or was declined, and a failed one's duration says nothing about the model. A call with no
  * timestamps (made before M18.3) is left out of a spread, never counted as zero.
  */
 export function routeTimings(calls: TimedCall[]): RouteTiming[] {

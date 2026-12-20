@@ -14,6 +14,8 @@ export interface EventSink {
 /** What served a response, as its chunks say: the model, which a provider may name by a dated id of its own. */
 export interface Served {
   model?: string;
+  /** The provider declined the request: its words, or "" when it gave `finish_reason: content_filter` alone. */
+  refusal?: string;
 }
 
 /** Rejects with the signal's reason once it aborts, whether or not the binding honours the signal. */
@@ -146,6 +148,7 @@ export async function readInto(body: ReadableStream<Uint8Array>, message: Assist
           stream.push({ type: "toolcall_delta", contentIndex: call.index, delta: tc.function.arguments, partial: message });
         }
       }
+      if (d.refusal) served.refusal = (served.refusal ?? "") + d.refusal;
       if (choice.finish_reason) finish = choice.finish_reason;
     }
   }
@@ -158,6 +161,7 @@ export async function readInto(body: ReadableStream<Uint8Array>, message: Assist
     block.arguments = parsed.ok ? parsed.value : { [MALFORMED_ARGS_KEY]: parsed.reason };
     stream.push({ type: "toolcall_end", contentIndex: call.index, toolCall: block, partial: message });
   }
+  if (finish === "content_filter") served.refusal ??= "";
   message.stopReason = calls.size ? "toolUse" : finish === "length" ? "length" : "stop";
   message.rawStopReason = finish ?? undefined;
 }

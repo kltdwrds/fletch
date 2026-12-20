@@ -13,8 +13,8 @@ import { type ChatProvider, type ModelConfig, NO_VARS_MODELS, providerOf, REASON
 import type { WireMessage, WireTool } from "./wire.ts";
 
 /** The gateway option a call carries under `config`: none unless the deploy configured a gateway. */
-export function gatewayOption(config: ModelConfig = NO_VARS_MODELS): { id: string; collectLog: false } | undefined {
-  return config.gatewayId ? { id: config.gatewayId, collectLog: false } : undefined;
+export function gatewayOption(config: ModelConfig = NO_VARS_MODELS, retry = false): { id: string; collectLog: false; skipCache?: true } | undefined {
+  return config.gatewayId ? { id: config.gatewayId, collectLog: false, ...(retry ? { skipCache: true as const } : {}) } : undefined;
 }
 /**
  * Meta's path under a gateway: the custom provider as the gateway names it, then the chat completions
@@ -70,9 +70,12 @@ export class ModelConfigInvalid extends Error {
   readonly code = "MODEL_CONFIG_INVALID";
 }
 
-/** Sends one request; resolves with the provider's raw response, whatever its status. */
-export function send(ai: Ai, model: string, body: Record<string, unknown>, signal: AbortSignal, config: ModelConfig = NO_VARS_MODELS): Promise<Response> {
-  const gateway = gatewayOption(config);
+/**
+ * Sends one request; resolves with the provider's raw response, whatever its status. A `retry` skips the gateway's
+ * response cache (its TTL is 300 s on qyvr), so a retried attempt reaches the model, never the answer it retries.
+ */
+export function send(ai: Ai, model: string, body: Record<string, unknown>, signal: AbortSignal, config: ModelConfig = NO_VARS_MODELS, retry = false): Promise<Response> {
+  const gateway = gatewayOption(config, retry);
   if (providerOf(model) === "meta") {
     // `modelConfig` names Meta only with a gateway configured; this guards a caller that skipped it.
     if (!gateway) return Promise.reject(new ModelConfigInvalid("Meta is reached only through an AI Gateway; set AI_GATEWAY_ID"));
@@ -80,7 +83,7 @@ export function send(ai: Ai, model: string, body: Record<string, unknown>, signa
     // custom provider is served there and on `/compat`, not by the deprecated universal request, which answers
     // it with 502 (gateway error 2006). The `Ai` type does not declare `fetch` yet; it exists at run time.
     const url = `https://workers-binding.ai/ai-gateway/gateways/${gateway.id}/${META_GATEWAY_PATH}`;
-    const headers = { "content-type": "application/json", "cf-aig-collect-log": String(gateway.collectLog) };
+    const headers = { "content-type": "application/json", "cf-aig-collect-log": String(gateway.collectLog), ...(retry ? { "cf-aig-skip-cache": "true" } : {}) };
     return (ai as unknown as BindingFetch).fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal });
   }
   return ai.run(model as keyof AiModels, body as never, { ...(gateway ? { gateway } : {}), returnRawResponse: true, signal }) as unknown as Promise<Response>;

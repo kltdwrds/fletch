@@ -3,7 +3,10 @@
 // before every model call, whether the run, the person and the tenant are inside their budgets.
 import type { Route } from "../model/routes.ts";
 
-/** How a model call ended; a 429 retried later is its own `rate_limited` row; `refused` never left. */
+/**
+ * How a model call ended; a 429 retried later is its own `rate_limited` row; `refused` never left, or was declined by the
+ * model's provider (`MODEL_REFUSED`, which ran and is timed).
+ */
 export type CallStatus = "ok" | "rate_limited" | "http_error" | "dropped" | "failed" | "refused";
 
 export interface ModelCallRow {
@@ -32,12 +35,14 @@ export interface ModelCallRow {
   /** A speech call's units (F71): its audio's milliseconds in, or its characters out; the row is priced by `speechMicros`. */
   units?: { ms?: number; chars?: number };
   at: number;
-  /** When the request went to the model; null for a call that never ran (`refused`). */
+  /** When the request went to the model; null for a call that never ran (`refused` before it left). */
   startedAt: number | null;
   /** When the first reasoning, text or tool-call delta arrived; null when none did. */
   firstTokenAt: number | null;
   /** When the attempt ended, whatever its status; null for a call that never ran. */
   finishedAt: number | null;
+  /** A `MODEL_REFUSED` row's refusal in the provider's words, at most 200 characters; kept out of `db_query`'s views. */
+  detail?: string | null;
 }
 
 /** Why a call was not admitted; each is checked from the Ledger before the call is made. */
