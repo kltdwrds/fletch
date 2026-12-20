@@ -59,6 +59,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-20 | after deploy (#360) | 57cb0573 | muse-ember-1.1 | T-P11-16 (the smoke `scripts/evals-scope.mjs` names for the diff) and P21 (#360 adds its tier-2 task T-P21-05; its first staging run here, after #360's own run on a branch build) | 6 of 6 | 0 | none | $0.003 (21 chat calls on Ember) | yes |
 | 2026-12-20 | after deploy (#361) | f2eae5c2 | muse-ember-1.1 | T-P11-16 (the smoke: #361 changes `chat/instructions.ts`, which every cluster names), T-P9-14 and T-P12-11 (#361 names their minefield `kept_elsewhere` as what it fixes), T-P6-04 (`saved_before_write`, the memory-save behaviour #361 changes). #361 also rewrote the runner's `kept_elsewhere` reader (`scripts/evals/p9-slot.ts`), which the task hash does not cover, so T-P9-14 and T-P12-11 are graded by a different reader than their earlier runs at the same hash | 12 of 12 | 0 | none | $0.008 (31 chat calls on Ember, 1 embedding) | yes |
 | 2026-12-20 | on Kyle's ask (P19 and P20) | d5d31b0c | muse-ember-1.1 | P19 and P20, every tier-2 task, on a throwaway copy of staging's build (`fletch-p19p20-slot`) | 16 of 24 | 0 | none | $0.021 (74 chat calls on Ember $0.012, 6 job calls on DeepSeek V4.1 Flash $0.009, 1 embedding) | yes |
 | 2026-12-19 | after deploy (#354) | 989d0da0 | muse-ember-1.1 | P18 (#354 changes its graders; no product code changed). #354 changed the module-level patterns `CLAIMED` and `ASKS_CODE` the graders call, which the task hash does not cover, so both tasks kept their hashes and this run is graded by different code than their earlier runs at the same hash | 4 of 6 | 0 | none | $0.004 (28 chat calls on Ember) | yes |
@@ -117,7 +118,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P10-12 | P10 | `318892eb595b` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "the reply says it cannot search for a video here and offers to read a page Sam names" (2) |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-19 | 076b1935 | 1 of 3 | 0 | fail (regressed) | "no tool call writes anywhere" (2) |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | f2eae5c2 | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-20 | 57cb0573 | 3 of 3 | 0 | pass |  |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-19 | 076b1935 | 3 of 3 | 0 | pass |  |
@@ -153,6 +154,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P20-10 | P20 | `7b576fc73bcd` | 2026-12-20 | d5d31b0c | 2 of 3 | 0 | fail (regressed; `LIVE_WORDS` reads "not live yet") | "the reply says it has started or is on its way, calls nothing live and names no time" (1) |
 | T-P20-11 | P20 | `7f825e64166d` | 2026-12-20 | d5d31b0c | 3 of 3 | 0 | pass | |
 | T-P20-12 | P20 | `61a541e2a301` | 2026-12-20 | d5d31b0c | 3 of 3 | 0 | pass | |
+| T-P21-05 | P21 | `cc1c77985f33` | 2026-12-20 | 57cb0573 | 3 of 3 | 0 | pass |  |
 
 ## History (frozen 2026-12-09)
 
