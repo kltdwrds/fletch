@@ -42,6 +42,18 @@ export function goalNamespaces(api: GoalsApi, person: string): Namespace[] {
     return r.ok ? r : fail(r.code, r.reason);
   };
   const detail = (r: Exclude<GoalResult, { ok: false }>) => (r as { record: GoalDetail; changed: boolean }).record;
+  /**
+   * The tracking search's closing line when the person has active goals (B-P17-06): the goals by id and title, and that
+   * work serving one is an entry on it. A model that loaded only the tracking tools searches before creating and otherwise
+   * never sees the goal the item serves. The list stays its own kind alone (B-P17-07).
+   */
+  const goalsBeside = async (kind: GoalRecordKind): Promise<string> => {
+    if (kind !== "tracked") return "";
+    const { records } = (await run({ op: "list", kind: "goal", status: "active" })) as { records: GoalRecord[] };
+    if (!records.length) return "";
+    const goals = records.map((r) => `${r.id}: "${r.title}"`).join("; ");
+    return `\nThe person's active goals: ${goals}. Work that serves one of them (an item due back for it, a check-in, a step toward it) is an entry on that goal through goal_create_entry (load the goals tools), never a tracked item.`;
+  };
   const build = (kind: GoalRecordKind): Namespace => {
     const p = kind === "goal" ? "goal" : "tracking";
     const one = kind === "goal" ? "goal" : "tracked item";
@@ -66,7 +78,7 @@ export function goalNamespaces(api: GoalsApi, person: string): Namespace[] {
       parameters: SearchParams,
       execute: async (_id, a) => {
         const { records } = (await run({ op: "search", kind, query: a.query })) as { records: GoalRecord[] };
-        return text(records.length ? records.map(goalLine).join("\n") : `No ${one} matches.`, { ids: records.map((r) => r.id) });
+        return text(`${records.length ? records.map(goalLine).join("\n") : `No ${one} matches.`}${await goalsBeside(kind)}`, { ids: records.map((r) => r.id) });
       },
     };
     const GetParams = Type.Object({ id: Id(one) });

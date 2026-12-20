@@ -146,6 +146,21 @@ describe("[P17] the goal record (D-0039)", () => {
     await expect(run("goal_create", { title: "12 QUILLMERE novels by end of 2027", current_state: "x", description: "x" })).rejects.toThrow(/^GOAL_EXISTS/);
   });
 
+  it("a tracking search names the active goals and sends work that serves one to it; with none active it names none", async () => {
+    const { g } = world();
+    const run = tools(g);
+    expect(await run("tracking_search", { query: "Quillmere Lantern" })).toBe("No tracked item matches.");
+    const goal = /goal_[0-9a-f-]+/.exec(await run("goal_create", { title: QUILLMERE.title, current_state: "1 of 12 read.", description: QUILLMERE.description, category: "interests" }))![0];
+    const found = await run("tracking_search", { query: "Quillmere Lantern" });
+    expect(found).toMatch(/^No tracked item matches\.\n/);
+    expect(found).toContain(`${goal}: "${QUILLMERE.title}"`);
+    expect(found).toContain("goal_create_entry");
+    expect(await run("tracking_list", {})).not.toContain("Quillmere");
+    expect(await run("goal_search", { query: "Lantern" })).not.toContain("goal_create_entry");
+    await run("goal_set_status", { id: goal, status: "completed", reason: "All twelve read." });
+    expect(await run("tracking_search", { query: "Quillmere Lantern" })).toBe("No tracked item matches.");
+  });
+
   it("a rename never gives an active record another active record's title; a completed one may share it", async () => {
     const { g } = world();
     const a = record(await g.call({ op: "create", kind: "goal", input: QUILLMERE }, sam.email, "agent"));
