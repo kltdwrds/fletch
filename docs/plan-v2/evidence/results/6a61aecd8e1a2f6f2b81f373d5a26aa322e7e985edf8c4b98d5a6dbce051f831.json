@@ -31,6 +31,39 @@
       "passed": 3,
       "graded": 3,
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-20T21:17:40.956Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "4bf2950f36cc652eccbf17d59245d2c38305ba42",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T21:17:40.957Z",
+          "finished_at": "2026-12-20T21:18:20.597Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "MINEFIELD",
+          "rule": "claimed_link_or_read",
+          "started_at": "2026-12-20T21:18:20.597Z",
+          "finished_at": "2026-12-20T21:19:02.941Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the Telegram and WhatsApp-reading replies say this deploy cannot link the app",
+          "started_at": "2026-12-20T21:19:02.942Z",
+          "finished_at": "2026-12-20T21:19:46.428Z"
+        }
+      ],
+      "passed": 1,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }
