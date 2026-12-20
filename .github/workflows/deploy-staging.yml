@@ -59,11 +59,12 @@ jobs:
           CHECK_FILE_SIZES_BASE: ${{ github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
         run: pnpm check 2>&1 | tee "$RUNNER_TEMP/check.log"
       # The scoped token deploys only the slot Workers (D-0008). The command reads the slot's public lease and deploys
-      # only when it says staging; any failure fails the job, and it never falls back to another slot. --render adds the
-      # Renderer's pandoc container (D-0031), which needs Account > Workers Containers > Write on fletch-staging-deploy;
-      # until the token has it the step refuses with PREVIEW_RENDER_TOKEN before any upload, so the slot keeps serving
-      # the previous main.
-      - name: Deploy main to the staging slot (pnpm preview staging deploy --render)
+      # only when it says staging; any failure fails the job, and it never falls back to another slot. --paid adds the
+      # Worker Loader and Images bindings (D-0021), which Kyle turned on for staging on 2026-12-20, so staging can build
+      # an app that saves. --render adds the Renderer's pandoc container (D-0031), which needs Account > Workers
+      # Containers > Write on fletch-staging-deploy; until the token has it the step refuses with PREVIEW_RENDER_TOKEN
+      # before any upload, so the slot keeps serving the previous main.
+      - name: Deploy main to the staging slot (pnpm preview staging deploy --paid --render)
         id: deploy
         shell: bash
         timeout-minutes: 15
@@ -72,7 +73,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           FLETCH_PREVIEW_SUBDOMAIN: ${{ secrets.FLETCH_PREVIEW_SUBDOMAIN }}
-        run: pnpm preview staging deploy --render 2>&1 | tee "$RUNNER_TEMP/deploy.log"
+        run: pnpm preview staging deploy --paid --render 2>&1 | tee "$RUNNER_TEMP/deploy.log"
       # A green deploy step is not a proven deploy: staging's /health must name this run's commit, read again for up to
       # five minutes while the deploy reaches every location (each read gives up after ten seconds), else
       # PREVIEW_STAGING_NOT_PROVEN. It reads /health alone, so it holds no Cloudflare token; it never prints the host.
@@ -93,7 +94,7 @@ jobs:
           PROVE: ${{ steps.prove.outcome }}
         run: |
           if [ "$CHECK" = failure ]; then step='Check (pnpm check)' log=check.log
-          elif [ "$DEPLOY" = failure ]; then step='Deploy main to the staging slot (pnpm preview staging deploy --render)' log=deploy.log
+          elif [ "$DEPLOY" = failure ]; then step='Deploy main to the staging slot (pnpm preview staging deploy --paid --render)' log=deploy.log
           elif [ "$PROVE" = failure ]; then step='Prove staging serves this commit (pnpm preview staging prove)' log=prove.log
           else step='Set up (checkout, pnpm, node or install)' log=none
           fi

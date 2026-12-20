@@ -235,3 +235,8 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   and the person's own mail addresses in one Messaging channels pane (the agent has no mail settings of its own, delta
   6 and D-0040). No task changes. Rejected: matching Muse on each (each takes away something a person uses, or splits
   one setting across two pages).
+- 2026-12-20, staging's paid features: asked in KYLE.md whether staging should turn on the Worker Loader and Images
+  (D-0021) so P4's app-building case can pass there, Kyle answered, in his words, "Turn them on". The staging deploy
+  now runs `pnpm preview staging deploy --paid --render`, so staging builds apps that save and T-P4-01 can pass on
+  its build. The cost is Worker Loader and Images use on staging. Rejected: keeping staging on the free bindings
+  (P4 could never lock there).
