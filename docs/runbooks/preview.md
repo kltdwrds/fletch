@@ -112,7 +112,7 @@ run it again, which rolls it.
 ### The workflow
 
 `.github/workflows/deploy-staging.yml` runs on every push to main, and by hand:
-`gh workflow run deploy-staging.yml --ref main`. It installs, runs `pnpm check`, then `pnpm preview staging deploy --render`
+`gh workflow run deploy-staging.yml --ref main`. It installs, runs `pnpm check`, then `pnpm preview staging deploy --paid --render`
 on the scoped token (`FLETCH_PREVIEW_AUTH=token`), then `pnpm preview staging prove "$GITHUB_SHA"`: the run is green only
 once staging's `/health` names its commit. A failed run opens one `trunk-watch` issue naming the failing step and the
 lines that say why (a refusal code first), or comments on the open one tracking the same step and refusal code
@@ -123,7 +123,9 @@ is never cancelled. A failure fails the job; it never deploys another slot. It r
 `CLOUDFLARE_API_TOKEN` (the `fletch-staging-deploy` token, set by `pnpm preview staging secrets`), `CLOUDFLARE_ACCOUNT_ID` and `FLETCH_PREVIEW_SUBDOMAIN`.
 No lease key: the token already deploys every slot Worker, so a key would prove nothing more, and the deploy does no
 keyed op. Until the conversion has run, each run fails with `PREVIEW_STAGING_NOT_CONVERTED`.
-`--render` deploys the Renderer's pandoc container (D-0031), so `fletch-staging-deploy` needs Account > Workers
+`--paid` adds the Worker Loader and Images bindings (D-0021; Kyle turned them on for staging on 2026-12-20), so staging
+builds apps that save. The same loader turns on chat's Code Mode, where model-written code reaches the web with the
+owner's connector sign-ins; Kyle turned that on for staging too ("Turn Code Mode on", `docs/decisions/log.md`). `--render` deploys the Renderer's pandoc container (D-0031), so `fletch-staging-deploy` needs Account > Workers
 Containers > Write beside its Workers Editor on `fletch-pv-1`: `wrangler deploy` activates the Worker before it creates
 the container application, so the command checks first (`wrangler containers list`). Kyle added that permission in the
 dashboard on 2026-12-10, and `pnpm preview staging secrets` mints both, so a roll keeps it. A token without it fails

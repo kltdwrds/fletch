@@ -31,11 +31,6 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   a refusal, neither a pass nor a fail (#390). On a copy of staging at 16ee0c4 it passed 1 and was refused 2 of 3; the
   earlier `MODEL_STREAM_EMPTY` fails (8 empty calls at b410c26 and 0e0fb5c) were these refusals. Keep it as a gap on
   Ember, or name another chat model for it.
-- **Staging's Worker Loader** (money: Worker Loader and Images use, D-0021; gate change: the deploy workflow): staging deploys with
-  `--render` only (`.github/workflows/deploy-staging.yml`), so it has no Worker Loader and makes no app that saves
-  (web_fullstack). There the agent says so plainly and builds nothing (#348), so T-P4-01's counter ask fails every trial
-  and P4 cannot lock on staging. Adding `--paid` to that deploy (it also adds the Images binding) unblocks T-P4-01 and
-  the eval orb's P4 runs.
 - **P1 waivers** (none: a product call you may reverse): Copy response on the hover row (log 2026-12-19); the agent's chip named
   "Your agent's reaction" (D-0018). `docs/plan-v2/uat/P1-reactions.md`. Accept or reverse.
 - **P2 waivers** (none: a product call you may reverse): the usage line off until `/usage on` (delta 11); a command

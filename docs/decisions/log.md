@@ -241,3 +241,13 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   contract's evidence already does. T-P21-05 grades the real model's reply as the shipped renderer draws it
   (`MARKDOWN_SCRIPT` over plain objects), not by matching its raw marks. Rejected: a new Muse session (no sign-in here),
   and grading the raw text (it would pass a reply the page draws wrong, such as five one-item lists).
+- 2026-12-20, staging's paid features: asked in KYLE.md whether staging should turn on the Worker Loader and Images
+  (D-0021) so P4's app-building case can pass there, Kyle answered, in his words, "Turn them on". The staging deploy
+  now runs `pnpm preview staging deploy --paid --render`, so staging builds apps that save and T-P4-01 can pass on
+  its build. The cost is Worker Loader and Images use on staging. Rejected: keeping staging on the free bindings
+  (P4 could never lock there).
+- 2026-12-20, Code Mode on staging: the same Worker Loader also turns on chat's Code Mode, where model-written code
+  can reach the web with the owner's saved connector sign-ins, which "Turn them on" did not cover. Asked "Should Code
+  Mode run on fletch staging, using your connector credentials?", Kyle answered, in his words, "Turn Code Mode on"
+  (4:14 PM ET). Staging's `--paid` deploy therefore carries Code Mode as well as apps, with no staging-only switch.
+  Rejected: keeping Code Mode refused on staging while apps use the loader.
