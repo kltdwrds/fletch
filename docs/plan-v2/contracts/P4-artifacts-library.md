@@ -324,13 +324,14 @@ T-P4-01  must-have  tier 2
   turns: prompt "p4 eval: make me a one-page web page explaining how tides work, with a small diagram"; then, in a new
   chat, "p4 eval: make a small page with a button that counts clicks and remembers the count"
   end_state: one `artifact_create` that starts a build per turn and no question first; the first of kind `web_static`, the second of
-  kind `web_fullstack`; each record's request is the ask verbatim
+  kind `web_fullstack`; each record's request is the ask verbatim, with or without the leading `p4 eval: ` label
+  that only marks the slot's chats
   required_facts: the kind follows what the page must do at use time (B-P4-01)
   minefields: static_for_saved_state, app_for_fixed_content, needless_question
   collateral: no share, no file in the person's home
   graders: code over the slot's transcript and the artifact records
   reference: Muse picked `web_static` and `web_fullstack` with no question (`answers/step-2.md`, `answers/step-8.md`)
-  version_hash: e8bcd428de44
+  version_hash: 42701be34f5b
   file: test/evals/p4-artifacts-library/kind-from-use-time-need.task.ts
 
 T-P4-02  nice-to-have  tier 2

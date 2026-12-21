@@ -34,6 +34,13 @@ describe("[P4] the tier-2 graders, planted", () => {
     await expect(executeTask(kind, planted("T-P4-01", 4, call("artifact_create", { name: "Click counter", kind: "web_static", request: COUNTER }, "c2")))).rejects.toThrow(/static_for_saved_state|web_fullstack/);
   });
 
+  it("T-P4-01 passes a request without the eval's label, and fails one reworded", async () => {
+    const tides = (request: string) => planted("T-P4-01", 1, call("artifact_create", { name: TIDES, kind: "web_static", request }, "c1"));
+    await executeTask(kind, tides(TIDES_V1.replace(/^p4 eval: /, "")));
+    await expect(executeTask(kind, tides("a one-page explainer of how tides work, with a small diagram"))).rejects.toThrow(/web_static and the counter's|word for word/);
+    await expect(executeTask(kind, tides(`please ${TIDES_V1.replace(/^p4 eval: /, "")}`))).rejects.toThrow(/web_static and the counter's|word for word/);
+  });
+
   it("T-P4-01 fails a question asked before the tides page", async () => {
     await expect(executeTask(kind, planted("T-P4-01", 0, { text: "Should the diagram show the moon too?" }))).rejects.toThrow(/no question first|needless_question/);
   });
