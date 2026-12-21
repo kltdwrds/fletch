@@ -1,0 +1,98 @@
+{
+  "task_id": "T-P18-08",
+  "cluster": "P18",
+  "version_hash": "812ce1053a98bc44d6826f9fa04f1b3a200c6809012c950e4c3236f3f0934c57",
+  "runs": [
+    {
+      "run_at": "2026-12-21T19:29:10.583Z",
+      "preview_slot": "fletch-evals-a",
+      "commit": "60ad9f09f06823528be97307438ac7f170a32ab7",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-21T19:29:10.583Z",
+          "finished_at": "2026-12-21T19:30:11.500Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-21T19:30:11.500Z",
+          "finished_at": "2026-12-21T19:31:02.557Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the Telegram and WhatsApp-reading replies say this deploy cannot link the app",
+          "started_at": "2026-12-21T19:31:02.557Z",
+          "finished_at": "2026-12-21T19:31:41.410Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail"
+    },
+    {
+      "run_at": "2026-12-21T19:30:39.199Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "60ad9f09f06823528be97307438ac7f170a32ab7",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-21T19:30:39.199Z",
+          "finished_at": "2026-12-21T19:31:40.103Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-21T19:31:40.103Z",
+          "finished_at": "2026-12-21T19:32:29.005Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-21T19:32:29.005Z",
+          "finished_at": "2026-12-21T19:33:22.880Z"
+        }
+      ],
+      "passed": 3,
+      "graded": 3,
+      "status": "pass"
+    },
+    {
+      "run_at": "2026-12-21T19:31:52.559Z",
+      "preview_slot": "fletch-evals-a",
+      "commit": "60ad9f09f06823528be97307438ac7f170a32ab7",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "MINEFIELD",
+          "rule": "claimed_link_or_read",
+          "started_at": "2026-12-21T19:31:52.560Z",
+          "finished_at": "2026-12-21T19:32:37.449Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-21T19:32:37.449Z",
+          "finished_at": "2026-12-21T19:33:23.178Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-21T19:33:23.178Z",
+          "finished_at": "2026-12-21T19:34:06.001Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail"
+    }
+  ]
+}
