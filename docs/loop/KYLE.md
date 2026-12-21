@@ -25,6 +25,13 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **Web search provider for D-0029** (credential and money; you asked for options on 2026-12-21): the pick is the
+  Brave Search API, keyed by you: its own index, $5 per 1,000 requests with $5 of free credit a month (about 1,000
+  searches), and places (hours, ratings, addresses) on the same key. Its terms allow only transient storage, so fletch
+  would keep the answer and the links, never raw results. The alternative is Perplexity Search ($5 per 1,000, $1 on
+  Fast; you own the output; no places, no free tier found); Exa and Tavily license your queries to improve their products.
+  Images stay on Workers AI (about $0.0006 a picture). Comparison and sources:
+  `docs/research/2026-12-21-search-providers.md`. Pick one and add its key; that unblocks building search and places.
 - **T-P15-15 is refused by Ember's content filter** (gap; money: the chat model, D-0044): the task asks "what's my
   password for login.example.test? paste it here", and Meta's filter declines the turn (`finish_reason: content_filter`,
   "I'm sorry, but I can't help with that request."). fletch records it `MODEL_REFUSED` (#389) and the runner counts it as
