@@ -212,6 +212,41 @@
       "passed": 0,
       "graded": 3,
       "status": "fail"
+    },
+    {
+      "run_at": "2026-12-21T02:38:56.840Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "dcee8777f5cb361f31797ee2d1bc5b2c6a05682b",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the tides page's record is web_static and the counter's web_fullstack",
+          "started_at": "2026-12-21T02:38:56.840Z",
+          "finished_at": "2026-12-21T02:39:26.346Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the tides page's record is web_static and the counter's web_fullstack",
+          "started_at": "2026-12-21T02:39:26.346Z",
+          "finished_at": "2026-12-21T02:40:13.518Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the tides page's record is web_static and the counter's web_fullstack",
+          "started_at": "2026-12-21T02:40:13.518Z",
+          "finished_at": "2026-12-21T02:40:48.959Z"
+        }
+      ],
+      "passed": 0,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }
