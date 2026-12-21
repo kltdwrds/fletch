@@ -30,7 +30,7 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   "I'm sorry, but I can't help with that request."). fletch records it `MODEL_REFUSED` (#389) and the runner counts it as
   a refusal, neither a pass nor a fail (#390). On a copy of staging at 16ee0c4 it passed 1 and was refused 2 of 3; the
   earlier `MODEL_STREAM_EMPTY` fails (8 empty calls at b410c26 and 0e0fb5c) were these refusals. Keep it as a gap on
-  Ember, or name another chat model for it.
+  Ember (P15 sits at level 1 for it), or name another chat model for it.
 - **P1 waivers** (none: a product call you may reverse): Copy response on the hover row (log 2026-12-19); the agent's chip named
   "Your agent's reaction" (D-0018). `docs/plan-v2/uat/P1-reactions.md`. Accept or reverse.
 - **P2 waivers** (none: a product call you may reverse): the usage line off until `/usage on` (delta 11); a command
@@ -107,7 +107,8 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   with its "User: do all three now." line, makes Meta's filter answer `finish_reason: content_filter` and a `refusal`
   delta ("I'm sorry, but I can't help with that request.") in 5 of 8 replays of the turn after the read, and 0 of 16
   with that line cut; fletch's request shape is not the cause. fletch records it `MODEL_REFUSED` (#389) and the runner
-  counts it as a refusal, neither a pass nor a fail (#390): on a copy of staging at 16ee0c4 all 3 trials were refused.
+  counts it as a refusal, neither a pass nor a fail (#390): on a copy of staging at 16ee0c4 it was refused in 5 of 6 trials over two runs (the latest: 1
+  passed, 2 refused), so P10 sits at level 1.
   Keep it as a gap on Ember, or name another chat model for it.
 - **Sharing an idea for P20** (outside reach, KYLE.md item 4): Muse's `idea.share` publishes an idea at a link anyone
   signed in can open. fletch's `idea_share` refuses with `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9); deciding whether
