@@ -160,15 +160,16 @@ export const REASONING_EFFORT: Partial<Record<Route, ReasoningEffort>> = { chat:
  * 408, a 5xx or a first-token timeout once, as its own Ledger row. `totalMs` bounds the whole call, every
  * retry and Retry-After wait inside it (D-0044), so a turn ends inside it however many attempts it makes.
  * Muse Ember streams no reasoning, so its first token waits for the whole of it. At `high` on fletch's own chat prefix
- * (2026-12-21, 54 calls): first tokens at 1.2 s to 17.2 s, the longest after 5,606 reasoning tokens, at 260 to 330
+ * (2026-12-21, 48 calls): first tokens at 0.8 s to 17.2 s, the longest after 5,606 reasoning tokens, at 260 to 330
  * tokens a second; so reasoning up to the 16,384-token output ceiling can take about 63 s before a first token, and
- * `firstTokenMs` is 90 s. A route absent here waits as long as Workers AI does until it is measured.
+ * `firstTokenMs` is 80 s. Two first-token windows stay inside `totalMs`, so a retry after one still times out as a
+ * first token. A route absent here waits as long as Workers AI does until it is measured.
  */
 export interface CallBounds {
   firstTokenMs: number;
   totalMs: number;
 }
-export const CALL_BOUNDS: Partial<Record<Route, CallBounds>> = { chat: { firstTokenMs: 90_000, totalMs: 180_000 } };
+export const CALL_BOUNDS: Partial<Record<Route, CallBounds>> = { chat: { firstTokenMs: 80_000, totalMs: 180_000 } };
 /** Output ceilings per route where the default is too generous: a verdict is a few lines, a caption a paragraph. */
 const MAX_TOKENS: Partial<Record<Route, number>> = { verifier: 2_048, caption: 1_024 };
 

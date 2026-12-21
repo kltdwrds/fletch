@@ -341,6 +341,22 @@ describe("[F1] with no fallback model, the chat route's total bound holds the wh
     expect(c.rows.map((r) => [r.attempt, r.status])).toEqual([[1, "rate_limited"], [2, "rate_limited"], [3, "rate_limited"]]);
   });
 
+  it("a retry after a first-token timeout still has its whole first-token window inside what is left of the bound", async () => {
+    const c = chatCall(NO_MODEL_VARS, [{ silent: true }, { silent: true }]);
+    await c.fake.requested(1);
+    c.clock.t += BOUNDS.firstTokenMs;
+    c.live().find((t) => t.ms === BOUNDS.firstTokenMs)?.f();
+    await c.fake.requested(2);
+    const [first, total] = c.live().map((t) => t.ms);
+    expect(first).toBe(BOUNDS.firstTokenMs);
+    expect(total).toBe(BOUNDS.totalMs - BOUNDS.firstTokenMs);
+    expect(first).toBeLessThan(total as number);
+    c.live().find((t) => t.ms === BOUNDS.firstTokenMs)?.f();
+    const message = await c.result;
+    expect(message.errorMessage).toMatch(/^MODEL_FIRST_TOKEN_TIMEOUT: /);
+    expect(c.rows.map((r) => r.code)).toEqual(["MODEL_FIRST_TOKEN_TIMEOUT", "MODEL_FIRST_TOKEN_TIMEOUT"]);
+  });
+
   it("on Workers AI, an attempt after a Retry-After wait gets only what is left of the bound", async () => {
     const c = chatCall(NO_MODEL_VARS, [{ status: 429, retryAfter: 50 }, { silent: true }]);
     await c.fake.requested(2);

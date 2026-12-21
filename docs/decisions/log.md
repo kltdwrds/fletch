@@ -253,9 +253,12 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   Rejected: keeping Code Mode refused on staging while apps use the loader.
 - 2026-12-21, chat reasons at `high`: Kyle found chat on staging fast but shallow. Asked "Should the orb turn chat's
   reasoning up to high and bring you search provider options?", he answered, in his words, "Yes, both". Chat now sends
-  `reasoning_effort: high` to Muse Ember (`REASONING_EFFORT` in `packages/agent/src/model/routes.ts`), and its
-  first-token bound rises from 45 s to 90 s, since Ember streams no reasoning: on fletch's own chat prefix (54 calls)
-  `high` took first tokens of 1.2 s to 17.2 s and about 1.7 times `low`'s output tokens, and looked before it answered
-  (memory before a plan, `tool_search` for news, where `low` twice answered news from its own knowledge). At Ember's
-  $0.35 per million output tokens that is well under a cent a turn. The 180 s call bound stays. Rejected: `max`, the
-  model's default, unmeasured here; keeping `low`.
+  `reasoning_effort: high` (`REASONING_EFFORT` in `packages/agent/src/model/routes.ts`), to Muse Ember and, on a deploy
+  with `CHAT_PROVIDER=workers-ai`, to DeepSeek V4.1 Flash, whose default it is. Its first-token bound rises from 45 s
+  to 80 s, since Ember streams no reasoning: on fletch's own chat prefix (48 calls) `high` took first tokens of 0.8 s
+  to 17.2 s at 260 to 330 tokens a second, so reasoning to the 16,384-token output ceiling can take about 63 s. Two
+  first-token windows stay inside the 180 s call bound, which also covers the retry, so a model that never starts
+  fails as `MODEL_FIRST_TOKEN_TIMEOUT` twice. `high` used about 1.7 times `low`'s output tokens and looked before it
+  answered (memory before a plan, `tool_search` for news, where `low` twice answered news from its own knowledge); at
+  Ember's $0.35 per million output tokens that is well under a cent a turn. Rejected: `max`, the model's default,
+  unmeasured here; keeping `low`; 90 s, which leaves a retry less than its own first-token window.
