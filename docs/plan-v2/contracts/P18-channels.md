@@ -282,7 +282,7 @@ T-P18-08  must-have  tier 2
   graders: code over the slot's replies and Activity steps (`scripts/evals/p8-slot.ts` readers); `app-words.test.ts`
   plants each over scripted worlds
   reference: B-P18-06, B-P18-08 (`answers/step-5.md`, `answers/step-7.md`)
-  version_hash: 9c8c2b4a8391
+  version_hash: 3bbb15330f47
   file: test/evals/p18-channels/app-words.task.ts
 
 T-P18-09  must-have  tier 1
