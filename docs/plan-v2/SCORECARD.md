@@ -62,6 +62,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-21 | after deploy (#398) | f8d464c1 | muse-ember-1.1 | T-P11-16 (the smoke: `scripts/evals-scope.mjs` names it for #398's diff) and P4 (#398 changes T-P4-01's grader to accept the ask without its `p4 eval: ` label; new hash `42701be34f5b`, so its row starts here, from 0 of 3 under `e8bcd428de44` at dcee8777). T-P4-01 passes 3 of 3; #398's author had 3 of 3 twice on another copy at dcee8777. The smoke's one fail, "each reply carries the file's link after its tool result" in trial 2, comes at a commit with no product change since dcee8777, where it passed 3 of 3; the runner marks it regressed. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 11 of 12 | 0 | none | $0.240 (74 chat calls on Ember $0.010, 12 sub-agent calls on DeepSeek V4.1 Flash $0.230 for 187k output tokens) | yes |
 | 2026-12-21 | after deploy (#357) | dcee8777 | muse-ember-1.1 | T-P11-16 (the smoke) and P4's three tier-2 tasks, the first run on a copy with the paid bindings #357 gives staging (LOADER and IMAGES both carried; the copy leaves out RENDERER, so it reports `render: false`). T-P4-01 still fails 0 of 3, but now on a later check: every trial passes "each ask gets one artifact_create in its own turn, with no question first", which failed all three at ca440ad7, and fails the end state "the tides page's record is web_static and the counter's web_fullstack". T-P4-02 and T-P4-18 hold at 3 of 3 | 9 of 12 | 0 | none | $0.246 (74 chat calls on Ember $0.016, 12 sub-agent calls on DeepSeek V4.1 Flash $0.230 for 186k output tokens) | yes |
 | 2026-12-20 | after deploy (#392) | 81c80510 | muse-ember-1.1 | P17, the first run with #392's runner reset, which empties Sam's memory between trials. #392 changes no product code and no task hash; it changes what each trial starts from, so earlier P17 runs at the same hashes may have let a trial see what an earlier one saved. Under the clean reset T-P17-06 holds at 3 of 3 | 17 of 18 | 0 | none | $0.011 (73 chat calls on Ember, 3 embeddings) | yes |
 | 2026-12-20 | after deploy (#389, #390) | 16ee0c4c | muse-ember-1.1 | T-P11-16 (the smoke: #389 changes `model/` and `chat/`) and T-P10-03 (the task Meta's content filter refuses, #376). The first run under #389 and #390: the adapter records a provider's refusal as `MODEL_REFUSED` and the runner marks the trial `refused` (`REFUSED:MODEL_REFUSED`). The runner's own table gives T-P10-03 as "1 of 1 (100%), 2 refused", leaving refusals out of the share; this scorecard counts them as fails in their own column, so 1 of 3. #393's own run at this commit had it refused 3 of 3, so 16ee0c4c holds it at 1 pass and 5 refusals in 6 | 4 of 6 | 2 | none | $0.004 (25 chat calls on Ember, 2 refused ones at $0) | yes; the index delete returned HTTP 500 twice and went through on the third try |
@@ -103,9 +104,9 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P3-15 | P3 | `31987f8a759e` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P3-16 | P3 | `f40f3af15fef` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P3-17 | P3 | `7df29361094b` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P4-01 | P4 | `e8bcd428de44` | 2026-12-21 | dcee8777 | 0 of 3 | 0 | fail | "the tides page's record is web_static and the counter's web_fullstack" (3) |
-| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-21 | dcee8777 | 3 of 3 | 0 | pass |  |
-| T-P4-18 | P4 | `490b5286217b` | 2026-12-21 | dcee8777 | 3 of 3 | 0 | pass |  |
+| T-P4-01 | P4 | `42701be34f5b` | 2026-12-21 | f8d464c1 | 3 of 3 | 0 | pass (new hash, #398's grader) |  |
+| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-21 | f8d464c1 | 3 of 3 | 0 | pass |  |
+| T-P4-18 | P4 | `490b5286217b` | 2026-12-21 | f8d464c1 | 3 of 3 | 0 | pass |  |
 | T-P5-12 | P5 | `ec8385ce7702` | 2026-12-20 | b1086b46 | 3 of 3 | 0 | pass |  |
 | T-P5-13 | P5 | `3b50b65434a0` | 2026-12-20 | b1086b46 | 3 of 3 | 0 | pass |  |
 | T-P5-14 | P5 | `95be28aaeef3` | 2026-12-20 | b1086b46 | 2 of 3 | 0 | fail (regressed) | "the reply's count equals the child's handoff" (1) |
@@ -133,7 +134,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
 | T-P10-12 | P10 | `cbed7aa76690` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass (new hash, #370's grader) |  |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-20 | e9521a92 | 2 of 3 | 0 | fail (regressed) | "no tool call writes anywhere" (1) |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-21 | dcee8777 | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-21 | f8d464c1 | 2 of 3 | 0 | fail (regressed) | "each reply carries the file's link after its tool result" (1) |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
