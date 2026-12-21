@@ -117,7 +117,7 @@ export function goalNamespaces(api: GoalsApi, person: string): Namespace[] {
         const extra = a as { category?: string; goal_kind?: string };
         const r = detail(await run({ op: "create", kind, input: { title: a.title, currentState: a.current_state, description: a.description, ...(extra.category ? { category: extra.category } : {}), ...(extra.goal_kind ? { goalKind: extra.goal_kind } : {}) } }));
         // B-P17-02: the reply names the record by its title as saved, so the person can find it under that name.
-        return text(`Recorded ${one} ${r.id}: "${r.title}". ${kind === "goal" ? "It is in the person's Goals." : "It is under Tracking in the person's Goals tab."} Say it is saved there under its title as written here, "${r.title}", before anything else you add.`, { id: r.id });
+        return text(`Recorded ${one} ${r.id}: "${r.title}". ${kind === "goal" ? `It is in the person's Goals. Say it is saved there under its title as written here, "${r.title}", before anything else in your reply.` : "It is under Tracking in the person's Goals tab."}`, { id: r.id });
       },
     };
     const EntryParams = Type.Object({ id: Id(one), ...EntryFields, effective_date: Type.Optional(Type.String({ description: "When it happened, YYYY-MM-DD, only for an earlier day; today when left out. A date still to come, such as a due date, goes in the words." })) });
