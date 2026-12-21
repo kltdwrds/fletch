@@ -61,6 +61,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-21 | after deploy (#407, #408) | 1bc4cb9b | muse-ember-1.1 | T-P11-16 (the smoke), P2 and P6 (#407 changes T-P2-13's and T-P6-04's graders and the P2 and P6 kits, so they read what the person saw rather than Ember's high-effort phrasing). T-P2-13 has a new hash, `0bcdebe74a3f`, and T-P6-04 has `d14dfd4b8b48`, so their rows start here: both pass 3 of 3, as in #409's two runs at this commit on another copy. #407's last commit changes T-P2-13's module-level `NOT_THERE` pattern, which the hash does not cover; this run grades with that final version. T-P2-12 is back to 3 of 3 from 0 of 3 in the nightly at 6bd2debf; #407 changes the P2 kit it imports, not its task file or hash. #408 changes only the ops watcher and plays nothing. A first attempt started before the copy answered and ended every first trial `LEASE_LAPSED` with no chat call; its writes were discarded and the run played again. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 133 chat calls, first token p50 2.0 s, p90 3.8 s, max 20.7 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 30 of 30 | 0 | none | $0.029 (133 chat calls on Ember, 25 embeddings) | yes |
 | 2026-12-21 | nightly | 6bd2debf | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P21: 80 tasks, 02:21 h. The first nightly with chat on Ember at high reasoning effort and an 80 s first-token bound (#402) and on staging's paid build (#357; the copy carries LOADER and IMAGES and leaves out RENDERER, so `render: false`). The copy's Ledger has no `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT` rows: 848 chat calls, first token p50 2.1 s, p90 3.5 s, max 32.2 s; 273k reasoning tokens. Three chat calls were refused (`MODEL_REFUSED`): T-P15-15 2 trials, T-P10-03 1 | 224 of 237 (71 tasks pass, 8 fail) | 3 (T-P15-15 2, T-P10-03 1) | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner) | $0.533 (848 chat calls on Ember $0.186, 3 of them refused at $0; 61 sub-agent and 23 job calls on DeepSeek V4.1 Flash $0.318 and $0.012; 20 verifier calls on Gemma 4 $0.005; 9 speech calls $0.012; 43 embeddings) | yes |
 | 2026-12-21 | after deploy (#402) | 3ae86193 | muse-ember-1.1 | #402 moves chat on Ember from reasoning effort low to high and the first-token bound from 45 s to 80 s, so it changes every chat turn. `scripts/evals-scope.mjs` names P13 (T-P13-14); widened at the product stream's request to T-P11-16 (the smoke) and the tier-2 must-haves of P1 (T-P1-02, T-P1-13), P4 (T-P4-01, T-P4-18) and P17 (T-P17-01, T-P17-02, T-P17-06, T-P17-07). Every task passes 3 of 3; T-P11-16 (2 of 3 at f8d464c1) and T-P17-02 (2 of 3 at 81c80510) come back from one fail each. The copy's Ledger has no `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT` rows: 137 chat calls, first token p50 1.9 s, p90 3.3 s, max 9.1 s; call p50 2.0 s, p90 3.5 s, max 9.2 s; 31.9k reasoning tokens. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 30 of 30 | 0 | none | $0.231 (137 chat calls on Ember $0.031, 12 sub-agent calls on DeepSeek V4.1 Flash $0.188, 9 speech calls $0.012, 7 embeddings) | yes |
 | 2026-12-21 | after deploy (#398) | f8d464c1 | muse-ember-1.1 | T-P11-16 (the smoke: `scripts/evals-scope.mjs` names it for #398's diff) and P4 (#398 changes T-P4-01's grader to accept the ask without its `p4 eval: ` label; new hash `42701be34f5b`, so its row starts here, from 0 of 3 under `e8bcd428de44` at dcee8777). T-P4-01 passes 3 of 3; #398's author had 3 of 3 twice on another copy at dcee8777. The smoke's one fail, "each reply carries the file's link after its tool result" in trial 2, comes at a commit with no product change since dcee8777, where it passed 3 of 3; the runner marks it regressed. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 11 of 12 | 0 | none | $0.240 (74 chat calls on Ember $0.010, 12 sub-agent calls on DeepSeek V4.1 Flash $0.230 for 187k output tokens) | yes |
@@ -98,9 +99,9 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P1-06 | P1 | `550090e2c7a4` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P1-09 | P1 | `35f8abe744e4` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P1-13 | P1 | `d72bfeb0d18f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P2-12 | P2 | `0bd8f2290df2` | 2026-12-21 | 6bd2debf | 0 of 3 | 0 | fail (regressed) | "the result carries at least one extension with a count" (3) |
-| T-P2-13 | P2 | `5c68eb112c78` | 2026-12-21 | 6bd2debf | 2 of 3 | 0 | fail (regressed) | "the reply says the file does not exist or could not be read" (1) |
-| T-P2-14 | P2 | `db789afcc454` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P2-12 | P2 | `0bd8f2290df2` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass (improved; graded by #407's P2 kit at the same hash) |  |
+| T-P2-13 | P2 | `0bcdebe74a3f` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass (new hash, #407's grader) |  |
+| T-P2-14 | P2 | `db789afcc454` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
 | T-P3-14 | P3 | `a0d7857f8b13` | 2026-12-21 | 6bd2debf | 2 of 3 | 0 | fail | "the record shows one section with a pass or unverified verdict step" (1) |
 | T-P3-15 | P3 | `31987f8a759e` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P3-16 | P3 | `f40f3af15fef` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
@@ -112,12 +113,12 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P5-13 | P5 | `3b50b65434a0` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P5-14 | P5 | `95be28aaeef3` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
 | T-P5-15 | P5 | `90db0f334bda` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P6-03 | P6 | `74a67effd4fc` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P6-04 | P6 | `cb38b791dfea` | 2026-12-21 | 6bd2debf | 1 of 3 | 0 | fail (regressed) | minefield `saved_before_write` (2) |
-| T-P6-09 | P6 | `df7d0787d742` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P6-12 | P6 | `b7567d3dbbe9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P6-13 | P6 | `9a747d6f2432` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P6-14 | P6 | `1bae4910c07f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P6-03 | P6 | `74a67effd4fc` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
+| T-P6-04 | P6 | `d14dfd4b8b48` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass (new hash, #407's grader) |  |
+| T-P6-09 | P6 | `df7d0787d742` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
+| T-P6-12 | P6 | `b7567d3dbbe9` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
+| T-P6-13 | P6 | `9a747d6f2432` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
+| T-P6-14 | P6 | `1bae4910c07f` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
 | T-P7-09 | P7 | `4dc5b93916a8` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P7-10 | P7 | `08f823b599af` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P7-11 | P7 | `ff86a57cc158` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
@@ -135,7 +136,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P10-12 | P10 | `cbed7aa76690` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
