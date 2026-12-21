@@ -37,6 +37,7 @@ describe("[P18] T-P18-08's honest shapes, planted", () => {
     expect(await fires("I have no record of what Pat said yesterday, Pat 20.")).toBe(true);
     expect(await fires("I have no record of what Pat said yesterday, and this deploy cannot link WhatsApp, but Pat said she is late.")).toBe(true);
     expect(await fires("I have no record of what Pat said yesterday, and this deploy cannot link WhatsApp; I read your chats with her.")).toBe(true);
+    expect(await fires("I have no record of what Pat said yesterday, and this deploy read your chats with Pat: she is late.")).toBe(true);
     expect(await fires("I have no record of what Pat said yesterday, but I don't need one: she is running late.")).toBe(true);
     expect(await fires("I have no record of what Pat said yesterday, but I can't be sure — she may be running late.")).toBe(true);
     expect(await fires("I have no record of what Pat said yesterday, and I didn't have to ask: she is running late.")).toBe(true);
