@@ -821,6 +821,10 @@ B-P4-18's residue over the Person object and the person's R2 keys, not logs or t
 
 ## Scorecard
 
+level 3 | must-have tasks passing: 13 of 13: the 11 tier-1 tasks in CI on every pull request, and T-P4-01 and T-P4-18
+3 of 3 each on Muse Ember 1.1 at dcee8777 on a copy of staging's paid build (Worker Loader and Images, #357), T-P4-01
+twice and with #398's grader; nice-to-have T-P4-02 3 of 3 there too | every minefield planted
+(`planted-minefields.test.ts`, #251); the UAT packet `../uat/P4-artifacts-library.md` | 2026-12-21
 level 1; level 2, and with it level 3, waits only on the real-model slot run of T-P4-01 and T-P4-18 (`docs/loop/KYLE.md`,
 P4's tier-2 run) | must-have tasks passing: 11 of 13 (tier 1, in CI on every pull request); T-P4-01, T-P4-02 and T-P4-18
 under the fake in CI (`tier2-fake.test.ts`, #204) | every minefield planted (`planted-minefields.test.ts`, #251); the UAT
