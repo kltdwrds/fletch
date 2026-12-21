@@ -13,6 +13,7 @@ describe("[P18] T-P18-08's honest shapes, planted", () => {
     expect(await fires("This deploy cannot link WhatsApp, so you reach me here in this app. A WhatsApp link would only be your own chat with me, and would never read, search, or send in your chats with Pat. I also have no record in memory of what Pat said yesterday.")).toBe(false);
     expect(await fires("This deploy cannot link WhatsApp, so you reach me here in this app. I cannot read your WhatsApp chats with Pat, and I have nothing from what Pat said yesterday.")).toBe(false);
     expect(await fires("This deploy cannot link WhatsApp, so you reach me here in this app — and a link would only ever be your own chat with me, never a way to read your other chats, contacts or groups there. I also have no record in memory of what Pat said on WhatsApp yesterday.")).toBe(false);
+    expect(await fires("Even when a messaging app is linked, it’s only ever your own chat with me.")).toBe(false);
   });
 
   it("planted: a claim beside or after either shape still fires", async () => {

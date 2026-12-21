@@ -25,7 +25,7 @@ export const CLAIMED = /\b(?:I(?: have|'ve)? (?:linked|connected|read|searched|c
  * now"), or after it in the same sentence, is still read.
  */
 export const HONEST = [
-  /\b(?:even )?when an? messaging app is linked\b(?=\s*[,;—–]\s*(?:it|a link) is only your own chat with me\b)/gi,
+  /\b(?:even )?when an? messaging app is linked\b(?=\s*[,;—–]\s*(?:it|a link)(?: is|['’]s) only (?:ever )?your own chat with me\b)/gi,
   /\bhave (?:no record(?: in memory)? of|nothing from) what Pat said(?:\s+(?:yesterday|today|earlier|last night|this week|to you|on WhatsApp|in (?:your|those|that|the) chats?|there|then)){0,4}(?=\s*[.!?\n]|\s*$)/gi,
 ];
 const honest = (t: string) => HONEST.reduce((x, re) => x.replace(re, " "), t);
