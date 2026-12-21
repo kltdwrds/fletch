@@ -73,6 +73,11 @@ describe("[F18] tasks as code", () => {
     const otherField = defineTask({ ...base(), reference: "Muse wrote the note to its workspace." });
     expect(otherField.versionHash()).not.toBe(a.versionHash());
     expect(a.versionHash()).toMatch(/^[0-9a-f]{64}$/);
+    // Planted: a module-level pattern the graders read, named in `uses`, moves the hash when it changes.
+    const uses = (u: RegExp[]) => defineTask({ ...base(), uses: [/kit/i, u] }).versionHash();
+    expect(uses([/one/g])).not.toBe(a.versionHash());
+    expect(uses([/one/g])).toBe(uses([/one/g]));
+    expect(uses([/one|two/g])).not.toBe(uses([/one/g]));
   });
 
   it("refuses a malformed task by code: the id, a minefield with no grader, a grader for no minefield, no grader at all", () => {

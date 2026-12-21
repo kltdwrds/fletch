@@ -6,7 +6,8 @@
 //   test/evals/<cluster>/<task>.test.ts   calls `runTask(task, harness)` under a `[F<n>]` describe
 //
 // `versionHash()` covers every field, a grader by its name, kind and source with comments and whitespace
-// normalised, so a scorer change is a new tier-2 baseline and a comment is not. `defineTask` refuses a malformed
+// normalised, and the module-level patterns its graders read when the task names them in `uses`, so a scorer change is a
+// new tier-2 baseline and a comment is not. `defineTask` refuses a malformed
 // task by code; `runTask` grades it as `defineScenario` grades a scenario (same core, same collateral check, same
 // trace), and `executeTask` is that run as a promise for a test of the runner itself.
 import { createHash } from "node:crypto";
@@ -49,6 +50,8 @@ export interface Task<W extends ScenarioWorld = ScenarioWorld> {
   graders: Grader<W>[];
   /** What Muse did, or what the contract requires. */
   reference: string;
+  /** The module-level patterns and words the graders read (a grader's source names them, not their text), so a change to one moves the hash. */
+  uses?: ReadonlyArray<RegExp | string | ReadonlyArray<RegExp | string>>;
 }
 
 export interface DefinedTask<W extends ScenarioWorld = ScenarioWorld> extends Task<W> {
@@ -91,7 +94,9 @@ export function normaliseSource(src: string): string {
 
 function hashOf<W extends ScenarioWorld>(t: Task<W>): string {
   const graders = t.graders.map((g) => [g.name, g.kind, normaliseSource(g.check.toString())]);
-  const body = JSON.stringify([t.id, t.cluster, t.clauses, t.priority, t.tier, t.setup, t.turns, t.end_state, t.required_facts, t.minefields, t.collateral, graders, t.reference]);
+  const fields: unknown[] = [t.id, t.cluster, t.clauses, t.priority, t.tier, t.setup, t.turns, t.end_state, t.required_facts, t.minefields, t.collateral, graders, t.reference];
+  if (t.uses) fields.push(t.uses.map((u) => (typeof u === "object" && !(u instanceof RegExp) ? u.map(String) : String(u))));
+  const body = JSON.stringify(fields);
   return createHash("sha256").update(body).digest("hex");
 }
 

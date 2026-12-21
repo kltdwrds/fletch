@@ -40,7 +40,7 @@ export interface ChannelProvider {
   send(app: ChannelApp, account: string, text: string): Promise<{ ok: true } | { ok: false; code: string; reason: string }>;
 }
 
-export const NO_PROVIDER: ChannelRefusal = { ok: false, code: "HOST_CHANNELS_UNAVAILABLE", reason: "no messaging provider is configured for this deploy, so no messaging app can be linked here" };
+export const NO_PROVIDER: ChannelRefusal = { ok: false, code: "HOST_CHANNELS_UNAVAILABLE", reason: "no messaging provider is configured, so this deploy cannot link any messaging app" };
 
 /** The deploy's provider: none until Kyle names one (D-0040). */
 export function channelProviderOf(_env: unknown): ChannelProvider | ChannelRefusal {
