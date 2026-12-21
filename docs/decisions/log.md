@@ -251,3 +251,11 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   Mode run on fletch staging, using your connector credentials?", Kyle answered, in his words, "Turn Code Mode on"
   (4:14 PM ET). Staging's `--paid` deploy therefore carries Code Mode as well as apps, with no staging-only switch.
   Rejected: keeping Code Mode refused on staging while apps use the loader.
+- 2026-12-21, chat reasons at `high`: Kyle found chat on staging fast but shallow. Asked "Should the orb turn chat's
+  reasoning up to high and bring you search provider options?", he answered, in his words, "Yes, both". Chat now sends
+  `reasoning_effort: high` to Muse Ember (`REASONING_EFFORT` in `packages/agent/src/model/routes.ts`), and its
+  first-token bound rises from 45 s to 90 s, since Ember streams no reasoning: on fletch's own chat prefix (54 calls)
+  `high` took first tokens of 1.2 s to 17.2 s and about 1.7 times `low`'s output tokens, and looked before it answered
+  (memory before a plan, `tool_search` for news, where `low` twice answered news from its own knowledge). At Ember's
+  $0.35 per million output tokens that is well under a cent a turn. The 180 s call bound stays. Rejected: `max`, the
+  model's default, unmeasured here; keeping `low`.
