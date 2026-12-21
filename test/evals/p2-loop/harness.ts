@@ -17,7 +17,7 @@ import type { ChatLabel, ModelRequest, P2World, Row } from "./world.ts";
 
 export { sam };
 
-type Part = { type: string; text?: string; name?: string };
+type Part = { type: string; text?: string; name?: string; arguments?: { text?: unknown } };
 
 export class P2Tier1World extends P1Tier1World implements P2World {
   readonly starts: number[] = [];
@@ -34,7 +34,7 @@ export class P2Tier1World extends P1Tier1World implements P2World {
     return this.harness(label)
       .rows("SELECT seq, role, body FROM messages ORDER BY seq")
       .map((r) => {
-        const m = JSON.parse(String(r.body)) as { role: string; content: string | Part[]; toolName?: string; isError?: boolean };
+        const m = JSON.parse(String(r.body)) as { role: string; content: string | Part[]; toolName?: string; isError?: boolean; commentary?: boolean };
         const parts: Part[] = typeof m.content === "string" ? [{ type: "text", text: m.content }] : m.content;
         return {
           seq: Number(r.seq),
@@ -42,6 +42,8 @@ export class P2Tier1World extends P1Tier1World implements P2World {
           ...(m.role === "toolResult" ? { tool: m.toolName ?? "", isError: m.isError === true } : {}),
           text: parts.map((p) => (p.type === "text" ? (p.text ?? "") : "")).join(""),
           calls: parts.filter((p) => p.type === "toolCall").map((p) => p.name ?? ""),
+          sent: parts.filter((p) => p.type === "toolCall" && p.name === "send_to_user").map((p) => String(p.arguments?.text ?? "")),
+          ...(m.commentary === true ? { commentary: true as const } : {}),
         };
       });
   }

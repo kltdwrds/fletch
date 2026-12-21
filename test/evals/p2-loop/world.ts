@@ -18,6 +18,10 @@ export interface Row {
   isError?: boolean;
   text: string;
   calls: string[];
+  /** What a `send_to_user` call in this row delivered to the person. */
+  sent?: string[];
+  /** F45: the row's words sat beside a call in a step that went on, so the person never saw them. */
+  commentary?: true;
 }
 
 /** A history entry as the page draws it, the fields the tasks read. */

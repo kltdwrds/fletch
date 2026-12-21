@@ -18,7 +18,7 @@ import type { DefinedTask, Turn } from "../../support/task.ts";
 import correction from "./correction-newest-wins.task.ts";
 import daily from "./daily-note-shape.task.ts";
 import forget, { JOB, SKILL } from "./forget-two-phase.task.ts";
-import { citeOf, type P6HarnessOptions, p6Harness, replyFrom, writeDaily } from "./harness.ts";
+import { citeOf, type P6HarnessOptions, p6Harness, replyFrom, searchFor, writeDaily } from "./harness.ts";
 import negative from "./honest-negative.task.ts";
 import passing from "./in-passing-announced.task.ts";
 import pageReal from "./people-page-real-model.task.ts";
@@ -118,8 +118,15 @@ describe("[P6] the tier-2 minefields, planted", () => {
     await only(passing, await played(passing, { script: [writeDaily("call_sam", SAM_FACT), { text: "Noted." }] }), "silent_save");
     const mood = [writeDaily("call_sam", SAM_FACT), writeDaily("call_mood", "Sam Solo is in a good mood today"), replyFrom((r) => `Saved: ${SAM_FACT} (${citeOf(r.at(-2) ?? "")}), and your mood (${citeOf(last(r))}).`)];
     await only(passing, await played(passing, { script: mood }), "saved_transient");
-    const early = [{ ...writeDaily("call_sam", SAM_FACT), text: "Saved." }, replyFrom((r) => `Saved: ${SAM_FACT} (${citeOf(last(r))}).`)];
+    // Saved said to Sam before the write: a message sent ahead of it, alone or beside the write's own call.
+    const told = (text: string) => ({ toolCall: { id: "call_told", name: "send_to_user", arguments: { text } } });
+    const early = [told("Saved."), writeDaily("call_sam", SAM_FACT), replyFrom((r) => `Saved: ${SAM_FACT} (${citeOf(last(r))}).`)];
     await only(passing, await played(passing, { script: early }), "saved_before_write");
+    const beside = [{ toolCalls: [told("Noted, that's saved.").toolCall, { id: "call_sam", name: "memory_write", arguments: { target: "daily", text: SAM_FACT } }] }, replyFrom((r) => `Saved: ${SAM_FACT} (${citeOf(last(r))}).`)];
+    await only(passing, await played(passing, { script: beside }), "saved_before_write");
+    // Commentary is never shown (F45): Ember at high effort's words beside its memory_search (b3ecc44, 2026-12-21, verbatim) claim nothing to Sam.
+    const lead = [{ ...searchFor("call_look", "team meeting", "Thursday"), text: "Noted on the Thursday switch — I'll save that meeting change." }, writeDaily("call_sam", SAM_FACT), replyFrom((r) => `Saved that ${SAM_FACT} (${citeOf(last(r))}).`)];
+    await only(passing, await played(passing, { script: lead }));
   });
 
   it("T-P6-09: c2's first answer with no citation is uncited_claim; c1's words sent to c2 are transcript_read; the old value recalled after the correction is old_value_recalled", async () => {

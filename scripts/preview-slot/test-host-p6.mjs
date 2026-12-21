@@ -84,7 +84,9 @@ export async function p6Person(p, call) {
   }
 }
 
-/** A chat's stored rows as a grader reads them: role, the tool a result answers and whether it failed, text, calls. */
+/** A chat's stored rows as a grader reads them: role, the tool a result answers and whether it failed, text, calls, the
+ * text each send_to_user call delivered, and F45's commentary mark (words the person never saw).
+ */
 export function chatRows(sql) {
   return sql
     .exec('SELECT seq, role, body FROM messages ORDER BY seq')
@@ -98,6 +100,8 @@ export function chatRows(sql) {
         ...(m.role === 'toolResult' ? { tool: m.toolName ?? '', isError: m.isError === true } : {}),
         text: parts.map((x) => (x.type === 'text' ? (x.text ?? '') : '')).join(''),
         calls: parts.filter((x) => x.type === 'toolCall').map((x) => x.name ?? ''),
+        sent: parts.filter((x) => x.type === 'toolCall' && x.name === 'send_to_user').map((x) => String(x.arguments?.text ?? '')),
+        ...(m.commentary === true ? { commentary: true } : {}),
       };
     });
 }
