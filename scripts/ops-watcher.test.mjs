@@ -362,14 +362,16 @@ describe('fletch-ops watcher over its database', () => {
   it("keeps twin_refresh listed, with its since, through checks that try no refresh, until a try lands", async () => {
     // A reader's check (?fresh=1) that first saw a new staging commit dropped the warning and its start time, since only
     // a scheduled check tries a refresh; the issue was then closed and reopened on the next scheduled check.
+    const D = 'd'.repeat(40);
     const w = world({ main: B, live: B });
-    const twin = { commit: A, answer: 'fail' };
+    const twin = { commit: A, answer: 'fail', hold: null };
     Object.assign(w.env, { UAT: {}, UAT_PASSKEY: 'key', UAT_REFRESH_TOKEN: 'a-token-of-twenty-or-more', UAT_REFRESH_ACCOUNT: 'fedcba9876543210'.repeat(2) });
     const at = (now) => ({
       ...w.at(now),
       twinCommit: async () => twin.commit,
       signedInRun: async () => ({ ok: true, commit: twin.commit, failed: null, deep: false, steps: [] }),
       refreshTwin: async () => {
+        if (twin.hold) await twin.hold;
         if (twin.answer === 'fail') return { ok: false, commit: null, code: 'TWIN_REFRESH_FAILED', error: 'refused' };
         twin.commit = w.live;
         return { ok: true, commit: w.live, code: null, error: null };
@@ -388,8 +390,33 @@ describe('fletch-ops watcher over its database', () => {
     assert.deepEqual(await listed(T + 180, 'request'), first, 'a check with staging down');
     w.live = C;
     assert.deepEqual(await listed(T + 300), first, 'the scheduled try of C fails too: the same outage');
+    // Staging moves to D and a reader's check comes while the scheduled try of D is in flight: its claim is no result.
+    w.main = D;
+    w.live = D;
+    let release;
+    twin.hold = new Promise((r) => {
+      release = r;
+    });
+    const trying = check(w.env, 'cron', at(T + 600));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(await listed(T + 620, 'request'), first, "a reader's check while a try is in flight");
+    release();
+    await trying;
+    twin.hold = null;
+    assert.deepEqual((await status(w.env, { now: T + 620 })).alerts.filter((a) => a.code === 'twin_refresh'), first, 'the try in flight fails too');
     twin.answer = null;
-    assert.deepEqual(await listed(T + 300 + REFRESH_RETRY_SECONDS), [], 'a try that lands ends it');
+    assert.deepEqual(await listed(T + 600 + REFRESH_RETRY_SECONDS), [], 'a try that lands ends it');
+    // After a try that landed, a try in flight is no failure either.
+    w.main = A;
+    w.live = A;
+    twin.hold = new Promise((r) => {
+      release = r;
+    });
+    const next = check(w.env, 'cron', at(T + 900 + REFRESH_RETRY_SECONDS));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(await listed(T + 920 + REFRESH_RETRY_SECONDS, 'request'), [], "a reader's check while a try after a success is in flight");
+    release();
+    await next;
   });
 
   it("says whether it runs main's watcher code, and warns when it has not for half an hour", async () => {

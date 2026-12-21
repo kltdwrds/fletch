@@ -255,7 +255,10 @@ async function watcherCode(env, now, main, writes, deps) {
 /** How long a refresh of one staging commit is left before it is tried again: a failed one, or one that never ended. */
 export const REFRESH_RETRY_SECONDS = 1800;
 
-/** The stored refresh record, `{ target, at, ok, commit, code, error }`, or null when there is none or it does not read. */
+/**
+ * The stored refresh record, `{ target, at, ok, commit, code, error }` (a claim in flight also `before: false` when the
+ * try before it failed), or null when there is none or it does not read.
+ */
 function refreshState(v) {
   try {
     const s = JSON.parse(v ?? 'null');
@@ -289,7 +292,8 @@ async function twinRefresh(env, now, health, deps, trigger) {
   if (!twinBound(env) || !refreshOn(env)) return null;
   const raw = await get(env, 'twin_refresh');
   let s = refreshState(raw);
-  const failed = (r) => !!r && (r.ok === false || (r.ok === null && now - r.at >= REFRESH_RETRY_SECONDS));
+  // A claim (`ok: null`) is no result: it carries the last one (`before`), so a check during the try reads that.
+  const failed = (r) => !!r && (r.ok === false || (r.ok === null && (r.before === false || now - r.at >= REFRESH_RETRY_SECONDS)));
   const target = health.ok ? health.deploy : null;
   if (!target) return { failing: failed(s) };
   const twin = await (deps.twinCommit ?? twinCommit)(env);
@@ -297,7 +301,7 @@ async function twinRefresh(env, now, health, deps, trigger) {
   const tried = s?.target === target;
   const waiting = tried && now - s.at < REFRESH_RETRY_SECONDS;
   if (trigger === 'cron' && !waiting) {
-    const claim = JSON.stringify({ target, at: now, ok: null, commit: null, code: null, error: null });
+    const claim = JSON.stringify({ target, at: now, ok: null, commit: null, code: null, error: null, ...(failed(s) ? { before: false } : {}) });
     const won = raw === null
       ? (await env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING').bind('twin_refresh', claim).run()).meta.changes === 1
       : (await env.DB.prepare('UPDATE state SET value = ? WHERE key = ? AND value = ?').bind(claim, 'twin_refresh', raw).run()).meta.changes === 1;
