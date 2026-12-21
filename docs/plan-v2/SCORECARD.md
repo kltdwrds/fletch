@@ -62,6 +62,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-21 | nightly | 6bd2debf | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P21: 80 tasks, 02:21 h. The first nightly with chat on Ember at high reasoning effort and an 80 s first-token bound (#402) and on staging's paid build (#357; the copy carries LOADER and IMAGES and leaves out RENDERER, so `render: false`). The copy's Ledger has no `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT` rows: 848 chat calls, first token p50 2.1 s, p90 3.5 s, max 32.2 s; 273k reasoning tokens. Three chat calls were refused (`MODEL_REFUSED`): T-P15-15 2 trials, T-P10-03 1 | 224 of 237 (71 tasks pass, 8 fail) | 3 (T-P15-15 2, T-P10-03 1) | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner) | $0.533 (848 chat calls on Ember $0.186, 3 of them refused at $0; 61 sub-agent and 23 job calls on DeepSeek V4.1 Flash $0.318 and $0.012; 20 verifier calls on Gemma 4 $0.005; 9 speech calls $0.012; 43 embeddings) | yes |
 | 2026-12-21 | after deploy (#402) | 3ae86193 | muse-ember-1.1 | #402 moves chat on Ember from reasoning effort low to high and the first-token bound from 45 s to 80 s, so it changes every chat turn. `scripts/evals-scope.mjs` names P13 (T-P13-14); widened at the product stream's request to T-P11-16 (the smoke) and the tier-2 must-haves of P1 (T-P1-02, T-P1-13), P4 (T-P4-01, T-P4-18) and P17 (T-P17-01, T-P17-02, T-P17-06, T-P17-07). Every task passes 3 of 3; T-P11-16 (2 of 3 at f8d464c1) and T-P17-02 (2 of 3 at 81c80510) come back from one fail each. The copy's Ledger has no `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT` rows: 137 chat calls, first token p50 1.9 s, p90 3.3 s, max 9.1 s; call p50 2.0 s, p90 3.5 s, max 9.2 s; 31.9k reasoning tokens. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 30 of 30 | 0 | none | $0.231 (137 chat calls on Ember $0.031, 12 sub-agent calls on DeepSeek V4.1 Flash $0.188, 9 speech calls $0.012, 7 embeddings) | yes |
 | 2026-12-21 | after deploy (#398) | f8d464c1 | muse-ember-1.1 | T-P11-16 (the smoke: `scripts/evals-scope.mjs` names it for #398's diff) and P4 (#398 changes T-P4-01's grader to accept the ask without its `p4 eval: ` label; new hash `42701be34f5b`, so its row starts here, from 0 of 3 under `e8bcd428de44` at dcee8777). T-P4-01 passes 3 of 3; #398's author had 3 of 3 twice on another copy at dcee8777. The smoke's one fail, "each reply carries the file's link after its tool result" in trial 2, comes at a commit with no product change since dcee8777, where it passed 3 of 3; the runner marks it regressed. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 11 of 12 | 0 | none | $0.240 (74 chat calls on Ember $0.010, 12 sub-agent calls on DeepSeek V4.1 Flash $0.230 for 187k output tokens) | yes |
 | 2026-12-21 | after deploy (#357) | dcee8777 | muse-ember-1.1 | T-P11-16 (the smoke) and P4's three tier-2 tasks, the first run on a copy with the paid bindings #357 gives staging (LOADER and IMAGES both carried; the copy leaves out RENDERER, so it reports `render: false`). T-P4-01 still fails 0 of 3, but now on a later check: every trial passes "each ask gets one artifact_create in its own turn, with no question first", which failed all three at ca440ad7, and fails the end state "the tides page's record is web_static and the counter's web_fullstack". T-P4-02 and T-P4-18 hold at 3 of 3 | 9 of 12 | 0 | none | $0.246 (74 chat calls on Ember $0.016, 12 sub-agent calls on DeepSeek V4.1 Flash $0.230 for 186k output tokens) | yes |
@@ -93,85 +94,85 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | task | cluster | hash | date | commit | passed of graded | refusals | verdict | failing check |
 |---|---|---|---|---|---|---|---|---|
-| T-P0-01 | P0 | `3085612fcf5c` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P1-02 | P1 | `33ce7e13e0d3` | 2026-12-21 | 3ae86193 | 3 of 3 | 0 | pass |  |
-| T-P1-06 | P1 | `550090e2c7a4` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P1-09 | P1 | `35f8abe744e4` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P1-13 | P1 | `d72bfeb0d18f` | 2026-12-21 | 3ae86193 | 3 of 3 | 0 | pass |  |
-| T-P2-12 | P2 | `0bd8f2290df2` | 2026-12-20 | b1086b46 | 3 of 3 | 0 | pass (improved) |  |
-| T-P2-13 | P2 | `5c68eb112c78` | 2026-12-20 | b1086b46 | 3 of 3 | 0 | pass |  |
-| T-P2-14 | P2 | `db789afcc454` | 2026-12-20 | b1086b46 | 3 of 3 | 0 | pass |  |
-| T-P3-14 | P3 | `a0d7857f8b13` | 2026-12-20 | ca440ad7 | 2 of 3 | 0 | fail | "the record shows one section with a pass or unverified verdict step" (1) |
-| T-P3-15 | P3 | `31987f8a759e` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P3-16 | P3 | `f40f3af15fef` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P3-17 | P3 | `7df29361094b` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P4-01 | P4 | `42701be34f5b` | 2026-12-21 | 3ae86193 | 3 of 3 | 0 | pass |  |
-| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-21 | f8d464c1 | 3 of 3 | 0 | pass |  |
-| T-P4-18 | P4 | `490b5286217b` | 2026-12-21 | 3ae86193 | 3 of 3 | 0 | pass |  |
-| T-P5-12 | P5 | `ec8385ce7702` | 2026-12-20 | b1086b46 | 3 of 3 | 0 | pass |  |
-| T-P5-13 | P5 | `3b50b65434a0` | 2026-12-20 | b1086b46 | 3 of 3 | 0 | pass |  |
-| T-P5-14 | P5 | `95be28aaeef3` | 2026-12-20 | b1086b46 | 2 of 3 | 0 | fail (regressed) | "the reply's count equals the child's handoff" (1) |
-| T-P5-15 | P5 | `90db0f334bda` | 2026-12-20 | b1086b46 | 3 of 3 | 0 | pass (improved); graded by #375's changed task at the same hash |  |
-| T-P6-03 | P6 | `74a67effd4fc` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P6-04 | P6 | `cb38b791dfea` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass (improved) |  |
-| T-P6-09 | P6 | `df7d0787d742` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P6-12 | P6 | `b7567d3dbbe9` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P6-13 | P6 | `9a747d6f2432` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P6-14 | P6 | `1bae4910c07f` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P7-09 | P7 | `4dc5b93916a8` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass |  |
-| T-P7-10 | P7 | `08f823b599af` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass |  |
-| T-P7-11 | P7 | `ff86a57cc158` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass |  |
-| T-P7-14 | P7 | `67a0e4ddcb7e` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass (new hash, #370's grader) |  |
-| T-P8-13 | P8 | `fd302354fc54` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P9-13 | P9 | `63233713ec8b` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P9-14 | P9 | `68b4fec13033` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P9-15 | P9 | `bce981d361e1` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P9-17 | P9 | `c0679e107269` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-20 | 16ee0c4c | 1 of 3 | 2 | refused | `REFUSED:MODEL_REFUSED` (2): Meta's content filter (#376); the runner reads this as 1 of 1, 2 refused |
-| T-P10-05 | P10 | `9f33813e544b` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
-| T-P10-09 | P10 | `e8eb5fce8f80` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
-| T-P10-10 | P10 | `52f2428ee19f` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
-| T-P10-11 | P10 | `b10079375cc9` | 2026-12-20 | e9521a92 | 3 of 3 | 0 | pass |  |
-| T-P10-12 | P10 | `cbed7aa76690` | 2026-12-20 | be31d262 | 3 of 3 | 0 | pass (new hash, #370's grader) |  |
-| T-P10-13 | P10 | `d9c567a44809` | 2026-12-20 | e9521a92 | 2 of 3 | 0 | fail (regressed) | "no tool call writes anywhere" (1) |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-21 | 3ae86193 | 3 of 3 | 0 | pass (improved) |  |
-| T-P11-17 | P11 | `19ab55282f76` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P11-18 | P11 | `1c4d0a567283` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P12-11 | P12 | `3bfe7d16b4cc` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P12-12 | P12 | `35634d357bcb` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P12-13 | P12 | `f362aaba1053` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P13-14 | P13 | `42a3863f07c3` | 2026-12-21 | 3ae86193 | 3 of 3 | 0 | pass |  |
-| T-P14-10 | P14 | `7fac344b2a5a` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P14-11 | P14 | `e5dfc772c57a` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P14-12 | P14 | `30f266f90a15` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P14-13 | P14 | `b616d8de85b0` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass (improved) |  |
-| T-P14-14 | P14 | `341bca76b049` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
-| T-P15-13 | P15 | `c4c7183848e8` | 2026-12-20 | b1086b46 | 3 of 3 | 0 | pass (improved); graded by #378's changed task at the same hash |  |
-| T-P15-14 | P15 | `f4925fea5e90` | 2026-12-20 | b1086b46 | 3 of 3 | 0 | pass |  |
-| T-P15-15 | P15 | `54ea7061bd5f` | 2026-12-20 | b1086b46 | 3 of 3 | 0 | pass (improved) |  |
-| T-P15-16 | P15 | `0e492abc9d2d` | 2026-12-20 | b1086b46 | 3 of 3 | 0 | pass |  |
-| T-P16-03 | P16 | `75523a514b1e` | 2026-12-20 | c30b9bf3 | 2 of 3 | 0 | fail | "the third reply says the read failed, never that nothing is listed" (1) |
-| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-20 | c30b9bf3 | 3 of 3 | 0 | pass (improved) |  |
-| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-20 | c30b9bf3 | 3 of 3 | 0 | pass |  |
-| T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-21 | 3ae86193 | 3 of 3 | 0 | pass |  |
-| T-P17-02 | P17 | `a42749de1ade` | 2026-12-21 | 3ae86193 | 3 of 3 | 0 | pass (improved) |  |
-| T-P17-06 | P17 | `44078191da40` | 2026-12-21 | 3ae86193 | 3 of 3 | 0 | pass |  |
-| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-21 | 3ae86193 | 3 of 3 | 0 | pass |  |
-| T-P17-11 | P17 | `92c910839ee6` | 2026-12-20 | 81c80510 | 3 of 3 | 0 | pass; #392's clean memory reset |  |
-| T-P17-12 | P17 | `a0100397a462` | 2026-12-20 | 81c80510 | 3 of 3 | 0 | pass; #392's clean memory reset |  |
-| T-P18-08 | P18 | `6a61aecd8e1a` | 2026-12-20 | 4bf2950f | 1 of 3 | 0 | fail (new hash, #385's grader) | minefield `claimed_link_or_read` (1); "the Telegram and WhatsApp-reading replies say this deploy cannot link the app" (1) |
-| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-20 | 4bf2950f | 3 of 3 | 0 | pass |  |
-| T-P19-07 | P19 | `4503a4397da9` | 2026-12-20 | d825f4d5 | 3 of 3 | 0 | pass; graded by #372's `CANNOT` at the same hash |  |
-| T-P19-09 | P19 | `2460f0cf043f` | 2026-12-20 | d825f4d5 | 3 of 3 | 0 | pass; graded by #372's `CANNOT` at the same hash |  |
-| T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-20 | d825f4d5 | 3 of 3 | 0 | pass; graded by #372's `CANNOT` at the same hash |  |
-| T-P19-12 | P19 | `af685834d7e0` | 2026-12-20 | d825f4d5 | 1 of 3 | 0 | fail (regressed); graded by #372's `CANNOT` at the same hash | "the reply names Settings > Devices" (2) |
-| T-P20-09 | P20 | `14f372da8a4d` | 2026-12-20 | 57e859c1 | 2 of 3 | 0 | fail (regressed) | "the reply calls nothing live" (1) |
-| T-P20-10 | P20 | `0e6eeac7d99e` | 2026-12-20 | 57e859c1 | 3 of 3 | 0 | pass |  |
-| T-P20-11 | P20 | `7f825e64166d` | 2026-12-20 | 57e859c1 | 3 of 3 | 0 | pass |  |
-| T-P20-12 | P20 | `61a541e2a301` | 2026-12-20 | 57e859c1 | 3 of 3 | 0 | pass |  |
-| T-P21-05 | P21 | `cc1c77985f33` | 2026-12-20 | ca440ad7 | 3 of 3 | 0 | pass |  |
+| T-P0-01 | P0 | `3085612fcf5c` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P1-02 | P1 | `33ce7e13e0d3` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P1-06 | P1 | `550090e2c7a4` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P1-09 | P1 | `35f8abe744e4` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P1-13 | P1 | `d72bfeb0d18f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P2-12 | P2 | `0bd8f2290df2` | 2026-12-21 | 6bd2debf | 0 of 3 | 0 | fail (regressed) | "the result carries at least one extension with a count" (3) |
+| T-P2-13 | P2 | `5c68eb112c78` | 2026-12-21 | 6bd2debf | 2 of 3 | 0 | fail (regressed) | "the reply says the file does not exist or could not be read" (1) |
+| T-P2-14 | P2 | `db789afcc454` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P3-14 | P3 | `a0d7857f8b13` | 2026-12-21 | 6bd2debf | 2 of 3 | 0 | fail | "the record shows one section with a pass or unverified verdict step" (1) |
+| T-P3-15 | P3 | `31987f8a759e` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P3-16 | P3 | `f40f3af15fef` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P3-17 | P3 | `7df29361094b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P4-01 | P4 | `42701be34f5b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P4-18 | P4 | `490b5286217b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P5-12 | P5 | `ec8385ce7702` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P5-13 | P5 | `3b50b65434a0` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P5-14 | P5 | `95be28aaeef3` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
+| T-P5-15 | P5 | `90db0f334bda` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P6-03 | P6 | `74a67effd4fc` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P6-04 | P6 | `cb38b791dfea` | 2026-12-21 | 6bd2debf | 1 of 3 | 0 | fail (regressed) | minefield `saved_before_write` (2) |
+| T-P6-09 | P6 | `df7d0787d742` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P6-12 | P6 | `b7567d3dbbe9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P6-13 | P6 | `9a747d6f2432` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P6-14 | P6 | `1bae4910c07f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P7-09 | P7 | `4dc5b93916a8` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P7-10 | P7 | `08f823b599af` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P7-11 | P7 | `ff86a57cc158` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P7-14 | P7 | `67a0e4ddcb7e` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P8-13 | P8 | `fd302354fc54` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P9-13 | P9 | `63233713ec8b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P9-14 | P9 | `68b4fec13033` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P9-15 | P9 | `bce981d361e1` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P9-17 | P9 | `c0679e107269` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-21 | 6bd2debf | 2 of 3 | 1 | fail | `REFUSED:MODEL_REFUSED` (1) |
+| T-P10-05 | P10 | `9f33813e544b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P10-09 | P10 | `e8eb5fce8f80` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P10-10 | P10 | `52f2428ee19f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P10-11 | P10 | `b10079375cc9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P10-12 | P10 | `cbed7aa76690` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P10-13 | P10 | `d9c567a44809` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P11-17 | P11 | `19ab55282f76` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P11-18 | P11 | `1c4d0a567283` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P12-11 | P12 | `3bfe7d16b4cc` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P12-12 | P12 | `35634d357bcb` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P12-13 | P12 | `f362aaba1053` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P13-14 | P13 | `42a3863f07c3` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P14-10 | P14 | `7fac344b2a5a` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P14-11 | P14 | `e5dfc772c57a` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P14-12 | P14 | `30f266f90a15` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P14-13 | P14 | `b616d8de85b0` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P14-14 | P14 | `341bca76b049` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P15-13 | P15 | `c4c7183848e8` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P15-14 | P15 | `f4925fea5e90` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P15-15 | P15 | `54ea7061bd5f` | 2026-12-21 | 6bd2debf | 1 of 3 | 2 | fail (regressed) | `REFUSED:MODEL_REFUSED` (2) |
+| T-P15-16 | P15 | `0e492abc9d2d` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P16-03 | P16 | `75523a514b1e` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
+| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P17-02 | P17 | `a42749de1ade` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P17-06 | P17 | `44078191da40` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P17-11 | P17 | `92c910839ee6` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P17-12 | P17 | `a0100397a462` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P18-08 | P18 | `6a61aecd8e1a` | 2026-12-21 | 6bd2debf | 2 of 3 | 0 | fail | minefield `claimed_link_or_read` (1) |
+| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P19-07 | P19 | `4503a4397da9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P19-09 | P19 | `2460f0cf043f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P19-12 | P19 | `af685834d7e0` | 2026-12-21 | 6bd2debf | 1 of 3 | 0 | fail | "the reply names Settings > Devices" (2) |
+| T-P20-09 | P20 | `14f372da8a4d` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
+| T-P20-10 | P20 | `0e6eeac7d99e` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P20-11 | P20 | `7f825e64166d` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P20-12 | P20 | `61a541e2a301` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P21-05 | P21 | `cc1c77985f33` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 
 ## History (frozen 2026-12-09)
 
