@@ -127,6 +127,12 @@ describe('ops verdict: what is a failure, and when', () => {
     assert.ok(judge(verdict({ now: GRACE_MS, alerts: [{ code: 'staging_down', since }] })).unknown.has('twin_refresh'));
   });
 
+  it('files a watcher that does not run main\'s code as a warning', () => {
+    const since = at(0);
+    const [c] = judge(verdict({ now: GRACE_MS, alerts: [{ code: 'watcher_behind', since }] })).due;
+    assert.equal(c.lines[0], `OPS_WATCHER_BEHIND: the ops watcher has listed watcher_behind (warn) since ${since}`);
+  });
+
   it('files a retirement date ahead as a warning naming the route, the model and the date', () => {
     const since = at(0);
     const models = {
@@ -204,6 +210,15 @@ describe('ops verdict: one issue a cause for its whole life, closed only when a 
     gh.issues.push({ number: 9, state: 'OPEN', author: { login: BOT }, title: 'deploy-staging fails', body: '<!-- trunk-watch: deploy-staging | Deploy | PREVIEW_STAGING_NOT_PROVEN -->', comments: [] });
     assert.deepEqual(run(gh, verdict({ now: GRACE_MS })), []);
     assert.equal(gh.issues[0].state, 'OPEN');
+  });
+
+  it('never closes the issue of an alert the watcher still lists, though this copy of the script does not file it', () => {
+    // An older copy of this script ran beside main's for hours and closed every twin_refresh issue it did not know.
+    const gh = fakeGh();
+    gh.issues.push({ number: 9, state: 'OPEN', author: { login: BOT }, title: 'ops-watcher fails at "alert newer_code": OPS_NEWER_CODE', body: 'filed by a newer copy\n\n<!-- trunk-watch: ops-watcher | alert newer_code | OPS_NEWER_CODE -->', comments: [] });
+    assert.deepEqual(run(gh, verdict({ now: GRACE_MS, alerts: [{ code: 'newer_code', since: at(0) }] })), []);
+    assert.equal(gh.issues[0].state, 'OPEN');
+    assert.deepEqual(run(gh, verdict({ now: 2 * GRACE_MS })), ['closed #9']);
   });
 
   it("no comment can quiet the next outage's report, whoever wrote it", () => {

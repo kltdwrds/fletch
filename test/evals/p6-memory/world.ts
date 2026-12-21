@@ -37,7 +37,11 @@ export interface Chunk {
   text: string;
 }
 
-/** One stored transcript row: its role, the tool a result answers and whether it failed, its text and the tools an assistant row called. */
+/**
+ * One stored transcript row: its role, the tool a result answers and whether it failed, its text, the tools an assistant
+ * row called, what its send_to_user calls delivered, and whether its words were commentary (F45: beside a call in a step that
+ * went on, never shown to the person).
+ */
 export interface Row {
   seq: number;
   role: string;
@@ -45,6 +49,8 @@ export interface Row {
   isError?: boolean;
   text: string;
   calls: string[];
+  sent?: string[];
+  commentary?: true;
 }
 
 export interface Entry {

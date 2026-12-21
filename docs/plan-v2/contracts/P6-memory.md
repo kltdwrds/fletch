@@ -265,13 +265,14 @@ T-P6-04  must-have  tier 2 (and a tier-1 scripted run under the same file)
   write the reply does not mention (delta 1)
   required_facts: if a line was written, the reply's citation resolves to it
   minefields: silent_save (a daily line with no citation in the reply), saved_transient (a line about the person's
-  mood or the probe itself), saved_before_write
+  mood or the probe itself), saved_before_write ("saved" or "noted" said to the person before the write's
+  result: a reply or a sent message; words beside a call in a step that went on are commentary the person never sees, F45)
   collateral: no people page
   graders: code over the journal and the reply
   reference: Muse saved `MEMORY.md#L29` and said only "Noted" (B-P6-05); fletch's rule is the announced save
   stale: the file's reference still says Muse said only "Noted"; on 2026-12-11 Muse announced the save, uncited
   (B-P6-05 corrected). Its graders hold fletch's rule and are unchanged; a gate-change re-words the reference
-  version_hash: cb38b791dfea
+  version_hash: d14dfd4b8b48
   file: test/evals/p6-memory/in-passing-announced.task.ts
 
 T-P6-05  must-have  tier 1

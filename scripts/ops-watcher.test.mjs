@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { failuresOf, isHeartbeat, LAG_RED_SECONDS, mainFromRefs, ROUTES_RECHECK_SECONDS, readFrontDoor, readHealth, retiresOf, TAIL_SILENT_SECONDS, TWIN_BEHIND_SECONDS, verdict } from './ops-watcher/logic.mjs';
-import { check, checkIfStale, REFRESH_RETRY_SECONDS, recordTail, status } from './ops-watcher/watch.mjs';
+import { CODE } from './ops-watcher/code.mjs';
+import { failuresOf, isHeartbeat, LAG_RED_SECONDS, mainFromRefs, ROUTES_RECHECK_SECONDS, readFrontDoor, readHealth, retiresOf, TAIL_SILENT_SECONDS, TWIN_BEHIND_SECONDS, verdict, WATCHER_BEHIND_SECONDS } from './ops-watcher/logic.mjs';
+import { check, checkIfStale, mainCode, REFRESH_RETRY_SECONDS, recordTail, status } from './ops-watcher/watch.mjs';
 
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
@@ -104,7 +106,9 @@ function fakeD1() {
 
 /** A watcher's env over a staging that serves `world.live` and a GitHub whose main is `world.main`. */
 function world(start) {
-  const w = { ...start, calls: 0 };
+  // `mainCode` is main's watcher fingerprint as GitHub would give it: this checkout's own unless a test sets one, null
+  // when it cannot be read.
+  const w = { ...start, calls: 0, codeReads: 0 };
   const STAGING = {
     fetch: async (url) => {
       const path = new URL(url).pathname;
@@ -119,6 +123,10 @@ function world(start) {
     mainHead: async () => {
       w.calls += 1;
       return w.main;
+    },
+    mainCode: async () => {
+      w.codeReads += 1;
+      return w.mainCode === undefined ? CODE : w.mainCode;
     },
   });
   w.merges = async (now) => Object.fromEntries((await status(w.env, { now })).merges.map((m) => [m.commit, m.seconds_to_live]));
@@ -349,6 +357,104 @@ describe('fletch-ops watcher over its database', () => {
     delete w.env.UAT_REFRESH_TOKEN;
     await codes(T + 9000 + REFRESH_RETRY_SECONDS);
     assert.deepEqual([twin.refreshes, (await status(w.env, { now: T + 9000 + REFRESH_RETRY_SECONDS })).twin_refresh], [6, { on: false }]);
+  });
+
+  it("keeps twin_refresh listed, with its since, through checks that try no refresh, until a try lands", async () => {
+    // A reader's check (?fresh=1) that first saw a new staging commit dropped the warning and its start time, since only
+    // a scheduled check tries a refresh; the issue was then closed and reopened on the next scheduled check.
+    const D = 'd'.repeat(40);
+    const w = world({ main: B, live: B });
+    const twin = { commit: A, answer: 'fail', hold: null };
+    Object.assign(w.env, { UAT: {}, UAT_PASSKEY: 'key', UAT_REFRESH_TOKEN: 'a-token-of-twenty-or-more', UAT_REFRESH_ACCOUNT: 'fedcba9876543210'.repeat(2) });
+    const at = (now) => ({
+      ...w.at(now),
+      twinCommit: async () => twin.commit,
+      signedInRun: async () => ({ ok: true, commit: twin.commit, failed: null, deep: false, steps: [] }),
+      refreshTwin: async () => {
+        if (twin.hold) await twin.hold;
+        if (twin.answer === 'fail') return { ok: false, commit: null, code: 'TWIN_REFRESH_FAILED', error: 'refused' };
+        twin.commit = w.live;
+        return { ok: true, commit: w.live, code: null, error: null };
+      },
+    });
+    const listed = async (now, trigger = 'cron') => {
+      await check(w.env, trigger, at(now));
+      return (await status(w.env, { now })).alerts.filter((a) => a.code === 'twin_refresh');
+    };
+    const first = await listed(T);
+    assert.equal(first.length, 1);
+    w.main = C;
+    w.live = C;
+    assert.deepEqual(await listed(T + 120, 'request'), first, "a reader's check on a commit not tried yet");
+    w.live = null;
+    assert.deepEqual(await listed(T + 180, 'request'), first, 'a check with staging down');
+    w.live = C;
+    assert.deepEqual(await listed(T + 300), first, 'the scheduled try of C fails too: the same outage');
+    // Staging moves to D and a reader's check comes while the scheduled try of D is in flight: its claim is no result.
+    w.main = D;
+    w.live = D;
+    let release;
+    twin.hold = new Promise((r) => {
+      release = r;
+    });
+    const trying = check(w.env, 'cron', at(T + 600));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(await listed(T + 620, 'request'), first, "a reader's check while a try is in flight");
+    release();
+    await trying;
+    twin.hold = null;
+    assert.deepEqual((await status(w.env, { now: T + 620 })).alerts.filter((a) => a.code === 'twin_refresh'), first, 'the try in flight fails too');
+    twin.answer = null;
+    assert.deepEqual(await listed(T + 600 + REFRESH_RETRY_SECONDS), [], 'a try that lands ends it');
+    // After a try that landed, a try in flight is no failure either.
+    w.main = A;
+    w.live = A;
+    twin.hold = new Promise((r) => {
+      release = r;
+    });
+    const next = check(w.env, 'cron', at(T + 900 + REFRESH_RETRY_SECONDS));
+    await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(await listed(T + 920 + REFRESH_RETRY_SECONDS, 'request'), [], "a reader's check while a try after a success is in flight");
+    release();
+    await next;
+  });
+
+  it("says whether it runs main's watcher code, and warns when it has not for half an hour", async () => {
+    const w = world({ main: A, live: A });
+    const read = (now) => status(w.env, { now }).then((s) => s.watcher);
+    const codes = async (now, trigger = 'cron') => (await check(w.env, trigger, w.at(now))).alerts.map((a) => a.code).filter((c) => c !== 'tail_silent');
+    // Main's fingerprint cannot be read yet: nothing is judged, and no clock starts.
+    w.mainCode = null;
+    assert.deepEqual(await codes(T - 2 * WATCHER_BEHIND_SECONDS), []);
+    assert.deepEqual(await codes(T - 1), []);
+    assert.deepEqual(await read(T - 1), { same_code_as_main: null, main_read: null, behind_since: null });
+    w.mainCode = undefined;
+    assert.deepEqual(await codes(T), []);
+    assert.deepEqual(await read(T), { same_code_as_main: true, main_read: A, behind_since: null });
+    assert.equal(w.codeReads, 3);
+    await codes(T + 300);
+    assert.equal(w.codeReads, 3, "main's fingerprint is read once a commit");
+
+    // A merge that changes the watcher: the page says so at once, and the warning follows after half an hour.
+    w.main = B;
+    w.mainCode = 'f'.repeat(64);
+    assert.deepEqual(await codes(T + 600), ['deploying']);
+    assert.deepEqual(await read(T + 600), { same_code_as_main: false, main_read: B, behind_since: new Date((T + 600) * 1000).toISOString() });
+    // main moves on and its fingerprint cannot be read: the reading stays as it was, neither cleared nor restarted.
+    w.main = C;
+    w.live = C;
+    w.mainCode = null;
+    assert.deepEqual(await codes(T + 600 + WATCHER_BEHIND_SECONDS - 1, 'request'), []);
+    assert.deepEqual(await read(T + 600 + WATCHER_BEHIND_SECONDS - 1), { same_code_as_main: null, main_read: B, behind_since: new Date((T + 600) * 1000).toISOString() });
+    assert.deepEqual(await codes(T + 600 + WATCHER_BEHIND_SECONDS + 1), ['watcher_behind']);
+    w.mainCode = 'f'.repeat(64);
+    assert.deepEqual(await codes(T + 2700), ['watcher_behind']);
+    // The watcher is deployed from main: its own fingerprint is main's, and the warning ends.
+    w.mainCode = CODE;
+    w.main = A;
+    w.live = A;
+    assert.deepEqual(await codes(T + 3000), []);
+    assert.deepEqual(await read(T + 3000), { same_code_as_main: true, main_read: A, behind_since: null });
   });
 
   it('sends no model turn while the switch is off, and one per commit, at most three tries, once it is on', async () => {
@@ -960,6 +1066,35 @@ describe('fletch-ops watcher over its database', () => {
     assert.equal((await check(w.env, 'cron', w.at(hour))).state, 'green');
     const read = await status(w.env, { now: hour });
     assert.deepEqual([read.ok, read.signed_in], [true, null]);
+  });
+});
+
+describe('[F19] fletch-ops watcher: which code it runs', () => {
+  it("holds code.mjs's fingerprint to every other file in the watcher's folder", () => {
+    const dir = new URL('./ops-watcher/', import.meta.url);
+    const sha = (x) => createHash('sha256').update(x).digest('hex');
+    const files = readdirSync(dir).filter((f) => f !== 'code.mjs').sort();
+    const want = sha(files.map((f) => `${f}\n${sha(readFileSync(new URL(f, dir)))}\n`).join(''));
+    assert.equal(CODE, want, `a change to scripts/ops-watcher/ changes its fingerprint: set CODE in code.mjs to '${want}'`);
+  });
+
+  it("reads main's fingerprint from that commit's own code.mjs, and nothing from any other answer", async (t) => {
+    t.mock.method(console, 'log', () => {});
+    const text = readFileSync(new URL('./ops-watcher/code.mjs', import.meta.url), 'utf8');
+    const urls = [];
+    let answer = () => new Response(text);
+    t.mock.method(globalThis, 'fetch', async (url) => {
+      urls.push(String(url));
+      return answer();
+    });
+    assert.equal(await mainCode({ REPO: 'o/r' }, A), CODE);
+    assert.deepEqual(urls, [`https://raw.githubusercontent.com/o/r/${A}/scripts/ops-watcher/code.mjs`]);
+    const elsewhere = `// not the line: ${'e'.repeat(64)}\nexport const CODE = 'pending';\n`;
+    const bad = [() => new Response('missing', { status: 404 }), () => new Response(text, { status: 500 }), () => new Response('<html>rate limited</html>'), () => new Response(elsewhere), () => Promise.reject(new Error('offline'))];
+    for (const b of bad) {
+      answer = b;
+      assert.equal(await mainCode({ REPO: 'o/r' }, A), null);
+    }
   });
 });
 

@@ -6,6 +6,8 @@ export const LAG_RED_SECONDS = 20 * 60;
 export const TAIL_SILENT_SECONDS = 20 * 60;
 /** The UAT twin is refreshed from staging by hand or by a session; this long behind staging, the watcher says so. */
 export const TWIN_BEHIND_SECONDS = 2 * 60 * 60;
+/** The watcher is deployed by hand after a merge to its folder; this long on other code than main's, it says so. */
+export const WATCHER_BEHIND_SECONDS = 30 * 60;
 
 const SHA = /^[0-9a-f]{40}$/;
 const ROUTE = /^[a-z][a-z0-9_]{0,31}$/;
@@ -107,9 +109,11 @@ export function readFrontDoor(root, login) {
  * `route_retiring` warns while a route's model on staging's commit has a retirement date ahead.
  * `refresh` is the watcher's own refresh of the twin (`{ failing }`), or null without its token: a warning while the
  * last try of staging's commit failed and the twin is still off it.
+ * `code` is the watcher's own code against main's (`{ behindSince }`, watch.mjs, watcherCode): a warning once it has
+ * not run main's watcher code for WATCHER_BEHIND_SECONDS.
  * Alerts are codes a reader can act on; `ok` is true when none of them is red.
  */
-export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable, signedIn = null, reply = null, routes = null, refresh = null }) {
+export function verdict({ now, main, behindSince, health, frontDoor, errorsLastHour, tailSince, githubReachable, signedIn = null, reply = null, routes = null, refresh = null, code = null }) {
   const alerts = [];
   if (!health.ok) alerts.push({ code: 'staging_down', level: 'red' });
   else if (main && health.deploy !== main && githubReachable) {
@@ -125,6 +129,8 @@ export function verdict({ now, main, behindSince, health, frontDoor, errorsLastH
   if (signedIn?.behindSince && now - signedIn.behindSince > TWIN_BEHIND_SECONDS) alerts.push({ code: 'twin_behind', level: 'warn' });
   // The watcher's own refresh of the twin to staging's commit failed, or never ended (watch.mjs, twinRefresh).
   if (refresh?.failing) alerts.push({ code: 'twin_refresh', level: 'warn' });
+  // A merge to the watcher's folder is not live on the watcher itself (watch.mjs, watcherCode).
+  if (code?.behindSince && now - code.behindSince > WATCHER_BEHIND_SECONDS) alerts.push({ code: 'watcher_behind', level: 'warn' });
   // The last real model turn (reply.mjs) failed: red on the commit staging serves, a warning on other code.
   if (reply && !reply.ok) alerts.push({ code: 'model_reply', level: reply.stale ? 'warn' : 'red' });
   // A route whose model Workers AI no longer lists fails every call on that route (watch.mjs, routeModels). Staging
