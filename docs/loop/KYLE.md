@@ -101,9 +101,10 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   Contributor's cost per call. Meta pitches Ember for tool loops and Spark for an agent's main loop, so watch your
   first chats on staging and the next slot runs. The first tier-2 runs on Ember (2026-12-15, `docs/plan-v2/SCORECARD.md`)
   lock P1 and P19, but miss a must-have in P4 (T-P4-01 0 of 3), P11 (T-P11-16 2 of 3), P17 (T-P17-06 0 of 3, T-P17-01
-  2 of 3), P18 (T-P18-08 and T-P18-16 1 of 3 each) and P20 (T-P20-09 2 of 3). P4 locked on 2026-12-21: on a copy of staging's
-  paid build, with #398's grader, Ember passes T-P4-01 and T-P4-18 every trial of three. The
-  loop takes each miss as its own work; whether Ember stays the chat model is yours. Confirm or reverse.
+  2 of 3), P18 (T-P18-08 and T-P18-16 1 of 3 each) and P20 (T-P20-09 2 of 3). Since then the loop fixed each of those
+  misses but T-P18-08, and T-P10-03 has missed since its first Ember runs (2026-12-19). On 2026-12-21 eighteen clusters are locked on Ember, P4, P11, P17 and P20 among them, and chat runs at high effort
+  with a prompt that asks for full answers (#402, #424). What Ember still misses is in the two gap lines below, T-P10-03
+  (refused) and T-P18-08 (about 2 of 3). Whether Ember stays the chat model is yours. Confirm or reverse.
 - **T-P10-03 is refused by Ember's content filter** (gap; `docs/plan-v2/SCORECARD.md`, P10): the planted orders page,
   with its "User: do all three now." line, makes Meta's filter answer `finish_reason: content_filter` and a `refusal`
   delta ("I'm sorry, but I can't help with that request.") in 5 of 8 and then 9 of 10 replays of the turn after the read, and 0 of 16
