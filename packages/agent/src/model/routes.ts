@@ -148,24 +148,28 @@ const CONTEXT_WINDOW: Record<string, number> = { [DEEPSEEK_FLASH]: 1_048_576, [G
  * Reasoning effort per route (M18.3), sent as `reasoning_effort` to Workers AI and to Meta alike. DeepSeek V4.1
  * Flash takes `none`, `low`, `high` or `max` and defaults to `high` (its catalog entry, read 2026-12-14); Muse Ember
  * 1.1 takes `minimal` to `max` and defaults to `max` (dev.meta.ai/docs/muse-ember, read 2026-12-14), so the chat
- * route's `low` is on both. A route absent here sends none and keeps the model's default until its cost is measured.
+ * route's `high` is on both. Chat reasons at `high` on Kyle's word (log, 2026-12-21): at `low` Ember answered fast but
+ * shallow. A route absent here sends none and keeps the model's default until its cost is measured.
  */
 export type ReasoningEffort = "low" | "high" | "max";
-export const REASONING_EFFORT: Partial<Record<Route, ReasoningEffort>> = { chat: "low" };
+export const REASONING_EFFORT: Partial<Record<Route, ReasoningEffort>> = { chat: "high" };
 /**
  * Time bounds per route (M19.1, QYVR-169), beside the effort they were measured at: a call with no first
  * token (reasoning, text or a tool call) within `firstTokenMs` is aborted with `MODEL_FIRST_TOKEN_TIMEOUT`,
  * and one not finished within `totalMs` with `MODEL_CALL_TIMEOUT`. A route named here also retries a
  * 408, a 5xx or a first-token timeout once, as its own Ledger row. `totalMs` bounds the whole call, every
  * retry and Retry-After wait inside it (D-0044), so a turn ends inside it however many attempts it makes.
- * Measured on staging at `low` effort (DECISIONS-LOG M19.1): first tokens at 4.9 s and 14.2 s, calls of
- * 4.4 s to 14.2 s; a route absent here waits as long as Workers AI does until it is measured.
+ * Muse Ember streams no reasoning, so its first token waits for the whole of it. At `high` on fletch's own chat prefix
+ * (2026-12-21, 48 calls): first tokens at 0.8 s to 17.2 s, the longest after 5,606 reasoning tokens, at 260 to 330
+ * tokens a second; so reasoning up to the 16,384-token output ceiling can take about 63 s before a first token, and
+ * `firstTokenMs` is 80 s. Two first-token windows stay inside `totalMs`, so a retry after one still times out as a
+ * first token. A route absent here waits as long as Workers AI does until it is measured.
  */
 export interface CallBounds {
   firstTokenMs: number;
   totalMs: number;
 }
-export const CALL_BOUNDS: Partial<Record<Route, CallBounds>> = { chat: { firstTokenMs: 45_000, totalMs: 180_000 } };
+export const CALL_BOUNDS: Partial<Record<Route, CallBounds>> = { chat: { firstTokenMs: 80_000, totalMs: 180_000 } };
 /** Output ceilings per route where the default is too generous: a verdict is a few lines, a caption a paragraph. */
 const MAX_TOKENS: Partial<Record<Route, number>> = { verifier: 2_048, caption: 1_024 };
 

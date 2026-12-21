@@ -1,4 +1,4 @@
-// M18.3: the chat route reasons at low effort and every model call records when it started, when its
+// M18.3: the chat route reasons at high effort and every model call records when it started, when its
 // first token arrived and when it finished. The request each route sends is read off the scripted
 // fake; the timings go adapter to Ledger row to cost report on the production modules, with the clock
 // moved by the test at the events it observes (no sleeps).
@@ -31,19 +31,19 @@ async function call(route: ChatRoute, person: string, clock: { t: number }, rows
 }
 
 describe("[M18.3] reasoning effort per route", () => {
-  it("the chat route's request carries reasoning_effort low, and no other route sends one", async () => {
+  it("the chat route's request carries reasoning_effort high, and no other route sends one", async () => {
     const sent: Record<string, unknown> = {};
     for (const route of Object.keys(ROUTES) as ChatRoute[]) {
       const { fake } = await call(route, ada.email, { t: T0 }, []);
       const inputs = fake.requests[0]?.inputs;
       sent[route] = inputs?.reasoning_effort;
     }
-    expect(sent.chat).toBe("low");
+    expect(sent.chat).toBe("high");
     for (const route of Object.keys(ROUTES) as ChatRoute[]) {
       if (route !== "chat") expect(sent[route], `route ${route}`).toBeUndefined();
     }
     // The table the adapter reads names the chat route alone: another route's effort is a later, measured change.
-    expect(REASONING_EFFORT).toEqual({ chat: "low" });
+    expect(REASONING_EFFORT).toEqual({ chat: "high" });
   });
 
   it("the job route's request has no reasoning_effort key at all, for either member", async () => {

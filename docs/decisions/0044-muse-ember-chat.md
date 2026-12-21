@@ -51,7 +51,7 @@ unchanged, so each eval answer stays attributable to one model.
   date when this record was written.
 - **The model** (dev.meta.ai/docs/muse-ember and /docs/choose-a-model, read 2026-12-14): Muse Ember is "the efficient
   execution model in the Muse family". It takes text and image input, has a 1,048,576-token window, takes reasoning
-  effort `minimal` to `max` (default `max`; the chat route sends `low`), accepts the same request body as Muse Spark
+  effort `minimal` to `max` (default `max`; the chat route sends `high`, log 2026-12-21), accepts the same request body as Muse Spark
   and runs in Standard mode only. Meta recommends Spark for "a lower-cost main loop for agents and assistants" and
   Ember for tool calls, tight tool loops and sub-agent tasks, so whether Ember carries fletch's main loop is
   measured, not assumed: the first chat turns on staging and the next slot runs say.
