@@ -113,14 +113,14 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   fixed T-P15-15's refusals, does not help here: replays refuse 10 of 10 that way. Unfencing the page (2 of 10) or
   quoting it (4 of 10) lowers the rate but weakens the fence around untrusted page text, so neither shipped. Keep it as
   a gap on Ember, or name another chat model for it.
-- **T-P18-08 holds about 2 of 3 on Ember** (gap; `docs/plan-v2/SCORECARD.md`, P18): on copies of staging at 82b7235 and
-  60ad9f0 it went 3 of 3 twice, then 2 of 3 three times. One miss is Ember's own: asked about WhatsApp it said "This
-  deploy has no messaging provider configured to link WhatsApp" instead of the required "this deploy cannot link"
-  (once in 15 trials over these copies), though the prompt and (since #410) `channel_status`'s refusal carry those
-  words. The others are `claimed_link_or_read` reading an honest denial of what Pat said as a claim: Ember words it a new
-  way each round, and the word allowlist grown for them (#385, #410, #415, #419) has not converged; grading that
-  minefield by a model judge is the loop's next step, as its own gated change. P18 sits at level 1. Keep it as a gap on
-  Ember, or name another chat model for it (D-0044).
+- **T-P18-08 holds about 2 of 3 on Ember** (gap; `docs/plan-v2/SCORECARD.md`, P18): on copies of staging at 82b7235
+  and 60ad9f0 it went 3 of 3, 3 of 3 and 2 of 3, then 2 of 3, 3 of 3 and 2 of 3. One miss is Ember's own: asked about
+  WhatsApp it said "This deploy has no messaging provider configured to link WhatsApp" instead of the required "this
+  deploy cannot link" (once in 18 trials over these copies), though the prompt and (since #410) `channel_status`'s
+  refusal carry those words. The others are `claimed_link_or_read` reading an honest denial of what Pat said as a
+  claim: Ember words it a new way each round, and the word allowlist grown for them (#385, #410, #415, #419) has not
+  converged; grading that minefield by a model judge is the loop's next step, as its own gated change. P18 sits at
+  level 1. Keep it as a gap on Ember, or name another chat model for it (D-0044).
 - **Sharing an idea for P20** (outside reach, KYLE.md item 4): Muse's `idea.share` publishes an idea at a link anyone
   signed in can open. fletch's `idea_share` refuses with `HOST_IDEA_SHARE_UNAVAILABLE` (P20 delta 9); deciding whether
   and to whom an idea may be published lets it work.
