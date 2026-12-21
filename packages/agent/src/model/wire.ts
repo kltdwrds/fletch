@@ -31,11 +31,9 @@ export const wireText = (content: WireMessage["content"]): string => (typeof con
  * An image a tool returned cannot ride in a tool message, so it follows the step's tool messages as
  * one user message that names the call it came from (M24.3).
  *
- * `envelopeAs: "user"` sends each runtime envelope as a user message in its place, for a provider that folds every
- * system message into the leading one by role, not position (Meta's Chat Completions, dev.meta.ai, read 2026-11-02).
- * Folded, each turn's new envelope changed the instruction block right after the stable prefix, and Meta's prompt
- * cache recomputed the whole history every turn (a preview slot, 2026-11-02). Its facts are the platform's either way;
- * a colleague's text reaches the model fenced, so it cannot pass for one.
+ * `envelopeAs: "user"` sends each runtime envelope as a user message in its place, the shape Meta got until a system
+ * envelope was measured to cache each turn's history as a user one does, while a user one made Meta's content filter
+ * refuse the ask after it. Every provider now gets the default (D-0050); the option stays for readers of either shape.
  */
 export function toWire(messages: Message[], opts: { envelopeAs?: "system" | "user" } = {}): { messages: WireMessage[]; tools: WireTool[] } {
   const out: WireMessage[] = [];

@@ -1,7 +1,8 @@
 ---
 id: D-0024
 title: Every Muse Spark request extends the one before it, so Meta's prompt cache keeps the history
-status: accepted
+status: superseded
+superseded-by: D-0050
 door: two-way
 decided: 2026-11-02
 decider: agent
