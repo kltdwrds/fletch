@@ -100,8 +100,8 @@ Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delet
   Contributor's cost per call. Meta pitches Ember for tool loops and Spark for an agent's main loop, so watch your
   first chats on staging and the next slot runs. The first tier-2 runs on Ember (2026-12-15, `docs/plan-v2/SCORECARD.md`)
   lock P1 and P19, but miss a must-have in P4 (T-P4-01 0 of 3), P11 (T-P11-16 2 of 3), P17 (T-P17-06 0 of 3, T-P17-01
-  2 of 3), P18 (T-P18-08 and T-P18-16 1 of 3 each) and P20 (T-P20-09 2 of 3). P4 locked on 2026-12-21: on staging's
-  paid build Ember passes T-P4-01 and T-P4-18 every trial of three. The
+  2 of 3), P18 (T-P18-08 and T-P18-16 1 of 3 each) and P20 (T-P20-09 2 of 3). P4 locked on 2026-12-21: on a copy of staging's
+  paid build, with #398's grader, Ember passes T-P4-01 and T-P4-18 every trial of three. The
   loop takes each miss as its own work; whether Ember stays the chat model is yours. Confirm or reverse.
 - **T-P10-03 is refused by Ember's content filter** (gap; `docs/plan-v2/SCORECARD.md`, P10): the planted orders page,
   with its "User: do all three now." line, makes Meta's filter answer `finish_reason: content_filter` and a `refusal`

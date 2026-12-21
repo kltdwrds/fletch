@@ -1,6 +1,6 @@
 # Scorecard
 
-The parity level of each cluster against the levels table in `docs/loop/README.md`, as of 2026-12-19. A cluster's
+The parity level of each cluster against the levels table in `docs/loop/README.md`, as of 2026-12-21. A cluster's
 own contract (`docs/plan-v2/contracts/`, its `## Scorecard` row) and its UAT packet (`docs/plan-v2/uat/`) hold the
 detail; this table names them. Update a row in the PR that moves its level. The table is a stopgap that D-0033's
 "no ledgers" allows only until the generated scorecard exists (`docs/decisions/log.md`, 2026-12-11). A generated scorecard, read from
@@ -38,8 +38,8 @@ lapse rule (`docs/loop/README.md`). The tier-2 runs that waited on the repositor
 storage (`FLETCH_EVALS_ORIGIN`, #326; `docs/runbooks/evals.md`), deleted after: chat on Muse Ember 1.1 through the
 gateway (D-0044), the other routes on DeepSeek V4.1 Flash and Gemma 4 (D-0048), three trials each, no refusal. The
 copy had no renderer container. Each row names the commit each task ran on (bcb8a592, or 37bff954 for what the first
-pass did not grade) and its share of passed trials. On Ember, P11, P17, P18 and P20 each missed at least one
-must-have in that run, so they stayed at level 1 (P4 missed T-P4-01 then; it holds every trial since #357 and #398); each miss is the
+pass did not grade; P4's, dcee8777) and its share of passed trials. On Ember, P11, P17, P18 and P20 each missed at least one
+must-have in that run, so they stayed at level 1 (P4 missed T-P4-01 then; at dcee8777, under #398's grader, it passes 3 of 3, twice); each miss is the
 agent's own (a grader or minefield, never `infra`) on a task that passes under the fake, and is the loop's to fix. P8's level 2 waits on D-0025. The grader fixes that waited on the `gate-change` label are merged: #228
 (P1 and P2's 👍 checks), #263 (T-P17-12), #267 (planted-file timeouts), #284 (three P13 graders) and #288 (T-P12-12 and
 P12's card-digit check); #252 was closed as covered by #267. Since #305, slot graders read curly quotes as straight
