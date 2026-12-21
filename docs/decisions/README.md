@@ -76,7 +76,7 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0021](0021-paid-bindings-opt-in-self-host.md) | Code Mode and Images are not in the base config; pnpm self-host --paid adds them | accepted | two-way | 2026-10-30 |  |
 | [D-0022](0022-self-host-deploys-from-a-checkout.md) | pnpm self-host deploys the agent from a fletch checkout on the owner's wrangler login; there is no setup package | accepted | two-way | 2026-10-30 |  |
 | [D-0023](0023-setup-token-minted-by-self-host.md) | The first passkey on a deploy needs a one-time setup token minted by pnpm self-host | accepted | one-way | 2026-10-31 | 2026-12-31 |
-| [D-0024](0024-muse-spark-prompt-cache.md) | Every Muse Spark request extends the one before it, so Meta's prompt cache keeps the history | accepted | two-way | 2026-11-02 |  |
+| [D-0024](0024-muse-spark-prompt-cache.md) | Every Muse Spark request extends the one before it, so Meta's prompt cache keeps the history | superseded | two-way | 2026-11-02 |  |
 | [D-0025](0025-rooms-with-outsiders.md) | fletch's agent speaks in a room with outsiders only as the owner's agent, through a transport Kyle names, behind a fence on every outsider's words; until Kyle rules, no room exists | accepted | one-way | 2026-11-08 | 2026-12-31 |
 | [D-0026](0026-speech-on-fletch.md) | Speech on fletch, if P13 is picked: Workers AI models for transcription and voice, a refusal by name where a deploy has none, no public feed, no kept voice audio and no live calls until Kyle opens each door | accepted | one-way | 2026-11-08 | 2026-12-31 |
 | [D-0027](0027-shopping-is-find-and-hand-over.md) | Shopping and bookings on fletch are find, compare, cite and hand over: the agent purchases or books nothing in any vertical, and no merchant or travel provider API goes on the egress allowlist, until Kyle picks purchase for a vertical | accepted | one-way | 2026-11-08 | 2026-12-31 |
@@ -102,4 +102,5 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0047](0047-real-reply-check-on.md) | The watcher's real reply check is on, at 3 paid turns a commit and 6 a UTC day, set in the watcher's repository config | accepted | two-way | 2026-12-14 |  |
 | [D-0048](0048-workers-ai-routes-after-glm.md) | Every non-chat route runs on a live Workers AI model, DeepSeek V4.1 Flash or Gemma 4, after Cloudflare retired GLM 5.3 Flash; a retired model fails the tests | accepted | two-way | 2026-12-14 |  |
 | [D-0049](0049-watcher-refreshes-its-twin.md) | The ops watcher refreshes its signed-in copy itself, on a token of its own that edits the copy and reads staging's Worker, held only as its Worker secret | accepted | two-way | 2026-12-15 |  |
+| [D-0050](0050-meta-envelope-as-system.md) | Every Muse request extends the one before it, so Meta's prompt cache keeps the history; the runtime envelope goes to Meta as a system message | accepted | two-way | 2026-12-21 |  |
 <!-- index:end -->

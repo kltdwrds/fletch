@@ -4,7 +4,7 @@
 // last request, and a turn's first request extends the turn before's last one. Measured on a preview slot on
 // 2026-11-02: each turn's first request diverged where the turn before's envelope had been dropped, or inside the
 // tools when a namespace loaded mid-turn came back in another order, and paid for the history again. Every claim runs
-// the production engine over the scripted fake on the shipped vars, or the production tool session (D-0024).
+// the production engine over the scripted fake on the shipped vars, or the production tool session (D-0050).
 import { Type } from "@earendil-works/pi-ai";
 import { describe, expect, it } from "vitest";
 import { experimental_readRawConfig } from "wrangler";

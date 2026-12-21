@@ -36,9 +36,9 @@ export function systemsText(body) {
 
 /**
  * The runtime envelope a model request carried, wherever it sits in the request's messages (F53): a system message, or
- * for Meta a user message (`envelopeAs: "user"`, packages/agent/src/model/wire.ts). The envelope is the message that
- * opens with the envelope's heading and holds a `model:` line; null when no message does (an embedding, or a request
- * with no envelope).
+ * a user message (`envelopeAs: "user"`, packages/agent/src/model/wire.ts; Meta's shape before D-0050). The envelope is
+ * the message that opens with the envelope's heading and holds a `model:` line; null when no message does (an
+ * embedding, or a request with no envelope).
  */
 export function envelopeText(body) {
   const messages = body?.messages ?? body?.query?.messages;

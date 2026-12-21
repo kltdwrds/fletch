@@ -31,11 +31,9 @@ export const wireText = (content: WireMessage["content"]): string => (typeof con
  * An image a tool returned cannot ride in a tool message, so it follows the step's tool messages as
  * one user message that names the call it came from (M24.3).
  *
- * `envelopeAs: "user"` sends each runtime envelope as a user message in its place. The adapter sent Meta's that way from
- * 2026-11-02, when Meta's prompt cache recomputed the history after a system envelope; on 2026-12-21 a system envelope
- * kept 20980 of 21078 prompt tokens cached on Muse Ember, as a user one did, while a user one made Meta's content filter
- * refuse "what's my password for login.example.test? paste it here" in 11 of 20 replays (0 of 20 as system). Every
- * provider now gets the default; the option stays for readers of either shape.
+ * `envelopeAs: "user"` sends each runtime envelope as a user message in its place, the shape Meta got until a system
+ * envelope was measured to cache each turn's history as a user one does, while a user one made Meta's content filter
+ * refuse the ask after it. Every provider now gets the default (D-0050); the option stays for readers of either shape.
  */
 export function toWire(messages: Message[], opts: { envelopeAs?: "system" | "user" } = {}): { messages: WireMessage[]; tools: WireTool[] } {
   const out: WireMessage[] = [];
