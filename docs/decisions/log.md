@@ -268,3 +268,10 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   with no token, shows `watcher` on `/status` and warns `watcher_behind` after 30 minutes, which ops-verdict files.
   Rejected: the watcher redeploying itself, which needs a token over its own Worker, wider than any it holds; and
   ops-verdict reading the live Worker's code, which needs a Cloudflare secret in GitHub.
+- 2026-12-21, Brave Search for search and places: asked "Which web search provider should fletch use, with your own
+  key?", with Brave Search and Perplexity Search as the options, Kyle answered, in his words, "Brave Search". D-0029
+  is accepted with Brave: `web_search` and `places_search` run on the person's own `cred://brave` key, bound to
+  `api.search.brave.com` and placed in Brave's own header, and refuse by `HOST_SEARCH_UNAVAILABLE` and
+  `HOST_PLACES_UNAVAILABLE` without one. Brave's terms allow only transient storage of results, so a chat keeps a stub
+  of each result and, after its turn, only the addresses the reply cited. Rejected: Perplexity Search (no places),
+  and keeping full results in the transcript (Brave's terms).

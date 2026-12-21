@@ -9,6 +9,23 @@ import type { LinkCard } from "../workspace/surfaces.ts";
 import { CHAT_MIGRATIONS } from "../migrations/catalog.ts";
 import { FLOOR_KEY } from "./slash.ts";
 import { migrate } from "../migrations/engine.ts";
+import { fence } from "../context/fence.ts";
+
+/** A tool result whose provider allows only transient storage (Brave Search, D-0029): what may be kept, and its addresses. */
+type Transient = { transient: true; kept: string; urls: string[] };
+
+/**
+ * The form a message is stored in: a transient tool result becomes its stub and its addresses, so its words reach the
+ * model in the turn that called it and are never stored (`connectors/brave.ts`); every other message is kept whole.
+ */
+export function keptForm(message: Message): Message {
+  const d = message.role === "toolResult" ? (message.details as Partial<Transient> | undefined) : undefined;
+  if (!d?.transient || typeof d.kept !== "string") return message;
+  const urls = Array.isArray(d.urls) ? d.urls.filter((u): u is string => typeof u === "string") : [];
+  const text = urls.length ? `${d.kept}\nAddresses it returned: ${urls.join(" ")}` : d.kept;
+  // The addresses are a third party's: fenced as the result was when the model read it (`chat/turn.ts`).
+  return { ...message, content: [{ type: "text", text: fence(`tool:${(message as { toolName?: string }).toolName ?? "result"}`, text) }], details: { transient: true, kept: d.kept, urls } } as Message;
+}
 
 
 /**
@@ -144,7 +161,7 @@ export class ChatStore {
    * is the page's id for the send (M18.1), kept so a re-sync tells the page the send was stored.
    */
   appendMessage(turnId: string, message: Message, typed: boolean | string = false): number {
-    const seq = this.sql.exec<{ seq: number }>("INSERT INTO messages (turn_id, role, body) VALUES (?, ?, ?) RETURNING seq", turnId, message.role, JSON.stringify(message)).one().seq;
+    const seq = this.sql.exec<{ seq: number }>("INSERT INTO messages (turn_id, role, body) VALUES (?, ?, ?) RETURNING seq", turnId, message.role, JSON.stringify(keptForm(message))).one().seq;
     if (typed) this.setMeta(`typed:${turnId}`, typeof typed === "string" ? typed : TYPED_WITHOUT_ID);
     return seq;
   }
@@ -329,6 +346,31 @@ export class ChatStore {
   /** `reason` is a failure's detail, kept beside its code so history can say what happened. */
   endTurn(id: string, status: "done" | "failed" | "stopped", code: string | null, at: number, reason: string | null = null): void {
     this.sql.exec("UPDATE turns SET status = ?, code = ?, reason = ?, ended_at = ? WHERE id = ? AND status = 'running'", status, code, reason, at, id);
+    this.pruneTransient(id);
+  }
+
+  /**
+   * A transient result (a provider's terms allow only transient storage: Brave Search, D-0029) keeps, once its turn
+   * ends, only the addresses the agent's own words in that turn cited, which the person was shown anyway.
+   */
+  private pruneTransient(turnId: string): void {
+    const rows = this.sql.exec<{ seq: number; body: string }>("SELECT seq, body FROM messages WHERE turn_id = ? ORDER BY seq", turnId).toArray().map((r) => ({ seq: r.seq, m: JSON.parse(r.body) as Message }));
+    // Only the words the person was shown cite an address, each whole (not as the start of a longer one).
+    const said = rows.flatMap((r) => (r.m.role === "assistant" ? r.m.content.flatMap((c) => (c.type === "text" ? [c.text] : [])) : [])).join("\n");
+    const cites = (u: string) => {
+      for (let i = said.indexOf(u); i >= 0; i = said.indexOf(u, i + 1)) {
+        const next = said.slice(i + u.length, i + u.length + 2);
+        if (!next || /^[\s)\]"'<>,;]/.test(next) || /^[.!?](\s|$)/.test(next)) return true;
+      }
+      return false;
+    };
+    for (const { seq, m } of rows) {
+      const d = m.role === "toolResult" ? (m.details as Transient | undefined) : undefined;
+      if (!d?.transient || !Array.isArray(d.urls)) continue;
+      const cited = d.urls.filter(cites);
+      if (cited.length === d.urls.length) continue;
+      this.sql.exec("UPDATE messages SET body = ? WHERE seq = ?", JSON.stringify(keptForm({ ...m, details: { ...d, urls: cited } } as Message)), seq);
+    }
   }
 
   /** Input tokens of the latest finished step, for the compaction check and /status. */

@@ -25,13 +25,12 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
-- **Web search provider for D-0029** (credential and money; you asked for options on 2026-12-21): the pick is the
-  Brave Search API, keyed by you: its own index, $5 per 1,000 requests with $5 of free credit a month (about 1,000
-  searches), and places (hours, ratings, addresses) on the same key. Its terms allow only transient storage, so fletch
-  would keep the answer and the links, never raw results. The alternative is Perplexity Search ($5 per 1,000, $1 on
-  Fast; you own the output; no places, no free tier found); Exa and Tavily license your queries to improve their products.
-  Images stay on Workers AI (about $0.0006 a picture). Comparison and sources:
-  `docs/research/2026-12-21-search-providers.md`. Pick one and add its key; that unblocks building search and places.
+- **Brave Search key** (credential and money; you picked Brave on 2026-12-21, D-0029): search and places are built
+  and refuse `HOST_SEARCH_UNAVAILABLE` / `HOST_PLACES_UNAVAILABLE` until a key is saved. Open an account at
+  https://api-dashboard.search.brave.com, choose the Search plan ($5 per 1,000 requests, $5 of free credit a month,
+  card required; it includes Place Search), make an API key, and paste it on staging at
+  https://fletch-pv-1.edwards-ky1.workers.dev/vault/capture?ref=cred%3A%2F%2Fbrave&host=api.search.brave.com&header=x-subscription-token&prefix=&label=Brave%20Search%20API
+  (signed in with your passkey). That turns on web search and places in your chat.
 - **P1 waivers** (none: a product call you may reverse): Copy response on the hover row (log 2026-12-19); the agent's chip named
   "Your agent's reaction" (D-0018). `docs/plan-v2/uat/P1-reactions.md`. Accept or reverse.
 - **P2 waivers** (none: a product call you may reverse): the usage line off until `/usage on` (delta 11); a command

@@ -1,18 +1,18 @@
 ---
 id: D-0029
-title: Web search, places and image generation are capabilities the owner connects, each refused by a HostFeature code until it is
-status: proposed
+title: Web search, places and image generation are capabilities the owner connects, each refused by a HostFeature code until it is; search and places run on Brave Search
+status: accepted
 door: one-way
-decided: 2026-11-08
-decider: agent
+decided: 2026-12-21
+decider: orchestrator
 kyle: credential
-confirmation: review
-review-by: 2026-12-31
-revisit-when: Kyle rules on this record, picks a search or places provider, or wants image generation off the AI binding
+confirmation: test/workers/p10-brave-search.test.ts
+revisit-when: Brave's terms or prices change, an owner needs another search or places provider, or image generation should leave the AI binding
 ---
-Ruling: fletch's agent gains web search and places only through a provider API the owner keys with their own
-credential (P9's path: the key captured on the agent's own form, held in the Vault, bound to the provider's host and
-used only at egress), and image generation only through Workers AI on the deploy's existing `AI` binding, writing one
+Ruling: fletch's agent gains web search and places only through Brave Search's API (`web_search` on
+`/res/v1/web/search`, `places_search` on `/res/v1/local/place_search`, `packages/agent/src/connectors/brave.ts`), keyed
+by the person with their own credential (P9's path: the key captured on the agent's own form, held in the Vault,
+bound to the provider's host and used only at egress), and image generation only through Workers AI on the deploy's existing `AI` binding, writing one
 file into the person's store with its cost in the Ledger; until each is connected it is refused by name, with
 `search`, `places` and `imagegen` added to `@qyvr/host`'s `HostFeature` (`HOST_SEARCH_UNAVAILABLE`,
 `HOST_PLACES_UNAVAILABLE`, `HOST_IMAGEGEN_UNAVAILABLE`, D-0001) — because each is a one-way door the Translate stage
@@ -50,3 +50,26 @@ Accepted, a part adds the three features to `packages/host/src/host.ts` with a c
 connector manifests with their bound hosts, the image tool writing into the person's files, and a test that plants
 each refusal on the production path; P10 is re-interrogated for the capability form of its clauses. Rejected, nothing
 is removed: no code rests on this record.
+
+## Acceptance
+
+Asked on 2026-12-21 "Which web search provider should fletch use, with your own key?", with Brave Search and
+Perplexity Search as the options (`docs/research/2026-12-21-search-providers.md`), Kyle answered, in his words,
+"Brave Search". The record is accepted with Brave as the provider for search and places; image generation stays on
+the `AI` binding as ruled.
+
+- The key is `cred://brave`, saved on the agent's own key form (`/vault/capture?ref=cred%3A%2F%2Fbrave&host=api.search.brave.com&…`)
+  and bound to `api.search.brave.com`; its connector manifest places it in Brave's `X-Subscription-Token` header, so
+  no other host or header ever carries it. With no key saved, `web_search` is refused `HOST_SEARCH_UNAVAILABLE` and
+  `places_search` `HOST_PLACES_UNAVAILABLE`, each with the form's link, and nothing leaves. A key whose plan lacks
+  Place Search is refused `HOST_PLACES_UNAVAILABLE` too.
+- Brave's terms allow no storing, caching or database of search results "other than transient storage". A result
+  reaches the model in the turn that asked for it; the chat stores a stub naming the query and its time, and once the
+  turn ends keeps only the addresses the agent's reply cited, which the person was already shown (`keptForm` and
+  `pruneTransient` in `packages/agent/src/chat/store.ts`). Results are cut a kilobyte under the spill threshold in
+  bytes, so none is written to the person's files, and code's egress refuses `api.search.brave.com`, since a script's
+  output is kept whole. Attribution ("Powered by Brave") is optional under the terms and not shown.
+- Price, read on 2026-12-21 from Brave's own pages: the Search plan is $5 per 1,000 requests with $5 of free credit a
+  month, and includes Place Search. The spend is the owner's, on their Brave account; fletch's Ledger does not count it.
+- Image generation (`HOST_IMAGEGEN_UNAVAILABLE`) is the next part under this record; until it lands, the agent says
+  it cannot generate images, as before.

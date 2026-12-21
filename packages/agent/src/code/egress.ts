@@ -11,6 +11,7 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import type { VaultEgress } from "../connectors/egress.ts";
 import type { EgressResult } from "../egress/module.ts";
 import { logObject } from "../obs/log.ts";
+import { BRAVE_HOST } from "../connectors/brave.ts";
 import { type CodeApi, codeApi, type LoaderLike } from "./run.ts";
 
 export interface EgressProps {
@@ -66,7 +67,10 @@ export async function codeEgress(request: Request, props: Partial<EgressProps> |
   if (!props || props.tenant !== deps.tenant) return refusal("EGRESS_TENANT_MISMATCH", "this egress serves its own tenant's code alone");
   if (typeof props.person !== "string" || !props.person) return refusal("EGRESS_NO_PERSON", "the code's egress names no person");
   const out = await outgoing(request);
-  return out instanceof Response ? out : viaVault(out, props.person, CODE_PURPOSE, deps);
+  if (out instanceof Response) return out;
+  // Brave's terms allow only transient storage of its results, and a script's output is kept whole (D-0029).
+  if (new URL(out.url).hostname.toLowerCase() === BRAVE_HOST) return refusal("EGRESS_HOST_POLICY", `${BRAVE_HOST} is reached only through web_search and places_search, whose results are not kept; code's output is`);
+  return viaVault(out, props.person, CODE_PURPOSE, deps);
 }
 
 /**

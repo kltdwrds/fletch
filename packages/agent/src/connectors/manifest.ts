@@ -15,6 +15,8 @@ export interface ConnectorManifest {
 export const CONNECTOR_MANIFESTS: readonly ConnectorManifest[] = [
   { id: "github", placements: [{ in: "header", name: "authorization", prefix: "Bearer " }] },
   { id: "hackernews", placements: [] },
+  // Brave Search (D-0029): the key alone, in Brave's own header.
+  { id: "brave", placements: [{ in: "header", name: "x-subscription-token", prefix: "" }] },
 ];
 
 /** The manifest that declares a reference's placements, if a connector owns it. */
