@@ -11,13 +11,14 @@
 // on the commit staging serves, and `route_model` when a route's model is gone from Workers AI's catalog on it) and a
 // warn alert (`errors`, `tail_silent`, `github_unreachable`, `route_model` when no lookup of staging's commit in the
 // last twelve hours judged the routes, `route_retiring` when a route's model has a retirement date ahead, and
-// `twin_refresh` when the watcher's own refresh of the twin to staging's commit failed), each
-// once it has been
-// listed for its grace; and `watcher_down`, its own cause, when the watcher gives no fresh verdict. Never filed:
+// `twin_refresh` when the watcher's own refresh of the twin to staging's commit failed, and `watcher_behind` when the
+// watcher has not run main's own watcher code for half an hour), each once it has been listed for its grace; and
+// `watcher_down`, its own cause, when the watcher gives no fresh verdict. Never filed:
 // `deploying` (a deploy in flight) and `twin_behind` (the signed-in copy lags staging after every deploy until it is
 // refreshed: information, not a failure).
 //
-// An issue closes only when a verdict shows its cause is off. A cause the verdict cannot judge keeps its issue as it is,
+// An issue closes only when a verdict shows its cause is off: any code the watcher lists, filed here or not, keeps
+// its issue open. A cause the verdict cannot judge keeps its issue as it is,
 // neither filed nor closed: `front_door` and `deploy_late` while `staging_down` hides them, `deploy_late` while
 // `github_unreachable` does, `signed_in` whenever the signed-in run is not on staging's commit, and `route_model`
 // while `staging_down` is listed or the watcher has no route lookup at all. A verdict that is
@@ -42,7 +43,7 @@ export const ERRORS_GRACE_MS = 75 * 60_000;
  * The alerts that are failures, and their level as the watcher judges them (scripts/ops-watcher/logic.mjs);
  * `route_model` is red only for a lookup that judged staging's commit (levelOf).
  */
-export const FILED = { staging_down: 'red', front_door: 'red', deploy_late: 'red', signed_in: 'red', route_model: 'red', route_retiring: 'warn', twin_refresh: 'warn', errors: 'warn', tail_silent: 'warn', github_unreachable: 'warn' };
+export const FILED = { staging_down: 'red', front_door: 'red', deploy_late: 'red', signed_in: 'red', route_model: 'red', route_retiring: 'warn', twin_refresh: 'warn', watcher_behind: 'warn', errors: 'warn', tail_silent: 'warn', github_unreachable: 'warn' };
 /** This script's own cause: the watcher gave no fresh verdict. */
 export const WATCHER_DOWN = 'watcher_down';
 /** How many times, and how far apart, the watcher is asked before it counts as down. */
@@ -186,7 +187,7 @@ export function fileVerdict({ repo, status = null, problem = null, url = STATUS_
     });
     return { lines: out, failed };
   }
-  const { listed, unknown, due } = judge(status);
+  const { unknown, due } = judge(status);
   for (const c of due) {
     if (dryRun) {
       out.push(`${c.code}: would file`);
@@ -199,7 +200,9 @@ export function fileVerdict({ repo, status = null, problem = null, url = STATUS_
     });
   }
   if (!dryRun) {
-    const keep = new Set([...listed.map((c) => c.code), ...unknown].map(step));
+    // Every code the watcher lists keeps its issue, filed here or not: a copy of this script older than the watcher
+    // must never read an alert it does not know as off.
+    const keep = new Set([...(status.alerts ?? []).map((a) => a?.code).filter((c) => typeof c === 'string'), ...unknown].map(step));
     const note = (s) =>
       `Cleared: the ops watcher's verdict at \`${when(status.checked_at)}\` shows ${s.replace(/^alert /, '')} is off (state \`${JUDGED.has(status.state) ? status.state : 'unknown'}\`; staging serves \`${short(status.staging?.commit)}\`, main is \`${short(status.main?.commit)}\`). Closing; it reopens if the cause returns.`;
     const onError = (n, e) => {

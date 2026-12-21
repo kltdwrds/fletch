@@ -29,7 +29,7 @@ the model (`docs/runbooks/evals.md`); `model_reply` (step 9), once switched on, 
 - An alert is listed: `staging_down`, `front_door`, `signed_in` and `deploy_late` (main's head not live 20 minutes
   after the watcher saw it) turn `ok` false, as do `model_reply` on staging's commit while that check is on and
   `route_model` on staging's commit (step 10); `errors`, `tail_silent`, `twin_behind`, `twin_refresh` (step 7),
-  `github_unreachable` and `route_retiring` warn.
+  `watcher_behind` (step 5), `github_unreachable` and `route_retiring` warn.
   `signed_in` is red only when the twin serves the commit staging serves. On another commit, or when the twin
   cannot say which commit it serves (it is gone, or a refresh stopped before its proof), the failure says nothing
   certain about staging and only warns; the clock behind `twin_behind` runs meanwhile.
@@ -68,7 +68,11 @@ outage and again if its level changes (a `route_model` warning that turns red), 
   lookups keep failing, or `/health` names no models). `route_retiring`, a warning, while a route's model on staging's
   commit has a retirement date ahead; the issue names the route, the model and the date. `twin_refresh`, a warning,
   when the watcher's own refresh of the twin to staging's commit failed (step 7). All three are left as they are while
-  `staging_down` is listed.
+  `staging_down` is listed. `watcher_behind`, a warning, when the watcher has not run main's watcher code for 30
+  minutes (step 5).
+- **Never closed while listed:** any code the watcher lists keeps its issue open, whether this copy of the script
+  files it or not, so a copy that predates an alert never closes that alert's issue. Copies from before this rule
+  did, so a run by hand takes `scripts/ops-verdict.mjs` and `scripts/trunk-watch-issue.mjs` from main.
 - **Never filed:** `deploying` and `twin_behind`.
 - **Left as it is, neither filed nor closed,** while the verdict cannot judge it: `front_door` and `deploy_late` while
   `staging_down` is listed, `deploy_late` while `github_unreachable` is, and `signed_in` whenever the signed-in run is
@@ -111,7 +115,10 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    tail consumer (the next staging deploy sets it too). It must stay on the account: a staging deploy names it, and
    Cloudflare refuses an upload naming a Worker the account lacks, so the deploy fails with `PREVIEW_STAGING_TAIL`
    and the slot keeps serving the main it had. Its rules are tested by `node --test scripts/ops-watcher.test.mjs`, which
-   `pnpm test` runs.
+   `pnpm test` runs. Deploy it again after every merge that changes `scripts/ops-watcher/`: the watcher reads main's
+   `scripts/ops-watcher/code.mjs` from GitHub and compares it with its own, so `watcher.same_code_as_main` in
+   `/status` turns false at the first check after such a merge and `watcher_behind` warns 30 minutes later, until the
+   watcher runs main's code. A change to the folder needs a new `CODE` in `code.mjs`; the test names it.
 6. `signed_in`: the row names the step. `SELECT datetime(at, 'unixepoch'), commit_sha, failed, steps FROM uat ORDER
    BY at DESC LIMIT 5` lists each step's status and refusal code (never a response body). A failure on the commit
    staging serves is a product failure on main. A failure right after the twin was made or changed by hand is the
@@ -130,7 +137,9 @@ The issue quotes counts, commits and times, which is all `/status` holds; a fiel
    path answers the token), `TWIN_GONE` when there is no twin
    (make it by hand, step 8); any other failure is `TWIN_REFRESH_FAILED` with the call that failed or `syncTwin`'s
    own message below, and a try that never ended reads as `TWIN_REFRESH_UNFINISHED` after 30 minutes. Each raises
-   `twin_refresh`, a warning that ops-verdict files. `/status` shows the last try under `twin_refresh` (`{ on: false }`
+   `twin_refresh`, a warning that ops-verdict files. A check that tries nothing (a reader's, one that finds staging
+   down, or one on a commit no scheduled check has tried yet) keeps the last try's result, so the warning keeps its
+   start time until a try lands or the twin is found on staging's commit. `/status` shows the last try under `twin_refresh` (`{ on: false }`
    without the secrets): the commit it aimed at, when, whether it landed, and its code. The new commit then gets its
    real reply on the next check, inside D-0047's caps. Without the secrets nothing refreshes and the steps below are
    the way. Read-only on `fletch-pv-1` is not checked here (no read tells it from write without risking a write to

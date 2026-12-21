@@ -1,5 +1,6 @@
 // The watcher's two jobs over its D1 database: run one check and write what it found, and read the verdict back.
 // Everything that touches the network comes in through `env` or `deps`, so node --test drives it against SQLite.
+import { CODE } from './code.mjs';
 import { failuresOf, isHeartbeat, mainFromRefs, ROUTES_RECHECK_SECONDS, readFrontDoor, readHealth, retiresOf, routesJudged, verdict } from './logic.mjs';
 import { refreshOn, refreshTwin } from './refresh.mjs';
 import { KEEP_COMMITS, MAX_ATTEMPTS, MAX_PER_DAY, PENDING_SECONDS, replyOn } from './reply.mjs';
@@ -36,6 +37,22 @@ export async function mainHead(env) {
     say('github.api_failed', { error: String(e) });
   }
   return null;
+}
+
+const CODE_LINE = /^export const CODE = '([0-9a-f]{64})';$/m;
+/** The watcher fingerprint on main's `commit` (code.mjs), read from GitHub with no token; null when it cannot be read. */
+export async function mainCode(env, commit) {
+  try {
+    const r = await fetch(`https://raw.githubusercontent.com/${env.REPO}/${commit}/scripts/ops-watcher/code.mjs`, { headers: { 'user-agent': 'fletch-ops-watcher' }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) {
+      await r.body?.cancel();
+      return null;
+    }
+    return CODE_LINE.exec(await r.text())?.[1] ?? null;
+  } catch (e) {
+    say('github.code_failed', { error: String(e) });
+    return null;
+  }
 }
 
 async function staging(env, path, headers = {}) {
@@ -174,9 +191,10 @@ export async function check(env, trigger, deps = {}) {
   const refresh = await twinRefresh(env, now, health, deps, trigger);
   const signedIn = await signedInCheck(env, now, health, writes, deps, trigger);
   const routes = await routeModels(env, now, health, writes);
+  const code = await watcherCode(env, now, main, writes, deps);
   const errors = await env.DB.prepare('SELECT COUNT(*) AS n FROM failures WHERE at > ?').bind(now - 3600).first();
   const tailSince = num(await get(env, 'tail_last_at')) ?? startedAt;
-  const v = verdict({ now, main, behindSince, health, frontDoor, errorsLastHour: errors?.n ?? 0, tailSince, githubReachable: fetched !== null, signedIn, reply: signedIn?.reply ?? null, routes, refresh });
+  const v = verdict({ now, main, behindSince, health, frontDoor, errorsLastHour: errors?.n ?? 0, tailSince, githubReachable: fetched !== null, signedIn, reply: signedIn?.reply ?? null, routes, refresh, code });
 
   writes.push(
     env.DB.prepare('INSERT INTO checks (at, trigger, main, staging, health_ok, front_door_ok, state, alerts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(now, trigger, main, health.deploy, health.ok ? 1 : 0, frontDoor.ok ? 1 : 0, v.state, v.alerts.map((a) => a.code).join(',')),
@@ -198,10 +216,49 @@ export async function check(env, trigger, deps = {}) {
 
 const twinBound = (env) => !!env.UAT && !!env.UAT_PASSKEY;
 
+/** The last reading of main's watcher fingerprint, `{ main, code }`, or null when there is none or it does not read. */
+function codeRead(v) {
+  try {
+    const s = JSON.parse(v ?? 'null');
+    return plain(s) && typeof s.main === 'string' && typeof s.code === 'string' ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether this watcher runs main's watcher code: its own CODE against main's copy of code.mjs, read once per main
+ * head and again on the next check while it cannot be read. The clock (`code_behind_since`) starts at the first
+ * reading that differs and stops at one that agrees; a check that cannot read main's leaves it as it is, so the
+ * warning is neither dropped nor restarted by a failed read. Returns `{ behindSince }`.
+ */
+async function watcherCode(env, now, main, writes, deps) {
+  let read = codeRead(await get(env, 'code_main'));
+  if (main && read?.main !== main) {
+    const code = await (deps.mainCode ?? mainCode)(env, main);
+    if (code) {
+      read = { main, code };
+      writes.push(put(env, 'code_main', JSON.stringify(read)));
+    } else read = null;
+  }
+  let behindSince = num(await get(env, 'code_behind_since'));
+  if (read && read.code === CODE) {
+    behindSince = null;
+    writes.push(env.DB.prepare('DELETE FROM state WHERE key = ?').bind('code_behind_since'));
+  } else if (read && behindSince === null) {
+    behindSince = now;
+    writes.push(put(env, 'code_behind_since', now));
+  }
+  return { behindSince };
+}
+
 /** How long a refresh of one staging commit is left before it is tried again: a failed one, or one that never ended. */
 export const REFRESH_RETRY_SECONDS = 1800;
 
-/** The stored refresh record, `{ target, at, ok, commit, code, error }`, or null when there is none or it does not read. */
+/**
+ * The stored refresh record, `{ target, at, ok, commit, code, error }` (a claim in flight also `before: false` when the
+ * try before it failed), or null when there is none or it does not read.
+ */
 function refreshState(v) {
   try {
     const s = JSON.parse(v ?? 'null');
@@ -226,21 +283,25 @@ async function twinCommit(env) {
  * The twin follows staging (refresh.mjs, D-0049). A scheduled check that finds the twin on another commit than the one
  * staging serves refreshes it, once per staging commit and again after REFRESH_RETRY_SECONDS while it has not landed;
  * a reader's fresh check never does. The try is claimed in the record before it runs, so two checks never refresh at
- * once. Returns `{ failing }` (the last try of staging's commit failed, or never ended, and the twin is still off it:
- * the `twin_refresh` warning), or null with no twin bound or no token.
+ * once. Returns `{ failing }` (the last try failed, or never ended, and the twin is not on staging's commit: the
+ * `twin_refresh` warning), or null with no twin bound or no token. A check that tries nothing (a reader's, one that
+ * finds staging down, or one on a commit not tried yet) keeps the last try's result, so the warning and its start
+ * time stand until a try lands or the twin is found on staging's commit.
  */
 async function twinRefresh(env, now, health, deps, trigger) {
   if (!twinBound(env) || !refreshOn(env)) return null;
   const raw = await get(env, 'twin_refresh');
   let s = refreshState(raw);
+  // A claim (`ok: null`) is no result: it carries the last one (`before`), so a check during the try reads that.
+  const failed = (r) => !!r && (r.ok === false || (r.ok === null && (r.before === false || now - r.at >= REFRESH_RETRY_SECONDS)));
   const target = health.ok ? health.deploy : null;
-  if (!target) return { failing: false };
+  if (!target) return { failing: failed(s) };
   const twin = await (deps.twinCommit ?? twinCommit)(env);
   if (twin === target) return { failing: false };
   const tried = s?.target === target;
   const waiting = tried && now - s.at < REFRESH_RETRY_SECONDS;
   if (trigger === 'cron' && !waiting) {
-    const claim = JSON.stringify({ target, at: now, ok: null, commit: null, code: null, error: null });
+    const claim = JSON.stringify({ target, at: now, ok: null, commit: null, code: null, error: null, ...(failed(s) ? { before: false } : {}) });
     const won = raw === null
       ? (await env.DB.prepare('INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING').bind('twin_refresh', claim).run()).meta.changes === 1
       : (await env.DB.prepare('UPDATE state SET value = ? WHERE key = ? AND value = ?').bind(claim, 'twin_refresh', raw).run()).meta.changes === 1;
@@ -254,8 +315,7 @@ async function twinRefresh(env, now, health, deps, trigger) {
       return { failing: !s.ok };
     }
   }
-  const unfinished = tried && s.ok === null && now - s.at >= REFRESH_RETRY_SECONDS;
-  return { failing: tried && (s.ok === false || unfinished) };
+  return { failing: failed(s) };
 }
 
 /** The status page's view of the refresh: the last try, never a secret. */
@@ -437,7 +497,7 @@ function routesView(raw, staging, now) {
 /** The verdict as `/status` publishes it: counts, commits and times, and nothing a failure said. */
 export async function status(env, deps = {}) {
   const now = deps.now ?? nowS();
-  const [last, alerts, deploys, hour, day, kinds, tailLastAt, mainSeenAt, uat, replied, routeRow, refreshRow] = await Promise.all([
+  const [last, alerts, deploys, hour, day, kinds, tailLastAt, mainSeenAt, uat, replied, routeRow, refreshRow, codeRow, codeBehind] = await Promise.all([
     env.DB.prepare('SELECT * FROM checks ORDER BY at DESC LIMIT 1').first(),
     env.DB.prepare('SELECT code, since FROM alerts ORDER BY since').all(),
     env.DB.prepare('SELECT sha, seen_at, live_at, lag_s FROM deploys ORDER BY seen_at DESC LIMIT 10').all(),
@@ -451,7 +511,10 @@ export async function status(env, deps = {}) {
     twinBound(env) && replyOn(env) ? get(env, 'uat_reply').then((v) => replyState(v, now)) : null,
     env.AI ? get(env, 'route_models') : null,
     twinBound(env) && refreshOn(env) ? get(env, 'twin_refresh') : null,
+    get(env, 'code_main'),
+    get(env, 'code_behind_since'),
   ]);
+  const code = codeRead(codeRow);
   if (!last) return { ok: false, state: 'unknown', note: 'no check has run yet' };
   const codes = last.alerts ? last.alerts.split(',') : [];
   const red = last.state === 'red';
@@ -471,6 +534,9 @@ export async function status(env, deps = {}) {
     routes: !env.AI ? null : routesView(routeRow, last.staging, now),
     // The watcher's own refresh of the twin (D-0049): the last try, its commit and code; null with no twin.
     twin_refresh: !twinBound(env) ? null : refreshView(env, refreshRow, now),
+    // Whether the watcher runs main's own watcher code (code.mjs): null while main's head has not been read; the
+    // commit that reading was of; and since when it has run other code (`watcher_behind` after half an hour).
+    watcher: { same_code_as_main: code && code.main === last.main ? code.code === CODE : null, main_read: code?.main ?? null, behind_since: iso(num(codeBehind)) },
     merges: deploys.results.map((d) => ({ commit: d.sha, seen_at: iso(d.seen_at), live_at: iso(d.live_at), seconds_to_live: d.lag_s })),
   };
 }
