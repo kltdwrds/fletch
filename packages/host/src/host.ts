@@ -5,7 +5,7 @@ import type { MailService } from "./mail.ts";
 import type { Reporter } from "./reporter.ts";
 import type { MembersSync, ProvisioningService, WorkspaceService } from "./workspace.ts";
 
-export type HostFeature = "keys" | "budget" | "identity" | "mail" | "workspace" | "provisioning" | "members" | "reporter" | "render" | "code" | "images";
+export type HostFeature = "keys" | "budget" | "identity" | "mail" | "workspace" | "provisioning" | "members" | "reporter" | "render" | "code" | "images" | "search" | "places" | "imagegen";
 export type HostFailureCode = `HOST_${Uppercase<HostFeature>}_UNAVAILABLE`;
 export type HostFailure = { ok: false; code: HostFailureCode; reason: string };
 

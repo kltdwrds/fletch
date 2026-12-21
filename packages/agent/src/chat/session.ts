@@ -85,7 +85,7 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   const ownTurn = context.counterpart.kind === "own-agent";
   namespaces.push(codeNamespace(ownTurn ? hooks.code?.(person) : undefined, ownTurn));
   const egress = hooks.egress?.(person);
-  if (egress) namespaces.push(...connectorNamespaces(egress, hooks.credentials?.(person), { person, card: d.card }));
+  if (egress) namespaces.push(...connectorNamespaces(egress, hooks.credentials?.(person), { person, card: d.card }, d.now));
   if (hooks.browse) namespaces.push(chatBrowse(hooks.browse, person, { urls: metaCell(URLS_KEY), session: metaCell(BROWSE_SESSION_KEY) }, d.now));
   if (hooks.colleagues) namespaces.push(colleaguesNamespace(hooks.colleagues, { principal: person, context, chatId: d.chatId }));
   if (hooks.jobs) namespaces.push(jobsNamespace(hooks.jobs, { principal: person, chatId: d.chatId, zone: () => store.meta("timeZone"), request: () => store.latestTyped()?.turnId, now: d.now, separate: { text: () => store.latestTyped()?.text, spent: () => { const t = store.latestTyped(); return !t || store.meta(`separate:${t.turnId}`) !== undefined; }, spend: () => { const t = store.latestTyped(); if (t) store.setMeta(`separate:${t.turnId}`, "1"); } } }));
