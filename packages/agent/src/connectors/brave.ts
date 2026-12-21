@@ -53,12 +53,12 @@ const cap = (t: string) => {
   // A character the cut splits is dropped whole, never kept as a replacement mark.
   return `${new TextDecoder().decode(bytes.subarray(0, MAX_BYTES - 64)).replace(/\uFFFD+$/, "")}\n[cut at ${MAX_BYTES} bytes]`;
 };
-const addressesOf = (t: string) => [...new Set(t.match(/https?:\/\/[^\s)\]"'<>]+/g) ?? [])];
-
-/** A tool result whose words reach the model this turn only: the store keeps `kept` and, after the turn, the cited `urls`. */
-function transient(t: string, kept: string) {
+/** A tool result whose words reach the model this turn only: the store keeps `kept` and, after the turn, the cited `urls`
+ * (Brave's own addresses that survived the cut, taken whole, so one ending in ")" is never truncated by a parse). */
+function transient(t: string, kept: string, addresses: Array<string | undefined> = []) {
   const textOut = cap(t);
-  return { content: [{ type: "text" as const, text: textOut }], details: { transient: true, kept, urls: addressesOf(textOut) } };
+  const urls = [...new Set(addresses.filter((u): u is string => !!u && textOut.includes(u)))];
+  return { content: [{ type: "text" as const, text: textOut }], details: { transient: true, kept, urls } };
 }
 
 /** The place's own clock now, so "open now" is read against its hours at its local time (B-P10-11). */
@@ -88,6 +88,14 @@ async function brave(egress: Egress, purpose: string, feature: "search" | "place
       throw new Error(`${off.code}: ${off.reason}`);
     }
     throw new EgressRefusedError(r);
+  }
+  // A 2xx body is search results, which may quote Brave's own error codes; only a refusal's body is read for them.
+  if (r.status >= 200 && r.status <= 299) {
+    try {
+      return JSON.parse(r.body);
+    } catch {
+      throw new Error("CONNECTOR_BAD_JSON: Brave's answer was not JSON");
+    }
   }
   if (r.status === 401 || r.status === 403 || /SUBSCRIPTION_TOKEN_INVALID/.test(r.body)) {
     const notGranted = /API_KEY_NOT_GRANTED|OPTION_NOT_IN_PLAN/.test(r.body);
@@ -126,7 +134,7 @@ export function braveNamespace(egress: Egress, now: () => number = Date.now): Na
         const more = (h.extra_snippets ?? []).slice(0, 3).map((s) => `   - ${plain(s)}`);
         return [`${i + 1}. ${plain(h.title, 200)}${age ? ` (${age})` : ""}`, `   ${h.url}`, `   ${plain(h.description)}`, ...more].join("\n");
       });
-      return transient(`Brave web results for "${p.query}", searched ${at}:\n${lines.join("\n")}`, kept);
+      return transient(`Brave web results for "${p.query}", searched ${at}:\n${lines.join("\n")}`, kept, hits.map((h) => h.url));
     },
   };
   const places: ToolSpec<typeof PlacesParams> = {
@@ -160,7 +168,7 @@ export function braveNamespace(egress: Egress, now: () => number = Date.now): Na
           ...(pl.provider_url ? [`   listing: ${pl.provider_url}`] : []),
         ].join("\n");
       });
-      return transient(`Brave places for "${p.query}" in ${p.location}, read ${at}:\n${lines.join("\n")}`, kept);
+      return transient(`Brave places for "${p.query}" in ${p.location}, read ${at}:\n${lines.join("\n")}`, kept, list.flatMap((pl) => [pl.url, pl.provider_url]));
     },
   };
   return { name: "search", description: "search the web and find places (Brave Search, with the person's own key)", deferral: "eager", tools: [search, places] as ToolSpec[] };

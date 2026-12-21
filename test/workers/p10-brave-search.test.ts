@@ -27,6 +27,7 @@ const WEB = {
       { title: "Reykjavík - <strong>Population</strong>", url: "https://stats.example.is/reykjavik", description: "Reykjavík had <strong>139,875</strong> residents on 1 January 2026.", age: "3 weeks ago", extra_snippets: ["The capital region holds about two thirds of Iceland."] },
       { title: "Reykjavík in 2025", url: "https://stats.example.is/reykjavik/2025", description: "Last year's count." },
       { title: "Reykjavík travel guide", url: "https://travel.example.com/reykjavik", description: "Things to do." },
+      { title: "Reykjavík (city)", url: "https://wiki.example.org/Reykjavik_(city)", description: "The capital of Iceland." },
     ],
   },
 };
@@ -45,11 +46,18 @@ const PLACES = {
   ],
 };
 
-// Ten results whose excerpts are Japanese: under 12,000 characters as written, but three bytes each in UTF-8.
-const WIDE = { web: { results: Array.from({ length: 10 }, (_, i) => ({ title: `東京の人口 ${i}`, url: `https://jp.example.jp/${i}`, description: "東京都の人口は約千四百万人です。".repeat(40), extra_snippets: Array.from({ length: 3 }, () => "区部と多摩地域を含む。".repeat(40)) })) } };
+// Ten results whose excerpts are Japanese: under 12,000 characters as written, but three bytes each in UTF-8. The first
+// title's two extra letters put the byte cut inside a character.
+const WIDE = { web: { results: Array.from({ length: 10 }, (_, i) => ({ title: `東京の人口 ${i}${i ? "" : "xx"}`, url: `https://jp.example.jp/${i}`, description: "東京都の人口は約千四百万人です。".repeat(40), extra_snippets: Array.from({ length: 3 }, () => "区部と多摩地域を含む。".repeat(40)) })) } };
 
-/** A fake api.search.brave.com: answers only the saved key, in its own header; `noPlaces` is a plan without Place Search (Brave's 400). */
-function fakeBrave(options: { noPlaces?: boolean } = {}): VendorFetch {
+// A page about Brave's API whose excerpts quote its error codes: results, not a refusal.
+const CODES = { web: { results: [{ title: "Brave Search API errors", url: "https://docs.example.com/brave-errors", description: "QUOTA_LIMITED means the plan's credit is spent; SUBSCRIPTION_TOKEN_INVALID means a bad key." }] } };
+
+type Options = { noPlaces?: boolean; fail?: { path: "web" | "places"; status: number; code: string } };
+
+/** A fake api.search.brave.com: answers only the saved key, in its own header; `noPlaces` is a plan without Place Search
+ * (Brave's 400), and `fail` answers one endpoint with a status and Brave's error code. */
+function fakeBrave(options: Options = {}): VendorFetch {
   const requests: VendorRequest[] = [];
   const fetch = async (url: string, init: RequestInit) => {
     const headers = Object.fromEntries(new Headers(init.headers).entries());
@@ -57,14 +65,16 @@ function fakeBrave(options: { noPlaces?: boolean } = {}): VendorFetch {
     const u = new URL(url);
     if (u.hostname !== "api.search.brave.com") return new Response("not found", { status: 404 });
     if (headers["x-subscription-token"] !== KEY) return Response.json({ error: { code: "SUBSCRIPTION_TOKEN_INVALID" } }, { status: 422 });
-    if (u.pathname === "/res/v1/web/search") return Response.json(u.searchParams.get("q") === "東京の人口" ? WIDE : WEB);
+    const path = u.pathname === "/res/v1/web/search" ? "web" : u.pathname === "/res/v1/local/place_search" ? "places" : null;
+    if (path && options.fail?.path === path) return Response.json({ error: { code: options.fail.code } }, { status: options.fail.status });
+    if (path === "web") return Response.json(({ 東京の人口: WIDE, "brave error codes": CODES } as Record<string, unknown>)[u.searchParams.get("q") ?? ""] ?? WEB);
     if (u.pathname === "/res/v1/local/place_search") return options.noPlaces ? Response.json({ error: { code: "OPTION_NOT_IN_PLAN" } }, { status: 400 }) : Response.json(PLACES);
     return new Response("not found", { status: 404 });
   };
   return Object.assign(fetch, { requests });
 }
 
-function setup(options: { noPlaces?: boolean } = {}) {
+function setup(options: Options = {}) {
   const net = fakeBrave(options);
   const v = vaultHarness({ tenant, keys: keysFor(tenant, testMasterKey()), fetch: net });
   const ns = braveNamespace(egressFor(v.vault, sam), () => NOW);
@@ -97,7 +107,7 @@ describe("[P10] web search and places through Brave (D-0029)", () => {
     expect(text).toContain("1. Reykjavík - Population (3 weeks ago)\n   https://stats.example.is/reykjavik\n   Reykjavík had 139,875 residents");
     expect(text).toContain("searched 2026-12-21T23:30:00.000Z");
     expect(text).not.toContain(KEY);
-    expect(r.details).toMatchObject({ transient: true, urls: ["https://stats.example.is/reykjavik", "https://stats.example.is/reykjavik/2025", "https://travel.example.com/reykjavik"] });
+    expect(r.details).toMatchObject({ transient: true, urls: ["https://stats.example.is/reykjavik", "https://stats.example.is/reykjavik/2025", "https://travel.example.com/reykjavik", "https://wiki.example.org/Reykjavik_(city)"] });
   });
 
   it("a result in a wide script stays under the spill threshold in bytes, so none is written to the person's files", async () => {
@@ -108,6 +118,20 @@ describe("[P10] web search and places through Brave (D-0029)", () => {
     expect(text).toMatch(/\[cut at \d+ bytes\]$/);
     expect(new TextEncoder().encode(text).length).toBeLessThan(SPILL_THRESHOLD - 512);
     expect(text).not.toContain("\uFFFD");
+  });
+
+  it("a result that quotes Brave's error codes is a result; Brave's refusals keep their own meaning", async () => {
+    const s = setup();
+    await s.save();
+    expect(textOf(await s.run("web_search", { query: "brave error codes" }))).toContain("QUOTA_LIMITED means the plan's credit is spent");
+    const at = async (fail: Options["fail"], tool = "web_search") => {
+      const f = setup({ fail });
+      await f.save();
+      return f.run(tool, tool === "web_search" ? { query: "x" } : { query: "x", location: "san francisco ca united states" });
+    };
+    await expect(at({ path: "web", status: 429, code: "QUOTA_LIMITED" })).rejects.toThrow(/^BRAVE_QUOTA_SPENT: /);
+    await expect(at({ path: "web", status: 429, code: "RATE_LIMITED" })).rejects.toThrow(/^BRAVE_RATE_LIMITED: /);
+    await expect(at({ path: "places", status: 500, code: "INTERNAL" }, "places_search")).rejects.toThrow(/^BRAVE_HTTP_500: /);
   });
 
   it("code reaches no Brave host: its output is kept whole, which Brave's terms forbid", async () => {
@@ -145,12 +169,12 @@ describe("[P10] web search and places through Brave (D-0029)", () => {
     expect(bodies()[0]).not.toContain("139,875");
     expect(bodies()[0]).toContain("https://travel.example.com/reykjavik");
     expect(bodies()[0]).toContain('BEGIN EXTERNAL CONTENT source=\\"tool:web_search\\"');
-    // The travel guide is named only in the model's thinking; the 2025 page only as the start of the cited address's longer form.
-    store.appendMessage("t1", { role: "assistant", content: [{ type: "thinking", thinking: "maybe https://travel.example.com/reykjavik" }, { type: "text", text: "About 139,875, per Reykjavík - Population: https://stats.example.is/reykjavik." }], timestamp: 3 } as never);
+    // The travel guide is named only in the model's thinking; the 2026 page only as the start of the cited 2025 address; the
+    // city page's address ends in ")" and is cited in backticks.
+    store.appendMessage("t1", { role: "assistant", content: [{ type: "thinking", thinking: "maybe https://travel.example.com/reykjavik" }, { type: "text", text: "Last year's count is at https://stats.example.is/reykjavik/2025. More: `https://wiki.example.org/Reykjavik_(city)`" }], timestamp: 3 } as never);
     store.endTurn("t1", "done", null, 4);
     const kept = JSON.parse(bodies()[0]!) as { details: { urls: string[] } };
-    expect(kept.details.urls).toEqual(["https://stats.example.is/reykjavik"]);
+    expect(kept.details.urls).toEqual(["https://stats.example.is/reykjavik/2025", "https://wiki.example.org/Reykjavik_(city)"]);
     expect(bodies()[0]).not.toContain("travel.example.com");
-    expect(bodies()[0]).not.toContain("/2025");
   });
 });

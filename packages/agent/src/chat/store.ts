@@ -360,7 +360,7 @@ export class ChatStore {
     const cites = (u: string) => {
       for (let i = said.indexOf(u); i >= 0; i = said.indexOf(u, i + 1)) {
         const next = said.slice(i + u.length, i + u.length + 2);
-        if (!next || /^[\s)\]"'<>,;]/.test(next) || /^[.!?](\s|$)/.test(next)) return true;
+        if (!next || /^[\s)\]"'<>,;`*。、）]/.test(next) || /^[.!?:](\s|$)/.test(next)) return true;
       }
       return false;
     };
