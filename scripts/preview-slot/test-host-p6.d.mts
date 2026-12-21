@@ -13,4 +13,4 @@ export interface P6Person {
   forgetConfirm(planId: string, requester: string): Promise<{ ok: boolean; code?: string }>;
 }
 export function p6Person(p: P6Person, call: Record<string, unknown>): Promise<unknown>;
-export function chatRows(sql: { exec(query: string): { toArray(): Record<string, unknown>[] } }): Array<{ seq: number; role: string; tool?: string; isError?: boolean; text: string; calls: string[] }>;
+export function chatRows(sql: { exec(query: string): { toArray(): Record<string, unknown>[] } }): Array<{ seq: number; role: string; tool?: string; isError?: boolean; text: string; calls: string[]; sent: string[]; commentary?: true }>;
