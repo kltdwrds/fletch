@@ -31,7 +31,9 @@ export async function adminJournal(d: { isAdmin(p: string): boolean; isMember(p:
 export async function adminLedger(d: { isAdmin(p: string): boolean; isMember(p: string): boolean; ledger: LedgerReads }, by: string, person: string): Promise<({ ok: true } & AgentLedger) | Refusal> {
   if (!d.isAdmin(by)) return { ok: false, code: "NOT_AN_ADMIN", reason: "only an admin reads an agent's ledger" };
   if (!d.isMember(person)) return { ok: false, code: "NOT_A_MEMBER", reason: "no such member" };
-  return { ok: true, modelCalls: await d.ledger.modelCalls({ person }), runs: await d.ledger.runs({ person }) };
+  // A refusal's words (`detail`) are the model's and may restate the member's request, so an admin reads its code alone.
+  const modelCalls = (await d.ledger.modelCalls({ person })).map(({ detail: _, ...r }) => r);
+  return { ok: true, modelCalls, runs: await d.ledger.runs({ person }) };
 }
 
 /** A person's chats, listed to the person alone; anyone else, an admin included, is refused (A9). */

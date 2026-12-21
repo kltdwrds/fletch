@@ -84,8 +84,10 @@ checks that its commit is on main.
    sign in with it again. The run prints one line per trial and ends with the Markdown table: paste it into the PR body.
 
 3. Read the verdicts. Per task: `pass` (all three trials), `fail` (the agent failed at least one), or `infra` (the slot
-   failed: no lease, a lapsed lease, a 5xx before the first model call, no session). `infra` is never a fail; fix the
-   slot and run again. A `regressed` or `improved` note compares with the last pass or fail for the same task hash.
+   failed: no lease, a lapsed lease, a 5xx before the first model call, no session), or `refused` (no trial failed, and
+   the model's provider declined at least one turn: `REFUSED:MODEL_REFUSED`, counted in the run's `refused`, never
+   graded). `infra` is never a fail; fix the slot and run again. A refusal is neither a pass nor a fail. A `regressed`
+   or `improved` note compares with the last pass or fail for the same task hash.
 
 4. Commit the results file(s) with the gap's PR. The exit code is 0 when every task passed, 1 otherwise.
 

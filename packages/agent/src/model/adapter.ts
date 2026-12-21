@@ -6,8 +6,8 @@
 //
 // From M19.1 (QYVR-169) a route with bounds in `CALL_BOUNDS` is aborted when its first token or its
 // end is late, and a 408, 5xx, first-token timeout or empty stream before any token is retried once, each attempt
-// its own Ledger row; a route without bounds waits as long as Workers AI does. A route's total bound
-// holds the whole call, retries and Retry-After waits included (D-0044).
+// its own Ledger row and past the gateway's cache; a provider's refusal is never retried. A route without bounds waits
+// as long as Workers AI does. A route's total bound holds the whole call, retries and Retry-After waits included (D-0044).
 //
 // A model is reached through `transport.ts`: Workers AI over the binding, or Meta through the configured
 // gateway with its stored BYOK key. There is no second model behind either (D-0044), and a deploy whose
@@ -207,7 +207,7 @@ async function callModel(
       return record(row(attempt, status, code, httpStatus));
     };
     try {
-      res = await abortable(send(deps.ai, model.id, inputs, attemptAbort.signal, deps.models), attemptAbort.signal);
+      res = await abortable(send(deps.ai, model.id, inputs, attemptAbort.signal, deps.models, attempt > 1), attemptAbort.signal);
     } catch (err) {
       settle();
       if (late) {
@@ -268,6 +268,14 @@ async function callModel(
       return fail(attempt, "dropped", code, String(err), res.status);
     }
     settle();
+    // A provider that declines the request (Meta's `finish_reason: content_filter` with a `refusal` delta) gave its answer:
+    // it is recorded `refused` with its words and never retried, and the person reads that it was declined, not silence.
+    if (served.refusal !== undefined) {
+      const words = served.refusal.slice(0, 200);
+      const recorded = await record({ ...row(attempt, "refused", "MODEL_REFUSED", res.status), detail: words || null });
+      const said = words || "content_filter";
+      return end("MODEL_REFUSED", recorded ? said : `${said}; LEDGER_UNAVAILABLE: the row was not written`);
+    }
     // A 200 whose stream carried nothing, not even its token counts, is no answer: said as one, the turn would end in
     // silence (Muse Ember on 2026-12-20, T-P10-03). It is retried like a 5xx before the first token, then failed by name;
     // on a route with no bounds it fails at once, never handed on as an empty answer.

@@ -223,6 +223,8 @@ export const LEDGER_MIGRATIONS: readonly Migration[] = [
   schema("ledger.browser-usage", "m25.4", "CREATE TABLE IF NOT EXISTS browser_usage (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant TEXT NOT NULL, person TEXT NOT NULL, run_id TEXT NOT NULL, op TEXT NOT NULL, ms INTEGER NOT NULL, at INTEGER NOT NULL); CREATE INDEX IF NOT EXISTS browser_usage_run ON browser_usage (run_id)"),
   // Budgets in dollars (M28.1): the Ledger's stored token caps go with the Company's; any key that is not a dollar cap is dropped.
   { name: "ledger.budgets-dollars", release: "m28.1", up: (sql) => void sql.exec("DELETE FROM budgets WHERE key NOT IN ('tenantDailyMicros', 'personDailyMicros')") },
+  // A provider's refusal in its own words on a `MODEL_REFUSED` row (T-P10-03, 2026-12-20); older rows have none.
+  addColumns("ledger.model-calls-detail", "p10", "model_calls", { detail: "TEXT" }),
 ];
 
 /** The objects a tenant's sweep walks, by kind, with the migrations each must have applied. */

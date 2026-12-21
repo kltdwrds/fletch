@@ -30,8 +30,11 @@ function dormant<T extends object>(name: string, kind: ObjectKind, make: (ctx: u
 const names = <T extends object>(h: ObjectHarness<T>, kind: ObjectKind) => h.rows("SELECT name FROM migrations WHERE name LIKE ? ORDER BY name", `${kind}.%`).map((r) => String(r.name));
 const columnsOf = <T extends object>(h: ObjectHarness<T>) => Object.fromEntries(h.rows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '%_fts%' AND name != 'sqlite_sequence' ORDER BY name").map((t) => [t.name, h.rows(`SELECT name FROM pragma_table_info('${t.name}') ORDER BY name`).map((c) => c.name)]));
 
-/** Columns added after the fixtures were cut, by `<kind>.<table>`: F70's `person.attachments-transcript` (P13, D-0026). */
-const ADDED_SINCE_FIXTURE: Record<string, string[]> = { "person.attachments": ["transcript"] };
+/**
+ * Columns added after the fixtures were cut, by `<kind>.<table>`: F70's `person.attachments-transcript` (P13, D-0026) and
+ * `ledger.model-calls-detail` (a provider's refusal in its words, T-P10-03).
+ */
+const ADDED_SINCE_FIXTURE: Record<string, string[]> = { "person.attachments": ["transcript"], "ledger.model_calls": ["detail"] };
 
 describe("[M25.3] named migrations", () => {
   it("a migration applied twice is a no-op: the second run applies nothing and the record keeps its first time", () => {

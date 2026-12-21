@@ -36,6 +36,7 @@ type Row = {
   started_at: number | null;
   first_token_at: number | null;
   finished_at: number | null;
+  detail: string | null;
 };
 
 
@@ -68,10 +69,10 @@ export class Ledger extends DurableObject<Env> implements LedgerSink {
         ? row.status === "ok" ? speechMicros(row.model, row.units ?? {}).micros : 0
         : chargeMicros(pricedModel(row.model, row.asked), { input: row.inputTokens, output: row.outputTokens, cached: row.cachedTokens });
     this.sql.exec(
-      "INSERT INTO model_calls (tenant, person, run_id, route, model, provider, attempt, status, code, http_status, input_tokens, output_tokens, reasoning_tokens, cached_tokens, cost_micros, at, started_at, first_token_at, finished_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO model_calls (tenant, person, run_id, route, model, provider, attempt, status, code, http_status, input_tokens, output_tokens, reasoning_tokens, cached_tokens, cost_micros, at, started_at, first_token_at, finished_at, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       row.tenant, row.person, row.runId, row.route, row.model, row.provider ?? null, row.attempt, row.status, row.code, row.httpStatus,
       row.inputTokens, row.outputTokens, row.reasoningTokens, row.cachedTokens, cost, row.at,
-      row.startedAt, row.firstTokenAt, row.finishedAt,
+      row.startedAt, row.firstTokenAt, row.finishedAt, row.detail ?? null,
     );
     const staging = this.staging;
     if (staging && row.inputTokens + row.outputTokens > 0) {
@@ -178,7 +179,7 @@ export class Ledger extends DurableObject<Env> implements LedgerSink {
         tenant: r.tenant, person: r.person, runId: r.run_id, route: r.route, model: r.model, provider: r.provider, attempt: r.attempt, status: r.status,
         code: r.code, httpStatus: r.http_status, inputTokens: r.input_tokens, outputTokens: r.output_tokens,
         reasoningTokens: r.reasoning_tokens, cachedTokens: r.cached_tokens, costMicros: r.cost_micros, at: r.at,
-        startedAt: r.started_at, firstTokenAt: r.first_token_at, finishedAt: r.finished_at,
+        startedAt: r.started_at, firstTokenAt: r.first_token_at, finishedAt: r.finished_at, ...(r.detail ? { detail: r.detail } : {}),
       }))
       .filter((r) => (filter.runId ? r.runId === filter.runId : true) && (filter.person ? r.person === filter.person : true));
   }

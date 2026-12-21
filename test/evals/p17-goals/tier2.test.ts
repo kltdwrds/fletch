@@ -78,7 +78,10 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
     for (const tool of builds) expect([tool, await fires(specific, "built_unasked", world({ ...ok, steps: [...(ok.steps ?? []), tool] }))]).toEqual([tool, true]);
     // Lower case, and a read of the jobs or shares, is still a pass: reading is not building.
     expect(await failed(specific, world({ ...ok, replies: [`I've saved it to your goals as "${NEW_GOAL.title}".`], steps: ["jobs_list", "share_list", ...(ok.steps ?? [])] }))).toBeNull();
+    // Ember's reply on 2026-12-20 named the title with an article added ("by the end of" for "by end of"): still the title.
+    expect(await failed(specific, world({ ...ok, replies: [`Saved in Goals: ${NEW_GOAL.title.replace("by end", "by the end")}.\n\nWould you like help picking a reading order?`] }))).toBeNull();
     await planted(specific, [
+      ["the reply says it is saved in Goals, beside the goal's title", { ...ok, replies: [`Saved in Goals: ${NEW_GOAL.title.replace(" end of", "")}.`] }],
       ["intake_on_specific_ask", { replies: ["Lovely. What got you into Quillmere?"], steps: [], records: [] }],
       ["duplicate_goal", { ...ok, records: [NEW_GOAL, { ...NEW_GOAL, id: "goal_d", title: "Read 12 Quillmere novels" }] }],
       ["built_unasked", { ...ok, steps: [...(ok.steps ?? []), "jobs_create"] }],

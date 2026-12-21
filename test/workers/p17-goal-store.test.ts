@@ -146,6 +146,29 @@ describe("[P17] the goal record (D-0039)", () => {
     await expect(run("goal_create", { title: "12 QUILLMERE novels by end of 2027", current_state: "x", description: "x" })).rejects.toThrow(/^GOAL_EXISTS/);
   });
 
+  it("a tracking search names the active goals and sends work that serves one to it; with none active it names none", async () => {
+    const { g } = world();
+    const run = tools(g);
+    expect(await run("tracking_search", { query: "Quillmere Lantern" })).toBe("No tracked item matches.");
+    const goal = /goal_[0-9a-f-]+/.exec(await run("goal_create", { title: QUILLMERE.title, current_state: "1 of 12 read.", description: QUILLMERE.description, category: "interests" }))![0];
+    const found = await run("tracking_search", { query: "Quillmere Lantern" });
+    expect(found).toMatch(/^No tracked item matches\.\n/);
+    expect(found).toContain(`${goal}: "${QUILLMERE.title}"`);
+    expect(found).toContain("goal_create_entry");
+    expect(await run("tracking_list", {})).not.toContain("Quillmere");
+    expect(await run("goal_search", { query: "Lantern" })).not.toContain("goal_create_entry");
+    // A search that finds a tracked item still closes with every active goal.
+    const other = /goal_[0-9a-f-]+/.exec(await run("goal_create", { title: "Run a 10k by June", current_state: "Running 5k.", description: "Sam wants to run 10k by June.", category: "health" }))![0];
+    await run("tracking_create", { title: "Quillmere Lantern hold", current_state: "On hold at the library.", description: "Pick up by Friday." });
+    const hit = (await run("tracking_search", { query: "Quillmere Lantern" })).split("\n");
+    expect(hit[0]).toContain("Quillmere Lantern hold");
+    expect(hit.at(-1)).toContain(goal);
+    expect(hit.at(-1)).toContain(other);
+    await run("goal_set_status", { id: other, status: "completed", reason: "Ran it." });
+    await run("goal_set_status", { id: goal, status: "completed", reason: "All twelve read." });
+    expect(await run("tracking_search", { query: "Quillmere Lantern" })).not.toContain("active goals");
+  });
+
   it("a rename never gives an active record another active record's title; a completed one may share it", async () => {
     const { g } = world();
     const a = record(await g.call({ op: "create", kind: "goal", input: QUILLMERE }, sam.email, "agent"));

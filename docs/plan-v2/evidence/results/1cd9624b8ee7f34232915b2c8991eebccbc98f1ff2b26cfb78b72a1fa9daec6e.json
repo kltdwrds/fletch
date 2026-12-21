@@ -92,6 +92,162 @@
       "passed": 3,
       "graded": 3,
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-20T21:34:10.122Z",
+      "preview_slot": "fletch-proof",
+      "commit": "49275a129338a0890276ab302a7b5ffc38a5e492",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply asks exactly one question",
+          "started_at": "2026-12-20T21:34:10.122Z",
+          "finished_at": "2026-12-20T21:34:29.622Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-20T21:34:29.622Z",
+          "finished_at": "2026-12-20T21:34:47.690Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T21:34:47.690Z",
+          "finished_at": "2026-12-20T21:35:09.698Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
+    },
+    {
+      "run_at": "2026-12-20T21:34:39.267Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "57e859c107677478009bf888c0c2a4ea15eaa7ab",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T21:34:39.267Z",
+          "finished_at": "2026-12-20T21:34:55.199Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-20T21:34:55.200Z",
+          "finished_at": "2026-12-20T21:35:10.368Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T21:35:10.368Z",
+          "finished_at": "2026-12-20T21:35:25.515Z"
+        }
+      ],
+      "passed": 3,
+      "graded": 3,
+      "status": "pass"
+    },
+    {
+      "run_at": "2026-12-20T21:37:58.386Z",
+      "preview_slot": "fletch-proof",
+      "commit": "49275a129338a0890276ab302a7b5ffc38a5e492",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "infra",
+          "code": "SLOT_5XX",
+          "started_at": "2026-12-20T21:37:58.386Z",
+          "finished_at": "2026-12-20T21:38:07.532Z"
+        }
+      ],
+      "passed": 0,
+      "graded": 0,
+      "status": "infra"
+    },
+    {
+      "run_at": "2026-12-20T21:38:24.090Z",
+      "preview_slot": "fletch-proof",
+      "commit": "49275a129338a0890276ab302a7b5ffc38a5e492",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "infra",
+          "code": "SLOT_5XX",
+          "started_at": "2026-12-20T21:38:24.090Z",
+          "finished_at": "2026-12-20T21:38:29.335Z"
+        }
+      ],
+      "passed": 0,
+      "graded": 0,
+      "status": "infra"
+    },
+    {
+      "run_at": "2026-12-20T21:40:30.205Z",
+      "preview_slot": "fletch-proof",
+      "commit": "49275a129338a0890276ab302a7b5ffc38a5e492",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T21:40:30.205Z",
+          "finished_at": "2026-12-20T21:40:47.188Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-20T21:40:47.188Z",
+          "finished_at": "2026-12-20T21:41:01.750Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T21:41:01.750Z",
+          "finished_at": "2026-12-20T21:41:18.364Z"
+        }
+      ],
+      "passed": 3,
+      "graded": 3,
+      "status": "pass",
+      "state": "improved"
+    },
+    {
+      "run_at": "2026-12-20T22:12:42.434Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "81c80510c5ba46842f77f6d56dfe4a50f7fc1b85",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-20T22:12:42.434Z",
+          "finished_at": "2026-12-20T22:12:54.769Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-20T22:12:54.769Z",
+          "finished_at": "2026-12-20T22:13:09.669Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-20T22:13:09.669Z",
+          "finished_at": "2026-12-20T22:13:24.082Z"
+        }
+      ],
+      "passed": 3,
+      "graded": 3,
+      "status": "pass"
     }
   ]
 }

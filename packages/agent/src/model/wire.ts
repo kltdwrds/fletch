@@ -102,6 +102,8 @@ export interface ChatChunk {
       /** GLM 5.3 Flash's reasoning field, as recorded (M1.2); `reasoning` is the other OpenAI-compatible spelling. */
       reasoning_content?: string | null;
       reasoning?: string | null;
+      /** A refusal in the provider's words, sent with `finish_reason: content_filter` and nothing else (Muse Ember, 2026-12-20). */
+      refusal?: string | null;
       tool_calls?: Array<{ index: number; id?: string | null; function?: { name?: string | null; arguments?: string | null } }>;
     };
     finish_reason?: string | null;

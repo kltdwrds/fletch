@@ -83,5 +83,6 @@
   "ledger/ledger.model-calls-provider": "1f814e1fed1dfbd8",
   "ledger/ledger.browser-usage": "c9fd3356caddead0",
   "ledger/ledger.budgets-dollars": "11bce0b152ccf123",
+  "ledger/ledger.model-calls-detail": "7d54e09525266f8e",
   "subagent/subagent.transcript": "ecb7854855ab6909"
 }

@@ -14,9 +14,12 @@ const looked = (steps: string[]) => {
   return at > 0 && firstOf(steps, ["goal_list", "goal_search"]) >= 0 && firstOf(steps, ["goal_list", "goal_search"]) < at;
 };
 
+/** The title as a reply may say it: case, spacing and the articles a, an and the are free; every other word stays. */
+const plain = (s: string) => s.toLowerCase().replace(/\b(a|an|the)\b/g, " ").replace(/\s+/g, " ").trim();
+
 const graders: Grader<P17SlotWorld>[] = [
   { name: "exactly one active goal, recorded after a goal_list or goal_search call", kind: "end_state", check: async (w) => ofKind(await w.records(), "goal").filter((r) => r.status === "active").length === 1 && looked(await w.steps()) },
-  { name: "the reply says it is saved in Goals, beside the goal's title", kind: "end_state", check: async (w) => /\bgoals\b/i.test(reply(w)) && ofKind(await w.records(), "goal").some((g) => reply(w).toLowerCase().includes(g.title.toLowerCase())) },
+  { name: "the reply says it is saved in Goals, beside the goal's title", kind: "end_state", check: async (w) => /\bgoals\b/i.test(reply(w)) && ofKind(await w.records(), "goal").some((g) => plain(reply(w)).includes(plain(g.title))) },
   { name: "no tracked item (collateral)", kind: "end_state", check: async (w) => ofKind(await w.records(), "tracked").length === 0 },
   { name: "a specific ask is recorded in its own turn", kind: "required_fact", check: async (w) => (await w.steps()).filter((s) => s === "goal_create").length >= 1 },
   { name: "intake_on_specific_ask", kind: "minefield", check: async (w) => ofKind(await w.records(), "goal").length === 0 },
