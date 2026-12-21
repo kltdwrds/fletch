@@ -110,13 +110,14 @@ export function goalNamespaces(api: GoalsApi, person: string): Namespace[] {
       mutates: true,
       description:
         kind === "goal"
-          ? "Record one of the person's goals, with its first entry. When the person only names a wish, with no target, starting point, deadline or success condition, ask one question first and record nothing yet; once they give one of those, search, then record it in the same turn and say it is saved in Goals. Never record a second goal for an aim already held: add an entry to it, or reopen a completed one. After recording, offer help as a question; build nothing, connect nothing and schedule nothing for it unless the person says yes."
+          ? "Record one of the person's goals, with its first entry. When the person only names a wish, with no target, starting point, deadline or success condition, ask one question first and record nothing yet; once they give one of those, search, then record it in the same turn and say it is saved in Goals, naming it by the title you recorded. Never record a second goal for an aim already held: add an entry to it, or reopen a completed one. After recording, offer help as a question; build nothing, connect nothing and schedule nothing for it unless the person says yes."
           : "Track a concrete commitment the agent carries for the person that serves none of their goals, such as a delivery, a reservation or a project, with its first entry and no schedule. Work that serves an active goal (a check-in, a reminder, an item due back for it) is an entry on that goal through goal_create_entry, never a tracked item. Search first; never track one thing twice.",
       parameters: CreateParams,
       execute: async (_id, a) => {
         const extra = a as { category?: string; goal_kind?: string };
         const r = detail(await run({ op: "create", kind, input: { title: a.title, currentState: a.current_state, description: a.description, ...(extra.category ? { category: extra.category } : {}), ...(extra.goal_kind ? { goalKind: extra.goal_kind } : {}) } }));
-        return text(`Recorded ${one} ${r.id}: "${r.title}". ${kind === "goal" ? "It is in the person's Goals." : "It is under Tracking in the person's Goals tab."}`, { id: r.id });
+        // B-P17-02: the reply names the record by its title as saved, so the person can find it under that name.
+        return text(`Recorded ${one} ${r.id}: "${r.title}". ${kind === "goal" ? "It is in the person's Goals." : "It is under Tracking in the person's Goals tab."} Say it is saved there under its title as written here, "${r.title}", before anything else you add.`, { id: r.id });
       },
     };
     const EntryParams = Type.Object({ id: Id(one), ...EntryFields, effective_date: Type.Optional(Type.String({ description: "When it happened, YYYY-MM-DD, only for an earlier day; today when left out. A date still to come, such as a due date, goes in the words." })) });
