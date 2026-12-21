@@ -28,6 +28,8 @@ export const ATTACHED_CSS = `#log > .m.you > .qf-bubble:empty { display: none; }
 #attached .chip .pic { display: block; flex: none; margin: -4px 0 -4px -6px; }
 #attached .chip .pic img { display: block; width: 40px; height: 40px; border-radius: 10px; object-fit: cover; }
 #log .qf-att--image img { display: block; max-width: min(240px, 60vw); max-height: 240px; border-radius: 18px; object-fit: cover; }
+#log .qf-made { display: block; width: fit-content; max-width: 100%; }
+#log .qf-made img { display: block; width: min(360px, 80vw); aspect-ratio: 1; border-radius: 18px; object-fit: cover; background: var(--fill-primary); }
 #log .m.agent .qf-bubble > :first-child { margin-top: 0; }
 #log .m.agent .qf-bubble > :last-child { margin-bottom: 0; }
 #log .m.agent .qf-bubble p, #log .m.agent .qf-bubble blockquote { margin: 0 0 8px; }
@@ -107,6 +109,14 @@ function upload(s) {
 }
 // The design system's spinner, over an image or file until its upload is in; said as "Uploading" to a screen reader.
 function spinner() { const s = el("span"); s.className = "qf-spinner"; s.setAttribute("role", "status"); s.setAttribute("aria-label", ATTACHED.uploading); return s; }
+// A picture the agent generated (D-0029): a link card of kind \`image\` whose \`href\` is its file, drawn as the picture
+// on the person's own signed read link and opening the file in the Library; its description is the image's alt text.
+function imageItem(c, where) {
+  const path = c.href.slice(6), a = el("a"); a.className = "qf-made"; a.dataset.link = c.id; a.dataset.kind = "image";
+  a.href = "/library/files/" + path.split("/").map(encodeURIComponent).join("/");
+  const img = el("img"); img.alt = c.text; libLinkInto(img, "src", path); a.append(img);
+  drawOnce(a, where, "link", c.id);
+}
 // The person's message as the chat said it (history, turn_started, queued): their words and what they attached.
 function addYou(cls, text, ids, live) { const d = add(cls, text || "", live); attachedItems(d, ids); return d; }
 `;

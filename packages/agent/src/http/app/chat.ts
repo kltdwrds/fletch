@@ -321,6 +321,7 @@ function drawOnce(d, where, key, id) {
 function linkCard(c, where) {
   if (c.kind === "audio") return audioItem(c, where);
   if (c.kind === "artifact") return artifactCard(c, where);
+  if (c.kind === "image") return imageItem(c, where);
   const d = el("div"); d.className = "card link qf-prompt-card"; d.dataset.link = c.id;
   const t = el("h3", c.title);
   const p = el("p", c.text);

@@ -47,6 +47,7 @@ export const STATUS_WORDS: Record<string, string> = {
   jobs_remove: "Removing a scheduled task",
   page_read: "Reading a web page",
   browse_open: "Reading a web page",
+  image_generate: "Generating a picture",
   browse_live: "Using the live browser",
   artifact_create: "Starting a build",
   artifact_revise: "Starting a new version",

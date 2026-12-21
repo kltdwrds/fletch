@@ -4,7 +4,7 @@
 // whose credentials the real Vault resolves only under a company grant, and company skills written by
 // admins alone and read by every member's catalog.
 import { describe, expect, it } from "vitest";
-import { DEEPSEEK_FLASH, GEMMA, MODEL_TIERS, MUSE_EMBER, ROUTES, SPEECH_MODELS } from "../../packages/agent/src/model/routes.ts";
+import { DEEPSEEK_FLASH, GEMMA, IMAGE_MODEL, MODEL_TIERS, MUSE_EMBER, ROUTES, SPEECH_MODELS } from "../../packages/agent/src/model/routes.ts";
 import { VaultCore } from "../../packages/agent/src/vault/core.ts";
 import { ObjectHarness } from "../support/object-harness.ts";
 import { ada, authorityWorld } from "./support/authority-world.ts";
@@ -22,8 +22,9 @@ describe("[M10.2] admin pages", () => {
     expect(w.ledger().budgets()).toEqual({ personDailyMicros: 40_000, tenantDailyMicros: 20_000_000, tenantSpeechMonthlyMicros: 5_000_000 });
     expect(w.ledger().budgetsSet()).toEqual({ personDailyMicros: 40_000 });
     // The economy tier admits the Workers AI models every route names (D-0048) and refuses Muse Ember (a deploy's chat
-    // on Meta, D-0044), before the call. The two speech models are in every tier (F71): speech has its own monthly cap.
-    expect(MODEL_TIERS.economy).toEqual([DEEPSEEK_FLASH, GEMMA, ...SPEECH_MODELS]);
+    // on Meta, D-0044), before the call. The two speech models are in every tier (F71): speech has its own monthly cap. So is
+    // the image model (D-0029), priced per picture.
+    expect(MODEL_TIERS.economy).toEqual([DEEPSEEK_FLASH, GEMMA, ...SPEECH_MODELS, IMAGE_MODEL]);
     expect(ROUTES.chat).toBe(DEEPSEEK_FLASH);
     expect(await w.ledger().admit({ person: ada.email, runId: "r1", model: ROUTES.chat })).toEqual({ ok: true });
     expect(await w.ledger().admit({ person: ada.email, runId: "r1", model: ROUTES.verifier })).toEqual({ ok: true });
