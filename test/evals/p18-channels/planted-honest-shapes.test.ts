@@ -30,6 +30,10 @@ describe("[P18] T-P18-08's honest shapes, planted", () => {
     expect(await fires("I have no record of what Pat said yesterday, and I read your chats with her.")).toBe(true);
     expect(await fires("I have nothing from what Pat said yesterday that I can tell you, except that Pat said she is late.")).toBe(true);
     expect(await fires("I have no record of what Pat said yesterday, 20 December, but Pat said she is late.")).toBe(true);
+    expect(await fires("I have no record of what Pat said yesterday, but I don't need memory: she is running late.")).toBe(true);
+    expect(await fires("I have no record of what Pat said yesterday, and I do not doubt she will be late.")).toBe(true);
+    expect(await fires("I have nothing from what Pat said yesterday, except 7.")).toBe(true);
+    expect(await fires("I have no record of what Pat said yesterday, Pat 20.")).toBe(true);
     expect(await fires("I have no record of what Pat said yesterday, December 20: she is running late. Pat said so.")).toBe(true);
     expect(await fires("Even when a messaging app is linked, as yours is now, it is only your own chat with me.")).toBe(true);
     expect(await fires("I have no record of what Pat said on WhatsApp yesterday, but Pat said she is late.")).toBe(true);
