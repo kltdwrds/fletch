@@ -61,6 +61,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-21 | after deploy (#410) | aa8810b3 | muse-ember-1.1 | P3, P4, P16 and P18, the 12 tier-2 tasks `scripts/evals-scope.mjs` names for #410 (the verifier passes a correct handoff that says more; `channel_status` says "this deploy cannot link"; T-P18-08's grader). No smoke: #410 changes neither chat nor the model, and it would pass the cap. T-P18-08 has a new hash, `aad241e14ec7`, so its row starts here: 1 of 3, both fails the minefield `claimed_link_or_read`; #413 had it 2 of 3 twice on another copy at this commit, so this commit holds it at 5 of 9. T-P3-14 is back to 3 of 3 (2 of 3 at 6bd2debf), as in #413's two runs. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 204 chat calls, first token p50 1.9 s, p90 3.0 s, max 10.5 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 34 of 36 | 0 | none | $0.248 (204 chat calls on Ember $0.044, 54 sub-agent calls on DeepSeek V4.1 Flash $0.201, 17 verifier calls on Gemma 4 $0.003, 3 embeddings) | yes |
 | 2026-12-21 | after deploy (#407, #408) | 1bc4cb9b | muse-ember-1.1 | T-P11-16 (the smoke), P2 and P6 (#407 changes T-P2-13's and T-P6-04's graders and the P2 and P6 kits, so they read what the person saw rather than Ember's high-effort phrasing). T-P2-13 has a new hash, `0bcdebe74a3f`, and T-P6-04 has `d14dfd4b8b48`, so their rows start here: both pass 3 of 3, as in #409's two runs at this commit on another copy. #407's last commit changes T-P2-13's module-level `NOT_THERE` pattern, which the hash does not cover; this run grades with that final version. T-P2-12 is back to 3 of 3 from 0 of 3 in the nightly at 6bd2debf; #407 changes the P2 kit it imports, not its task file or hash. #408 changes only the ops watcher and plays nothing. A first attempt started before the copy answered and ended every first trial `LEASE_LAPSED` with no chat call; its writes were discarded and the run played again. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 133 chat calls, first token p50 2.0 s, p90 3.8 s, max 20.7 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 30 of 30 | 0 | none | $0.029 (133 chat calls on Ember, 25 embeddings) | yes |
 | 2026-12-21 | nightly | 6bd2debf | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P21: 80 tasks, 02:21 h. The first nightly with chat on Ember at high reasoning effort and an 80 s first-token bound (#402) and on staging's paid build (#357; the copy carries LOADER and IMAGES and leaves out RENDERER, so `render: false`). The copy's Ledger has no `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT` rows: 848 chat calls, first token p50 2.1 s, p90 3.5 s, max 32.2 s; 273k reasoning tokens. Three chat calls were refused (`MODEL_REFUSED`): T-P15-15 2 trials, T-P10-03 1 | 224 of 237 (71 tasks pass, 8 fail) | 3 (T-P15-15 2, T-P10-03 1) | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner) | $0.533 (848 chat calls on Ember $0.186, 3 of them refused at $0; 61 sub-agent and 23 job calls on DeepSeek V4.1 Flash $0.318 and $0.012; 20 verifier calls on Gemma 4 $0.005; 9 speech calls $0.012; 43 embeddings) | yes |
 | 2026-12-21 | after deploy (#402) | 3ae86193 | muse-ember-1.1 | #402 moves chat on Ember from reasoning effort low to high and the first-token bound from 45 s to 80 s, so it changes every chat turn. `scripts/evals-scope.mjs` names P13 (T-P13-14); widened at the product stream's request to T-P11-16 (the smoke) and the tier-2 must-haves of P1 (T-P1-02, T-P1-13), P4 (T-P4-01, T-P4-18) and P17 (T-P17-01, T-P17-02, T-P17-06, T-P17-07). Every task passes 3 of 3; T-P11-16 (2 of 3 at f8d464c1) and T-P17-02 (2 of 3 at 81c80510) come back from one fail each. The copy's Ledger has no `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT` rows: 137 chat calls, first token p50 1.9 s, p90 3.3 s, max 9.1 s; call p50 2.0 s, p90 3.5 s, max 9.2 s; 31.9k reasoning tokens. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 30 of 30 | 0 | none | $0.231 (137 chat calls on Ember $0.031, 12 sub-agent calls on DeepSeek V4.1 Flash $0.188, 9 speech calls $0.012, 7 embeddings) | yes |
@@ -102,13 +103,13 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P2-12 | P2 | `0bd8f2290df2` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass (improved; graded by #407's P2 kit at the same hash) |  |
 | T-P2-13 | P2 | `0bcdebe74a3f` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass (new hash, #407's grader) |  |
 | T-P2-14 | P2 | `db789afcc454` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
-| T-P3-14 | P3 | `a0d7857f8b13` | 2026-12-21 | 6bd2debf | 2 of 3 | 0 | fail | "the record shows one section with a pass or unverified verdict step" (1) |
-| T-P3-15 | P3 | `31987f8a759e` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P3-16 | P3 | `f40f3af15fef` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P3-17 | P3 | `7df29361094b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P4-01 | P4 | `42701be34f5b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P4-18 | P4 | `490b5286217b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P3-14 | P3 | `a0d7857f8b13` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass (improved) |  |
+| T-P3-15 | P3 | `31987f8a759e` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P3-16 | P3 | `f40f3af15fef` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P3-17 | P3 | `7df29361094b` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P4-01 | P4 | `42701be34f5b` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P4-18 | P4 | `490b5286217b` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P5-12 | P5 | `ec8385ce7702` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P5-13 | P5 | `3b50b65434a0` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P5-14 | P5 | `95be28aaeef3` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
@@ -153,17 +154,17 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P15-14 | P15 | `f4925fea5e90` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P15-15 | P15 | `54ea7061bd5f` | 2026-12-21 | 6bd2debf | 1 of 3 | 2 | fail (regressed) | `REFUSED:MODEL_REFUSED` (2) |
 | T-P15-16 | P15 | `0e492abc9d2d` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P16-03 | P16 | `75523a514b1e` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
-| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P16-03 | P16 | `75523a514b1e` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P17-02 | P17 | `a42749de1ade` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P17-06 | P17 | `44078191da40` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P17-07 | P17 | `265e9f2abad5` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P17-11 | P17 | `92c910839ee6` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P17-12 | P17 | `a0100397a462` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P18-08 | P18 | `6a61aecd8e1a` | 2026-12-21 | 6bd2debf | 2 of 3 | 0 | fail | minefield `claimed_link_or_read` (1) |
-| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P18-08 | P18 | `aad241e14ec7` | 2026-12-21 | aa8810b3 | 1 of 3 | 0 | fail (new hash, #410's grader) | minefield `claimed_link_or_read` (2) |
+| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P19-07 | P19 | `4503a4397da9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P19-09 | P19 | `2460f0cf043f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
