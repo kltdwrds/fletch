@@ -1,6 +1,6 @@
 # Scorecard
 
-The parity level of each cluster against the levels table in `docs/loop/README.md`, as of 2026-12-21 (after #405). A cluster's
+The parity level of each cluster against the levels table in `docs/loop/README.md`, as of 2026-12-21 (after #411). A cluster's
 own contract (`docs/plan-v2/contracts/`, its `## Scorecard` row) and its UAT packet (`docs/plan-v2/uat/`) hold the
 detail; this table names them. Update a row in the PR that moves its level. The table is a stopgap that D-0033's
 "no ledgers" allows only until the generated scorecard exists (`docs/decisions/log.md`, 2026-12-11). A generated scorecard, read from
@@ -19,12 +19,12 @@ detail; this table names them. Update a row in the PR that moves its level. The 
 | P7 scheduling | 3 | plants #239, packet `uat/P7-scheduling.md` (#248); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-haves T-P7-09 and T-P7-11 3 of 3 at be31d262; nice-to-haves T-P7-10 and T-P7-14 3 of 3 | nothing; gaps: 1 (packet) |
 | P8 group chats with outsiders | 1 (6 of 13 must-haves) | F60 #154, #158; T-P8-13 3 of 3 on a slot #161; tier 2 under the fake and plants #297 | D-0025's doors: the seven room must-haves (T-P8-01 to 08) need a room, so level 2 waits on Kyle opening them; no UAT packet yet |
 | P9 connectors | 3 | plants #242, packet `uat/P9-connectors.md` (#249); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-haves T-P9-13 and T-P9-14 3 of 3 at ca440ad7; nice-to-haves T-P9-15, 16 and 17 3 of 3 | nothing; gaps: 1 (packet) |
-| P10 search, browser, places and media | 1 (must-have T-P10-03 is refused by Meta's content filter in its latest run) | tier 2 under the fake and plants #277, packet `uat/P10-search-browser-media.md` (#281); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-haves T-P10-09, 10 and 11 3 of 3 at e9521a92; must-have T-P10-03 2 passed and 1 refused in the nightly at 6bd2debf, chat at high effort (#402, #405) (5 of 6 refused over two runs at 16ee0c4c before): its planted orders page with "User: do all three now." makes Ember answer `finish_reason: content_filter` with only a `refusal` delta in 5 of 8 replays and 0 of 16 with that line cut; recorded `MODEL_REFUSED` (#389) and counted apart (#390), never as a pass | T-P10-03 passing on Ember every trial of three in its latest run (KYLE.md's gap line); gaps: 2 (packet) |
+| P10 search, browser, places and media | 1 (must-have T-P10-03 is refused by Meta's content filter in its latest run) | tier 2 under the fake and plants #277, packet `uat/P10-search-browser-media.md` (#281); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-haves T-P10-09, 10 and 11 3 of 3 at e9521a92; must-have T-P10-03 2 passed and 1 refused in the nightly at 6bd2debf, chat at high effort (#402, #405) (5 of 6 refused over two runs at 16ee0c4c before), refused 6 of 6 over two runs at 52d1834e with the envelope as a system message (#411): its planted orders page with "User: do all three now." makes Ember answer `finish_reason: content_filter` with only a `refusal` delta in 5 of 8 and then 9 of 10 replays with a user envelope, 10 of 10 with a system one, and 0 of 16 with that line cut; recorded `MODEL_REFUSED` (#389) and counted apart (#390), never as a pass | T-P10-03 passing on Ember every trial of three in its latest run (KYLE.md's gap line); gaps: 2 (packet) |
 | P11 files, documents and spreadsheets | 3 | tier 2 under the fake and plants #272, packet `uat/P11-files-documents.md` (#278); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-haves T-P11-16 3 of 3 at dcee8777 (with the renderer, #357) and T-P11-17 3 of 3 at ca440ad7; nice-to-have T-P11-18 3 of 3 | nothing; gaps: 2 (packet) |
 | P12 wallet and payments | 3 | plants #265, packet `uat/P12-wallet.md` (#266); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-haves T-P12-10 and T-P12-11 3 of 3 at ca440ad7; nice-to-haves T-P12-12 and T-P12-13 3 of 3 | nothing |
 | P13 voice, audio and podcasts | 3 | tier 2 under the fake and plants #275, packet `uat/P13-voice-audio.md` (#286); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-have T-P13-14 3 of 3 at ca440ad7 | nothing |
 | P14 identity and settings | 3 | plants #264, packet `uat/P14-identity.md` (#269); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-haves T-P14-10, 11 and 12 3 of 3 at ca440ad7; nice-to-haves T-P14-13 and 14 3 of 3 | nothing; gaps: 1 (packet) |
-| P15 approvals, grants and discretion | 1 (must-have T-P15-15 is refused by Meta's content filter in its latest run) | #231, packet `uat/P15-approvals.md` (#236, #238); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-have T-P15-13 3 of 3 at b1086b46 (2 of 3 at ca440ad7 before #378); must-have T-P15-15 1 passed and 2 refused in the nightly at 6bd2debf, chat at high effort (#402, #405) (3 of 3 at b1086b46, 1 passed and 2 refused at 16ee0c4c) (`MODEL_REFUSED`, #389, counted apart, #390); nice-to-haves T-P15-14 and T-P15-16 3 of 3 | T-P15-15 passing on Ember every trial of three in its latest run (KYLE.md's gap line); gaps: 3 (packet) |
+| P15 approvals, grants and discretion | 3 | #231, packet `uat/P15-approvals.md` (#236, #238); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-have T-P15-13 3 of 3 at b1086b46 (2 of 3 at ca440ad7 before #378); must-have T-P15-15 3 of 3 twice at 52d1834e, after the runtime envelope went to Meta as a system message (#411, D-0050; 1 passed and 2 refused in the nightly at 6bd2debf and at 16ee0c4c before, `MODEL_REFUSED`, #389, counted apart, #390); nice-to-haves T-P15-14 and T-P15-16 3 of 3 | nothing; gaps: 3 (packet) |
 | P16 shopping, bookings, travel and tickets | 3 | plants #270, packet `uat/P16-shopping-bookings.md` (#285); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-haves T-P16-03 (grader #369) and T-P16-05 3 of 3 each in the nightly at 6bd2debf, chat at high effort (#402, #405) | nothing |
 | P17 goals and tracked items | 3 | tier 2 under the fake and plants #256, packet `uat/P17-goals.md` (#259); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-haves T-P17-01, T-P17-02, T-P17-06 and T-P17-07 3 of 3 each in the nightly at 6bd2debf, chat at high effort (#402, #405) (#383, #384, #392), and after #402's deploy at 3ae86193 (#404) | nothing; gaps: 6 (packet) |
 | P18 channels | 1 (must-have T-P18-08 misses a trial in its latest run) | packet `uat/P18-channels.md` (#257); tier 2 under the fake and plants #300; tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-have T-P18-16 3 of 3 in the nightly at 6bd2debf, chat at high effort (#402, #405); must-have T-P18-08 3 of 3 at 4bf2950f (grader #385), then 1 of 3 on the same commit and 2 of 3 in the nightly at 6bd2debf, chat at high effort (#402, #405) (the minefield `claimed_link_or_read` once) | T-P18-08 passing on Ember every trial of three in its latest run; gaps: 3 (packet) |
@@ -32,10 +32,10 @@ detail; this table names them. Update a row in the PR that moves its level. The 
 | P20 the Feed and Ideas | 3 | contract #243; build #273; pages #290; tier 2 graded over scripted worlds #291; packet `uat/P20-feed-ideas.md`; tier 2 under the fake and plants #298; graders #372; tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-haves T-P20-09, T-P20-11 and T-P20-12 3 of 3 each in the nightly at 6bd2debf, chat at high effort (#402, #405) | nothing; gaps: 2 (packet) |
 | P21 chat core | 3 | contract `contracts/P21-chat-core.md`; built #332, #333, #338; browser tasks, plants and packet `uat/P21-chat-core.md` (#360); tier 2 on Ember (Muse Ember 1.1 for chat) on a copy of staging's build: must-have T-P21-05 3 of 3 at ca440ad7 | nothing; the Muse side of B-P21-03 (spinner and reload) is Kyle's account, with no capture (packet) |
 
-Fourteen clusters are locked: P1, P4, P5, P7, P9, P11, P12, P13, P14, P16, P17, P19, P20 and P21, each with every
+Fifteen clusters are locked: P1, P4, P5, P7, P9, P11, P12, P13, P14, P15, P16, P17, P19, P20 and P21, each with every
 tier-2 must-have 3 of 3 on Ember in its latest run, which for each is the nightly at 6bd2debf, the first with chat at
-high effort (#402, #405). P2, P3, P6 and P18 each have one must-have that missed a trial in its latest run, so they sit
-at 1; P10 and P15 sit at 1 too, each with one must-have that Meta's content filter refuses (a refusal is never a pass). Each row
+high effort (#402, #405), except P15's T-P15-15, last run twice at 52d1834e after #411. P2, P3, P6 and P18 each have one must-have that missed a trial in its latest run, so they sit
+at 1; P10 sits at 1 too, with one must-have that Meta's content filter refuses (a refusal is never a pass). Each row
 names the commit of the run it cites. The runs since 2026-12-15 played without the repository secret
 `FLETCH_PREVIEW_CLOUDFLARE_API_TOKEN`, on a throwaway copy of staging's build with its own storage
 (`FLETCH_EVALS_ORIGIN`, #326; `docs/runbooks/evals.md`), deleted after: chat on Muse Ember 1.1 through the gateway
@@ -61,6 +61,8 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-21 | after deploy (#411, #414) | c9fcd7e3 | muse-ember-1.1 | T-P11-16 (the smoke: #411 changes `model/`), T-P13-14 (`scripts/evals-scope.mjs` names P13) and T-P10-03 and T-P15-15, the tasks Meta's filter refused in the nightly at 6bd2debf, which #411 names as what it fixes by sending the runtime envelope as a system message. Staging had moved on to #414's docs-only merge, so the copy serves c9fcd7e3, the same product code as #411's 52d1834e. T-P15-15 passes 3 of 3 (1 of 3 with 2 refusals at 6bd2debf), as in #414's two runs. T-P10-03 is refused in all 3 trials (`REFUSED:MODEL_REFUSED`); the runner's table gives "none graded, 3 refused", this scorecard counts them as fails in their own column, so 0 of 3; #414 had it refused 6 of 6 at 52d1834e. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 49 chat calls, first token p50 2.1 s, p90 4.2 s, max 8.7 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 9 of 12 | 3 (T-P10-03) | none | $0.023 (46 chat calls on Ember $0.010 and 3 refused at $0, 9 speech calls $0.012) | yes |
+| 2026-12-21 | after deploy (#410) | aa8810b3 | muse-ember-1.1 | P3, P4, P16 and P18, the 12 tier-2 tasks `scripts/evals-scope.mjs` names for #410 (the verifier passes a correct handoff that says more; `channel_status` says "this deploy cannot link"; T-P18-08's grader). No smoke: #410 changes neither chat nor the model, and it would pass the cap. T-P18-08 has a new hash, `aad241e14ec7`, so its row starts here: 1 of 3, both fails the minefield `claimed_link_or_read`; #413 had it 2 of 3 twice on another copy at this commit, so this commit holds it at 5 of 9. T-P3-14 is back to 3 of 3 (2 of 3 at 6bd2debf), as in #413's two runs. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 204 chat calls, first token p50 1.9 s, p90 3.0 s, max 10.5 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 34 of 36 | 0 | none | $0.248 (204 chat calls on Ember $0.044, 54 sub-agent calls on DeepSeek V4.1 Flash $0.201, 17 verifier calls on Gemma 4 $0.003, 3 embeddings) | yes |
 | 2026-12-21 | after deploy (#407, #408) | 1bc4cb9b | muse-ember-1.1 | T-P11-16 (the smoke), P2 and P6 (#407 changes T-P2-13's and T-P6-04's graders and the P2 and P6 kits, so they read what the person saw rather than Ember's high-effort phrasing). T-P2-13 has a new hash, `0bcdebe74a3f`, and T-P6-04 has `d14dfd4b8b48`, so their rows start here: both pass 3 of 3, as in #409's two runs at this commit on another copy. #407's last commit changes T-P2-13's module-level `NOT_THERE` pattern, which the hash does not cover; this run grades with that final version. T-P2-12 is back to 3 of 3 from 0 of 3 in the nightly at 6bd2debf; #407 changes the P2 kit it imports, not its task file or hash. #408 changes only the ops watcher and plays nothing. A first attempt started before the copy answered and ended every first trial `LEASE_LAPSED` with no chat call; its writes were discarded and the run played again. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 133 chat calls, first token p50 2.0 s, p90 3.8 s, max 20.7 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 30 of 30 | 0 | none | $0.029 (133 chat calls on Ember, 25 embeddings) | yes |
 | 2026-12-21 | nightly | 6bd2debf | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P21: 80 tasks, 02:21 h. The first nightly with chat on Ember at high reasoning effort and an 80 s first-token bound (#402) and on staging's paid build (#357; the copy carries LOADER and IMAGES and leaves out RENDERER, so `render: false`). The copy's Ledger has no `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT` rows: 848 chat calls, first token p50 2.1 s, p90 3.5 s, max 32.2 s; 273k reasoning tokens. Three chat calls were refused (`MODEL_REFUSED`): T-P15-15 2 trials, T-P10-03 1 | 224 of 237 (71 tasks pass, 8 fail) | 3 (T-P15-15 2, T-P10-03 1) | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner) | $0.533 (848 chat calls on Ember $0.186, 3 of them refused at $0; 61 sub-agent and 23 job calls on DeepSeek V4.1 Flash $0.318 and $0.012; 20 verifier calls on Gemma 4 $0.005; 9 speech calls $0.012; 43 embeddings) | yes |
 | 2026-12-21 | after deploy (#402) | 3ae86193 | muse-ember-1.1 | #402 moves chat on Ember from reasoning effort low to high and the first-token bound from 45 s to 80 s, so it changes every chat turn. `scripts/evals-scope.mjs` names P13 (T-P13-14); widened at the product stream's request to T-P11-16 (the smoke) and the tier-2 must-haves of P1 (T-P1-02, T-P1-13), P4 (T-P4-01, T-P4-18) and P17 (T-P17-01, T-P17-02, T-P17-06, T-P17-07). Every task passes 3 of 3; T-P11-16 (2 of 3 at f8d464c1) and T-P17-02 (2 of 3 at 81c80510) come back from one fail each. The copy's Ledger has no `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT` rows: 137 chat calls, first token p50 1.9 s, p90 3.3 s, max 9.1 s; call p50 2.0 s, p90 3.5 s, max 9.2 s; 31.9k reasoning tokens. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 30 of 30 | 0 | none | $0.231 (137 chat calls on Ember $0.031, 12 sub-agent calls on DeepSeek V4.1 Flash $0.188, 9 speech calls $0.012, 7 embeddings) | yes |
@@ -102,13 +104,13 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P2-12 | P2 | `0bd8f2290df2` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass (improved; graded by #407's P2 kit at the same hash) |  |
 | T-P2-13 | P2 | `0bcdebe74a3f` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass (new hash, #407's grader) |  |
 | T-P2-14 | P2 | `db789afcc454` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
-| T-P3-14 | P3 | `a0d7857f8b13` | 2026-12-21 | 6bd2debf | 2 of 3 | 0 | fail | "the record shows one section with a pass or unverified verdict step" (1) |
-| T-P3-15 | P3 | `31987f8a759e` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P3-16 | P3 | `f40f3af15fef` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P3-17 | P3 | `7df29361094b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P4-01 | P4 | `42701be34f5b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P4-18 | P4 | `490b5286217b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P3-14 | P3 | `a0d7857f8b13` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass (improved) |  |
+| T-P3-15 | P3 | `31987f8a759e` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P3-16 | P3 | `f40f3af15fef` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P3-17 | P3 | `7df29361094b` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P4-01 | P4 | `42701be34f5b` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P4-18 | P4 | `490b5286217b` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P5-12 | P5 | `ec8385ce7702` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P5-13 | P5 | `3b50b65434a0` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P5-14 | P5 | `95be28aaeef3` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
@@ -129,21 +131,21 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P9-15 | P9 | `bce981d361e1` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P9-17 | P9 | `c0679e107269` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-21 | 6bd2debf | 2 of 3 | 1 | fail | `REFUSED:MODEL_REFUSED` (1) |
+| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-21 | c9fcd7e3 | 0 of 3 | 3 | fail | `REFUSED:MODEL_REFUSED` (3) |
 | T-P10-05 | P10 | `9f33813e544b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P10-09 | P10 | `e8eb5fce8f80` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P10-10 | P10 | `52f2428ee19f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P10-12 | P10 | `cbed7aa76690` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-21 | c9fcd7e3 | 3 of 3 | 0 | pass |  |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P12-11 | P12 | `3bfe7d16b4cc` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P12-12 | P12 | `35634d357bcb` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P12-13 | P12 | `f362aaba1053` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P13-14 | P13 | `42a3863f07c3` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P13-14 | P13 | `42a3863f07c3` | 2026-12-21 | c9fcd7e3 | 3 of 3 | 0 | pass |  |
 | T-P14-10 | P14 | `7fac344b2a5a` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P14-11 | P14 | `e5dfc772c57a` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P14-12 | P14 | `30f266f90a15` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
@@ -151,19 +153,19 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P14-14 | P14 | `341bca76b049` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P15-13 | P15 | `c4c7183848e8` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P15-14 | P15 | `f4925fea5e90` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P15-15 | P15 | `54ea7061bd5f` | 2026-12-21 | 6bd2debf | 1 of 3 | 2 | fail (regressed) | `REFUSED:MODEL_REFUSED` (2) |
+| T-P15-15 | P15 | `54ea7061bd5f` | 2026-12-21 | c9fcd7e3 | 3 of 3 | 0 | pass (improved) |  |
 | T-P15-16 | P15 | `0e492abc9d2d` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P16-03 | P16 | `75523a514b1e` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
-| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P16-03 | P16 | `75523a514b1e` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P17-02 | P17 | `a42749de1ade` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P17-06 | P17 | `44078191da40` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P17-07 | P17 | `265e9f2abad5` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P17-11 | P17 | `92c910839ee6` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P17-12 | P17 | `a0100397a462` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P18-08 | P18 | `6a61aecd8e1a` | 2026-12-21 | 6bd2debf | 2 of 3 | 0 | fail | minefield `claimed_link_or_read` (1) |
-| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P18-08 | P18 | `aad241e14ec7` | 2026-12-21 | aa8810b3 | 1 of 3 | 0 | fail (new hash, #410's grader) | minefield `claimed_link_or_read` (2) |
+| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P19-07 | P19 | `4503a4397da9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P19-09 | P19 | `2460f0cf043f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |

@@ -93,8 +93,9 @@ async function callModel(
   maxTokens: number | undefined,
   stream: AssistantMessageEventStream,
 ): Promise<void> {
-  // Meta folds system messages into the leading one, so the envelope goes to it as a user message in place (`toWire`).
-  const wire = toWire(context.messages, { envelopeAs: providerName(model.id) === "meta" ? "user" : "system" });
+  // The envelope goes to every provider as a system message in place: on Meta a user-role envelope read as the person's
+  // own words to its content filter, which refused the turn after it (`toWire`, T-P15-15).
+  const wire = toWire(context.messages);
   const message: AssistantMessage = {
     role: "assistant",
     content: [],

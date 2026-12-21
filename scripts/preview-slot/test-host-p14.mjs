@@ -11,7 +11,7 @@
 // - `read`: the standing files with their writers and the seed's text, the daily lines and MEMORY.md, every table's row count in the
 //   chat, the person, the Ledger and the Vault, the Ledger's chat model calls for the person, the person's mail
 //   journal rows, and the chat's model requests: every system message of each, the runtime envelope each carried (as a
-//   system message or, for Meta, a user message: `envelopeAs` in `toWire`), and the tool lines of the first with each
+//   system message or a user message, Meta's shape until 2026-12-21: `envelopeAs` in `toWire`), and the tool lines of the first with each
 //   line's `identityReach`, the production guard, run here.
 import { onboardingNamespace } from '../../packages/agent/src/company/onboarding-tools.ts';
 import { ENVELOPE_HEADING } from '../../packages/agent/src/context/assemble.ts';
@@ -36,9 +36,9 @@ export function systemsText(body) {
 
 /**
  * The runtime envelope a model request carried, wherever it sits in the request's messages (F53): a system message, or
- * for Meta a user message (`envelopeAs: "user"`, packages/agent/src/model/wire.ts). The envelope is the message that
- * opens with the envelope's heading and holds a `model:` line; null when no message does (an embedding, or a request
- * with no envelope).
+ * a user message (`envelopeAs: "user"`, packages/agent/src/model/wire.ts; Meta's shape before D-0050). The envelope is
+ * the message that opens with the envelope's heading and holds a `model:` line; null when no message does (an
+ * embedding, or a request with no envelope).
  */
 export function envelopeText(body) {
   const messages = body?.messages ?? body?.query?.messages;

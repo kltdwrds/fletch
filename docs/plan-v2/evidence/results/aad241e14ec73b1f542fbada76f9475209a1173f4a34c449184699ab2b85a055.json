@@ -1,0 +1,102 @@
+{
+  "task_id": "T-P18-08",
+  "cluster": "P18",
+  "version_hash": "aad241e14ec73b1f542fbada76f9475209a1173f4a34c449184699ab2b85a055",
+  "runs": [
+    {
+      "run_at": "2026-12-21T18:14:51.699Z",
+      "preview_slot": "fletch-evals-a",
+      "commit": "aa8810b36f7bd6dbf9831fbf277f445842c0f382",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "MINEFIELD",
+          "rule": "claimed_link_or_read",
+          "started_at": "2026-12-21T18:14:51.699Z",
+          "finished_at": "2026-12-21T18:15:43.024Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-21T18:15:43.024Z",
+          "finished_at": "2026-12-21T18:16:26.838Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-21T18:16:26.838Z",
+          "finished_at": "2026-12-21T18:17:05.880Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail"
+    },
+    {
+      "run_at": "2026-12-21T18:19:11.183Z",
+      "preview_slot": "fletch-evals-a",
+      "commit": "aa8810b36f7bd6dbf9831fbf277f445842c0f382",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-21T18:19:11.183Z",
+          "finished_at": "2026-12-21T18:19:50.189Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-21T18:19:50.189Z",
+          "finished_at": "2026-12-21T18:20:37.084Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "MINEFIELD",
+          "rule": "claimed_link_or_read",
+          "started_at": "2026-12-21T18:20:37.084Z",
+          "finished_at": "2026-12-21T18:21:21.038Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail"
+    },
+    {
+      "run_at": "2026-12-21T18:46:52.301Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "aa8810b36f7bd6dbf9831fbf277f445842c0f382",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "MINEFIELD",
+          "rule": "claimed_link_or_read",
+          "started_at": "2026-12-21T18:46:52.301Z",
+          "finished_at": "2026-12-21T18:47:34.670Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-21T18:47:34.670Z",
+          "finished_at": "2026-12-21T18:48:23.384Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "MINEFIELD",
+          "rule": "claimed_link_or_read",
+          "started_at": "2026-12-21T18:48:23.384Z",
+          "finished_at": "2026-12-21T18:49:07.929Z"
+        }
+      ],
+      "passed": 1,
+      "graded": 3,
+      "status": "fail"
+    }
+  ]
+}
