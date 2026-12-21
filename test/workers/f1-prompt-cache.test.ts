@@ -68,11 +68,11 @@ describe("[F1] Meta's prompt cache: each request repeats the one before it", () 
     for (const [last, first] of [[1, 2], [4, 5]] as const) expect(wire(r[first]).slice(0, wire(r[last]).length)).toEqual(wire(r[last]));
     // Each turn's envelope stays before the user message it was sent with; the latest carries this turn's time.
     expect(envelopes(r[5]).map((e) => String(e.content).match(/now: (\S+)/)?.[1])).toEqual(["2026-11-02T09:00:00.000Z", "2026-11-02T10:00:00.000Z", "2026-11-02T11:00:00.000Z"]);
-    // Meta folds system messages into the leading one by role, so each envelope goes to it as a user message in place,
-    // and the stable prefix is the only system message it reads.
+    // Each envelope goes to Meta as a system message in place, never a user one: Meta's content filter read a user-role
+    // envelope as the person's words and refused the ask after it (T-P15-15, 2026-12-21). The rest are the stable prefix.
     for (const req of r) {
-      expect(envelopes(req).map((e) => e.role)).toEqual(envelopes(req).map(() => "user"));
-      expect(req.inputs.messages.filter((m) => m.role === "system")).toHaveLength(1);
+      expect(envelopes(req).map((e) => e.role)).toEqual(envelopes(req).map(() => "system"));
+      expect(req.inputs.messages.filter((m) => m.role === "system")).toHaveLength(1 + envelopes(req).length);
     }
     expect(r[5]?.inputs.messages.at(-1)).toMatchObject({ role: "user", content: "Third" });
     expect(String(r[5]?.inputs.messages.at(-2)?.content)).toContain("now: 2026-11-02T11:00:00.000Z");
