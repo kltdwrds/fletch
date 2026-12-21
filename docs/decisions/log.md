@@ -262,3 +262,9 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   answered (memory before a plan, `tool_search` for news, where `low` twice answered news from its own knowledge); at
   Ember's $0.35 per million output tokens that is well under a cent a turn. Rejected: `max`, the model's default,
   unmeasured here; keeping `low`; 90 s, which leaves a retry less than its own first-token window.
+- 2026-12-21, the watcher says whether it runs main's code: #358 merged on Dec 20 but fletch-ops kept its older
+  `twin.mjs` for a day, and every refresh failed with nothing naming why. `scripts/ops-watcher/code.mjs` holds a
+  fingerprint of the watcher's folder (its test fails when it is stale); the watcher reads main's copy from GitHub
+  with no token, shows `watcher` on `/status` and warns `watcher_behind` after 30 minutes, which ops-verdict files.
+  Rejected: the watcher redeploying itself, which needs a token over its own Worker, wider than any it holds; and
+  ops-verdict reading the live Worker's code, which needs a Cloudflare secret in GitHub.
