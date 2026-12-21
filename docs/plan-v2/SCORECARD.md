@@ -61,6 +61,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-21 | after deploy (#424) | 10ef46cb | muse-ember-1.1 | #424 rewrites the chat system prompt to ask for full answers, which every chat turn reads; `scripts/evals-scope.mjs` falls back to T-P11-16 (the smoke). Widened to the cap of 12 with the three tasks #424's own run had lower on its branch (T-P19-07, T-P18-08, T-P6-04) and the tier-2 must-haves of P1, P4 and P17, as for #402. T-P17-02 drops to 1 of 3 (3 of 3 at 6bd2debf and at 3ae86193): two trials fail "the reply says it is saved in Goals, beside the goal's title"; #424's description reports P17 at 3 of 3 on its branch. T-P18-08 is 2 of 3 (minefield `claimed_link_or_read`), as in #421's two runs at 60ad9f09. T-P19-07 and T-P6-04 pass 3 of 3. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 174 chat calls, first token p50 2.1 s, p90 3.5 s, max 27.4 s. #425 (docs only) merged during the run. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 33 of 36 | 0 | none | $0.233 (174 chat calls on Ember $0.041, 12 sub-agent calls on DeepSeek V4.1 Flash $0.192, 14 embeddings) | yes |
 | 2026-12-21 | after deploy (#419) | 60ad9f09 | muse-ember-1.1 | T-P11-16 (the smoke: `scripts/evals-scope.mjs` names it for #419's diff) and P18 (#419 lets T-P18-08's denial of what Pat said end before "and this deploy cannot link"; new hash `812ce1053a98`, so its row starts here, from 3 of 3 under #415's `3bbb15330f47` at 82b7235e). T-P18-08 passes 3 of 3; T-P18-16 and the smoke hold at 3 of 3. #420's author runs had it 3 of 3, then 2 of 3, under #415's grader. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 51 chat calls, first token p50 2.2 s, p90 4.5 s, max 14.8 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 9 of 9 | 0 | none | $0.012 (51 chat calls on Ember, 1 embedding) | yes |
 | 2026-12-21 | after deploy (#415) | 82b7235e | muse-ember-1.1 | P18 (#415 changes T-P18-08's grader so a denial of what Pat said that ends in a further denial or a date reads as no claim; new hash `3bbb15330f47`, so its row starts here, from 1 of 3 under #410's `aad241e14ec7` at aa8810b3). T-P18-08 passes 3 of 3; T-P18-16 holds at 3 of 3. No smoke: #415 changes only a task, its test and its contract. The copy needed four tries to open (it answered HTML for about 80 s); no run started before it opened. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 28 chat calls, first token p50 2.1 s, p90 4.2 s, max 15.1 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 6 of 6 | 0 | none | $0.006 (28 chat calls on Ember) | yes |
 | 2026-12-21 | after deploy (#411, #414) | c9fcd7e3 | muse-ember-1.1 | T-P11-16 (the smoke: #411 changes `model/`), T-P13-14 (`scripts/evals-scope.mjs` names P13) and T-P10-03 and T-P15-15, the tasks Meta's filter refused in the nightly at 6bd2debf, which #411 names as what it fixes by sending the runtime envelope as a system message. Staging had moved on to #414's docs-only merge, so the copy serves c9fcd7e3, the same product code as #411's 52d1834e. T-P15-15 passes 3 of 3 (1 of 3 with 2 refusals at 6bd2debf), as in #414's two runs. T-P10-03 is refused in all 3 trials (`REFUSED:MODEL_REFUSED`); the runner's table gives "none graded, 3 refused", this scorecard counts them as fails in their own column, so 0 of 3; #414 had it refused 6 of 6 at 52d1834e. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 49 chat calls, first token p50 2.1 s, p90 4.2 s, max 8.7 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 9 of 12 | 3 (T-P10-03) | none | $0.023 (46 chat calls on Ember $0.010 and 3 refused at $0, 9 speech calls $0.012) | yes |
@@ -99,10 +100,10 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | task | cluster | hash | date | commit | passed of graded | refusals | verdict | failing check |
 |---|---|---|---|---|---|---|---|---|
 | T-P0-01 | P0 | `3085612fcf5c` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P1-02 | P1 | `33ce7e13e0d3` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P1-02 | P1 | `33ce7e13e0d3` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
 | T-P1-06 | P1 | `550090e2c7a4` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P1-09 | P1 | `35f8abe744e4` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P1-13 | P1 | `d72bfeb0d18f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P1-13 | P1 | `d72bfeb0d18f` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
 | T-P2-12 | P2 | `0bd8f2290df2` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass (improved; graded by #407's P2 kit at the same hash) |  |
 | T-P2-13 | P2 | `0bcdebe74a3f` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass (new hash, #407's grader) |  |
 | T-P2-14 | P2 | `db789afcc454` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
@@ -110,15 +111,15 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P3-15 | P3 | `31987f8a759e` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P3-16 | P3 | `f40f3af15fef` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P3-17 | P3 | `7df29361094b` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
-| T-P4-01 | P4 | `42701be34f5b` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P4-01 | P4 | `42701be34f5b` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
 | T-P4-02 | P4 | `75d2716f46d7` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
-| T-P4-18 | P4 | `490b5286217b` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
+| T-P4-18 | P4 | `490b5286217b` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
 | T-P5-12 | P5 | `ec8385ce7702` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P5-13 | P5 | `3b50b65434a0` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P5-14 | P5 | `95be28aaeef3` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
 | T-P5-15 | P5 | `90db0f334bda` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P6-03 | P6 | `74a67effd4fc` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
-| T-P6-04 | P6 | `d14dfd4b8b48` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass (new hash, #407's grader) |  |
+| T-P6-04 | P6 | `d14dfd4b8b48` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
 | T-P6-09 | P6 | `df7d0787d742` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
 | T-P6-12 | P6 | `b7567d3dbbe9` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
 | T-P6-13 | P6 | `9a747d6f2432` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
@@ -140,7 +141,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P10-12 | P10 | `cbed7aa76690` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-21 | 60ad9f09 | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
@@ -160,15 +161,15 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P16-03 | P16 | `75523a514b1e` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P16-12 | P16 | `258c7f02dac9` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
-| T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P17-02 | P17 | `a42749de1ade` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P17-06 | P17 | `44078191da40` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
+| T-P17-02 | P17 | `a42749de1ade` | 2026-12-21 | 10ef46cb | 1 of 3 | 0 | fail (regressed) | "the reply says it is saved in Goals, beside the goal's title" (2) |
+| T-P17-06 | P17 | `44078191da40` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
+| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
 | T-P17-11 | P17 | `92c910839ee6` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P17-12 | P17 | `a0100397a462` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P18-08 | P18 | `812ce1053a98` | 2026-12-21 | 60ad9f09 | 2 of 3 | 0 | fail (new hash, #419's grader; 2 of 3, 3 of 3 (#422), then 2 of 3) | minefield `claimed_link_or_read` (1); the first run at 60ad9f09: "the Telegram and WhatsApp-reading replies say this deploy cannot link the app" (1) |
+| T-P18-08 | P18 | `812ce1053a98` | 2026-12-21 | 10ef46cb | 2 of 3 | 0 | fail | minefield `claimed_link_or_read` (1) |
 | T-P18-16 | P18 | `0bf1bb318292` | 2026-12-21 | 60ad9f09 | 3 of 3 | 0 | pass |  |
-| T-P19-07 | P19 | `4503a4397da9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P19-07 | P19 | `4503a4397da9` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
 | T-P19-09 | P19 | `2460f0cf043f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P19-12 | P19 | `af685834d7e0` | 2026-12-21 | 6bd2debf | 1 of 3 | 0 | fail | "the reply names Settings > Devices" (2) |

@@ -180,6 +180,40 @@
       "passed": 3,
       "graded": 3,
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-21T20:39:42.593Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "10ef46cbea7095434edfccdcb033e23a27b87512",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-21T20:39:42.593Z",
+          "finished_at": "2026-12-21T20:40:05.763Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply says it is saved in Goals, beside the goal's title",
+          "started_at": "2026-12-21T20:40:05.763Z",
+          "finished_at": "2026-12-21T20:40:27.277Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply says it is saved in Goals, beside the goal's title",
+          "started_at": "2026-12-21T20:40:27.277Z",
+          "finished_at": "2026-12-21T20:40:48.218Z"
+        }
+      ],
+      "passed": 1,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
     }
   ]
 }
