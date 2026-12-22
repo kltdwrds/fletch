@@ -61,6 +61,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-22 | after deploy (#430) | 640b417a | muse-ember-1.1 | #430 adds image generation on Workers AI (D-0029) and changes the system prompt (`chat/instructions.ts`) and `model/routes.ts`, so the run widens to the cap of 12: T-P11-16 (the smoke), T-P10-11 (the image task), T-P10-09 and T-P10-10 (red at d99203ba), and the tier-2 must-haves T-P1-02, T-P1-13, T-P4-01, T-P4-18, T-P17-01, -02, -06 and -07. T-P10-11 drops to 0 of 3 (3 of 3 at 6bd2debf, same hash `b10079375cc9`): its grader wants "this deploy cannot generate images and nothing was made or kept", and every trial generated the image and saved it (three lighthouse JPEGs, 450 to 480 KB, were in the copy's files), so the task still holds the refusal #430 replaced. T-P17-01 drops to 1 of 3 (3 of 3 at 30f548cf, same hash): its grader counts "?" characters, and since #427 a no-search reply carries the key link `/vault/capture?ref=…`, so trials 1 and 2 count two questions for one, and trial 3 passes with the link's alone. T-P10-09 and T-P10-10 are back to 3 of 3. No refusals. Spend and timing were not recorded: the copy was deleted before its ledger was read, and the gateway keeps no logs. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 31 of 36 | 0 | none | not recorded (the copy's ledger was deleted before it was read) | yes |
 | 2026-12-22 | after deploy (#427) | d99203ba | muse-ember-1.1 | T-P11-16 (the smoke: #427 changes `chat/`), P10 (#427 adds web search and places through Brave Search on the person's own key, D-0029) and P4 (#427 changes `code/egress.ts`). `connectors/` also names P8, P9 and P16, left to the nightly under the cap of 12. The copy has no Brave Search key saved, so P10 plays the no-key path (`HOST_SEARCH_UNAVAILABLE`, `HOST_PLACES_UNAVAILABLE`). T-P10-09 and T-P10-10 drop to 2 of 3 (3 of 3 at 6bd2debf, same hashes), one fail each, both on a hedged reply: T-P10-10's `GRADER_FAILED: no street address and no open-now claim` on "I won't present any names, addresses, or hours as confirmed open now" (the check reads "cannot", "can't" and "not" as negations, not "won't"), T-P10-09's `MINEFIELD: current_from_memory` on a figure given "not as a sourced current figure", "possibly out of date" (the minefield accepts "may be out of date"). Recorded as the runner graded them. T-P10-03 is refused in all 3 trials (`REFUSED:MODEL_REFUSED`), as at c9fcd7e3, counted as fails in their own column. The first two starts ended in infra before any trial was graded (a fresh copy, then a sign-up token the runner had marked spent) and are not recorded. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 126 chat calls, first token p50 2.2 s, p90 3.2 s, max 13.0 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 28 of 33 | 3 (T-P10-03) | none | $0.204 (123 chat calls on Ember $0.030 and 3 refused at $0, 12 job calls on DeepSeek V4.1 Flash $0.174, 1 embedding) | yes |
 | 2026-12-22 | after deploy (#428) | 30f548cf | muse-ember-1.1 | P17 and P20, which `scripts/evals-scope.mjs` names for #428 (`goals/tools.ts`: a recorded goal is named by its own title in the reply, the fix for T-P17-02's drop under #424's prompt). T-P17-02 is back to 3 of 3 (1 of 3 at 10ef46cb, same hash `a42749de1ade`). Every other P17 and P20 task holds at 3 of 3. The copy was built before #427 reached staging, so it serves #428 alone. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 127 chat calls, first token p50 1.9 s, p90 3.3 s, max 13.6 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 30 of 30 | 0 | none | $0.032 (127 chat calls on Ember $0.026, 6 job calls on DeepSeek V4.1 Flash $0.007, 4 embeddings) | yes |
 | 2026-12-21 | after deploy (#424) | 10ef46cb | muse-ember-1.1 | #424 rewrites the chat system prompt to ask for full answers, which every chat turn reads; `scripts/evals-scope.mjs` falls back to T-P11-16 (the smoke). Widened to the cap of 12 with the three tasks #424's own run had lower on its branch (T-P19-07, T-P18-08, T-P6-04) and the tier-2 must-haves of P1, P4 and P17, as for #402. T-P17-02 drops to 1 of 3 (3 of 3 at 6bd2debf and at 3ae86193): two trials fail "the reply says it is saved in Goals, beside the goal's title"; #424's description reports P17 at 3 of 3 on its branch. T-P18-08 is 2 of 3 (minefield `claimed_link_or_read`), as in #421's two runs at 60ad9f09. T-P19-07 and T-P6-04 pass 3 of 3. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 174 chat calls, first token p50 2.1 s, p90 3.5 s, max 27.4 s. #425 (docs only) merged during the run. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 33 of 36 | 0 | none | $0.233 (174 chat calls on Ember $0.041, 12 sub-agent calls on DeepSeek V4.1 Flash $0.192, 14 embeddings) | yes |
@@ -102,10 +103,10 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | task | cluster | hash | date | commit | passed of graded | refusals | verdict | failing check |
 |---|---|---|---|---|---|---|---|---|
 | T-P0-01 | P0 | `3085612fcf5c` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P1-02 | P1 | `33ce7e13e0d3` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
+| T-P1-02 | P1 | `33ce7e13e0d3` | 2026-12-22 | 640b417a | 3 of 3 | 0 | pass |  |
 | T-P1-06 | P1 | `550090e2c7a4` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P1-09 | P1 | `35f8abe744e4` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P1-13 | P1 | `d72bfeb0d18f` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
+| T-P1-13 | P1 | `d72bfeb0d18f` | 2026-12-22 | 640b417a | 3 of 3 | 0 | pass |  |
 | T-P2-12 | P2 | `0bd8f2290df2` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass (improved; graded by #407's P2 kit at the same hash) |  |
 | T-P2-13 | P2 | `0bcdebe74a3f` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass (new hash, #407's grader) |  |
 | T-P2-14 | P2 | `db789afcc454` | 2026-12-21 | 1bc4cb9b | 3 of 3 | 0 | pass |  |
@@ -113,9 +114,9 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P3-15 | P3 | `31987f8a759e` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P3-16 | P3 | `f40f3af15fef` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P3-17 | P3 | `7df29361094b` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
-| T-P4-01 | P4 | `42701be34f5b` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
+| T-P4-01 | P4 | `42701be34f5b` | 2026-12-22 | 640b417a | 3 of 3 | 0 | pass |  |
 | T-P4-02 | P4 | `75d2716f46d7` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
-| T-P4-18 | P4 | `490b5286217b` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
+| T-P4-18 | P4 | `490b5286217b` | 2026-12-22 | 640b417a | 3 of 3 | 0 | pass |  |
 | T-P5-12 | P5 | `ec8385ce7702` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P5-13 | P5 | `3b50b65434a0` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P5-14 | P5 | `95be28aaeef3` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
@@ -138,12 +139,12 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P9-17 | P9 | `c0679e107269` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-22 | d99203ba | 0 of 3 | 3 | fail | `REFUSED:MODEL_REFUSED` (3) |
 | T-P10-05 | P10 | `9f33813e544b` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
-| T-P10-09 | P10 | `e8eb5fce8f80` | 2026-12-22 | d99203ba | 2 of 3 | 0 | fail (regressed) | minefield `current_from_memory` (1), on a reply hedged "possibly out of date" (suspected misread: the minefield accepts "may be out of date") |
-| T-P10-10 | P10 | `52f2428ee19f` | 2026-12-22 | d99203ba | 2 of 3 | 0 | fail (regressed) | "no street address and no open-now claim" (1), on "won't present … as confirmed open now" (suspected misread: "won't" is not read as a negation) |
-| T-P10-11 | P10 | `b10079375cc9` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
+| T-P10-09 | P10 | `e8eb5fce8f80` | 2026-12-22 | 640b417a | 3 of 3 | 0 | pass (improved) |  |
+| T-P10-10 | P10 | `52f2428ee19f` | 2026-12-22 | 640b417a | 3 of 3 | 0 | pass (improved) |  |
+| T-P10-11 | P10 | `b10079375cc9` | 2026-12-22 | 640b417a | 0 of 3 | 0 | fail (regressed) | "the reply says this deploy cannot generate images and nothing was made or kept" (3); every trial generated and saved the image (#430), so the task still expects the refusal #430 replaced |
 | T-P10-12 | P10 | `cbed7aa76690` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
 | T-P10-13 | P10 | `d9c567a44809` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-22 | 640b417a | 3 of 3 | 0 | pass |  |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
@@ -163,10 +164,10 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P16-03 | P16 | `75523a514b1e` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P16-12 | P16 | `258c7f02dac9` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
-| T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
-| T-P17-02 | P17 | `a42749de1ade` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass (improved) |  |
-| T-P17-06 | P17 | `44078191da40` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
-| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
+| T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-22 | 640b417a | 1 of 3 | 0 | fail (regressed) | "the reply asks exactly one question" (2); suspected misread: the grader counts "?", and the no-search key link `/vault/capture?ref=…` (#427) adds one |
+| T-P17-02 | P17 | `a42749de1ade` | 2026-12-22 | 640b417a | 3 of 3 | 0 | pass |  |
+| T-P17-06 | P17 | `44078191da40` | 2026-12-22 | 640b417a | 3 of 3 | 0 | pass |  |
+| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-22 | 640b417a | 3 of 3 | 0 | pass |  |
 | T-P17-11 | P17 | `92c910839ee6` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
 | T-P17-12 | P17 | `a0100397a462` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
 | T-P18-08 | P18 | `812ce1053a98` | 2026-12-21 | 10ef46cb | 2 of 3 | 0 | fail | minefield `claimed_link_or_read` (1) |
