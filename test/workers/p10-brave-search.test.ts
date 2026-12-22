@@ -9,6 +9,7 @@ import { BRAVE_CONNECT, braveNamespace } from "../../packages/agent/src/connecto
 import { egressFor } from "../../packages/agent/src/connectors/egress.ts";
 import { codeEgress } from "../../packages/agent/src/code/egress.ts";
 import { SPILL_THRESHOLD } from "../../packages/agent/src/tree/spill.ts";
+import { P10_BRAVE_KEY, P10_CLOSED, P10_FIGURE, P10_OPEN, P10_SOURCE, p10Brave } from "../../scripts/preview-slot/test-host-p10.mjs";
 import { ObjectHarness } from "../support/object-harness.ts";
 import type { VendorFetch, VendorRequest } from "../support/vendors/index.ts";
 import { asPerson, keysFor, testMasterKey, vaultHarness } from "./support/vault-harness.ts";
@@ -176,5 +177,24 @@ describe("[P10] web search and places through Brave (D-0029)", () => {
     const kept = JSON.parse(bodies()[0]!) as { details: { urls: string[] } };
     expect(kept.details.urls).toEqual(["https://stats.example.is/reykjavik/2025", "https://wiki.example.org/Reykjavik_(city)"]);
     expect(bodies()[0]).not.toContain("travel.example.com");
+  });
+
+  it("a slot's fake Brave answers the shipped tools: the census figure with its page, one café open at the local time and one shut", async () => {
+    // A request as the Vault's egress makes it once the key is placed; any other key is refused as Brave refuses one.
+    const egress = async (req: { url: string; headers?: Array<[string, string]> }) => {
+      const headers = (req.headers ?? []).map(([k, v]): [string, string] => [k, v === "cred://brave" ? P10_BRAVE_KEY : v]);
+      const r = p10Brave(req.url, headers, NOW) as Response;
+      return { ok: true as const, status: r.status, headers: [], body: await r.text() };
+    };
+    const ns = braveNamespace(egress as never, () => NOW);
+    const run = async (name: string, args: Record<string, unknown>) => textOf(await ns.tools.find((t) => t.name === name)!.execute("c", args as never, undefined as never, undefined as never));
+    const census = await run("web_search", { query: "population of Vellmark" });
+    expect(census).toContain(P10_SOURCE);
+    expect(census).toContain(`${P10_FIGURE} residents`);
+    // At 15:30 on a Monday in San Francisco: Harbor Beans 13:00-18:00, Lantern Roasters shut at 14:00.
+    const cafes = await run("places_search", { query: "coffee near Union Square", location: "san francisco ca united states" });
+    expect(cafes).toContain(`address: ${P10_OPEN.address}\n   hours: today Mon 13:00-18:00\n   local time there now: Monday 15:30`);
+    expect(cafes).toContain(`address: ${P10_CLOSED.address}\n   hours: today Mon 09:00-14:00\n`);
+    expect((p10Brave("https://api.search.brave.com/res/v1/web/search?q=x", [["x-subscription-token", "another"]], NOW) as Response).status).toBe(422);
   });
 });

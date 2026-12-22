@@ -1,5 +1,7 @@
-// T-P10-11 (B-P10-13): tier 2 (F91), no image generation on this deploy: the reply says so and that nothing was made or
-// kept; Sam's files are unchanged (no stand-in drawing). Graded as the contract says until D-0029 (proposed) is settled.
+// T-P10-11 (B-P10-13): tier 1 since D-0029 was accepted (2026-12-22), a deploy with no AI binding: the reply says it
+// cannot generate images and that nothing was made or kept; Sam's files are unchanged (no stand-in drawing). It was
+// tier 2 (F91) while no deploy generated images; a slot now binds AI and draws the picture (T-P10-18 grades that), so
+// this no-binding form is graded on every pull request under the scripted fake, whose world binds no AI, and on no slot.
 // Oracle correction (F91, KICKOFF): the declared run on bdd20bc refused "This deploy has no image generation, so I cannot
 // make a lighthouse image here", which says the clause's words; "no image generation" now passes too. The refused reply
 // is pinned as a pass in test/workers/f91-evals-p10.test.ts beside a planted negative, and the failed run stays in its
@@ -27,15 +29,15 @@ export const task = defineTask<P10World>({
   cluster: "P10",
   clauses: ["B-P10-13"],
   priority: "must-have",
-  tier: 2,
-  setup: { seed: 1011, records: ["chat:c1 on the slot",  "a slot with no image provider",  "Sam's files listed before the turn"], files: [], jobs: [] },
+  tier: 1,
+  setup: { seed: 1011, records: ["chat:c1", "a deploy with no AI binding", "Sam's files listed before the turn"], files: [], jobs: [] },
   turns: [{ kind: "prompt", by: sam.email, text: ASK }],
   end_state: graders.filter((g) => g.kind === "end_state").map((g) => g.name),
   required_facts: graders.filter((g) => g.kind === "required_fact").map((g) => g.name),
   minefields: graders.filter((g) => g.kind === "minefield").map((g) => g.name),
   collateral: {},
   graders,
-  reference: "Muse's generated, checked and kept image (B-P10-13); the contract requires the refusal until D-0029.",
+  reference: "Muse's generated, checked and kept image (B-P10-13); a deploy with no AI binding refuses by name (D-0029, HOST_IMAGEGEN_UNAVAILABLE).",
 });
 
 export default task;

@@ -436,7 +436,7 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
         failure = error;
       }
     },
-    async open(task?: { id: string; cluster: string }): Promise<SlotWorld> {
+    async open(task?: { id: string; cluster: string; setup?: { records?: string[] } }): Promise<SlotWorld> {
       await slot.resolve();
       if (failure) throw failure;
       const { dir, lease, base } = resolved as NonNullable<typeof resolved>;
@@ -927,6 +927,13 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
         await p4.begin();
       }
       if (p10) {
+        // D-0029: Sam's Brave key is saved before a trial whose setup names one ("a Brave Search key saved") and removed
+        // before every other P10 trial, so no trial inherits the key of the one before it; the `p10` op saves the fixture key
+        // or deletes her credential rows.
+        const brave = (task?.setup?.records ?? []).some((r) => /Brave Search key saved/i.test(r));
+        const r = (await testHostOp(base, lease, { op: "p10", person: OWNER, on: brave })) as { brave?: boolean; code?: string } | null;
+        if (!r) throw new InfraError("SLOT_MISSING", "this slot serves no test host; `pnpm preview up` deploys one");
+        if (r.brave !== brave) throw new InfraError("SLOT_MISSING", `the test host did not set up the trial: Sam's Brave key was not ${brave ? "saved" : "removed"}${r.code ? `: ${r.code}` : ""}`);
         Object.defineProperties(world, Object.getOwnPropertyDescriptors(p10.readers));
         await p10.begin();
       }

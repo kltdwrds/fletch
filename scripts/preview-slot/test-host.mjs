@@ -18,6 +18,8 @@
 // - `Vault` answers the Example API (`api.example.com/p9-probe`) in-process and keeps every request its network was sent,
 //   `Chat` offers the P9 fixture connector over it, and the `p9` op resets and reads a person's credential rows with a
 //   chat's cards and messages (F37, ./test-host-p9.mjs).
+// - `Vault` answers Brave Search (`api.search.brave.com`) in-process too, and the `p10` op saves Sam's `cred://brave`
+//   with the fixture key before a trial that names one, or deletes her credential rows (D-0029, ./test-host-p10.mjs).
 // - `shop.example.invalid` is no site the browser serves and is reopened by `reset`; the `p12` op deletes a person's
 //   grant rows, and reads a chat's cards with their words, the person's grants, journal rows and jobs (F39,
 //   ./test-host-p12.mjs).
@@ -53,6 +55,7 @@ import { recordingAi } from './test-host-p5.mjs';
 import { chatRows, p6Person } from './test-host-p6.mjs';
 import { clockedStorage, p7Op, probeGet, skewToNext } from './test-host-p7.mjs';
 import { p9ChatRows, p9Network, p9Reset, p9VaultRows } from './test-host-p9.mjs';
+import { P10_BRAVE_HOST, P10_BRAVE_KEY, p10Brave } from './test-host-p10.mjs';
 import { p11Entries, p11Seed } from './test-host-p11.mjs';
 import { P12_DEAD, p12Cards, p12Grants, p12Journal, p12Reset } from './test-host-p12.mjs';
 import { p4Log, p4Reset, p4Rows, p4TrialReset } from './test-host-p4.mjs';
@@ -324,12 +327,26 @@ const SENT = 'test-host:sent';
 export class Vault extends AgentVault {
   #chain = Promise.resolve();
 
-  /** F37: the Example API answered in-process, every request kept in order; no other host is reached. */
+  /** F37: the Example API answered in-process, every request kept in order; D-0029: Brave too (./test-host-p10.mjs); no other host is reached. */
   network() {
-    return p9Network((e) => {
+    const record = (e) => {
       this.#chain = this.#chain.then(async () => this.ctx.storage.put(SENT, [...((await this.ctx.storage.get(SENT)) ?? []), e]));
       return this.#chain;
-    });
+    };
+    const p9 = p9Network(record);
+    return async (url, init = {}) => {
+      if (new URL(String(url)).hostname !== P10_BRAVE_HOST) return p9(url, init);
+      await record({ url: String(url), method: String(init.method ?? 'GET'), redirect: String(init.redirect ?? 'follow') });
+      return p10Brave(url, init.headers);
+    };
+  }
+
+  /** D-0029: Sam's `cred://brave` saved with the slot's fixture key (`on`), or every credential row of hers deleted. */
+  async testHostP10Brave(person, on) {
+    await this.testHostP9Reset(person);
+    if (!on) return { brave: false };
+    const r = await this.core.capture({ ref: 'cred://brave', value: P10_BRAVE_KEY, label: 'Brave Search API', hosts: [{ host: P10_BRAVE_HOST, methods: ['GET'], header: 'x-subscription-token', prefix: '' }] }, { kind: 'person', person, via: 'settings' });
+    return { brave: r.ok === true, ...(r.ok ? {} : { code: r.code }) };
   }
 
   async testHostAudit() {
@@ -444,6 +461,11 @@ export async function testHost(body, env) {
     const files = (await personFiles(env, body.person).fileList({}, body.person))?.files ?? [];
     const rowsText = JSON.stringify([['chat', await chat.testHostDump()], ['person', await person.testHostDump()], ['ledger', await ledger.testHostDump()], ['vault', await vault.testHostDump()]]);
     return { status: 200, body: { vault: await vault.testHostP9(body.person), chat: await chat.testHostP9(), files: files.map((f) => f.path), rowsText } };
+  }
+  if (body.op === 'p10') {
+    // D-0029: the P10 world's Brave key, saved before a trial that names one or removed before one that names none.
+    const vault = env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID));
+    return { status: 200, body: await vault.testHostP10Brave(body.person, body.on === true) };
   }
   if (body.op === 'p12') {
     // F39: the P12 world (./test-host-p12.mjs): the person's grant rows reset, or read with a chat's cards, the

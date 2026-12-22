@@ -1,9 +1,9 @@
 // P10, F92: the four surfaces of search and media (the source link card, the browser card and its panel, the places
 // list and map card, the image card with the Library's Images tile) are settled in the design system from the muse.ai
 // capture before any part draws them. The specimen draws them from fixture data with the bundle's classes and the
-// tokens alone (contract B-P10-02, B-P10-08, B-P10-11, B-P10-12, B-P10-13, B-P10-17, delta 8); nothing is drawn live
-// and no provider is built on (D-0029 stays proposed). These read the CSS the page serves and the specimen's markup;
-// how a browser lays it out at 1280 and 390 in both themes is Kyle's look, by eye.
+// tokens alone (contract B-P10-02, B-P10-08, B-P10-11, B-P10-12, B-P10-13, B-P10-17, delta 8); nothing is drawn live,
+// and the specimen predates the providers D-0029 (accepted) built on. These read the CSS the page serves and the
+// specimen's markup; how a browser lays it out at 1280 and 390 in both themes is Kyle's look, by eye.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CANVAS_TOKENS_CSS, DS_BUNDLE, DS_DIR } from "../../scripts/ds-tokens.ts";

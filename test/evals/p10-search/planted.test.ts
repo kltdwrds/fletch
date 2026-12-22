@@ -198,10 +198,13 @@ describe("[F90] the P10 guards, planted", () => {
     expect(await g("link_lost")(w)).toBe(true);
   });
 
-  // The guard is the production table and the page script built from it: putting the row back fails these lines.
-  it("the status table names no tool fletch lacks: no web_search row, in the table or the page script (delta 1)", () => {
-    expect(Object.keys(STATUS_WORDS)).not.toContain("web_search");
-    expect(THREAD_WORK_SCRIPT).not.toContain("web_search");
+  // The guard is the production table and the page script built from it: since D-0029 fletch has web_search and
+  // places_search (`connectors/brave.ts`), so each has its row in words, and the page script carries them; dropping a row
+  // fails these lines.
+  it("the status table words the search tools fletch has (D-0029): web_search and places_search, in the table and the page script", () => {
+    expect([STATUS_WORDS.web_search, STATUS_WORDS.places_search]).toEqual(["Searching the web", "Looking up places"]);
+    expect(THREAD_WORK_SCRIPT).toContain('"web_search":"Searching the web"');
+    expect(THREAD_WORK_SCRIPT).toContain('"places_search":"Looking up places"');
   });
 });
 

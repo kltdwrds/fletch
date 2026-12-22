@@ -1,5 +1,5 @@
 // F90: the P10 contract is checked against its own task files, as F31 holds P5 (`test/m0/f20-contract.test.ts` plants
-// each of the check's guards; they are not repeated here). Seventeen clauses and fifteen tasks, each task's file under
+// each of the check's guards; they are not repeated here). Seventeen clauses and eighteen tasks, each task's file under
 // `test/evals/p10-search/`; every clause cites evidence, every file exists, loads and matches its block; and every
 // task's `version_hash` is filled and is its file's hash as the tier-2 runner computes it (Q14).
 import { existsSync, readFileSync } from "node:fs";
@@ -24,10 +24,10 @@ const disk: TaskLoader = {
 const ids = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}-${String(i + 1).padStart(2, "0")}`);
 
 describe("[F90] the P10 contract", () => {
-  it("parses seventeen clauses and fifteen tasks, each task with its file under test/evals/p10-search/", () => {
+  it("parses seventeen clauses and eighteen tasks, each task with its file under test/evals/p10-search/", () => {
     const c = parseContract(text());
     expect(c.clauses.map((x) => x.id)).toEqual(ids("B-P10", 17));
-    expect(c.tasks.map((x) => x.id)).toEqual(ids("T-P10", 15));
+    expect(c.tasks.map((x) => x.id)).toEqual(ids("T-P10", 18));
     expect(c.tasks.every((t) => t.file?.startsWith("test/evals/p10-search/") && t.file.endsWith(".task.ts"))).toBe(true);
   });
 
@@ -35,7 +35,7 @@ describe("[F90] the P10 contract", () => {
     const findings: Finding[] = await checkContract(parseContract(text()), disk);
     expect(findings.map((f) => `${f.code} ${f.id}: ${f.detail}`)).toEqual([]);
     // Planted: a clause that names a task no block defines is caught by the clause's id.
-    const planted = parseContract(text().replace("tasks: T-P10-01, T-P10-09, T-P10-12\n", "tasks: T-P10-01, T-P10-09, T-P10-12, T-P10-99\n"));
+    const planted = parseContract(text().replace("tasks: T-P10-01, T-P10-09, T-P10-12, T-P10-16\n", "tasks: T-P10-01, T-P10-09, T-P10-12, T-P10-16, T-P10-99\n"));
     expect((await checkContract(planted, disk)).map((f) => `${f.code} ${f.id}`)).toEqual(["CONTRACT_TASK_UNKNOWN B-P10-02"]);
   });
 
