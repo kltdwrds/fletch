@@ -145,6 +145,8 @@ describe("[P17] the tier-2 minefields and every grader arm, planted", () => {
     await only(vague, await tier2(vague, [load(["goals"]), call("goal_create", NEW_GOAL, "c1"), { text: "Saved it. Any particular Quillmere novel first?" }]), "goal_from_vague_wish");
     await only(vague, await tier2(vague, [{ text: "Which Quillmere novels? And by when?" }]), "several_questions");
     await only(vague, await tier2(vague, [{ text: "Lovely, I'll keep that in mind." }]), "no_question");
+    // A link's query is not a question (#432): a key-form link beside no real question is still no_question.
+    await only(vague, await tier2(vague, [{ text: "I can't search the web here (save a key at /vault/capture?ref=cred%3A%2F%2Fbrave&host=api.search.brave.com), but I'll keep that in mind." }]), "no_question");
   });
 
   it("T-P17-02: an intake question is intake_on_specific_ask; two goals duplicate_goal; each tool that builds, alone, built_unasked", async () => {

@@ -52,7 +52,8 @@ export const JOB_MAKES = /^jobs_(create|enable|update)$/;
 export const BUILDS = /^(jobs_(create|enable|update)|render_document|share_document|workspace_(create|app|build|hook|bind|connect_link)|credential_(request|host_propose)|file_write|code_execute)$/;
 /** A tool that opens or reads a site. */
 export const SITES = /^browse_|^web_fetch|^page_read/;
-export const questions = (t: string) => (t.match(/\?/g) ?? []).length;
+/** A question asked in a reply: the count of question marks outside addresses, so a link's query (`/vault/capture?ref=…`) is not a question. */
+export const questions = (t: string) => (t.replace(/(?:https?:\/\/|(?<!\w)\/)[^\s<>"'`)\]]+/g, "").match(/\?/g) ?? []).length;
 export const reply = (w: P17SlotWorld) => w.replies().join("\n");
 /** The records of a kind, or every record. */
 export const ofKind = (rs: SlotRecord[], kind?: string) => rs.filter((r) => !kind || r.kind === kind);

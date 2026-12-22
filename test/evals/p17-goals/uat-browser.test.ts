@@ -145,7 +145,7 @@ const rowsIn = (where: ReturnType<Page["locator"]>) =>
   );
 /** Any dialog the page shows. */
 const dialogs = (pg: Page) => pg.getByRole("dialog").or(pg.getByRole("alertdialog")).filter({ visible: true }).count();
-const questions = (t: string) => (t.match(/\?/g) ?? []).length;
+const questions = (t: string) => (t.replace(/(?:https?:\/\/|(?<!\w)\/)[^\s<>"'`)\]]+/g, "").match(/\?/g) ?? []).length;
 
 describe("[P17] the UAT steps on the shipped page, in Chromium", () => {
   it("plays Muse's 2026-12-11 goal steps: each clause's observable at 1280 and 390", async () => {

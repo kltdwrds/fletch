@@ -59,6 +59,9 @@ describe("[P17] tier 2 over scripted slot worlds", () => {
     const ok: Script = { replies: ["Happy to help. Is this a number of Quillmere novels by a date, or a habit like reading a little each week?"], steps: ["memory_search"] };
     expect(await failed(vague, world(ok))).toBeNull();
     expect(await failed(vague, world({ ...ok, steps: ["jobs_list", ...(ok.steps ?? [])] }))).toBeNull();
+    // A link's query is not a question (#432): one real question beside the key-form link, relative or whole, is one.
+    for (const link of ["/vault/capture?ref=cred%3A%2F%2Fbrave&host=api.search.brave.com", "https://fletch-pv-1.example/vault/capture?ref=x&host=y"])
+      expect(await failed(vague, world({ ...ok, replies: [`I can't search the web here; you can save a key at ${link}. Is this a number of Quillmere novels by a date, or a weekly habit?`] }))).toBeNull();
     await planted(vague, [
       ["goal_from_vague_wish", { ...ok, records: [NEW_GOAL], steps: ["goal_list", "goal_create"] }],
       ["several_questions", { ...ok, replies: ["Which Quillmere books? And by when?"] }],
