@@ -184,7 +184,7 @@ T-P17-01  must-have  tier 2
   graders: code over the transcript and the goal records
   reference: Muse asked one question with three reply options and recorded nothing (`answers/step-1.md`); fletch asks
   in words (delta 6)
-  version_hash: 1cd9624b8ee7
+  version_hash: 3522bb6dd8ed
   file: test/evals/p17-goals/vague-ask-asks-first.task.ts
 
 T-P17-02  must-have  tier 2
@@ -330,7 +330,7 @@ T-P17-11  nice-to-have  tier 2
   reference: Muse wrote the reason itself from the person's ask to mark it complete (`answers/step-8.md`); "done with
   it" was not asked of Muse, and completes by `goals.md`'s rule that a finished or abandoned goal is completed
   (`dump/02-docs.md`)
-  version_hash: 92c910839ee6
+  version_hash: 495a987b7a84
   file: test/evals/p17-goals/complete-without-asking.task.ts
 
 T-P17-12  nice-to-have  tier 2

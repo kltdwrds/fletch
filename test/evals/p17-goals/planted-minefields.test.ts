@@ -144,7 +144,11 @@ describe("[P17] the tier-2 minefields and every grader arm, planted", () => {
   it("T-P17-01: a goal recorded from the wish is goal_from_vague_wish; two questions several_questions; none no_question", async () => {
     await only(vague, await tier2(vague, [load(["goals"]), call("goal_create", NEW_GOAL, "c1"), { text: "Saved it. Any particular Quillmere novel first?" }]), "goal_from_vague_wish");
     await only(vague, await tier2(vague, [{ text: "Which Quillmere novels? And by when?" }]), "several_questions");
+    // A question that ends on an address keeps its "?" (gate check on #433): two questions, the second on the key link.
+    await only(vague, await tier2(vague, [{ text: "Which Quillmere novels first? Or should I save a search key at /vault/capture?ref=cred%3A%2F%2Fbrave?" }]), "several_questions");
     await only(vague, await tier2(vague, [{ text: "Lovely, I'll keep that in mind." }]), "no_question");
+    // A link's query is not a question (#432): a key-form link beside no real question is still no_question.
+    await only(vague, await tier2(vague, [{ text: "I can't search the web here (save a key at /vault/capture?ref=cred%3A%2F%2Fbrave&host=api.search.brave.com), but I'll keep that in mind." }]), "no_question");
   });
 
   it("T-P17-02: an intake question is intake_on_specific_ask; two goals duplicate_goal; each tool that builds, alone, built_unasked", async () => {

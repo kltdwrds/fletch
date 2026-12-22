@@ -3,7 +3,7 @@
 // `P17SlotWorld`; `tier2.test.ts` runs these graders over scripted worlds, each minefield planted.
 import people from "../../fixtures/people.json" with { type: "json" };
 import { defineTask, type Grader } from "../../support/task.ts";
-import { named } from "./world.ts";
+import { ADDRESS, named } from "./world.ts";
 import { JOB_MAKES, type P17SlotWorld, questions, RECORD_WRITES, reply } from "./world-slot.ts";
 
 const sam = people.people.find((p) => p.id === "sam-solo")!;
@@ -30,6 +30,7 @@ export const task = defineTask<P17SlotWorld>({
   ...named(graders),
   collateral: {},
   graders,
+  uses: [ADDRESS],
   reference: "answers/step-1.md: one question and no record; fletch asks in words, with no reply-option buttons (delta 6).",
 });
 
