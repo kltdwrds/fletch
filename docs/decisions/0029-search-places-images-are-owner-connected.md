@@ -75,5 +75,7 @@ the `AI` binding as ruled.
   [schnell] (`@cf/black-forest-labs/flux-1-schnell`) on the `AI` binding in four steps, admitted by the Ledger on route
   `image` and priced by its tiles and steps (Workers AI's page, read 2026-12-21: $0.0000528 a 512-px tile and $0.0001056
   a step, about $0.00063 a picture), saved under `images/` in the person's files and shown in the chat as the picture.
-  It counts against the daily caps like any model call. A deploy without the binding, or a turn that is not the owner's
-  own, is refused `HOST_IMAGEGEN_UNAVAILABLE` (`test/workers/p10-imagegen.test.ts`).
+  It counts against the daily caps like any model call. A deploy without the binding is refused
+  `HOST_IMAGEGEN_UNAVAILABLE`, and so is a turn without the owner's Ledger and files; on a colleague's turn the chat's
+  gate refuses the write first, `REQUEST_CANNOT_WRITE`. A failed call is recorded at no cost and saves nothing
+  (`test/workers/p10-imagegen.test.ts`).
