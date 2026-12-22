@@ -36,7 +36,7 @@ import type { Snapshot } from "../../support/scenario.ts";
 import { Seeded } from "../../support/seeded.ts";
 import type { DefinedTask, TaskHarness, Turn } from "../../support/task.ts";
 import { anchorsOf, drawn } from "../p2-loop/harness.ts";
-import { JOB_TASK_MARK, P5Tier1World, pat, sam } from "../p5-activity/harness.ts";
+import { JOB_TASK_MARK, type P5HarnessOptions, P5Tier1World, pat, sam } from "../p5-activity/harness.ts";
 import { newest } from "../p5-activity/world.ts";
 import { UrlTable } from "../../../packages/agent/src/browse/urls.ts";
 import type { CardView, P10World, StepView } from "./world.ts";
@@ -70,6 +70,8 @@ export interface P10HarnessOptions {
   news?: string;
   /** Runs after the chats open, before the snapshot: the task's setup records. */
   seed?: (w: P10Tier1World) => Promise<void>;
+  /** More of the authority world's options, read once at construction: D-0029's Vault egress and AI binding (`harness-slot.ts`). */
+  world?: P5HarnessOptions["world"];
 }
 
 const settledReads = async () => {
@@ -120,7 +122,10 @@ export class P10Tier1World extends P5Tier1World implements P10World {
           ),
         };
       },
-      ...(news !== undefined ? { world: () => ({ jobFetch: async (url: string) => (url === NEWS_URL ? new Response(news, { status: 200, headers: { "content-type": "text/plain" } }) : new Response("not served here", { status: 404 })) }) } : {}),
+      world: () => ({
+        ...(o.world?.() ?? {}),
+        ...(news !== undefined ? { jobFetch: async (url: string) => (url === NEWS_URL ? new Response(news, { status: 200, headers: { "content-type": "text/plain" } }) : new Response("not served here", { status: 404 })) } : {}),
+      }),
     });
     box.w = this;
     this.o = o;

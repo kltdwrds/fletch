@@ -275,3 +275,8 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   `HOST_PLACES_UNAVAILABLE` without one. Brave's terms allow only transient storage of results, so a chat keeps a stub
   of each result and, after its turn, only the addresses the reply cited. Rejected: Perplexity Search (no places),
   and keeping full results in the transcript (Brave's terms).
+- 2026-12-22 T-P10-11 (an image asked for on a deploy that cannot generate one) moves from tier 2 to tier 1 as the
+  no-binding form: a slot's deploy binds `AI` and draws the picture since D-0029 (T-P10-18 grades that), and no test-host
+  op can unbind it, so the refusal is graded on every pull request under the scripted fake, whose world binds no AI,
+  and on no slot. Its graders are unchanged; its hash is new (`5957dfb6e8bb`). Rejected: retiring it (the refusal's
+  words would go ungraded) and a test-host switch that hides the binding from one chat (a world no deploy has).

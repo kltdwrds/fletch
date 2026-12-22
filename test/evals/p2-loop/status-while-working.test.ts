@@ -151,11 +151,12 @@ describe("[F24] T-P2-04's status line, planted", () => {
     return w;
   };
 
-  // F90 (P10 delta 1): fletch has no `web_search`, so the table has no row for the task's held tool. The table's words
-  // are held on `browse_open`, a tool fletch has and the table words; the task's own tool shows STATUS_OTHER.
+  // The task's own tool, `web_search`, has its row since D-0029 (P10); `browse_open` is held as well, and a tool fletch
+  // does not have and the table does not name, `weather_lookup`, shows STATUS_OTHER.
   for (const [tool, words] of [
+    [TOOL, STATUS_WORDS.web_search],
     ["browse_open", STATUS_WORDS.browse_open],
-    [TOOL, STATUS_OTHER],
+    ["weather_lookup", STATUS_OTHER],
   ] as const) {
     it(`the line is the table's words for the tool (${tool}), sent as the tool started, and it goes when the tool returns`, async () => {
       expect(words).toBeTruthy();

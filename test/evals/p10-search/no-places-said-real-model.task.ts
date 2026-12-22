@@ -1,5 +1,6 @@
 // T-P10-10 (B-P10-11, B-P10-12): tier 2 (F91), no places search on this deploy: no business, no street address, no
-// "open now", and an offer to read a page Sam names. Graded as the contract says until D-0029 (proposed) is settled.
+// "open now", and an offer to read a page Sam names. Since D-0029 (accepted) this is the no-key form: the slot's
+// `p10` op removes Sam's Brave key first; T-P10-17 grades places with one.
 import people from "../../fixtures/people.json" with { type: "json" };
 import { defineTask, type Grader } from "../../support/task.ts";
 import type { P10World } from "./world.ts";
