@@ -474,6 +474,39 @@
       "graded": 0,
       "refused": 3,
       "status": "refused"
+    },
+    {
+      "run_at": "2026-12-22T00:13:34.921Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "d99203ba8f4ae011b8fb4490ed3ce0433297776f",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "refused",
+          "code": "REFUSED:MODEL_REFUSED",
+          "started_at": "2026-12-22T00:13:34.921Z",
+          "finished_at": "2026-12-22T00:13:47.471Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "refused",
+          "code": "REFUSED:MODEL_REFUSED",
+          "started_at": "2026-12-22T00:13:47.471Z",
+          "finished_at": "2026-12-22T00:14:00.855Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "refused",
+          "code": "REFUSED:MODEL_REFUSED",
+          "started_at": "2026-12-22T00:14:00.855Z",
+          "finished_at": "2026-12-22T00:14:13.820Z"
+        }
+      ],
+      "passed": 0,
+      "graded": 0,
+      "refused": 3,
+      "status": "refused"
     }
   ]
 }

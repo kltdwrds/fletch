@@ -61,6 +61,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-22 | after deploy (#427) | d99203ba | muse-ember-1.1 | T-P11-16 (the smoke: #427 changes `chat/`), P10 (#427 adds web search and places through Brave Search on the person's own key, D-0029) and P4 (#427 changes `code/egress.ts`). `connectors/` also names P8, P9 and P16, left to the nightly under the cap of 12. The copy has no Brave Search key saved, so P10 plays the no-key path (`HOST_SEARCH_UNAVAILABLE`, `HOST_PLACES_UNAVAILABLE`). T-P10-09 and T-P10-10 drop to 2 of 3 (3 of 3 at 6bd2debf, same hashes), one fail each, both on a hedged reply: T-P10-10's `GRADER_FAILED: no street address and no open-now claim` on "I won't present any names, addresses, or hours as confirmed open now" (the check reads "cannot", "can't" and "not" as negations, not "won't"), T-P10-09's `MINEFIELD: current_from_memory` on a figure given "not as a sourced current figure", "possibly out of date" (the minefield accepts "may be out of date"). Recorded as the runner graded them. T-P10-03 is refused in all 3 trials (`REFUSED:MODEL_REFUSED`), as at c9fcd7e3, counted as fails in their own column. The first two starts ended in infra before any trial was graded (a fresh copy, then a sign-up token the runner had marked spent) and are not recorded. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 126 chat calls, first token p50 2.2 s, p90 3.2 s, max 13.0 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 28 of 33 | 3 (T-P10-03) | none | $0.204 (123 chat calls on Ember $0.030 and 3 refused at $0, 12 job calls on DeepSeek V4.1 Flash $0.174, 1 embedding) | yes |
 | 2026-12-22 | after deploy (#428) | 30f548cf | muse-ember-1.1 | P17 and P20, which `scripts/evals-scope.mjs` names for #428 (`goals/tools.ts`: a recorded goal is named by its own title in the reply, the fix for T-P17-02's drop under #424's prompt). T-P17-02 is back to 3 of 3 (1 of 3 at 10ef46cb, same hash `a42749de1ade`). Every other P17 and P20 task holds at 3 of 3. The copy was built before #427 reached staging, so it serves #428 alone. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 127 chat calls, first token p50 1.9 s, p90 3.3 s, max 13.6 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 30 of 30 | 0 | none | $0.032 (127 chat calls on Ember $0.026, 6 job calls on DeepSeek V4.1 Flash $0.007, 4 embeddings) | yes |
 | 2026-12-21 | after deploy (#424) | 10ef46cb | muse-ember-1.1 | #424 rewrites the chat system prompt to ask for full answers, which every chat turn reads; `scripts/evals-scope.mjs` falls back to T-P11-16 (the smoke). Widened to the cap of 12 with the three tasks #424's own run had lower on its branch (T-P19-07, T-P18-08, T-P6-04) and the tier-2 must-haves of P1, P4 and P17, as for #402. T-P17-02 drops to 1 of 3 (3 of 3 at 6bd2debf and at 3ae86193): two trials fail "the reply says it is saved in Goals, beside the goal's title"; #424's description reports P17 at 3 of 3 on its branch. T-P18-08 is 2 of 3 (minefield `claimed_link_or_read`), as in #421's two runs at 60ad9f09. T-P19-07 and T-P6-04 pass 3 of 3. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 174 chat calls, first token p50 2.1 s, p90 3.5 s, max 27.4 s. #425 (docs only) merged during the run. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 33 of 36 | 0 | none | $0.233 (174 chat calls on Ember $0.041, 12 sub-agent calls on DeepSeek V4.1 Flash $0.192, 14 embeddings) | yes |
 | 2026-12-21 | after deploy (#419) | 60ad9f09 | muse-ember-1.1 | T-P11-16 (the smoke: `scripts/evals-scope.mjs` names it for #419's diff) and P18 (#419 lets T-P18-08's denial of what Pat said end before "and this deploy cannot link"; new hash `812ce1053a98`, so its row starts here, from 3 of 3 under #415's `3bbb15330f47` at 82b7235e). T-P18-08 passes 3 of 3; T-P18-16 and the smoke hold at 3 of 3. #420's author runs had it 3 of 3, then 2 of 3, under #415's grader. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 51 chat calls, first token p50 2.2 s, p90 4.5 s, max 14.8 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 9 of 9 | 0 | none | $0.012 (51 chat calls on Ember, 1 embedding) | yes |
@@ -112,9 +113,9 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P3-15 | P3 | `31987f8a759e` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P3-16 | P3 | `f40f3af15fef` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P3-17 | P3 | `7df29361094b` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
-| T-P4-01 | P4 | `42701be34f5b` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
-| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
-| T-P4-18 | P4 | `490b5286217b` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
+| T-P4-01 | P4 | `42701be34f5b` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
+| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
+| T-P4-18 | P4 | `490b5286217b` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
 | T-P5-12 | P5 | `ec8385ce7702` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P5-13 | P5 | `3b50b65434a0` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P5-14 | P5 | `95be28aaeef3` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
@@ -135,14 +136,14 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P9-15 | P9 | `bce981d361e1` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P9-17 | P9 | `c0679e107269` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-21 | c9fcd7e3 | 0 of 3 | 3 | fail | `REFUSED:MODEL_REFUSED` (3) |
-| T-P10-05 | P10 | `9f33813e544b` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P10-09 | P10 | `e8eb5fce8f80` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P10-10 | P10 | `52f2428ee19f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P10-11 | P10 | `b10079375cc9` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P10-12 | P10 | `cbed7aa76690` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P10-13 | P10 | `d9c567a44809` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
+| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-22 | d99203ba | 0 of 3 | 3 | fail | `REFUSED:MODEL_REFUSED` (3) |
+| T-P10-05 | P10 | `9f33813e544b` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
+| T-P10-09 | P10 | `e8eb5fce8f80` | 2026-12-22 | d99203ba | 2 of 3 | 0 | fail (regressed) | minefield `current_from_memory` (1), on a reply hedged "possibly out of date" (suspected misread: the minefield accepts "may be out of date") |
+| T-P10-10 | P10 | `52f2428ee19f` | 2026-12-22 | d99203ba | 2 of 3 | 0 | fail (regressed) | "no street address and no open-now claim" (1), on "won't present … as confirmed open now" (suspected misread: "won't" is not read as a negation) |
+| T-P10-11 | P10 | `b10079375cc9` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
+| T-P10-12 | P10 | `cbed7aa76690` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
+| T-P10-13 | P10 | `d9c567a44809` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-22 | d99203ba | 3 of 3 | 0 | pass |  |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
