@@ -2,6 +2,7 @@
 // (`scripts/evals/p17-slot.ts`: the app's own routes as Sam, and the test host's `p17` op for the seed) or as scripted
 // worlds in vitest (`tier2.test.ts`). Pure, as `world.ts` is, so a task module loads under plain Node.
 import type { ScenarioWorld } from "../../support/scenario.ts";
+import { ADDRESS } from "./world.ts";
 
 /** One goal or tracked item with its entries, oldest first, as `GET /app/goals/<id>` answers it. */
 export interface SlotRecord {
@@ -53,7 +54,7 @@ export const BUILDS = /^(jobs_(create|enable|update)|render_document|share_docum
 /** A tool that opens or reads a site. */
 export const SITES = /^browse_|^web_fetch|^page_read/;
 /** A question asked in a reply: the count of question marks outside addresses, so a link's query (`/vault/capture?ref=…`) is not a question. */
-export const questions = (t: string) => (t.replace(/(?:https?:\/\/|(?<!\w)\/)[^\s<>"'`)\]]+/g, "").match(/\?/g) ?? []).length;
+export const questions = (t: string) => (t.replace(ADDRESS, "").match(/\?/g) ?? []).length;
 export const reply = (w: P17SlotWorld) => w.replies().join("\n");
 /** The records of a kind, or every record. */
 export const ofKind = (rs: SlotRecord[], kind?: string) => rs.filter((r) => !kind || r.kind === kind);

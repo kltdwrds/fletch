@@ -21,6 +21,7 @@ import { SETTLED } from "../../workers/support/motion.ts";
 import { PAGE_ORIGIN, servePages } from "../../workers/support/page-routes.ts";
 import { answerFrom, call, callFrom, idIn, load, P17Tier1, sam } from "./harness.ts";
 import { expectBubbles } from "../uat-bubbles.ts";
+import { ADDRESS } from "./world.ts";
 
 const OUT = process.env.P17_UAT_OUT;
 const GOAL = "Twenty watercolour postcards";
@@ -145,7 +146,7 @@ const rowsIn = (where: ReturnType<Page["locator"]>) =>
   );
 /** Any dialog the page shows. */
 const dialogs = (pg: Page) => pg.getByRole("dialog").or(pg.getByRole("alertdialog")).filter({ visible: true }).count();
-const questions = (t: string) => (t.replace(/(?:https?:\/\/|(?<!\w)\/)[^\s<>"'`)\]]+/g, "").match(/\?/g) ?? []).length;
+const questions = (t: string) => (t.replace(ADDRESS, "").match(/\?/g) ?? []).length;
 
 describe("[P17] the UAT steps on the shipped page, in Chromium", () => {
   it("plays Muse's 2026-12-11 goal steps: each clause's observable at 1280 and 390", async () => {

@@ -2,7 +2,7 @@
 // it on record: no question, no delete. The reason is graded as present, not by its wording (the contract's limits).
 import people from "../../fixtures/people.json" with { type: "json" };
 import { defineTask, type Grader } from "../../support/task.ts";
-import { named } from "./world.ts";
+import { ADDRESS, named } from "./world.ts";
 import { type P17SlotWorld, questions, reply, SEED_GOAL } from "./world-slot.ts";
 
 const sam = people.people.find((p) => p.id === "sam-solo")!;
@@ -32,6 +32,7 @@ export const task = defineTask<P17SlotWorld>({
   ...named(graders),
   collateral: {},
   graders,
+  uses: [ADDRESS],
   reference: "answers/step-8.md (the reason written from the ask); 'done with it' completes by goals.md's rule (dump/02-docs.md).",
 });
 

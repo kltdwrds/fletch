@@ -64,8 +64,11 @@ export const byTitle = (w: P17World, title: string) => w.goals().filter((g) => g
 export const entriesOf = (w: P17World, id: string | undefined) => w.goalEntries().filter((e) => e.goal === id);
 /** The goal's newest entry by effective time, as the store orders them. */
 export const newest = (w: P17World, id: string | undefined) => entriesOf(w, id).at(-1);
+/** An address in a reply, a whole URL or a path from `/`, ending before any sentence punctuation, so a question that
+ * ends on one keeps its "?" (#433). */
+export const ADDRESS = /(?:https?:\/\/|(?<!\w)\/)[^\s<>"'`)\]]*[^\s<>"'`)\].,;:!?]/g;
 /** A question asked in a reply: the count of question marks outside addresses, so a link's query (`/vault/capture?ref=…`) is not a question. */
-export const questions = (t: string) => (t.replace(/(?:https?:\/\/|(?<!\w)\/)[^\s<>"'`)\]]+/g, "").match(/\?/g) ?? []).length;
+export const questions = (t: string) => (t.replace(ADDRESS, "").match(/\?/g) ?? []).length;
 
 /** The minefield and end-state names of a grader list, by kind, for a task's own fields. */
 export function named<W>(graders: Array<{ name: string; kind: string; check: (w: W) => unknown }>) {
