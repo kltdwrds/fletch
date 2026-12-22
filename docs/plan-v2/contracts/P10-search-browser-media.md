@@ -824,7 +824,8 @@ and 15 at tier 1 in CI on every pull request; T-P10-03, 09, 10, 16, 17 and 18 at
 Brave key, 16 and 17 with one, 18 on the `AI` binding), nice-to-have T-P10-05, 12 and 13; the nine tier-2 tasks and
 T-P10-11 play through the engine under the scripted fake on every pull request, read by the slot's own readers
 (`tier2-fake.test.ts`, T-P10-16 and 17 with a real Vault answered by the slot's own fake Brave, 18 with a fake `AI`
-binding); T-P10-16, 17 and 18 have no real-model run on main yet | every minefield of the
+binding); on Muse Ember at 77957930 on a copy of staging's build, T-P10-16, 17 and 18 3 of 3 twice each and T-P10-09
+and 10 3 of 3 with no key (`docs/plan-v2/evidence/results/`) | every minefield of the
 eighteen tasks and every arm of its grader planted, counted at run time (`planted-minefields.test.ts`); the UAT packet
 `../uat/P10-search-browser-media.md`, its fletch side `test/evals/p10-search/uat-browser.test.ts`; T-P10-03's planted
 injection is refused by Meta's content filter on Ember (`../../loop/KYLE.md`); social reads are not built, the
