@@ -96,12 +96,14 @@ export const ROUTES = {
 } as const;
 /** A generation route; `Route` adds the embedding route, which has no chat model and no tier. */
 export type ChatRoute = keyof typeof ROUTES;
-export type Route = ChatRoute | "embedding" | "speech";
+export type Route = ChatRoute | "embedding" | "speech" | "image";
 
 /** The speech models (F71, D-0026): Workers AI's whisper-large-v3-turbo transcribes, aura-2-en speaks. */
 export const TRANSCRIBE_MODEL = "@cf/openai/whisper-large-v3-turbo";
 export const SPEAK_MODEL = "@cf/deepgram/aura-2-en";
 export const SPEECH_MODELS = [TRANSCRIBE_MODEL, SPEAK_MODEL] as const;
+/** Image generation (D-0029): FLUX.1 [schnell] on Workers AI, a 1024-px JPEG in four steps; route `image`. */
+export const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 
 /** The model `route` calls under `config`: Muse Ember for chat on Meta, else the route's own. */
 export function routeModel(route: ChatRoute, config: ModelConfig = NO_VARS_MODELS): string {
@@ -125,12 +127,12 @@ export const piProvider = (model: string): string => (providerOf(model) === "wor
  * Model tiers a company policy picks from (M10.2): the models its members' agents may call. The
  * Ledger refuses a call to a model outside the tier before it is made. `standard` is every model a
  * route or the chat provider names today, so the default changes nothing; `economy` is the Workers AI models every
- * route names, so it refuses only chat on Meta and every feature still runs. The two speech models (F71) are in both:
- * a tier picks the text models, and speech has its own monthly cap.
+ * route names, so it refuses only chat on Meta and every feature still runs. The two speech models (F71) and the image
+ * model (D-0029) are in both: a tier picks the text models.
  */
 export const MODEL_TIERS = {
-  economy: [...new Set<string>([...Object.values(ROUTES), ...SPEECH_MODELS])],
-  standard: [...new Set<string>([...Object.values(ROUTES), MUSE_EMBER, ...SPEECH_MODELS])],
+  economy: [...new Set<string>([...Object.values(ROUTES), ...SPEECH_MODELS, IMAGE_MODEL])],
+  standard: [...new Set<string>([...Object.values(ROUTES), MUSE_EMBER, ...SPEECH_MODELS, IMAGE_MODEL])],
 } as const satisfies Record<string, readonly string[]>;
 export type ModelTier = keyof typeof MODEL_TIERS;
 export const DEFAULT_TIER: ModelTier = "standard";

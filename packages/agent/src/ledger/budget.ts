@@ -78,7 +78,22 @@ export function speechMicros(model: string, units: { ms?: number; chars?: number
   return { micros: Math.max(1, Math.ceil(dollars * 1_000_000)), priced: true };
 }
 
-export const isPriced = (model: string): boolean => Object.hasOwn(PRICES, model) || Object.hasOwn(SPEECH_PRICES, model);
+/**
+ * Image prices (D-0029), from the Workers AI pricing page (2026-12-21): FLUX.1 [schnell] $0.0000528 per 512-px tile and
+ * $0.0001056 per step, so a 1024-px picture in four steps is about $0.00063.
+ */
+export const IMAGE_PRICES: Record<string, { perTile: number; perStep: number }> = {
+  "@cf/black-forest-labs/flux-1-schnell": { perTile: 0.0000528, perStep: 0.0001056 },
+};
+
+/** What one picture costs in micros: its tiles and steps at the model's price; at least one micro when priced. */
+export function imageMicros(model: string, units: { tiles?: number; steps?: number }): { micros: number; priced: boolean } {
+  const p = IMAGE_PRICES[model];
+  if (!p) return { micros: 0, priced: false };
+  return { micros: Math.max(1, Math.ceil((p.perTile * (units.tiles ?? 0) + p.perStep * (units.steps ?? 0)) * 1_000_000)), priced: true };
+}
+
+export const isPriced = (model: string): boolean => Object.hasOwn(PRICES, model) || Object.hasOwn(SPEECH_PRICES, model) || Object.hasOwn(IMAGE_PRICES, model);
 /**
  * The model a Ledger row is priced by (D-0044): the one that answered when the table lists it, else the one
  * asked for, so a provider that names its answer by a dated id is charged its own price, not the fallback.

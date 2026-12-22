@@ -19,6 +19,7 @@ import { skillsNamespace } from "../skills/tools.ts";
 import { type SpeechWire, speechOf } from "../speech/speech.ts";
 import type { JournalRow } from "../grants/journal.ts";
 import { speechNamespace } from "../speech/tools.ts";
+import { imagegenNamespace } from "../imagegen/tools.ts";
 import { subagentsNamespace } from "../subagents/tools.ts";
 import type { Namespace } from "../tools/registry.ts";
 import type { ViewResult } from "../views/select.ts";
@@ -98,6 +99,8 @@ export function chatNamespaces(d: SessionDeps, person: string, effects: EffectBu
   const audio = context.counterpart.kind === "own-agent" ? hooks.audio?.(person) : undefined;
   const speechDeps = audio ? { person, chatId: d.chatId, audio, effects, said: () => store.latestTypedText(), now: d.now, ...(d.journal ? { journal: d.journal } : {}) } : undefined;
   namespaces.push(speechNamespace(speechOf(speechEnv, d.speechWire), speechEnv, speechDeps));
+  // Pictures (D-0029): on the same `AI` binding, admitted by the same Ledger, saved to the owner's files; any other turn is refused by name.
+  namespaces.push(imagegenNamespace({ ai: speechEnv.AI, person, ...(ownTurn && documents && d.speechWire ? { wire: d.speechWire, files: documents, effects } : {}) }));
   // Artifacts (P4): the owner's record, so a colleague's turn gets none. A share's card noted on a live page's record
   // drops this chat's purge mark for it, so a page brought back from the trash is named on its cards again (B-P4-18).
   const own = ownTurn ? hooks.artifacts?.(person) : undefined;

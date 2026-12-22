@@ -32,8 +32,11 @@ export interface ModelCallRow {
   outputTokens: number;
   reasoningTokens: number;
   cachedTokens: number;
-  /** A speech call's units (F71): its audio's milliseconds in, or its characters out; the row is priced by `speechMicros`. */
-  units?: { ms?: number; chars?: number };
+  /**
+   * A speech call's units (F71): its audio's milliseconds in, or its characters out, priced by `speechMicros`; a
+   * picture's (D-0029): its 512-px tiles and its steps, priced by `imageMicros`.
+   */
+  units?: { ms?: number; chars?: number; tiles?: number; steps?: number };
   at: number;
   /** When the request went to the model; null for a call that never ran (`refused` before it left). */
   startedAt: number | null;
@@ -55,7 +58,7 @@ export interface Admission {
   ceiling?: number;
   /** The model the call is for, checked against the company's model tier (M10.2). */
   model?: string;
-  /** The call's route; `speech` is also held to the tenant's monthly speech cap (F71, D-0026). */
+  /** The call's route; `speech` is also held to the tenant's monthly speech cap (F71, D-0026); `image` to the daily caps alone. */
   route?: string;
 }
 

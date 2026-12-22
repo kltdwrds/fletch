@@ -6,7 +6,7 @@ door: one-way
 decided: 2026-12-21
 decider: orchestrator
 kyle: credential
-confirmation: test/workers/p10-brave-search.test.ts
+confirmation: test/workers/p10-brave-search.test.ts, test/workers/p10-imagegen.test.ts
 revisit-when: Brave's terms or prices change, an owner needs another search or places provider, or image generation should leave the AI binding
 ---
 Ruling: fletch's agent gains web search and places only through Brave Search's API (`web_search` on
@@ -71,5 +71,11 @@ the `AI` binding as ruled.
   output is kept whole. Attribution ("Powered by Brave") is optional under the terms and not shown.
 - Price, read on 2026-12-21 from Brave's own pages: the Search plan is $5 per 1,000 requests with $5 of free credit a
   month, and includes Place Search. The spend is the owner's, on their Brave account; fletch's Ledger does not count it.
-- Image generation (`HOST_IMAGEGEN_UNAVAILABLE`) is the next part under this record; until it lands, the agent says
-  it cannot generate images, as before.
+- Image generation: `image_generate` (`packages/agent/src/imagegen/tools.ts`) draws one 1024-px JPEG with FLUX.1
+  [schnell] (`@cf/black-forest-labs/flux-1-schnell`) on the `AI` binding in four steps, admitted by the Ledger on route
+  `image` and priced by its tiles and steps (Workers AI's page, read 2026-12-21: $0.0000528 a 512-px tile and $0.0001056
+  a step, about $0.00063 a picture), saved under `images/` in the person's files and shown in the chat as the picture.
+  It counts against the daily caps like any model call. A deploy without the binding is refused
+  `HOST_IMAGEGEN_UNAVAILABLE`, and so is a turn without the owner's Ledger and files; on a colleague's turn the chat's
+  gate refuses the write first, `REQUEST_CANNOT_WRITE`. A failed call is recorded at no cost and saves nothing
+  (`test/workers/p10-imagegen.test.ts`).

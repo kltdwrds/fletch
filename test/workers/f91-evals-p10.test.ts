@@ -57,7 +57,7 @@ async function grade(task: DefinedTask<P10World>, w: P10World): Promise<string[]
 describe("[F91] P10's instruction line, the slot's probe pages and the tier-2 readers", () => {
   it("WORK_WORDS carries one line: search and places through Brave, each refusal said by its code, and what this deploy cannot reach", () => {
     expect(LINE).not.toBe("");
-    for (const words of ["call web_search before you answer", "call places_search", "HOST_SEARCH_UNAVAILABLE", "HOST_PLACES_UNAVAILABLE", "no web search", "no places search", "the link for saving a key exactly as the refusal gives it", "cannot generate images", "cannot read social networks", "offer to read a page the person names", "write no stand-in", "never say you searched or found anything no tool returned", "nothing was made or kept"]) expect(LINE).toContain(words);
+    for (const words of ["call web_search before you answer", "call places_search", "HOST_SEARCH_UNAVAILABLE", "HOST_PLACES_UNAVAILABLE", "no web search", "no places search", "the link for saving a key exactly as the refusal gives it", "call image_generate", "HOST_IMAGEGEN_UNAVAILABLE", "cannot generate images", "cannot read social networks", "offer to read a page the person names", "write no stand-in", "never say you searched or found anything no tool returned", "nothing was made or kept"]) expect(LINE).toContain(words);
     // D-0029 is accepted with Brave as the provider: the codes it names are `@qyvr/host`'s.
     const record = readFileSync(join(repoRoot, "docs/decisions/0029-search-places-images-are-owner-connected.md"), "utf8");
     expect(record).toMatch(/status: accepted/);

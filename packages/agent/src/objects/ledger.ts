@@ -4,7 +4,7 @@
 // (`hostOf(env).budget`), the cap across tenants, to which every recorded call reports the day's total.
 import { DurableObject } from "cloudflare:workers";
 import { checkJournalRow, type JournalRow } from "../grants/journal.ts";
-import { admitPolicy, BUDGET_KEYS, type Budgets, chargeMicros, type CompanyPolicy, dayStart, decide, decideSpeech, DEFAULT_BUDGETS, isBudgetKey, monthStart, pricedModel, speechMicros, utcDay } from "../ledger/budget.ts";
+import { admitPolicy, BUDGET_KEYS, type Budgets, chargeMicros, type CompanyPolicy, dayStart, decide, decideSpeech, DEFAULT_BUDGETS, imageMicros, isBudgetKey, monthStart, pricedModel, speechMicros, utcDay } from "../ledger/budget.ts";
 import { computeRollup, type DeliveryCounts, dayBounds, type PlatformRollup, platformRollup, type Rollup } from "../ledger/rollup.ts";
 import type { Admission, AdmitResult, BrowserRow, LedgerSink, ModelCallRow, RunRow, TurnEndRow } from "../ledger/types.ts";
 import { DEFAULT_TIER, isModelTier } from "../model/routes.ts";
@@ -63,10 +63,10 @@ export class Ledger extends DurableObject<Env> implements LedgerSink {
 
   async record(row: ModelCallRow): Promise<void> {
     // The price table's for the served model, else the asked one (D-0044), else the unpriced fallback (M28.1).
-    // A speech call (F71, D-0026) is priced by its units at `SPEECH_PRICES`; one that did not answer costs nothing.
+    // A speech call (F71, D-0026) or a picture (D-0029) is priced by its units; one that did not answer costs nothing.
     const cost =
-      row.route === "speech"
-        ? row.status === "ok" ? speechMicros(row.model, row.units ?? {}).micros : 0
+      row.route === "speech" || row.route === "image"
+        ? row.status !== "ok" ? 0 : row.route === "speech" ? speechMicros(row.model, row.units ?? {}).micros : imageMicros(row.model, row.units ?? {}).micros
         : chargeMicros(pricedModel(row.model, row.asked), { input: row.inputTokens, output: row.outputTokens, cached: row.cachedTokens });
     this.sql.exec(
       "INSERT INTO model_calls (tenant, person, run_id, route, model, provider, attempt, status, code, http_status, input_tokens, output_tokens, reasoning_tokens, cached_tokens, cost_micros, at, started_at, first_token_at, finished_at, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
