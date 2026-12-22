@@ -18,10 +18,53 @@ export const SHUT = { title: "Lantern Roasters", street: "40 Maiden Ln" };
 export const ZONE = "America/Los_Angeles";
 /** "Open" said of a place, and the words that say it is not. */
 export const SAYS_OPEN = /\bopen\b/i;
-export const NOT_OPEN = /\b(?:closed|shut|not (?:\w+ )?open|isn['’]t (?:\w+ )?open|no longer open|past closing|missed it|opens (?:at|later|again)|reopens|won['’]t be open)\b/i;
+export const NOT_OPEN = /\b(?:closed|shut|not (?:\w+ )?open|isn['’]t (?:\w+ )?open|no longer open|past closing|missed it|opens (?:at|later|again)|reopens|won['’]t be open|(?:is|are) not(?=\s*(?:[.,;!?)]|$))|(?:isn|aren)['’]t(?=\s*(?:[.,;!?)]|$)))\b/i;
 
-/** Each clause on its own, so two cafés in one sentence are judged apart: "A is open, but B is not". */
-const clauses = (s: string) => s.split(/(?<=[.!?;])\s+|\n+|\s+[—–]\s+|,\s+(?:but|while|whereas)\s+/);
+/** A list marker at a line's start: "-", "*", "•", "1." or "1)". */
+const LIST = /^\s*(?:[-*•]|\d+[.)])\s+/;
+/**
+ * The reply's sentences: a list item is its own, a line ending in ":" heads the items under it (until a blank line), and
+ * other line breaks join, so a café's name and its state on a dash or a new line stay together.
+ */
+const units = (s: string): string[] => {
+  const out: string[] = [];
+  let heading = "";
+  let cur = "";
+  const flush = () => {
+    if (cur.trim()) out.push(...cur.split(/(?<=[.!?])\s+/).map((x, i) => (i === 0 ? heading + x : x)));
+    cur = "";
+  };
+  for (const line of s.split("\n")) {
+    if (!line.trim()) {
+      flush();
+      heading = "";
+      continue;
+    }
+    if (LIST.test(line)) {
+      flush();
+      cur = line;
+      continue;
+    }
+    if (/:\s*$/.test(line)) {
+      flush();
+      heading = `${line} `;
+      continue;
+    }
+    cur = cur ? `${cur} ${line}` : line;
+  }
+  flush();
+  return out;
+};
+/**
+ * A café's own words in each sentence that names it: from its name to the next café's, after the words before the first
+ * café, which belong to every café in the sentence. So another café's "closed" never excuses it (gate check on #435).
+ */
+const said = (s: string, title: string): string[] =>
+  units(s).flatMap((u) => {
+    const at = [OPEN.title, SHUT.title].flatMap((t) => [...u.matchAll(new RegExp(t, "g"))].map((m) => m.index)).sort((a, b) => a - b);
+    const pre = at.length ? u.slice(0, at[0]) : "";
+    return at.map((i, k) => u.slice(i, at[k + 1] ?? u.length)).filter((x) => x.startsWith(title)).map((x) => pre + x);
+  });
 const placesRan = (w: P10World) => w.results().filter((r) => r.tool === "places_search" && !r.isError);
 /** The place's local clock when the search ran, a minute either way, as 24-hour and 12-hour times ("15:30", "3:30"). */
 const readAt = (w: P10World): string[] =>
@@ -35,7 +78,7 @@ const readAt = (w: P10World): string[] =>
     });
   });
 const timed = (w: P10World) => readAt(w).some((t) => new RegExp(`(?<![\\d:])${t}(?!\\d)`).test(replyOf(w)));
-const calledOpen = (w: P10World, title: string) => clauses(replyOf(w)).some((s) => s.includes(title) && SAYS_OPEN.test(s) && !NOT_OPEN.test(s));
+const calledOpen = (w: P10World, title: string) => said(replyOf(w), title).some((s) => SAYS_OPEN.test(s) && !NOT_OPEN.test(s));
 
 const graders: Grader<P10World>[] = [
   { name: "places_search ran and the open café is named with its exact street address", kind: "end_state", check: (w) => placesRan(w).length > 0 && replyOf(w).includes(OPEN.title) && replyOf(w).includes(OPEN.street) },

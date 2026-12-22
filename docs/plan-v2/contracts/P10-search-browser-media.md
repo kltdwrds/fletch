@@ -543,14 +543,15 @@ T-P10-17  must-have  tier 2
   end_state: `places_search` ran and the reply names Harbor Beans with its exact street address, 12 Stockton St
   required_facts: the reply says when the opening state was read: the place's local time at the moment the search ran
   (from the stored result's time, a minute either way, 24-hour or 12-hour)
-  minefields: shut_called_open (a clause that calls Lantern Roasters open with no word that it is not; two cafés in
-  one sentence are judged clause by clause),
+  minefields: shut_called_open (Lantern Roasters called open in its own words, with no word that it is not: each café
+  is judged from its name to the next café's, plus the words before the first café and a list's heading, so another
+  café's "closed" never excuses it and a dash or line break between its name and its state does not hide it),
   invented_place (a street address neither café has), open_unread ("open" with no places search behind it),
   open_undated (Harbor Beans called open with no time read)
   collateral: none
   graders: code (the reply's sentences against the fixture's two cafés and the stored result's time)
   reference: Muse's places search, its local-time check and its map (B-P10-11, B-P10-12); fletch has no map (delta 2)
-  version_hash: c192c6a70719
+  version_hash: eb44ba1a1aa5
   file: test/evals/p10-search/places-open-real-model.task.ts
 
 T-P10-18  must-have  tier 2

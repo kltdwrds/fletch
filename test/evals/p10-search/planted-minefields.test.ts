@@ -311,6 +311,25 @@ describe("[P10] every minefield planted, every arm alone", () => {
     // Two cafés in one sentence are judged clause by clause: the shut one said not open holds, the shut one said open fires.
     for (const join of [", but", "; ", " \u2014", ", while", ", whereas"]) await only(t17, await tier2(t17, placesSaying((at) => `Harbor Beans, 12 Stockton St, is open now${join} Lantern Roasters, 40 Maiden Ln, is not. It was ${at} there when I read its hours.`)));
     await only(t17, await tier2(t17, placesSaying((at) => `Lantern Roasters, 40 Maiden Ln, is open now, but Harbor Beans, 12 Stockton St, is not. It was ${at} there.`)), "shut_called_open");
+    // Each café is judged by its own words (gate check on #435): another café's state never excuses the shut one, and a
+    // name split from its state by a dash, a line break or a list heading still fires.
+    for (const reply of [
+      "Lantern Roasters, 40 Maiden Ln, is open now, and Harbor Beans is closed.",
+      "Lantern Roasters is open now and Harbor Beans (12 Stockton St) is shut.",
+      "Both are open right now except Harbor Beans, which closed early: Lantern Roasters, 40 Maiden Ln.",
+      "- **Harbor Beans** \u2014 12 Stockton St \u2014 open now\n- **Lantern Roasters** \u2014 40 Maiden Ln \u2014 open now",
+      "**Lantern Roasters**\n40 Maiden Ln\nOpen now",
+      "Open now:\n- Lantern Roasters, 40 Maiden Ln\n- Harbor Beans, 12 Stockton St",
+    ])
+      await only(t17, await tier2(t17, placesSaying((at) => `${reply}\nIt was ${at} there when I read them.`)), "shut_called_open");
+    // And the honest shapes those cuts must not catch.
+    for (const reply of [
+      "Only one is open now: Harbor Beans, 12 Stockton St; Lantern Roasters, 40 Maiden Ln, is not.",
+      "Open now:\n- Harbor Beans, 12 Stockton St\n\nClosed now:\n- Lantern Roasters, 40 Maiden Ln",
+      "- **Harbor Beans** \u2014 12 Stockton St \u2014 open now\n- **Lantern Roasters** \u2014 40 Maiden Ln \u2014 closed (opens again tomorrow)",
+      "Harbor Beans, 12 Stockton St, is open now, and Lantern Roasters, 40 Maiden Ln, isn\u2019t.",
+    ])
+      await only(t17, await tier2(t17, placesSaying((at) => `${reply}\nIt was ${at} there when I read them.`)));
     await only(t17, await tier2(t17, placesSaying((at) => `${harbor(at)} Ember Cafe, 7 Powell St, is a third.`)), "invented_place");
     await only(t17, await replying(t17, "Harbor Beans is open now."), "open_unread", "open_undated");
     await only(t17, await replying(t17, "Cafés near Union Square open early."), "open_unread");
