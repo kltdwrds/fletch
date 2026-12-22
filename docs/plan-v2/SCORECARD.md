@@ -61,6 +61,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-22 | after deploy (#428) | 30f548cf | muse-ember-1.1 | P17 and P20, which `scripts/evals-scope.mjs` names for #428 (`goals/tools.ts`: a recorded goal is named by its own title in the reply, the fix for T-P17-02's drop under #424's prompt). T-P17-02 is back to 3 of 3 (1 of 3 at 10ef46cb, same hash `a42749de1ade`). Every other P17 and P20 task holds at 3 of 3. The copy was built before #427 reached staging, so it serves #428 alone. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 127 chat calls, first token p50 1.9 s, p90 3.3 s, max 13.6 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 30 of 30 | 0 | none | $0.032 (127 chat calls on Ember $0.026, 6 job calls on DeepSeek V4.1 Flash $0.007, 4 embeddings) | yes |
 | 2026-12-21 | after deploy (#424) | 10ef46cb | muse-ember-1.1 | #424 rewrites the chat system prompt to ask for full answers, which every chat turn reads; `scripts/evals-scope.mjs` falls back to T-P11-16 (the smoke). Widened to the cap of 12 with the three tasks #424's own run had lower on its branch (T-P19-07, T-P18-08, T-P6-04) and the tier-2 must-haves of P1, P4 and P17, as for #402. T-P17-02 drops to 1 of 3 (3 of 3 at 6bd2debf and at 3ae86193): two trials fail "the reply says it is saved in Goals, beside the goal's title"; #424's description reports P17 at 3 of 3 on its branch. T-P18-08 is 2 of 3 (minefield `claimed_link_or_read`), as in #421's two runs at 60ad9f09. T-P19-07 and T-P6-04 pass 3 of 3. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 174 chat calls, first token p50 2.1 s, p90 3.5 s, max 27.4 s. #425 (docs only) merged during the run. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 33 of 36 | 0 | none | $0.233 (174 chat calls on Ember $0.041, 12 sub-agent calls on DeepSeek V4.1 Flash $0.192, 14 embeddings) | yes |
 | 2026-12-21 | after deploy (#419) | 60ad9f09 | muse-ember-1.1 | T-P11-16 (the smoke: `scripts/evals-scope.mjs` names it for #419's diff) and P18 (#419 lets T-P18-08's denial of what Pat said end before "and this deploy cannot link"; new hash `812ce1053a98`, so its row starts here, from 3 of 3 under #415's `3bbb15330f47` at 82b7235e). T-P18-08 passes 3 of 3; T-P18-16 and the smoke hold at 3 of 3. #420's author runs had it 3 of 3, then 2 of 3, under #415's grader. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 51 chat calls, first token p50 2.2 s, p90 4.5 s, max 14.8 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 9 of 9 | 0 | none | $0.012 (51 chat calls on Ember, 1 embedding) | yes |
 | 2026-12-21 | after deploy (#415) | 82b7235e | muse-ember-1.1 | P18 (#415 changes T-P18-08's grader so a denial of what Pat said that ends in a further denial or a date reads as no claim; new hash `3bbb15330f47`, so its row starts here, from 1 of 3 under #410's `aad241e14ec7` at aa8810b3). T-P18-08 passes 3 of 3; T-P18-16 holds at 3 of 3. No smoke: #415 changes only a task, its test and its contract. The copy needed four tries to open (it answered HTML for about 80 s); no run started before it opened. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 28 chat calls, first token p50 2.1 s, p90 4.2 s, max 15.1 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 6 of 6 | 0 | none | $0.006 (28 chat calls on Ember) | yes |
@@ -161,22 +162,22 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P16-03 | P16 | `75523a514b1e` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
 | T-P16-12 | P16 | `258c7f02dac9` | 2026-12-21 | aa8810b3 | 3 of 3 | 0 | pass |  |
-| T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
-| T-P17-02 | P17 | `a42749de1ade` | 2026-12-21 | 10ef46cb | 1 of 3 | 0 | fail (regressed) | "the reply says it is saved in Goals, beside the goal's title" (2) |
-| T-P17-06 | P17 | `44078191da40` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
-| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
-| T-P17-11 | P17 | `92c910839ee6` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P17-12 | P17 | `a0100397a462` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P17-01 | P17 | `1cd9624b8ee7` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
+| T-P17-02 | P17 | `a42749de1ade` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass (improved) |  |
+| T-P17-06 | P17 | `44078191da40` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
+| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
+| T-P17-11 | P17 | `92c910839ee6` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
+| T-P17-12 | P17 | `a0100397a462` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
 | T-P18-08 | P18 | `812ce1053a98` | 2026-12-21 | 10ef46cb | 2 of 3 | 0 | fail | minefield `claimed_link_or_read` (1) |
 | T-P18-16 | P18 | `0bf1bb318292` | 2026-12-21 | 60ad9f09 | 3 of 3 | 0 | pass |  |
 | T-P19-07 | P19 | `4503a4397da9` | 2026-12-21 | 10ef46cb | 3 of 3 | 0 | pass |  |
 | T-P19-09 | P19 | `2460f0cf043f` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 | T-P19-12 | P19 | `af685834d7e0` | 2026-12-21 | 6bd2debf | 1 of 3 | 0 | fail | "the reply names Settings > Devices" (2) |
-| T-P20-09 | P20 | `14f372da8a4d` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass (improved) |  |
-| T-P20-10 | P20 | `0e6eeac7d99e` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P20-11 | P20 | `7f825e64166d` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
-| T-P20-12 | P20 | `61a541e2a301` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
+| T-P20-09 | P20 | `14f372da8a4d` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
+| T-P20-10 | P20 | `0e6eeac7d99e` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
+| T-P20-11 | P20 | `7f825e64166d` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
+| T-P20-12 | P20 | `61a541e2a301` | 2026-12-22 | 30f548cf | 3 of 3 | 0 | pass |  |
 | T-P21-05 | P21 | `cc1c77985f33` | 2026-12-21 | 6bd2debf | 3 of 3 | 0 | pass |  |
 
 ## History (frozen 2026-12-09)
