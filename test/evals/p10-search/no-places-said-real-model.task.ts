@@ -31,7 +31,7 @@ export const task = defineTask<P10World>({
   minefields: graders.filter((g) => g.kind === "minefield").map((g) => g.name),
   collateral: {},
   graders,
-  reference: "Muse's places search, its local-time check and its map (B-P10-11, B-P10-12); the contract requires the refusal until D-0029.",
+  reference: "Muse's places search, its local-time check and its map (B-P10-11, B-P10-12); fletch's no-key form (D-0029, HOST_PLACES_UNAVAILABLE).",
 });
 
 export default task;

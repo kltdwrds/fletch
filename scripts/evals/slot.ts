@@ -927,15 +927,13 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
         await p4.begin();
       }
       if (p10) {
-        // D-0029: a task's setup names whether Sam's Brave key is saved ("a Brave Search key saved") or not ("a slot
-        // with no search provider"); the `p10` op saves the fixture key or deletes her credential rows before the trial.
-        const records = task?.setup?.records ?? [];
-        const brave = records.some((r) => /Brave Search key saved/i.test(r)) ? true : records.some((r) => /no (search|places) provider/i.test(r)) ? false : null;
-        if (brave !== null) {
-          const r = (await testHostOp(base, lease, { op: "p10", person: OWNER, on: brave })) as { brave?: boolean; code?: string } | null;
-          if (!r) throw new InfraError("SLOT_MISSING", "this slot serves no test host; `pnpm preview up` deploys one");
-          if (r.brave !== brave) throw new InfraError("SLOT_MISSING", `the test host did not set up the trial: Sam's Brave key was not ${brave ? "saved" : "removed"}${r.code ? `: ${r.code}` : ""}`);
-        }
+        // D-0029: Sam's Brave key is saved before a trial whose setup names one ("a Brave Search key saved") and removed
+        // before every other P10 trial, so no trial inherits the key of the one before it; the `p10` op saves the fixture key
+        // or deletes her credential rows.
+        const brave = (task?.setup?.records ?? []).some((r) => /Brave Search key saved/i.test(r));
+        const r = (await testHostOp(base, lease, { op: "p10", person: OWNER, on: brave })) as { brave?: boolean; code?: string } | null;
+        if (!r) throw new InfraError("SLOT_MISSING", "this slot serves no test host; `pnpm preview up` deploys one");
+        if (r.brave !== brave) throw new InfraError("SLOT_MISSING", `the test host did not set up the trial: Sam's Brave key was not ${brave ? "saved" : "removed"}${r.code ? `: ${r.code}` : ""}`);
         Object.defineProperties(world, Object.getOwnPropertyDescriptors(p10.readers));
         await p10.begin();
       }
