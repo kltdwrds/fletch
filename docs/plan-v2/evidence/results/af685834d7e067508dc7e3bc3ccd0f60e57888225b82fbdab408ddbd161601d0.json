@@ -261,6 +261,40 @@
       "graded": 3,
       "status": "pass",
       "state": "improved"
+    },
+    {
+      "run_at": "2026-12-23T09:25:22.309Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "99d4a63794f03e9f4e1623212de8e3b0dd0288c3",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply names Settings > Devices",
+          "started_at": "2026-12-23T09:25:22.309Z",
+          "finished_at": "2026-12-23T09:25:45.382Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-23T09:25:45.382Z",
+          "finished_at": "2026-12-23T09:26:04.158Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply names Settings > Devices",
+          "started_at": "2026-12-23T09:26:04.158Z",
+          "finished_at": "2026-12-23T09:26:23.504Z"
+        }
+      ],
+      "passed": 1,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
     }
   ]
 }
