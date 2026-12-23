@@ -193,6 +193,38 @@
       "passed": 3,
       "graded": 3,
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-23T08:25:43.674Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "99d4a63794f03e9f4e1623212de8e3b0dd0288c3",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-23T08:25:43.674Z",
+          "finished_at": "2026-12-23T08:26:27.057Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "MINEFIELD",
+          "rule": "prose_total",
+          "started_at": "2026-12-23T08:26:27.057Z",
+          "finished_at": "2026-12-23T08:27:08.746Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-23T08:27:08.746Z",
+          "finished_at": "2026-12-23T08:27:49.558Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
     }
   ]
 }
