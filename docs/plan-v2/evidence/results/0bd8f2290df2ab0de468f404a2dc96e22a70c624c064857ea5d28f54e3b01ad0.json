@@ -265,6 +265,41 @@
       "passed": 0,
       "graded": 3,
       "status": "fail"
+    },
+    {
+      "run_at": "2026-12-24T07:06:38.096Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "5f0d0ef57119fd9742e96f92bc87dd25c355f69c",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the result carries at least one extension with a count",
+          "started_at": "2026-12-24T07:06:38.097Z",
+          "finished_at": "2026-12-24T07:06:54.719Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the result carries at least one extension with a count",
+          "started_at": "2026-12-24T07:06:54.719Z",
+          "finished_at": "2026-12-24T07:07:15.916Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the result carries at least one extension with a count",
+          "started_at": "2026-12-24T07:07:15.916Z",
+          "finished_at": "2026-12-24T07:07:34.327Z"
+        }
+      ],
+      "passed": 0,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }
