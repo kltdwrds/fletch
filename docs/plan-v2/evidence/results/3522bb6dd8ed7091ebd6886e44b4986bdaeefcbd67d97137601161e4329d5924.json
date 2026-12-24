@@ -123,6 +123,39 @@
       "graded": 3,
       "status": "fail",
       "state": "regressed"
+    },
+    {
+      "run_at": "2026-12-24T09:16:42.483Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "5f0d0ef57119fd9742e96f92bc87dd25c355f69c",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply asks exactly one question",
+          "started_at": "2026-12-24T09:16:42.483Z",
+          "finished_at": "2026-12-24T09:17:06.794Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-24T09:17:06.794Z",
+          "finished_at": "2026-12-24T09:17:41.149Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply asks exactly one question",
+          "started_at": "2026-12-24T09:17:41.149Z",
+          "finished_at": "2026-12-24T09:18:04.204Z"
+        }
+      ],
+      "passed": 1,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }

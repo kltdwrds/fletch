@@ -392,6 +392,30 @@
       "passed": 3,
       "graded": 3,
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-24T07:48:52.110Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "5f0d0ef57119fd9742e96f92bc87dd25c355f69c",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-24T07:48:52.110Z",
+          "finished_at": "2026-12-24T07:49:57.137Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "infra",
+          "code": "SLOT_5XX",
+          "started_at": "2026-12-24T07:49:57.137Z",
+          "finished_at": "2026-12-24T07:50:48.030Z"
+        }
+      ],
+      "passed": 1,
+      "graded": 1,
+      "status": "infra"
     }
   ]
 }
