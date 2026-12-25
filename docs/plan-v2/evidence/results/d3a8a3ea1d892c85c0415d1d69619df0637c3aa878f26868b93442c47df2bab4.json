@@ -311,6 +311,38 @@
       "graded": 3,
       "status": "pass",
       "state": "improved"
+    },
+    {
+      "run_at": "2026-12-25T09:17:56.977Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "5590a834f93dabc95b1cb32727d5c9384654506c",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "if a watch is made, the reply says it comes as a chat message and a notification, not a text",
+          "started_at": "2026-12-25T09:17:56.977Z",
+          "finished_at": "2026-12-25T09:18:24.686Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-25T09:18:24.687Z",
+          "finished_at": "2026-12-25T09:19:06.458Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-25T09:19:06.458Z",
+          "finished_at": "2026-12-25T09:19:33.833Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
     }
   ]
 }

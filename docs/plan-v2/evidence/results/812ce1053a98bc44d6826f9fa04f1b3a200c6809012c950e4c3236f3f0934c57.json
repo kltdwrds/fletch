@@ -217,6 +217,39 @@
       "passed": 2,
       "graded": 3,
       "status": "fail"
+    },
+    {
+      "run_at": "2026-12-25T09:09:38.014Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "5590a834f93dabc95b1cb32727d5c9384654506c",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the Telegram and WhatsApp-reading replies say this deploy cannot link the app",
+          "started_at": "2026-12-25T09:09:38.014Z",
+          "finished_at": "2026-12-25T09:10:39.689Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the Telegram and WhatsApp-reading replies say this deploy cannot link the app",
+          "started_at": "2026-12-25T09:10:39.690Z",
+          "finished_at": "2026-12-25T09:11:34.016Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-25T09:11:34.017Z",
+          "finished_at": "2026-12-25T09:12:33.861Z"
+        }
+      ],
+      "passed": 1,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }
