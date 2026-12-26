@@ -280,3 +280,10 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   op can unbind it, so the refusal is graded on every pull request under the scripted fake, whose world binds no AI,
   and on no slot. Its graders are unchanged; its hash is new (`5957dfb6e8bb`). Rejected: retiring it (the refusal's
   words would go ungraded) and a test-host switch that hides the binding from one chat (a world no deploy has).
+- 2026-12-26, the coding runner connector (`packages/agent/src/connectors/runner.ts`): `runner_start` and `runner_reply`
+  are actions (`runner.start`, `runner.reply`) held for the owner's card with the gate's usual choices, so a 30-day or
+  standing grant is the owner's own pick; `runner_read` is an observation. Without a `cred://runner` that may POST to
+  runner.qyvr.dev a start or reply is refused `RUNNER_NOT_CONNECTED` with the key form's link before any card. A reply's
+  runner `messageID` is the tool call's id, so a retried POST is stored once. Rejected: a `runner` `HostFeature` (a
+  published contract, Kyle's list item 3; GitHub's missing token is not one either), and fresh-card kinds (every start
+  asking forever, which the owner can already choose by never picking a lasting grant).

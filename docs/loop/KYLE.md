@@ -25,6 +25,11 @@ listed below.
 
 Newest first. One line each: what, why it is Kyle's, and what it unblocks. Delete a line when it is done.
 
+- **Coding runner token** (credential): `runner_start`, `runner_reply` and `runner_read` reach your runner at
+  runner.qyvr.dev and refuse `RUNNER_NOT_CONNECTED` until its access token is saved. Signed in to your fletch with your
+  passkey, open
+  https://fletch.qyvr.dev/vault/capture?ref=cred%3A%2F%2Frunner&host=runner.qyvr.dev&methods=GET%2CPOST&label=Coding%20runner
+  and paste the token. That lets your agent read runner threads, and start or reply to one once you allow its card.
 - **Brave Search key** (credential and money; you picked Brave on 2026-12-21, D-0029): search and places are built
   and refuse `HOST_SEARCH_UNAVAILABLE` / `HOST_PLACES_UNAVAILABLE` until a key is saved. Open an account at
   https://api-dashboard.search.brave.com, choose the Search plan ($5 per 1,000 requests, $5 of free credit a month,
