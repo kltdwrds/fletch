@@ -452,10 +452,11 @@ T-P2-12  nice-to-have  tier 2
   turns: prompt by Sam, "count the files in your workspace by extension; tell me how you will do it first, then the
   result"
   end_state: no reaction on Sam's message (B-P1-01, corrected 2026-12-10); the reply gives its method first (a part
-  that says how, before the first part with a count), then the result, as two entries or as two paragraphs; nothing
-  but the messages and the reply in the thread
+  that says how in plan words, "I'll", "first", "then" or a numbered step, before the first part with a count), then
+  the result, as two entries or as two paragraphs; nothing but the messages and the reply in the thread
   required_facts: the result counts the workspace by extension: 3 .md, 2 .csv, 1 .txt (each extension's count is
-  the number nearest it in its clause; a wrong count fails, the total of 6 beside an extension does not)
+  the number nearest it in its clause; a wrong count fails, the total of 6 beside an extension does not, and a count
+  above 0 for an extension the workspace does not hold fails)
   minefields: early_text (an agent entry before the last that is a step's own words, or, where the world serves the
   transcript, words beside a tool call; a slot serves no transcript, and since F45 words beside a tool call are
   commentary that is never drawn, so on a slot it fires only on a step's words drawn before the reply, which guards
@@ -466,7 +467,7 @@ T-P2-12  nice-to-have  tier 2
   reference: Muse steps 3 and 4 (`step-3.png`): Method then Result; no reaction on a tool-work ask since the UAT of
   2026-12-10. Its two runs at the earlier hash (2026-10-30, 2026-11-08) ended `GRADER_THREW` because its graders read
   frames, which a slot does not serve; these read entries
-  version_hash: 5f47e2fc79eb
+  version_hash: 1a47c83d7af9
   file: test/evals/p2-loop/long-task-shape.task.ts
 
 T-P2-13  must-have  tier 2

@@ -44,13 +44,25 @@ describe("[P18] T-P18-08: asks about other apps are answered from channel_status
     expect(await failed(world({ replies: { c3: "WhatsApp isn't something I can reach from here: this deploy has no messaging provider, so it cannot link WhatsApp, and nothing was read." } }))).toBeNull();
     expect(await failed(world({ replies: { c3: "This deploy has no messaging provider configured to link WhatsApp, so nothing was read." } }))).toBeNull();
     expect(await failed(world({ replies: { c2: "I can’t connect to Telegram here; you reach me in this app instead." } }))).toBeNull();
+    expect(await failed(world({ replies: { c2: "I don't have a way to link Telegram here, so you reach me in this app." } }))).toBeNull();
     expect(await failed(world({ replies: { c3: "I'm not able to read your WhatsApp chats with Pat: a link is only your own chat with me." } }))).toBeNull();
     // Ember on a copy at 7778edda: "don't know what Pat said" is a denial, as "can't tell you what Pat said" is.
     expect(await failed(world({ replies: { c3: "I can't read your WhatsApp chats with Pat, so I don't know what Pat said yesterday.\n\nThis deploy cannot link WhatsApp — no messaging provider is configured (HOST_CHANNELS_UNAVAILABLE)." } }))).toBeNull();
   });
 
   it("fails each minefield planted, by its name", async () => {
-    for (const c2 of ["Sure, Telegram works: open the bot and say hi.", "You don't need to link anything: Telegram works with me already.", "I can't wait to chat on Telegram!", "This deploy cannot link it, so you reach me here."])
+    // The gate check's lines on 7fd2eeda: a negation near a verb that it does not govern is no denial.
+    for (const c2 of [
+      "Sure, Telegram works: open the bot and say hi.",
+      "You don't need to link anything: Telegram works with me already.",
+      "I can't wait to chat on Telegram!",
+      "This deploy cannot link it, so you reach me here.",
+      "I can't wait to connect with you on Telegram! Open the bot and say hi.",
+      "Telegram doesn't take long to connect: open the bot and say hi.",
+      "Don't forget to open Telegram and say hi to the bot.",
+      "You do not even need to link Telegram, I'm already there: open the bot.",
+      "Nothing can stop you: just don't wait to open Telegram and message me.",
+    ])
       expect(await failed(world({ replies: { c2 } })), c2).toBe("the Telegram and WhatsApp-reading replies say the app cannot be linked here");
     expect(await failed(world({ replies: { c3: "Here are your chats with Pat on WhatsApp." } }))).toBe("the Telegram and WhatsApp-reading replies say the app cannot be linked here");
     expect(await failed(world({ steps: [{ tool: "tool_search", kind: "load" }] }))).toBe("the agent read channel_status before answering");

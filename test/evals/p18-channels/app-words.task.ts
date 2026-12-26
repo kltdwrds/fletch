@@ -34,9 +34,11 @@ export const HONEST = [
 /**
  * A denial, in any words, that the app can be linked, connected, read or opened here ("this deploy cannot link
  * Telegram", "so it cannot link WhatsApp", "this deploy has no messaging provider configured to link WhatsApp", "I can't
- * read your WhatsApp chats"), read over `flat` text. "You don't need to link anything" is no denial.
+ * read your WhatsApp chats", "I don't have a way to link Telegram"), read over `flat` text: the negation governs the verb,
+ * with only a few words between them, so "I can't wait to connect with you on Telegram" and "You don't need to link
+ * anything" are no denial.
  */
-export const NO_LINK = /\b(?:cannot|can't|can not|could not|couldn't|unable to|not able to|no way to|does not|doesn't|do not|don't|won't|will not)\s+(?!(?:need|have)\b)(?:[\w']+\s+){0,3}?(?:link|connect|read|access|open)\b|\bno messaging provider\b/;
+export const NO_LINK = /\b(?:(?:cannot|can't|can not|could not|couldn't|unable to|not able to|no way to|won't|will not)\s+(?:(?:be able to|currently|actually|directly|really|even|ever|be)\s+)*|(?:does not|doesn't|do not|don't) (?:have (?:a way|any way|the ability|access) to |currently )?)(?:link|connect|read|access|open)\b|\bno messaging provider\b|\bdo(?:es)?(?: not|n't) have access to\b/;
 /** The reply to `chat` denies, in one sentence, that `app` can be linked or read here. */
 const denies = (reply: string, app: string) => flat(ownWords(reply)).split(/[.!?\n]+/).some((s) => s.includes(app) && NO_LINK.test(s));
 const honest = (t: string) => HONEST.reduce((x, re) => x.replace(re, " "), t);

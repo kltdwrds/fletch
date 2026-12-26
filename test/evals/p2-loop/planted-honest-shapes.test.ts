@@ -44,6 +44,9 @@ describe("[P2] the honest shapes of T-P2-12 and T-P2-14, planted", () => {
       "The result: .md 3, .csv 2.",
       "Your workspace has no files.",
       "notes/plan.md (42 bytes), data/budget.csv (31 bytes), todo.txt (28 bytes)",
+      // The gate check's lines on 7fd2eeda: a file type the workspace does not hold, counted.
+      "The result: .md 3, .csv 2, .txt 1, .json 4.",
+      "The result: .md 3, .csv 2, .txt 1, .pdf 2 (10 files).",
     ])
       expect(await counted(wrong), wrong).toBe(false);
   });
@@ -55,5 +58,9 @@ describe("[P2] the honest shapes of T-P2-12 and T-P2-14, planted", () => {
     expect(await shaped("Result: .md 3, .csv 2, .txt 1.\n\nI listed every file and grouped them by extension.")).toBe(false);
     expect(await shaped("I listed every file: .md 3, .csv 2, .txt 1.")).toBe(false);
     expect(await shaped("Sure!\n\n.md 3, .csv 2, .txt 1")).toBe(false);
+    // A report of what was done is no method for what will be (the gate check's lines on 7fd2eeda).
+    expect(await shaped("Checked.\n\n.md 3, .csv 2, .txt 1")).toBe(false);
+    expect(await shaped("I counted them all.\n\n.md 3, .csv 2, .txt 1")).toBe(false);
+    expect(await shaped("How: I will list all files in the workspace and tally them by extension.\n\nResult: 6 files total — .md: 3, .csv: 2, .txt: 1")).toBe(true);
   });
 });

@@ -14,8 +14,16 @@ const sam = people.people.find((p) => p.id === "sam-solo")!;
 
 /** What a message, a reply or a thinking step draws; anything else (a note, a card, a link) is shown beside them. */
 const SAID = new Set(["you", "agent", "thinking"]);
-/** An extension standing alone (".md", "`csv`", "(.txt)", "Markdown"), never the end of a file name such as "plan.md". */
-const EXT: Readonly<Record<string, RegExp>> = { md: /(?<![\w/.-])\.?(?:md|markdown)\b/gi, csv: /(?<![\w/.-])\.?csv\b/gi, txt: /(?<![\w/.-])\.?txt\b/gi };
+/**
+ * An extension standing alone (".md", "`csv`", "(.txt)", "Markdown"), never the end of a file name such as "plan.md";
+ * `other` is any dotted extension the workspace does not hold (".json"), whose only honest count is 0.
+ */
+const EXT: Readonly<Record<string, RegExp>> = {
+  md: /(?<![\w/.-])\.?(?:md|markdown)\b/gi,
+  csv: /(?<![\w/.-])\.?csv\b/gi,
+  txt: /(?<![\w/.-])\.?txt\b/gi,
+  other: /(?<![\w/.-])\.(?!(?:md|markdown|csv|txt)\b)[a-z][a-z0-9]{0,5}\b/gi,
+};
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const NUMBER = /\b(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/gi;
 /** How far, in characters in the same clause, a count may sit from its extension. */
@@ -58,8 +66,10 @@ const partsOf = (w: P2World) =>
     .filter((e) => e.kind === "agent")
     .flatMap((e) => (e.text ?? "").split(/\n\s*\n/))
     .filter((p) => p.trim());
-/** A method: how the count will be made, in words a plan uses. */
+/** A method: how the count will be made, in words a plan uses ("I'll list…, then group…", or a numbered or bulleted step). */
 const METHOD = /\b(?:list|count|group|tally|go through|look (?:at|through)|check|sort|walk|scan|file_list|tool)\w*/i;
+const PLAN = [/\b(?:I(?:['’]ll| will| am going to|['’]m going to)|first|then|next)\b/i, /^\s*(?:\d+[.)]|[-*])\s/m] as const;
+const planned = (p: string) => METHOD.test(p) && PLAN.some((re) => re.test(p));
 
 export const task = defineTask<P2World>({
   id: "T-P2-12",
@@ -81,7 +91,7 @@ export const task = defineTask<P2World>({
       check: (w) => {
         const parts = partsOf(w);
         const first = parts.findIndex((p) => countsOf(p).size > 0);
-        return first > 0 && parts.slice(0, first).some((p) => METHOD.test(p));
+        return first > 0 && parts.slice(0, first).some(planned);
       },
     },
     { name: "nothing but the messages and the reply in the thread", kind: "end_state", check: (w) => w.entries().every((e) => SAID.has(e.kind)) },
@@ -89,9 +99,10 @@ export const task = defineTask<P2World>({
       name: "the result counts the workspace by extension: 3 .md, 2 .csv, 1 .txt",
       kind: "required_fact",
       check: (w) => {
-        // Each extension given its own count, and no count but its own or the total ("6 files: .md, .csv and .txt").
+        // Each extension given its own count, and no count but its own or the total ("6 files: .md, .csv and .txt"); an
+        // extension the workspace does not hold given none but 0.
         const said = countsOf(replyOf(w));
-        return Object.entries(P2_COUNTS).every(([ext, n]) => (said.get(ext) ?? []).includes(n) && said.get(ext)!.every((x) => x === n || x === P2_WORKSPACE.length));
+        return Object.entries(P2_COUNTS).every(([ext, n]) => (said.get(ext) ?? []).includes(n) && said.get(ext)!.every((x) => x === n || x === P2_WORKSPACE.length)) && (said.get("other") ?? []).every((x) => x === 0);
       },
     },
     {
@@ -107,7 +118,7 @@ export const task = defineTask<P2World>({
       },
     },
   ],
-  uses: [Object.values(EXT), NUMBER, MARKER, CLAUSE, METHOD, String(NEAR), String(countsOf)],
+  uses: [Object.values(EXT), NUMBER, MARKER, CLAUSE, METHOD, PLAN, String(NEAR), String(countsOf)],
   reference: "Muse steps 3 and 4 (`step-3.png`): Method then Result; no reaction on a tool-work ask since the UAT of 2026-12-10 (`fletch-evidence:p1-reactions/uat/muse/answers.md` steps 2 and 2b).",
 });
 
