@@ -8,7 +8,8 @@ export type { CredentialsApi };
 import type { Egress } from "./egress.ts";
 import { githubNamespace } from "./github.ts";
 import { hackerNewsNamespace } from "./hackernews.ts";
+import { runnerNamespace } from "./runner.ts";
 
 export function connectorNamespaces(egress: Egress, credentials?: CredentialsApi, approvals?: ProposalDeps, now?: () => number): Namespace[] {
-  return [githubNamespace(egress), hackerNewsNamespace(egress), braveNamespace(egress, now), ...(credentials ? [credentialsNamespace(credentials, approvals)] : [])];
+  return [githubNamespace(egress), hackerNewsNamespace(egress), braveNamespace(egress, now), runnerNamespace(egress, credentials), ...(credentials ? [credentialsNamespace(credentials, approvals)] : [])];
 }

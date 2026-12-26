@@ -103,9 +103,9 @@ export function codeHost(vault: () => VaultCore, loader: FakeLoader | null = new
   return { host, loader: loader as FakeLoader, egresses };
 }
 
-/** The chats of `authorityWorld` over one Vault, with `code_fetch` and the credentials namespace loaded by the script; with `code`, `code_execute` runs as the Chat object runs it. */
-export function egressWorld(script: FakeStep[], o: { stores?: boolean; name?: string; extra?: (owner: () => string) => Namespace; code?: boolean; noLoader?: boolean } = {}) {
-  const net = echoVendor();
+/** The chats of `authorityWorld` over one Vault (behind `vendor`, the echo vendor by default), with `code_fetch` and the credentials namespace loaded by the script; with `code`, `code_execute` runs as the Chat object runs it. */
+export function egressWorld(script: FakeStep[], o: { stores?: boolean; name?: string; extra?: (owner: () => string) => Namespace; code?: boolean; noLoader?: boolean; vendor?: ReturnType<typeof echoVendor> } = {}) {
+  const net = o.vendor ?? echoVendor();
   const clock = { now: Date.UTC(2026, 9, 16, 12, 0) };
   const vaultH = vaultOf(o.name ?? "vault-m25", net.fetch, () => clock.now);
   const vault = () => vaultH.instance;

@@ -17,6 +17,8 @@ export const CONNECTOR_MANIFESTS: readonly ConnectorManifest[] = [
   { id: "hackernews", placements: [] },
   // Brave Search (D-0029): the key alone, in Brave's own header.
   { id: "brave", placements: [{ in: "header", name: "x-subscription-token", prefix: "" }] },
+  // The owner's coding runner: its access token as a bearer token (`connectors/runner.ts`).
+  { id: "runner", placements: [{ in: "header", name: "authorization", prefix: "Bearer " }] },
 ];
 
 /** The manifest that declares a reference's placements, if a connector owns it. */
