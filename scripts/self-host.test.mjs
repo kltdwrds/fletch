@@ -50,8 +50,8 @@ describe('self-host: arguments', () => {
     assert.equal(refusal(['--name', 'sam']), 'SELF_HOST_EMAIL_INVALID');
   });
 
-  it('refuses any var but the two model vars, CHAT_HEDGE among them, and a pair without =', () => {
-    assert.deepEqual(SELF_HOST_VAR_KEYS, ['AI_GATEWAY_ID', 'CHAT_PROVIDER']);
+  it('refuses any var but the two model vars and the qyvr-net gateway, CHAT_HEDGE among them, and a pair without =', () => {
+    assert.deepEqual(SELF_HOST_VAR_KEYS, ['AI_GATEWAY_ID', 'CHAT_PROVIDER', 'QYVR_NET_GATEWAY']);
     const hedge = parseSelfHostArgs(args('--var', 'CHAT_HEDGE=off')).refusal;
     assert.equal(hedge.code, 'SELF_HOST_VAR_UNKNOWN');
     assert.match(hedge.reason, /CHAT_HEDGE/);
@@ -71,6 +71,9 @@ describe('self-host: arguments', () => {
     assert.match(parseSelfHostArgs(args('--var', 'CHAT_PROVIDER=meta')).refusal.reason, /AI_GATEWAY_ID/);
     assert.deepEqual(parseSelfHostArgs(args('--var', 'CHAT_PROVIDER=workers-ai')).vars, { CHAT_PROVIDER: 'workers-ai' });
     assert.deepEqual(parseSelfHostArgs(args('--var', 'AI_GATEWAY_ID=gw')).vars, { AI_GATEWAY_ID: 'gw' });
+    // D-0051: the qyvr-net gateway is an https origin, or the deploy would refuse it at run time.
+    assert.deepEqual(parseSelfHostArgs(args('--var', 'QYVR_NET_GATEWAY=https://net.qyvr.dev')).vars, { QYVR_NET_GATEWAY: 'https://net.qyvr.dev' });
+    for (const g of ['http://net.qyvr.dev', 'https://net.qyvr.dev/', 'https://net.qyvr.dev/join', 'net.qyvr.dev', '']) assert.equal(refusal(args('--var', `QYVR_NET_GATEWAY=${g}`)), 'SELF_HOST_VAR_INVALID', g);
   });
 
   it('refuses an account id that is not 32 hex, and an option it does not know', () => {

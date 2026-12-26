@@ -159,6 +159,7 @@ export const GENERAL_PANE = `<div id="settings">
     ${setRow({ id: "set-messaging", glyph: "chat", title: SETTINGS_TEXT.messaging, subId: "set-messaging-state" })}
   </div>
   <div class="qf-grpcard">${setRow({ id: "set-loops", glyph: "clock", title: SETTINGS_TEXT.loops, value: "loops-count" })}</div>
+  <div id="set-network-group" class="qf-grpcard" hidden>${setRow({ id: "set-network", glyph: "globe", title: "qyvr-net", value: "net-state" })}</div>
   <div id="admin" class="qf-grp" hidden><h3>${SETTINGS_TEXT.company}</h3><div class="qf-grpcard">
     ${setRow({ id: "set-company", glyph: "user", title: SETTINGS_TEXT.companyRow, value: "members-count" })}
   </div></div>

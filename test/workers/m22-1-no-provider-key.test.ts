@@ -36,7 +36,10 @@ describe("[M22.1] asking, one question at a time (B8, B10)", () => {
 
 describe("[M22.1] no tenant config or bundle holds a token", () => {
   it("the agent's source, which is all its bundle is built from, holds no credential, no provider key read and no gateway token header", () => {
-    const findings = sourceFindings(agentSources());
+    // The one Bearer header the agent writes itself is a qyvr-net agent assertion: signed for each call by the deploy's
+    // own key in the Vault, good for 60 seconds and for the gateway alone (D-0051). It holds no stored credential.
+    const SIGNED_PER_CALL = ["packages/agent/src/qyvrnet/inbox.ts: sets a provider authorization header"];
+    const findings = sourceFindings(agentSources()).filter((f) => !SIGNED_PER_CALL.includes(f));
     expect(findings).toEqual([]);
     // The check is real: a planted key, a key read from the environment and a token header are each found.
     expect(sourceFindings([{ path: "planted.ts", text: `const k = "sk-or-v1-${"b2".repeat(32)}";` }])).toEqual(["planted.ts: openai-style-key"]);

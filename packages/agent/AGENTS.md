@@ -25,6 +25,9 @@ and shown to the owner by name, never as empty or success (`test/workers/f1-refu
   chat's content but does not train on it; a deploy that must keep chat content on Cloudflare sets
   `CHAT_PROVIDER=workers-ai`.
 - **Migrations are append-only**, one list per object in `packages/agent/src/migrations/`, run in the constructor.
+- **qyvr-net is the Vault's** (D-0051). The deploy's own network key and membership live in the `Vault`
+  (`packages/agent/src/qyvrnet/`), only with `QYVR_NET_GATEWAY` set; what arrives from the network is verified and
+  parked for the owner, never handed to a model or a tool.
 - **Paid-plan bindings are optional.** `LOADER`, `IMAGES` and `RENDERER` are not in the base config, so `wrangler types`
   keeps them optional in `packages/agent/src/env.d.ts`; `pnpm self-host --paid` adds the first two (D-0021), `--render`
   the Renderer, the pandoc container behind `render_document` (`packages/agent/src/objects/renderer.ts`, D-0031).

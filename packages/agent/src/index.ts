@@ -10,6 +10,7 @@ import type { IngressStub } from "./http/ingress-routes.ts";
 import type { Directory } from "./http/routes.ts";
 import type { AppDirectory, AppJob } from "./http/app-routes.ts";
 import type { VaultDirectory } from "./http/vault-routes.ts";
+import type { NetDirectory } from "./http/net-routes.ts";
 import { serve } from "./http/serve.ts";
 import { hostRender } from "./render/tools.ts";
 import { jobName } from "./objects/job.ts";
@@ -92,6 +93,11 @@ function directory(env: Env): Directory {
         list: (person) => vault().list(person),
         grants: (person) => vault().grants(person),
       } as VaultDirectory;
+    })(),
+    net: (() => {
+      // The deploy's qyvr-net identity (D-0051) lives in the Vault beside its key; the routes check the owner first.
+      const vault = () => env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID));
+      return { call: (c) => vault().qyvrNet(c), wake: (p) => vault().qyvrNetWake(p), document: (o) => vault().qyvrNetDocument(o) } satisfies NetDirectory;
     })(),
     delivery: {
       pushKey: () => env.VAULT.get(env.VAULT.idFromName(env.TENANT_ID)).pushKey(),

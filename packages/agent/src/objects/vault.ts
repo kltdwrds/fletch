@@ -5,7 +5,9 @@ import { DurableObject } from "cloudflare:workers";
 import { browserOf, captureState, injectField, restoreState } from "../browse/binding.ts";
 import { vapidSubject } from "../delivery/webpush.ts";
 import type { EgressContext, EgressResult, FillResult } from "../egress/module.ts";
-import { egressNetwork } from "../egress/outbound.ts";
+import { egressNetwork, qyvrNetCall } from "../egress/outbound.ts";
+import { gatewayOf, NetMember } from "../qyvrnet/member.ts";
+import type { Refusal } from "../qyvrnet/registry.ts";
 import type { OutboundRequest } from "../egress/policy.ts";
 import { hostOf } from "../host.ts";
 import { migrateObject, probeObject } from "../migrations/catalog.ts";
@@ -43,6 +45,43 @@ export class Vault extends DurableObject<Env> {
    */
   protected network(): (url: string, init: RequestInit) => Promise<Response> {
     return egressNetwork;
+  }
+
+  /** The qyvr-net gateway's network (D-0051): `qyvrNetCall` on a deploy; a test stands a fake gateway and its clock here. */
+  protected netNetwork(): (url: string, init?: RequestInit) => Promise<Response> {
+    return qyvrNetCall;
+  }
+  protected netNow(): number {
+    return Date.now();
+  }
+
+  private member?: { base: string; m: NetMember };
+  /** The deploy's qyvr-net membership, or its refusal by name when no gateway is configured (D-0001). */
+  private net(): NetMember | Refusal {
+    const g = gatewayOf(this.env.QYVR_NET_GATEWAY);
+    if (!g.ok) return g;
+    if (this.member?.base !== g.base) this.member = { base: g.base, m: new NetMember({ sql: this.core.netSql, key: this.core.netKey, base: g.base, fetch: this.netNetwork(), now: () => this.netNow() }) };
+    return this.member.m;
+  }
+
+  /** The owner's qyvr-net pane (`http/net-routes.ts`, which checks the owner): its view, or the join it asks for. */
+  async qyvrNet(call: { op: "view" } | { op: "join"; origin: string }) {
+    const m = this.net();
+    // Read, a deploy with no gateway is a state the pane draws, its refusal named (D-0001); asked to join, it refuses.
+    if (!("join" in m)) return call.op === "view" ? { ok: true, state: "off", refusal: { code: m.code, message: m.reason } } : m;
+    return call.op === "join" ? m.join(call.origin) : m.refresh();
+  }
+
+  /** A webhook pointer from the gateway: checked as the gateway's, then the mailbox is swept and every task answered. */
+  async qyvrNetWake(pointer: string) {
+    const m = this.net();
+    return "join" in m ? m.wake(pointer) : m;
+  }
+
+  /** The document `agent_uri` names: the deploy's public key once it has one, else null. */
+  async qyvrNetDocument(uri: string) {
+    const m = this.net();
+    return "join" in m ? m.document(uri) : m;
   }
 
   /** The capture form and settings (`http/vault-routes.ts`) write as the signed-in person; nothing the model calls reaches these. */

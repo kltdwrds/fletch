@@ -9,6 +9,8 @@ interface Env {
   SETUP_TOKEN?: string;
   /** The commit the deploy was made from, echoed by `/health`; `pnpm preview` sets it, a deploy without it answers null. */
   DEPLOY_COMMIT?: string;
+  /** The qyvr-net gateway's https origin (D-0051), such as https://net.qyvr.dev; unset, qyvr-net is refused by name. */
+  QYVR_NET_GATEWAY?: string;
   /** Code Mode's Worker Loader (M25.5). */
   LOADER?: WorkerLoader;
   /** Cloudflare Images (M24.4): HEIC to JPEG. */

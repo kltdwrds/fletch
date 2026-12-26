@@ -10,8 +10,11 @@ export const NAME_RE = /^[a-z][a-z0-9-]{1,30}$/;
 /** An owner's address: exactly one @, something on each side, no whitespace. */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+$/;
 const ACCOUNT_RE = /^[0-9a-f]{32}$/;
-/** The vars `--var K=V` may set: how the agent's chat reaches a model (packages/agent/src/model/), nothing else. */
-export const SELF_HOST_VAR_KEYS = ['AI_GATEWAY_ID', 'CHAT_PROVIDER'];
+/**
+ * The vars `--var K=V` may set: how the agent's chat reaches a model (packages/agent/src/model/), and the qyvr-net
+ * gateway the deploy may join (D-0051), nothing else.
+ */
+export const SELF_HOST_VAR_KEYS = ['AI_GATEWAY_ID', 'CHAT_PROVIDER', 'QYVR_NET_GATEWAY'];
 /** The chat providers `--var CHAT_PROVIDER=` takes: Workers AI, or `meta` through the gateway's custom provider. */
 export const SELF_HOST_CHAT_PROVIDERS = ['workers-ai', 'meta'];
 /** The generated config, beside the agent's wrangler.jsonc and git-ignored: it holds the account id and the owner's email. */
@@ -19,7 +22,7 @@ export const SELF_HOST_CONFIG = 'wrangler.self-host.jsonc';
 /** Every variable wrangler would take a credential or an account from instead of the owner's login (and its legacy CF_ names). */
 const CREDENTIAL_VARS = ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_API_KEY', 'CLOUDFLARE_EMAIL', 'CLOUDFLARE_ACCOUNT_ID', 'CF_API_TOKEN', 'CF_API_KEY', 'CF_EMAIL', 'CF_ACCOUNT_ID', 'CLAUDE_CODE_OAUTH_TOKEN'];
 
-export const USAGE = 'usage: pnpm self-host --name <name> --owner-email <email> [--account-id <32 hex>] [--paid] [--render] [--var AI_GATEWAY_ID=<id>] [--var CHAT_PROVIDER=meta]';
+export const USAGE = 'usage: pnpm self-host --name <name> --owner-email <email> [--account-id <32 hex>] [--paid] [--render] [--var AI_GATEWAY_ID=<id>] [--var CHAT_PROVIDER=meta] [--var QYVR_NET_GATEWAY=https://net.qyvr.dev]';
 
 const refuse = (code, reason) => ({ refusal: { code, reason } });
 
@@ -72,6 +75,8 @@ function modelVarsProblem(vars) {
     if (!SELF_HOST_CHAT_PROVIDERS.includes(vars.CHAT_PROVIDER)) return `CHAT_PROVIDER is one of ${SELF_HOST_CHAT_PROVIDERS.join(', ')}; not ${JSON.stringify(vars.CHAT_PROVIDER)}`;
     if (vars.CHAT_PROVIDER === 'meta' && !vars.AI_GATEWAY_ID?.trim()) return 'CHAT_PROVIDER=meta is reached only through an AI Gateway: add --var AI_GATEWAY_ID=<gateway id>';
   }
+  // The agent refuses qyvr-net with HOST_QYVR_NET_UNAVAILABLE on anything but an https origin (qyvrnet/member.ts).
+  if ('QYVR_NET_GATEWAY' in vars && !/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(vars.QYVR_NET_GATEWAY)) return `QYVR_NET_GATEWAY is the gateway's https origin, such as https://net.qyvr.dev, with no path; not ${JSON.stringify(vars.QYVR_NET_GATEWAY)}`;
   return null;
 }
 

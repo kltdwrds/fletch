@@ -1,5 +1,5 @@
 // The agent script's network outside its bindings (M25.1, spec P4): the egress module's own fetch,
-// which only the Vault hosts, and two fixed platform channels, each named here with why it is safe
+// which only the Vault hosts, and three fixed platform channels, each named here with why it is safe
 // outside egress (M25.5). The boundary check's `agent-fetch` rule (`scripts/check-boundaries.mjs`)
 // refuses a global fetch anywhere else in the agent script; a binding's or a stub's own `fetch` is a
 // named binding and stays allowed. Code the agent runs never reaches these: its only outbound is the
@@ -17,6 +17,15 @@ export const egressNetwork = (url: string, init: RequestInit): Promise<Response>
  * registry credential nor readable data leaves.
  */
 export const pushPost = (endpoint: string, init: RequestInit): Promise<Response> => fetch(endpoint, { method: "POST", ...init });
+
+/**
+ * A call to the qyvr-net gateway (D-0051), made by the `Vault`'s qyvr-net member alone.
+ * Safe: the URL is the deploy's own `QYVR_NET_GATEWAY` origin, a deploy var and never anything a message, page or model
+ * chose, with a fixed path (`qyvrnet/member.ts`, `qyvrnet/inbox.ts`, `qyvrnet/registry.ts`); redirects are not
+ * followed. It carries only public reads and requests signed by the deploy's own qyvr-net key, whose private half
+ * never leaves the Vault; no registry credential and none of the person's data rides on it.
+ */
+export const qyvrNetCall = (url: string, init?: RequestInit): Promise<Response> => fetch(url, { ...init, redirect: "manual" });
 
 /**
  * An ingress socket source's WebSocket upgrade (M6.1): a wss:// address that sends events in; egress

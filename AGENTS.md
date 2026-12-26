@@ -67,7 +67,7 @@ creates it.
 `test/support/` (the hermetic setup, fakes and shims), `test/fixtures/` (the only identities, in `test/fixtures/people.json`, and
 the only planted secrets). The primitives' tests sit in their packages' `test/` folders. Every top-level `describe`
 carries a tag: `[P<n>]` for a cluster's gap, `[F<n>]` for a part from before the loop, `[M<n>]` for one inherited
-from qyvr-co.
+from qyvr-co, `[D-<nnnn>]` for a change outside the clusters that a decision record carries.
 
 ## Commands
 

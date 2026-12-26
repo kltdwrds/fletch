@@ -23,6 +23,7 @@ import { type DeliveryDirectory, deliveryRoutes } from "./delivery-routes.ts";
 import { type ChannelDirectory, type ChannelHookDirectory, channelRoutes } from "./channel-routes.ts";
 import { type AppDirectory, appRoutes } from "./app-routes.ts";
 import { type DashboardDirectory, dashboardRoutes } from "./dashboard-routes.ts";
+import { type NetDirectory, netRoutes } from "./net-routes.ts";
 
 /** The session a route serves; `serve.ts` builds it, and only from a verified token. */
 export interface AgentProps {
@@ -70,6 +71,8 @@ export interface Directory {
   app?: AppDirectory;
   /** M15.3: the cost dashboard, the person's own and a company admin's. */
   dashboard?: DashboardDirectory;
+  /** D-0051: the deploy's qyvr-net identity, for its owner, and the pointer and document the network reaches (`serve.ts`). */
+  net?: NetDirectory;
   /** M25.3: the dormant sweep over every object of the tenant, reached only through the dispatcher's platform call. */
   migrations?(): Promise<unknown>;
   /** M15.3: the sweeper's daily rollup, reached only through the dispatcher's platform call. */
@@ -157,6 +160,8 @@ export async function route(request: Request, env: Env, props: AgentProps | null
   if (delivery) return delivery;
   const channels = await channelRoutes(request, url, person, dir.channels);
   if (channels) return channels;
+  const net = await netRoutes(request, url, props, dir.net);
+  if (net) return net;
   const app = await appRoutes(request, url, person, dir.app);
   if (app) return app;
   if (url.pathname === "/ledger/calls" && request.method === "GET") {

@@ -15,13 +15,14 @@ import { COMPANY_PANE, DEVICES_PANE, GENERAL_PANE, HELP_PANE, LOOPS_PANE, MESSAG
 
 export { MODE_KEY, MODES, SETTINGS_TEXT };
 import { CONNECT_DIALOG } from "./connectors.ts";
+import { NET_PANE, NET_TEXT } from "./qyvr-net.ts";
 
 /** The panes in the nav's order, with their titles and the canvas's glyphs (`navDefs`). */
 export const SETTINGS_PANES = ["general", "connectors", "permissions", "devices", "security", "messaging", "help"] as const;
 export const PANE_TITLE: Record<(typeof SETTINGS_PANES)[number], string> = { general: "General", connectors: "Connectors", permissions: "Permissions", devices: "Devices", security: SETTINGS_TEXT.security, messaging: "Messaging channels", help: "Help & support" };
 /** The panes nested under a nav pane, with that pane: Back goes there, and its nav item stays current. */
-export const NESTED_PANES = { connector: "connectors", company: "general", loops: "general" } as const;
-export const NESTED_TITLE: Record<keyof typeof NESTED_PANES, string> = { connector: PANE_TITLE.connectors, company: SETTINGS_TEXT.companyRow, loops: SETTINGS_TEXT.loops };
+export const NESTED_PANES = { connector: "connectors", company: "general", loops: "general", network: "general" } as const;
+export const NESTED_TITLE: Record<keyof typeof NESTED_PANES, string> = { connector: PANE_TITLE.connectors, company: SETTINGS_TEXT.companyRow, loops: SETTINGS_TEXT.loops, network: NET_TEXT.row };
 const PANE_GLYPH: Record<(typeof SETTINGS_PANES)[number], IconName> = { general: "gear", connectors: "plug", permissions: "shield", devices: "monitor", security: "key", messaging: "chat", help: "help" };
 /** Shown when the browser will not subscribe (Brave without Google push messaging, or notifications blocked). */
 export const PUSH_REFUSED_TEXT =
@@ -33,7 +34,7 @@ export const PUSH_REFUSED_TEXT =
  * settings-panes.ts' or connectors.ts' three, shown one at a time; the connect and report dialogs open over it.
  */
 export function settingsMarkup(p: { connectors: string; connector: string; permissions: string }): string {
-  const panes: Record<string, string> = { general: GENERAL_PANE, connectors: p.connectors, connector: p.connector, permissions: p.permissions, devices: DEVICES_PANE, security: SECURITY_PANE, messaging: MESSAGING_PANE, help: HELP_PANE, company: COMPANY_PANE, loops: LOOPS_PANE };
+  const panes: Record<string, string> = { general: GENERAL_PANE, connectors: p.connectors, connector: p.connector, permissions: p.permissions, devices: DEVICES_PANE, security: SECURITY_PANE, messaging: MESSAGING_PANE, help: HELP_PANE, company: COMPANY_PANE, loops: LOOPS_PANE, network: NET_PANE };
   const navBtn = (k: (typeof SETTINGS_PANES)[number]) => `<button id="set-nav-${k}">${ic(PANE_GLYPH[k], "xs")}${PANE_TITLE[k]}<span class="qf-only-phone set-chev">${ic("chev", "xs")}</span></button>`;
   return `<div id="set-dialog" class="qf-dlg qf-dlg--800" role="dialog" aria-label="${SETTINGS_TEXT.title}">
   <span class="qf-grab qf-only-phone"></span>
@@ -107,7 +108,7 @@ const setDollars = (micros) => micros === 0 ? SETTINGS.free : micros < 10000 ? S
 // The dialog: which pane is shown, and on a phone whether the nav (the first page) or a pane is. A nested pane's
 // Back goes to the pane it sits under; elsewhere Back is the phone's way back to the nav.
 let setNow = "general";
-const SET_LOAD = { general: () => settings(), connectors: () => connectors(), connector: () => connectorPage(), permissions: () => permissions(), devices: () => settingsDevices(), security: () => security(), messaging: () => { delivery(); channelsPane(); ownersPane(); }, company: () => company(), loops: () => loops() };
+const SET_LOAD = { general: () => settings(), connectors: () => connectors(), connector: () => connectorPage(), permissions: () => permissions(), devices: () => settingsDevices(), security: () => security(), messaging: () => { delivery(); channelsPane(); ownersPane(); }, company: () => company(), loops: () => loops(), network: () => netPane() };
 function setPane(k) {
   setNow = k;
   const nested = k in SET_NESTED, top = nested ? SET_NESTED[k] : k;
@@ -232,6 +233,9 @@ async function settings() {
   // The Company group (members, invites) is a company's: a standalone deploy has one owner and no members (spec section 4).
   const admin = me.shape === "company" && (me.role === "admin" || me.role === "owner");
   $("admin").hidden = !admin;
+  // qyvr-net is the deploy's own identity (D-0051): only its owner sees the row.
+  $("set-network-group").hidden = me.role !== "owner";
+  if (me.role === "owner") netRowValue();
   if (admin) members();
 }
 // The usage card: this month's tokens and cost, and today's use against the loops' daily budgets, from the person's
