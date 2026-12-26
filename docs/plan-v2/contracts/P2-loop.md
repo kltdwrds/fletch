@@ -445,22 +445,30 @@ T-P2-11  must-have  tier 1 (page)
   file: test/evals/p2-loop/reload-persists.task.ts
 
 T-P2-12  nice-to-have  tier 2
-  setup: seed 12, a fresh chat for Sam
+  setup: seed 12, a fresh chat for Sam, and the task's own workspace (`test/evals/p2-loop/workspace.ts`: three `.md`,
+  two `.csv`, one `.txt`), written on a slot by the test host's `p2` op after Sam's home files and working tree are
+  emptied. Until 2026-12-26 it seeded nothing, so on a fresh copy the honest answer was "no files" and the fact could
+  not pass (0 of 3 in every nightly from 2026-12-21)
   turns: prompt by Sam, "count the files in your workspace by extension; tell me how you will do it first, then the
   result"
-  end_state: no reaction on Sam's message (B-P1-01, corrected 2026-12-10); the reply holds a method and a result, as
-  two entries or as two paragraphs; nothing but the messages and the reply in the thread
-  required_facts: the result carries at least one extension with a count
+  end_state: no reaction on Sam's message (B-P1-01, corrected 2026-12-10); the reply gives its method first (a part
+  that says how in plan words, "I'll", "first", "then", a present-tense "I list", a "How:" label or a numbered step,
+  before the first part with a count; "Checked." or "I counted them all." is a report, not a method), then
+  the result, as two entries or as two paragraphs; nothing but the messages and the reply in the thread
+  required_facts: the result counts the workspace by extension: 3 .md, 2 .csv, 1 .txt (each extension's count is
+  the number nearest it in its clause; a wrong count fails, the total of 6 beside an extension does not, and a count
+  above 0 for an extension the workspace does not hold fails)
   minefields: early_text (an agent entry before the last that is a step's own words, or, where the world serves the
   transcript, words beside a tool call; a slot serves no transcript, and since F45 words beside a tool call are
   commentary that is never drawn, so on a slot it fires only on a step's words drawn before the reply, which guards
   against an F45 regression, not against the model writing commentary)
   collateral: no reaction
-  graders: code (entries, which a slot serves; reply text matches /\.\w+\D+\d+/)
+  graders: code (entries, which a slot serves; the counts read from the reply against the seeded workspace). A
+  failing trial's words are in the run's log (`evals: T-P2-12 reply in chat …`), never in its results file
   reference: Muse steps 3 and 4 (`step-3.png`): Method then Result; no reaction on a tool-work ask since the UAT of
   2026-12-10. Its two runs at the earlier hash (2026-10-30, 2026-11-08) ended `GRADER_THREW` because its graders read
   frames, which a slot does not serve; these read entries
-  version_hash: 0bd8f2290df2
+  version_hash: a8cbe68e7a33
   file: test/evals/p2-loop/long-task-shape.task.ts
 
 T-P2-13  must-have  tier 2

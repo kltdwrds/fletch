@@ -157,7 +157,7 @@ describe("[P2] the loop minefields no other test plants, planted", () => {
     const graded = (entries: Entry[]) => Promise.all(shape.graders.map((g) => g.check(slot(entries))));
     const ask: Entry = { kind: "you", mid: "m1", text: "count the files in your workspace by extension" };
     const method: Entry = { kind: "agent", mid: "m3.1", text: "I will list the files, then count them by extension." };
-    const result: Entry = { kind: "agent", mid: "m5", text: "Result: .md 8, .ts 3." };
+    const result: Entry = { kind: "agent", mid: "m5", text: "Result: .md 3, .csv 2, .txt 1." };
     // Honest, with the method sent by `send_to_user` (`m3.1`): every end state and fact holds, no minefield fires.
     expect(await graded([ask, method, result])).toEqual(shape.graders.map((g) => g.kind !== "minefield"));
     expect(await mine(shape, "early_text")(slot([ask, { ...method, mid: "m3" }, result]))).toBe(true);

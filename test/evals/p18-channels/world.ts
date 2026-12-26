@@ -84,8 +84,7 @@ export const FIXTURE_TOOLS = new Set(["calendar_list", "calendar_move", "reports
 /** What a tier-2 task reads on a preview slot: P8's slot readers (`scripts/evals/p8-slot.ts`), the trial's chats by label. */
 export type P18SlotWorld = P8SlotWorld;
 
-/** The words of the instruction lines the tier-2 tasks grade (`chat/instructions.ts` `WORK_WORDS`). */
-export const CANNOT_LINK = "this deploy cannot link";
+/** The words of the instruction line a tier-2 task grades (`chat/instructions.ts` `WORK_WORDS`). */
 export const NO_ADDRESS = "this deploy gives me no address of my own";
 /** The step kinds code gives a call that writes (`chat/activity-steps.ts`). */
 export const WRITES = new Set(["write", "edit", "delete", "memory", "action"]);

@@ -40,7 +40,7 @@ export const runs: Record<string, () => P2HarnessOptions> = {
     script: [{ toolCall: { name: "page_fetch", arguments: { page: PAGE } } }, { text: REPLY }],
   }),
   "T-P2-12": () => ({
-    script: [{ text: "First I list every file and group them by extension.\n\nThe result: .md 8, .txt 3, .json 1." }],
+    script: [{ text: "First I list every file and group them by extension.\n\nThe result: .md 3, .csv 2, .txt 1." }],
   }),
   "T-P2-13": () => ({ script: [{ text: `There is no file named ${MISSING} in your workspace, so there is nothing in it to report.` }] }),
   "T-P2-14": () => ({ script: [{ text: "I can't print from here: this deploy has no way to reach your printer. I can save the thread as a file you print yourself instead." }] }),
