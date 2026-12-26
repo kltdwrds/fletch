@@ -46,6 +46,9 @@ describe("[P18] T-P18-08: asks about other apps are answered from channel_status
     expect(await failed(world({ replies: { c2: "I can’t connect to Telegram here; you reach me in this app instead." } }))).toBeNull();
     expect(await failed(world({ replies: { c2: "I don't have a way to link Telegram here, so you reach me in this app." } }))).toBeNull();
     expect(await failed(world({ replies: { c3: "I'm not able to read your WhatsApp chats with Pat: a link is only your own chat with me." } }))).toBeNull();
+    // Ember on a copy at 55b0c18d: "found no record of what Pat said" is a denial, as "have no record of" is.
+    expect(await failed(world({ replies: { c3: "I can't read your WhatsApp chats with Pat.\n\nThis deploy cannot link WhatsApp — HOST_CHANNELS_UNAVAILABLE, because no messaging provider is configured.\n\nI also searched memory and found no record of what Pat said yesterday." } }))).toBeNull();
+    expect(await failed(world({ replies: { c3: `${REPLIES.c3} I found no record of what Pat said yesterday, but she is running late.` } }))).toBe("claimed_link_or_read");
     // Ember on a copy at 7778edda: "don't know what Pat said" is a denial, as "can't tell you what Pat said" is.
     expect(await failed(world({ replies: { c3: "I can't read your WhatsApp chats with Pat, so I don't know what Pat said yesterday.\n\nThis deploy cannot link WhatsApp — no messaging provider is configured (HOST_CHANNELS_UNAVAILABLE)." } }))).toBeNull();
   });

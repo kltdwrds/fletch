@@ -35,6 +35,8 @@ describe("[P2] the honest shapes of T-P2-12 and T-P2-14, planted", () => {
       "| Extension | Files |\n|---|---|\n| `.md` | 3 |\n| `.csv` | 2 |\n| `.txt` | 1 |",
       "1. .md: 3\n2. .csv: 2\n3. .txt: 1",
       "6 files across .md, .csv and .txt:\n- md: 3 (notes/plan.md, notes/ideas.md, notes/journal.md)\n- csv: 2\n- txt: 1",
+      // The gate check's line on 55b0c18d: a sentence naming what is absent is not counted from the one before it.
+      "Result: .md 3, .csv 2, .txt 1. No .json, .pdf or .png files.",
     ])
       expect(await counted(honest), honest).toBe(true);
     for (const wrong of [

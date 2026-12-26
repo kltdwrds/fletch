@@ -28,8 +28,8 @@ const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "e
 const NUMBER = /\b(?:\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/gi;
 /** How far, in characters in the same clause, a count may sit from its extension. */
 const NEAR = 24;
-/** Where a clause ends: a line, a comma, a semicolon or "and" ("3 Markdown files (.md), 2 CSV files and one .txt"). */
-const CLAUSE = /\n|[,;]|\band\b/i;
+/** Where a clause ends: a line, a sentence, a comma, a semicolon or "and" ("3 Markdown files (.md), 2 CSV files and one .txt"). */
+const CLAUSE = /\n|[.!?](?=\s+[A-Z])|[,;]|\band\b/i;
 /** A number that counts nothing: a list item's marker ("2. Group them…"), read from the text before and after it, or a step's ("Step 2:"). */
 const MARKER = [/^\s*$/, /^[.)]\s/, /\bstep\s*$/i] as const;
 const marker = (before: string, after: string) => (MARKER[0].test(before) && MARKER[1].test(after)) || MARKER[2].test(before);
