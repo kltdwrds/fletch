@@ -287,3 +287,8 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   runner `messageID` is the tool call's id, so a retried POST is stored once. Rejected: a `runner` `HostFeature` (a
   published contract, Kyle's list item 3; GitHub's missing token is not one either), and fresh-card kinds (every start
   asking forever, which the owner can already choose by never picking a lasting grant).
+- 2026-12-26, `runner_start` names the repository (qyvr-node PR #7): an optional `repository`, owner/repo or its
+  github.com address, sent to the runner as owner/repo and shown on the card; one the runner would refuse is refused
+  `RUNNER_REPOSITORY_INVALID` before any card. A start is not idempotent at the runner, so the tool's description tells
+  the model never to start the same task twice; the card already runs it at most once. Rejected: sending `agentMode`
+  or `project` (the runner picks Claude Code and finds the project from the repository).
