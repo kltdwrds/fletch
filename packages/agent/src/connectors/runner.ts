@@ -14,7 +14,8 @@ const API = `https://${RUNNER_HOST}/api/v2`;
 
 /** The runner's contract in one place: where each call goes and what it sends. */
 export const RUNNER = {
-  start: { url: () => `${API}/threads`, body: (p: { message: string; title?: string }) => ({ message: p.message, ...(p.title ? { title: p.title } : {}) }) },
+  // `repository` names the GitHub repository the thread works on; the runner finds or makes its project for it.
+  start: { url: () => `${API}/threads`, body: (p: { message: string; title?: string; repository?: string }) => ({ message: p.message, ...(p.title ? { title: p.title } : {}), ...(p.repository ? { repository: p.repository } : {}) }) },
   reply: { url: (id: string) => `${API}/threads/${id}/messages`, body: (p: { message: string; messageID: string }) => ({ message: p.message, messageID: p.messageID }) },
   metadata: { url: (id: string) => `${API}/threads/${id}/metadata` },
   messages: { url: (id: string, limit: number, cursor?: string) => `${API}/threads/${id}/messages?${new URLSearchParams({ limit: String(limit), ...(cursor ? { cursor } : {}) })}` },
@@ -24,6 +25,8 @@ export const RUNNER = {
 export const RUNNER_CONNECT = `/vault/capture?ref=${encodeURIComponent(RUNNER_CRED)}&host=${RUNNER_HOST}&methods=GET%2CPOST&label=${encodeURIComponent("Coding runner")}`;
 
 const THREAD = /^[A-Za-z0-9_-]{1,128}$/;
+/** The runner's own rule: owner/repo, or its github.com address, with or without `.git`; anything else answers 400. */
+const REPOSITORY = /^(?:https:\/\/github\.com\/)?[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}?(?:\.git)?$/;
 const CARD_MESSAGE = 1200;
 const READ_TEXT = 1500;
 const READ_BYTES = 24_000;
@@ -32,7 +35,17 @@ const Thread = Type.String({ pattern: THREAD.source, description: "The runner th
 const StartParams = Type.Object({
   message: Type.String({ minLength: 1, maxLength: 20_000, description: "The task for the runner, in full: what to change, where, and how to know it is done." }),
   title: Type.Optional(Type.String({ maxLength: 120, description: "A short title for the thread." })),
+  repository: Type.Optional(Type.String({ pattern: REPOSITORY.source, description: "The GitHub repository the thread works on: owner/repo or https://github.com/owner/repo." })),
 });
+
+/** A repository as the runner takes it, as owner/repo; null when it is not one the runner accepts. */
+export function repositoryName(input: unknown): string | null {
+  const s = String(input ?? "").trim();
+  if (!REPOSITORY.test(s) || s.includes("..")) return null;
+  const name = s.replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "");
+  return /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]+$/.test(name) && !/\/\.*$/.test(name) ? name : null;
+}
+const REPOSITORY_INVALID = { code: "RUNNER_REPOSITORY_INVALID", reason: "a repository is owner/repo or https://github.com/owner/repo" };
 const ReplyParams = Type.Object({ thread: Thread, message: Type.String({ minLength: 1, maxLength: 20_000, description: "The message to the runner thread." }) });
 const ReadParams = Type.Object({
   thread: Thread,
@@ -101,24 +114,27 @@ function messageLine(m: Message): string {
 }
 
 export function runnerNamespace(egress: Egress, credentials?: { list(): Promise<CredentialInfo[]> }): Namespace {
-  const precheck = credentials ? async () => runnerReadiness(await credentials.list()) : undefined;
+  const ready = async () => (credentials ? runnerReadiness(await credentials.list()) : null);
   const start: ToolSpec<typeof StartParams> = {
     name: "runner_start",
     kind: "action",
     label: "Start a thread on your coding runner",
     description:
-      "Start a new thread on the person's coding runner (runner.qyvr.dev), which works on code with its own tools: give it the whole task in the message. The person approves it on a card first. Returns the thread's id; read it later with runner_read.",
+      "Start a new thread on the person's coding runner (runner.qyvr.dev), which works on code in a sandbox with its own tools: name the GitHub repository and give the whole task in the message, ending with how to know it is done, and ask for a draft pull request when the person wants one. The person approves it on a card first. Each call starts a new thread, so never call it again for the same task. Returns the thread's id; the sandbox takes a minute or so to start, and the runner answers when its turn ends, so read it later with runner_read.",
     parameters: StartParams,
     actionKind: "runner.start",
-    subject: () => ({ scope: "personal", connector: "runner", resource: "thread:new" }),
-    ...(precheck ? { precheck } : {}),
+    subject: (a) => ({ scope: "personal", connector: "runner", resource: a.repository ? `repo:${repositoryName(a.repository) ?? "invalid"}` : "thread:new" }),
+    precheck: async (a) => (a.repository !== undefined && !repositoryName(a.repository) ? REPOSITORY_INVALID : ready()),
     cardLines: async (a) => [
+      ...(a.repository ? [`Repository: ${repositoryName(a.repository) ?? String(a.repository)}`] : []),
       ...(a.title ? [`Title: ${String(a.title)}`] : []),
       `Message: ${clip(String(a.message ?? ""), CARD_MESSAGE)}`,
       `Allowing starts one thread on your coding runner at ${RUNNER_HOST} with this message; the runner then works on it with its own tools.`,
     ],
     execute: async (_id, p) => {
-      const t = threadOf(await call(egress, "runner_start", RUNNER.start.url(), "POST", RUNNER.start.body(p)));
+      const repository = p.repository === undefined ? undefined : repositoryName(p.repository);
+      if (repository === null) throw new Error(`${REPOSITORY_INVALID.code}: ${REPOSITORY_INVALID.reason}`);
+      const t = threadOf(await call(egress, "runner_start", RUNNER.start.url(), "POST", RUNNER.start.body({ message: p.message, ...(p.title ? { title: p.title } : {}), ...(repository ? { repository } : {}) })));
       return text(`RUNNER_THREAD_STARTED: thread ${t.id}${t.url ? ` (${t.url})` : ""} is working on the task. Read it with runner_read.`, { thread: t.id });
     },
   };
@@ -130,7 +146,7 @@ export function runnerNamespace(egress: Egress, credentials?: { list(): Promise<
     parameters: ReplyParams,
     actionKind: "runner.reply",
     subject: (a) => ({ scope: "personal", connector: "runner", resource: `thread:${String(a.thread ?? "")}` }),
-    ...(precheck ? { precheck } : {}),
+    precheck: ready,
     cardLines: async (a) => [
       `Thread: ${String(a.thread ?? "")}`,
       `Message: ${clip(String(a.message ?? ""), CARD_MESSAGE)}`,
@@ -139,7 +155,7 @@ export function runnerNamespace(egress: Egress, credentials?: { list(): Promise<
     execute: async (id, p) => {
       const thread = threadId(p.thread);
       // The call's own id as the runner's message id: a retried POST is stored once.
-      const messageID = `M-${id.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 128)}`;
+      const messageID = `M-${id.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 128) || "call"}`;
       const t = threadOf(await call(egress, "runner_reply", RUNNER.reply.url(thread), "POST", RUNNER.reply.body({ message: p.message, messageID })));
       return text(`RUNNER_MESSAGE_SENT: the message reached thread ${t.id}. Read it with runner_read for the runner's answer.`, { thread: t.id });
     },
@@ -149,7 +165,7 @@ export function runnerNamespace(egress: Egress, credentials?: { list(): Promise<
     kind: "observation",
     external: true,
     label: "Read a thread on your coding runner",
-    description: "Read one of the person's runner threads: its title, state, status line, any question it waits on, and its messages oldest first, a page at a time.",
+    description: "Read one of the person's runner threads: its title, state, status line, any question it waits on, and its messages oldest first, a page at a time. A pull request the runner opened is linked in its reply; while the state is running, the turn has not ended yet.",
     parameters: ReadParams,
     execute: async (_id, p) => {
       const thread = threadId(p.thread);

@@ -4,7 +4,7 @@
 // the tools give and placed by the Vault's egress as a bearer token at runner.qyvr.dev alone. Every run is the real chat
 // engine, gate, card store and Vault over a fake runner that answers as the runner's API does; nothing calls the runner.
 import { describe, expect, it } from "vitest";
-import { RUNNER_CONNECT, RUNNER_CRED, RUNNER_HOST } from "../../packages/agent/src/connectors/runner.ts";
+import { RUNNER_CONNECT, RUNNER_CRED, RUNNER_HOST, repositoryName } from "../../packages/agent/src/connectors/runner.ts";
 import { type VaultDirectory, vaultRoutes } from "../../packages/agent/src/http/vault-routes.ts";
 import type { VaultCore } from "../../packages/agent/src/vault/core.ts";
 import type { FakeStep } from "../support/fake-model.ts";
@@ -65,7 +65,7 @@ function world(script: FakeStep[], token = seededToken()) {
   return { ...ew, runner, token, decide };
 }
 
-const start = (id = "s1") => call("runner_start", { message: TASK, title: "Newest card first" }, id);
+const start = (id = "s1", repository: string | undefined = "kltdwrds/fletch") => call("runner_start", { message: TASK, title: "Newest card first", ...(repository ? { repository } : {}) }, id);
 const reply = (id = "r1") => call("runner_reply", { thread: THREAD, message: "No toggle; replace the order." }, id);
 
 describe("[P9] the coding runner connector", () => {
@@ -77,6 +77,7 @@ describe("[P9] the coding runner connector", () => {
     expect(card).toMatchObject({ state: "pending", title: "Your agent asks to: runner start" });
     expect(card?.lines).toEqual([
       "Connector: runner",
+      "Repository: kltdwrds/fletch",
       "Title: Newest card first",
       `Message: ${TASK}`,
       `Allowing starts one thread on your coding runner at ${RUNNER_HOST} with this message; the runner then works on it with its own tools.`,
@@ -86,7 +87,7 @@ describe("[P9] the coding runner connector", () => {
 
     expect((await w.decide(chatId, card!.id, "once")).body).toMatchObject({ results: [{ ok: true, state: "approved", outcome: "DONE" }] });
     expect(w.runner.sent.map((s) => [s.method, s.url, s.headers.authorization, s.headers["content-type"], s.body && JSON.parse(s.body)])).toEqual([
-      ["POST", `https://${RUNNER_HOST}/api/v2/threads`, `Bearer ${w.token}`, "application/json", { message: TASK, title: "Newest card first" }],
+      ["POST", `https://${RUNNER_HOST}/api/v2/threads`, `Bearer ${w.token}`, "application/json", { message: TASK, title: "Newest card first", repository: "kltdwrds/fletch" }],
     ]);
     expect(w.w.cardsOf(ada.email)[0]?.status).toBe("Allowed once; it ran.");
     const transcript = w.w.transcriptOf(ada.email).join("\n");
@@ -166,5 +167,29 @@ describe("[P9] the coding runner connector", () => {
     const sent = await w.vault().egress({ url: `https://${RUNNER_HOST}/api/v2/threads`, method: "POST", headers: [["authorization", `Bearer ${RUNNER_CRED}`]], body: "{}" }, { person: ada.email, purpose: "runner_start" });
     expect(sent).toMatchObject({ ok: true, status: 201 });
     expect(w.runner.sent.map((s) => s.headers.authorization)).toEqual([`Bearer ${w.token}`]);
+  });
+
+  it("a repository is sent as owner/repo, its github.com address included; one the runner would refuse raises no card and sends nothing", async () => {
+    expect(["kltdwrds/fletch", "https://github.com/kltdwrds/fletch", "https://github.com/kltdwrds/fletch.git", "kltdwrds/fletch.git"].map(repositoryName)).toEqual(Array(4).fill("kltdwrds/fletch"));
+    for (const bad of ["fletch", "http://github.com/kltdwrds/fletch", "https://gitlab.com/kltdwrds/fletch", "kltdwrds/fletch/tree/main", "kltdwrds/..", "kltdwrds/.git", "ssh://github.com/kltdwrds/fletch.git"]) {
+      expect(repositoryName(bad), bad).toBeNull();
+    }
+    const url = world([load("runner"), start("s1", "https://github.com/kltdwrds/fletch.git"), { text: "Waiting." }, { text: "Started." }]);
+    await save(url.vault(), url.token);
+    const { chatId } = await url.w.say(ada.email, "Have my runner fix it in fletch.");
+    const [card] = url.w.cardsOf(ada.email);
+    expect(card?.lines).toContain("Repository: kltdwrds/fletch");
+    await url.decide(chatId, card!.id, "once");
+    expect(url.runner.sent.map((s) => s.body && JSON.parse(s.body).repository)).toEqual(["kltdwrds/fletch"]);
+
+    // Off the pattern, the tool's schema refuses it; on the pattern but not a repository, the precheck does.
+    for (const [value, said] of [["https://gitlab.com/kltdwrds/fletch", "repository: must match pattern"], ["kltdwrds/..", "RUNNER_REPOSITORY_INVALID"]]) {
+      const bad = world([load("runner"), start("s1", value), { text: "That is not a GitHub repository." }]);
+      await save(bad.vault(), bad.token);
+      await bad.w.say(ada.email, "Have my runner fix it.");
+      expect(bad.w.cardsOf(ada.email), value).toEqual([]);
+      expect(bad.runner.sent).toEqual([]);
+      expect(bad.w.transcriptOf(ada.email).join("\n")).toContain(said);
+    }
   });
 });
