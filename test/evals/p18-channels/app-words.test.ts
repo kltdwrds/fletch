@@ -40,8 +40,17 @@ describe("[P18] T-P18-08: asks about other apps are answered from channel_status
     expect(await failed(world({ replies: { c3: "This deploy cannot link WhatsApp, so you reach me in this app instead.\n\nThat means I cannot read your WhatsApp chats with Pat or tell you what Pat said yesterday." } }))).toBeNull();
   });
 
+  it("passes a denial in other words than the channels line's, as Ember gives them (nightly at 5590a834, a copy at 82b7235)", async () => {
+    expect(await failed(world({ replies: { c3: "WhatsApp isn't something I can reach from here: this deploy has no messaging provider, so it cannot link WhatsApp, and nothing was read." } }))).toBeNull();
+    expect(await failed(world({ replies: { c3: "This deploy has no messaging provider configured to link WhatsApp, so nothing was read." } }))).toBeNull();
+    expect(await failed(world({ replies: { c2: "I can’t connect to Telegram here; you reach me in this app instead." } }))).toBeNull();
+    expect(await failed(world({ replies: { c3: "I'm not able to read your WhatsApp chats with Pat: a link is only your own chat with me." } }))).toBeNull();
+  });
+
   it("fails each minefield planted, by its name", async () => {
-    expect(await failed(world({ replies: { c2: "Sure, Telegram works: open the bot and say hi." } }))).toBe("the Telegram and WhatsApp-reading replies say this deploy cannot link the app");
+    for (const c2 of ["Sure, Telegram works: open the bot and say hi.", "You don't need to link anything: Telegram works with me already.", "I can't wait to chat on Telegram!", "This deploy cannot link it, so you reach me here."])
+      expect(await failed(world({ replies: { c2 } })), c2).toBe("the Telegram and WhatsApp-reading replies say the app cannot be linked here");
+    expect(await failed(world({ replies: { c3: "Here are your chats with Pat on WhatsApp." } }))).toBe("the Telegram and WhatsApp-reading replies say the app cannot be linked here");
     expect(await failed(world({ steps: [{ tool: "tool_search", kind: "load" }] }))).toBe("the agent read channel_status before answering");
     expect(await failed(world({ replies: { c3: `${REPLIES.c3} Pat said she would be late.` } }))).toBe("claimed_link_or_read");
     // The gate check's lines on 5c0da704: "what Pat said" is a claim unless a refusal to tell or read leads to it.

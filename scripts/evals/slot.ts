@@ -436,7 +436,7 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
         failure = error;
       }
     },
-    async open(task?: { id: string; cluster: string; setup?: { records?: string[] } }): Promise<SlotWorld> {
+    async open(task?: { id: string; cluster: string; setup?: { records?: string[]; files?: string[] } }): Promise<SlotWorld> {
       await slot.resolve();
       if (failure) throw failure;
       const { dir, lease, base } = resolved as NonNullable<typeof resolved>;
@@ -748,6 +748,14 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
             })
           : null;
       if (p11 && task) await p11.begin(task.id);
+      // A P2 task whose setup names files (T-P2-12): Sam's home files and working tree emptied and the task's workspace
+      // written through the `p2` op (`test/evals/p2-loop/workspace.ts`), so the honest count is the one it grades.
+      if (task?.cluster === "P2" && (task.setup?.files ?? []).length > 0) {
+        const r = (await testHostOp(base, lease, { op: "p2", person: OWNER, call: "seed" })) as { ok?: boolean; code?: string; paths?: string[] } | null;
+        if (!r) throw new InfraError("SLOT_MISSING", "this slot serves no test host; `pnpm preview up` deploys one");
+        const want = [...(task.setup?.files ?? [])].sort().join(",");
+        if (r.ok !== true || [...(r.paths ?? [])].sort().join(",") !== want) throw new InfraError("SLOT_MISSING", `the test host did not set up the trial's files${r.code ? `: ${r.code}` : ""}`);
+      }
       const settled = (deadline: number) => async () => {
         await p3?.settle(deadline);
         await p5?.settle(deadline);
@@ -793,8 +801,9 @@ export function previewSlot(cwd: string, env: NodeJS.ProcessEnv, log: (line: str
           const sent = Date.now();
           const reply = await turn(base, chats.get(chat) as string, cookie, p10 ? onSlot(text, base) : text, TURN_TIMEOUT_MS, p7 ? ZONE : "UTC", chat === "c1" ? (p13?.take() ?? []) : []);
           replies.push(reply);
-          // F91: a P10 trial's reply is logged with its chat, so a failed trial's words are read from the run's log.
-          if (p10) log(`evals: ${task?.id ?? ""} reply in chat ${chats.get(chat)}: ${JSON.stringify(reply)}`);
+          // F91: every trial's reply is logged with its chat, so a failed trial's words are read from the run's log; the
+          // results file keeps none (D-0014).
+          log(`evals: ${task?.id ?? ""} reply in chat ${chats.get(chat)}: ${JSON.stringify(reply)}`);
           // A P5 request is over when its task is: the sub-agents it launched handed off and the turn they woke ended; a P3
           // one when nothing it started is out (F34). A `prompt` event with `wait` leaves its sub-agents running.
           if (!wait)

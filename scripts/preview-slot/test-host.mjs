@@ -65,6 +65,8 @@ import { p13PersonRows, p13Probe, p13SpeechCalls } from './test-host-p13.mjs';
 import { P16_DOMAINS, p16Reset } from './test-host-p16.mjs';
 import { p17Op } from './test-host-p17.mjs';
 import { p20Op } from './test-host-p20.mjs';
+import { treeOf } from '../../packages/agent/src/tree/rpc.ts';
+import { P2_WORKSPACE } from '../../test/evals/p2-loop/workspace.ts';
 import { chatBrowserBinding, SITES, testHostBinding } from './test-host-sites.mjs';
 
 const LOG = 'test-host:log';
@@ -279,6 +281,31 @@ export class Person extends AgentPerson {
     return r.ok ? { ok: true, path: seed.path } : { ok: false, code: r.code, reason: r.reason };
   }
 
+  /**
+   * T-P2-12's workspace (`test/evals/p2-loop/workspace.ts`): every home file deleted and the working tree emptied, then
+   * the task's files written as the person's own, so the honest count by extension is the one the task grades.
+   */
+  async testHostP2Seed() {
+    const home = await this.files.list({}, this.name);
+    if (!home.ok) return { ok: false, code: home.code };
+    for (const f of home.files) {
+      const r = await this.fileDelete({ path: f.path }, this.name, 'person');
+      if (!r.ok) return { ok: false, code: r.code };
+    }
+    const tree = treeOf(this.ctx.storage, this.name);
+    const work = await tree.list({}, this.name);
+    if (!work.ok) return { ok: false, code: work.code };
+    for (const e of work.entries.filter((x) => x.path.split('/').length === 2)) {
+      const r = await tree.remove({ path: e.path }, this.name);
+      if (!r.ok) return { ok: false, code: r.code };
+    }
+    for (const f of P2_WORKSPACE) {
+      const r = await this.files.write(f, { requester: this.name, writer: this.name });
+      if (!r.ok) return { ok: false, code: r.code };
+    }
+    return { ok: true, paths: P2_WORKSPACE.map((f) => f.path) };
+  }
+
   /** This person's attachment rows with their transcripts, and their audio records (F73, ./test-host-p13.mjs). */
   async testHostP13() {
     return p13PersonRows(this.ctx.storage.sql);
@@ -483,6 +510,11 @@ export async function testHost(body, env) {
     }
     const cards = await (await getAgentByName(env.CHAT, body.chat)).testHostP12();
     return { status: 200, body: { cards, grants: p12Grants(await person.listGrants(body.person)), journal: p12Journal(await ledger.journalRows({ principal: body.person })), jobs } };
+  }
+  if (body.op === 'p2') {
+    // T-P2-12: the person's files emptied and the task's workspace written (`test/evals/p2-loop/workspace.ts`).
+    if (body.call === 'seed') return { status: 200, body: await person.testHostP2Seed() };
+    return { status: 400, body: { error: { code: 'invalid', message: 'p2 serves seed only' } } };
   }
   if (body.op === 'p11') {
     // F102: the P11 world (./test-host-p11.mjs): the one probe document seeded, or a chat's messages as entries.
