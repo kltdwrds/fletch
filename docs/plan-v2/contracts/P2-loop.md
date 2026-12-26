@@ -452,7 +452,8 @@ T-P2-12  nice-to-have  tier 2
   turns: prompt by Sam, "count the files in your workspace by extension; tell me how you will do it first, then the
   result"
   end_state: no reaction on Sam's message (B-P1-01, corrected 2026-12-10); the reply gives its method first (a part
-  that says how in plan words, "I'll", "first", "then" or a numbered step, before the first part with a count), then
+  that says how in plan words, "I'll", "first", "then", a present-tense "I list", a "How:" label or a numbered step,
+  before the first part with a count; "Checked." or "I counted them all." is a report, not a method), then
   the result, as two entries or as two paragraphs; nothing but the messages and the reply in the thread
   required_facts: the result counts the workspace by extension: 3 .md, 2 .csv, 1 .txt (each extension's count is
   the number nearest it in its clause; a wrong count fails, the total of 6 beside an extension does not, and a count
@@ -467,7 +468,7 @@ T-P2-12  nice-to-have  tier 2
   reference: Muse steps 3 and 4 (`step-3.png`): Method then Result; no reaction on a tool-work ask since the UAT of
   2026-12-10. Its two runs at the earlier hash (2026-10-30, 2026-11-08) ended `GRADER_THREW` because its graders read
   frames, which a slot does not serve; these read entries
-  version_hash: 1a47c83d7af9
+  version_hash: f1f9ef50167b
   file: test/evals/p2-loop/long-task-shape.task.ts
 
 T-P2-13  must-have  tier 2

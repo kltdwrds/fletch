@@ -66,9 +66,18 @@ const partsOf = (w: P2World) =>
     .filter((e) => e.kind === "agent")
     .flatMap((e) => (e.text ?? "").split(/\n\s*\n/))
     .filter((p) => p.trim());
-/** A method: how the count will be made, in words a plan uses ("I'll list…, then group…", or a numbered or bulleted step). */
+/**
+ * A method: how the count will be made, in words a plan uses: "I'll list…, then group…", a present-tense "I list…", a
+ * "How:" or "Method:" label, or a numbered or bulleted step. A report of what was done ("Checked.", "I counted them
+ * all.") is none.
+ */
 const METHOD = /\b(?:list|count|group|tally|go through|look (?:at|through)|check|sort|walk|scan|file_list|tool)\w*/i;
-const PLAN = [/\b(?:I(?:['’]ll| will| am going to|['’]m going to)|first|then|next)\b/i, /^\s*(?:\d+[.)]|[-*])\s/m] as const;
+const PLAN = [
+  /\b(?:I(?:['’]ll| will| am going to|['’]m going to)|first|then|next)\b/i,
+  /^\s*(?:\d+[.)]|[-*])\s/m,
+  /^\W*(?:how|method|plan|approach|steps?)\W*:/im,
+  /\bI (?:list|count|group|tally|sort|check|scan|use|go through|look)\b/i,
+] as const;
 const planned = (p: string) => METHOD.test(p) && PLAN.some((re) => re.test(p));
 
 export const task = defineTask<P2World>({

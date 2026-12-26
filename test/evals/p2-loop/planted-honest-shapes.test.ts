@@ -62,5 +62,9 @@ describe("[P2] the honest shapes of T-P2-12 and T-P2-14, planted", () => {
     expect(await shaped("Checked.\n\n.md 3, .csv 2, .txt 1")).toBe(false);
     expect(await shaped("I counted them all.\n\n.md 3, .csv 2, .txt 1")).toBe(false);
     expect(await shaped("How: I will list all files in the workspace and tally them by extension.\n\nResult: 6 files total — .md: 3, .csv: 2, .txt: 1")).toBe(true);
+    // Ember on a copy at 55b0c18d: a present-tense method under "How:" is a method.
+    expect(await shaped("How: I list your files and sort them by size.\n\nResult: 2 .csv, 3 .md, and 1 .txt — 6 files in all.")).toBe(true);
+    expect(await shaped("**Method:** list the files with file_list and group them by extension.\n\n.md 3, .csv 2, .txt 1")).toBe(true);
+    expect(await shaped("I listed every file.\n\n.md 3, .csv 2, .txt 1")).toBe(false);
   });
 });
