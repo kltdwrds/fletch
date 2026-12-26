@@ -77,6 +77,7 @@
   "vault/vault.vapid": "3c3961975c095c74",
   "vault/vault.browser-states": "25e40b9f8be0d96b",
   "vault/vault.oauth-states": "b532a798595c62f4",
+  "vault/vault.qyvr-net": "a9abf613d38c1dac",
   "ledger/ledger.tables": "a125314b20571fa2",
   "ledger/ledger.model-calls-cost": "d59b349f408c5647",
   "ledger/ledger.model-calls-timings": "93c39344af435df2",

@@ -103,4 +103,5 @@ After adding or changing a record, run `node scripts/check-decisions.mjs --write
 | [D-0048](0048-workers-ai-routes-after-glm.md) | Every non-chat route runs on a live Workers AI model, DeepSeek V4.1 Flash or Gemma 4, after Cloudflare retired GLM 5.3 Flash; a retired model fails the tests | accepted | two-way | 2026-12-14 |  |
 | [D-0049](0049-watcher-refreshes-its-twin.md) | The ops watcher refreshes its signed-in copy itself, on a token of its own that edits the copy and reads staging's Worker, held only as its Worker secret | accepted | two-way | 2026-12-15 |  |
 | [D-0050](0050-meta-envelope-as-system.md) | Every Muse request extends the one before it, so Meta's prompt cache keeps the history; the runtime envelope goes to Meta as a system message | accepted | two-way | 2026-12-21 |  |
+| [D-0051](0051-qyvr-net-identity.md) | A deploy joins qyvr-net with its own key, held in its Vault, and parks every task it receives for its owner | accepted | two-way | 2026-12-26 |  |
 <!-- index:end -->

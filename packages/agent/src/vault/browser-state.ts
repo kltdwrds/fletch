@@ -9,6 +9,7 @@
 // departure removes everything the person keeps here (`purgePerson`, from `Company.depart`).
 import { parseCode } from "../obs/code.ts";
 import { logCaughtFault } from "../obs/fault.ts";
+import { NetKey } from "../qyvrnet/key.ts";
 import { type GrantInfo, VaultCore } from "./core.ts";
 import { type CredentialGrant, GRANT_MAX_MS, newNonce, sign } from "./grants.ts";
 import { checkHost, checkWriter } from "./hosts.ts";
@@ -114,6 +115,16 @@ export class BrowserStateVault extends VaultCore {
     super(ctx, deps);
     this.browser = deps.browserState;
   }
+
+  private netKeyInstance?: NetKey;
+  /** The deploy's qyvr-net key (D-0051), sealed under the same data key as the VAPID key; it signs and never reveals. */
+  get netKey(): NetKey {
+    this.netKeyInstance ??= new NetKey({ sql: (q, ...b) => this.sql(q, ...b), dataKey: async () => this.dataKey().then((k) => (k.ok ? { ok: true as const, key: k.keys.key } : k)), tenant: this.deps.tenant, now: this.deps.now });
+    return this.netKeyInstance;
+  }
+
+  /** The Vault's own SQLite, for the qyvr-net membership kept beside its key. */
+  netSql = (q: string, ...b: unknown[]) => this.sql(q, ...b);
 
   private stateRow(owner: string, site: string): { ref: string } | null {
     const r = this.sql("SELECT ref FROM browser_states WHERE owner = ? AND site = ?", owner, site)[0];

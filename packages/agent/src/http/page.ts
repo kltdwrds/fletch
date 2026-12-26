@@ -27,6 +27,7 @@ import { PANEL_CSS, PANEL_MARKUP, PANEL_SCRIPT } from "./app/panel.ts";
 import { CHATS_FILTER_CSS, CHATS_FILTER_SCRIPT } from "./app/chats-filter.ts";
 import { SEARCH_CSS, SEARCH_MARKUP, SEARCH_SCRIPT } from "./app/search.ts";
 import { SETTINGS_CSS, SETTINGS_SCRIPT, settingsMarkup } from "./app/settings.ts";
+import { NET_CSS, NET_SCRIPT } from "./app/qyvr-net.ts";
 import { APP_VIEWS, COMMON_SCRIPT, SHELL_CSS, SHELL_SCRIPT, shellMarkup } from "./app/shell.ts";
 import { BUNDLE_CSS, TOKENS_CSS } from "./app/tokens.ts";
 import { ROUTER_MARKUP, ROUTER_SCRIPT } from "./app/router.ts";
@@ -42,7 +43,7 @@ export { APP_VIEWS };
  * the stack the tokens name; nothing is shipped or fetched (Q-M27-1). The shell and the Settings frame are on the
  * `qf-` classes since M27.2; until M27.3 to M27.7 move the surfaces inside, their old markup renders unstyled.
  */
-export const PAGE_CSS = `${TOKENS_CSS}${BUNDLE_CSS}\n${SHELL_CSS}${SETTINGS_CSS}${GOALS_FEED_CSS}${FEED_IDEAS_CSS}${CONNECTORS_CSS}${SEARCH_CSS}${CHATS_FILTER_CSS}${CHAT_CSS}${PANEL_CSS}${ACTIVITY_CSS}${LIBRARY_CSS}${ARTIFACT_VIEWER_CSS}${LIBRARY_ARTIFACTS_CSS}${AUDIO_CSS}`;
+export const PAGE_CSS = `${TOKENS_CSS}${BUNDLE_CSS}\n${SHELL_CSS}${SETTINGS_CSS}${GOALS_FEED_CSS}${FEED_IDEAS_CSS}${CONNECTORS_CSS}${SEARCH_CSS}${CHATS_FILTER_CSS}${CHAT_CSS}${PANEL_CSS}${ACTIVITY_CSS}${LIBRARY_CSS}${ARTIFACT_VIEWER_CSS}${LIBRARY_ARTIFACTS_CSS}${AUDIO_CSS}${NET_CSS}`;
 
 /**
  * The shell's response headers. `frame-src 'self'` holds an artifact's frame on the deploy: a sandboxed frame may always
@@ -70,6 +71,7 @@ ${COMMON_SCRIPT}
 ${MARKDOWN_SCRIPT}
 ${CHAT_SCRIPT}
 ${SETTINGS_SCRIPT}
+${NET_SCRIPT}
 ${LIBRARY_SCRIPT}
 ${ARTIFACT_VIEWER_SCRIPT}
 ${LIBRARY_ARTIFACTS_SCRIPT}

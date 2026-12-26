@@ -35,8 +35,9 @@ prints the setup link once (D-0023). The code is `scripts/self-host.mjs` (the ru
    container, Workers Paid, D-0031); without it a document render is refused with `HOST_RENDER_UNAVAILABLE`. By default chat runs on Muse Ember through the AI Gateway
    `qyvr`, which holds the Meta key, and every model call goes through that gateway (`packages/agent/wrangler.jsonc`);
    `--var AI_GATEWAY_ID=<gateway id>` names another gateway (another account makes its own, with a Meta key stored on
-   its custom provider `meta`), and `--var CHAT_PROVIDER=workers-ai` puts chat on DeepSeek V4.1 Flash on Workers AI. No other
-   var is taken.
+   its custom provider `meta`), and `--var CHAT_PROVIDER=workers-ai` puts chat on DeepSeek V4.1 Flash on Workers AI.
+   `--var QYVR_NET_GATEWAY=https://net.qyvr.dev` lets the owner join qyvr-net from Settings › General › qyvr-net with
+   the deploy's own key (D-0051); without it qyvr-net is refused `HOST_QYVR_NET_UNAVAILABLE`. No other var is taken.
 
 3. Open the printed setup link, register a passkey, and keep the recovery code the page shows.
 
@@ -68,8 +69,8 @@ A refusal is one line on stderr, `self-host: <CODE>: <reason>`, with exit code 1
 | `SELF_HOST_EMAIL_INVALID` | `--owner-email` is missing or not an address. | Give the owner's address. |
 | `SELF_HOST_ACCOUNT_INVALID` | `--account-id` is not 32 hexadecimal characters. | Copy it from `pnpm exec wrangler whoami`. |
 | `SELF_HOST_NAME_RESERVED` | The name starts with `fletch-pv-`, the preview pool's slots. | Pick another name. |
-| `SELF_HOST_VAR_UNKNOWN` | A `--var` other than `AI_GATEWAY_ID` or `CHAT_PROVIDER`, or one without `=`. | Drop it. |
-| `SELF_HOST_VAR_INVALID` | `CHAT_PROVIDER` is not `workers-ai` or `meta`, `meta` comes without an `AI_GATEWAY_ID`, or `AI_GATEWAY_ID` is empty. | Fix the value. |
+| `SELF_HOST_VAR_UNKNOWN` | A `--var` other than `AI_GATEWAY_ID`, `CHAT_PROVIDER` or `QYVR_NET_GATEWAY`, or one without `=`. | Drop it. |
+| `SELF_HOST_VAR_INVALID` | `CHAT_PROVIDER` is not `workers-ai` or `meta`, `meta` comes without an `AI_GATEWAY_ID`, `AI_GATEWAY_ID` is empty, or `QYVR_NET_GATEWAY` is not an https origin with no path. | Fix the value. |
 | `SELF_HOST_ARG_UNKNOWN` | An option it does not know, or one without its value. | Check the command against step 2. |
 | `SELF_HOST_WRANGLER_MISSING` | wrangler is not installed in this checkout. | `pnpm install`, then run again. |
 | `SELF_HOST_CONFIG_INVALID` | packages/agent/wrangler.jsonc has a binding a self-host deploy does not know, or the generated config from an earlier run is not JSON. | Pull a fixed checkout, or delete the generated config and run again with the deploy's first owner. |

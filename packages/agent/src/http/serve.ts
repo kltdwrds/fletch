@@ -1,13 +1,14 @@
 // The agent script's request path (M4.1, F1): props must name this script's tenant; a platform's own
 // calls (props.platform) reach the platform routes; the host's own routes (login, logout, recovery)
 // answer with no session; everything else is identified by the host's identity (`identity.ts`) before
-// any route runs. `/health`, share links and webhooks answer without a session. A browser with no session that asks for
+// any route runs. `/health`, share links, webhooks and qyvr-net's pointer and document answer without a session. A browser with no session that asks for
 // a page (a GET accepting text/html) is sent to `/login`; an API caller keeps the JSON refusal.
 import { OBJECT_CLASSES } from "../objects/names.ts";
 import { type DispatchProps, identify } from "./identity.ts";
 import { HOOK_PATH, webhook } from "./ingress-routes.ts";
 import { CHANNEL_HOOK_PATH, channelHook } from "./channel-routes.ts";
 import { shareRoute } from "./share-routes.ts";
+import { netPublic } from "./net-routes.ts";
 import { platformLifecycle } from "./lifecycle-routes.ts";
 import { wantsPage } from "./pages.ts";
 import { type Directory, route } from "./routes.ts";
@@ -66,6 +67,9 @@ export async function serve(request: Request, env: Env, props: DispatchProps | n
   if (hook && deps.dir.ingress) return webhook(request, hook[1] as string, deps.dir.ingress);
   // A messaging provider's webhook carries no session either: the provider verifies it by its own scheme (P18).
   if (url.pathname === CHANNEL_HOOK_PATH && deps.dir.channelHook) return channelHook(request, deps.dir.channelHook);
+  // qyvr-net's pointer and the document `agent_uri` names carry no session either: the Vault checks the pointer (D-0051).
+  const net = await netPublic(request, url, deps.dir.net);
+  if (net) return net;
 
   // Login, logout and recovery are the host's, answered before any session exists.
   const owned = await hostOf(env).identity.routes(request, url);
