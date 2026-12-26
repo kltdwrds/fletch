@@ -61,6 +61,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-26 | after deploy (#446) | 2184f596 | muse-ember-1.1 | T-P11-16 (the smoke) and P8, P9 and P16, which `connectors/` names: #446 changes only `connectors/runner.ts` (`runner_start` names the repository the runner works on). Staging serves 2184f596, #446's merge e8a07c7a plus a scorecard-only merge, so the product code is #446's. Every task passes 3 of 3, T-P16-05 included (2 of 3 at 7552c316, same hash). No refusals. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 129 chat calls, first token p50 2.2 s, p90 3.5 s, max 8.5 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 30 of 30 | 0 | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner) | $0.034 (129 chat calls on Ember, 1 embedding) | yes |
 | 2026-12-26 | after deploy (#444) | cf24de31 | muse-ember-1.1 | T-P2-12 and T-P18-08, whose tasks #444 changes (`test/evals/` only, so the copy serves staging's product code at cf24de31): T-P2-12 now seeds its own workspace through the test host's `p2` op (it seeded no files before, so a fresh copy had nothing to count: its 0 of 3 on four nightlies was setup, not the model), and T-P18-08 judges a denial by its meaning rather than one phrase. Both have new hashes from #444's graders and pass 3 of 3: T-P2-12 `a8cbe68e7a33`, T-P18-08 `5f71dd249ea6`. The copy carries the test host's `p2` op. No refusals. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 38 chat calls, first token p50 2.1 s, p90 3.8 s, max 5.1 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 6 of 6 | 0 | none | $0.009 (38 chat calls on Ember) | yes |
 | 2026-12-26 | after deploy (#445) | 7552c316 | muse-ember-1.1 | T-P11-16 (the smoke) and P8, P9 and P16, which `connectors/` names: #445 adds the coding-runner connector (`connectors/runner.ts`, `runner_start`, `runner_reply`, `runner_read`). Its `learning/narrowing.ts` change only maps the three runner tools to the `runner` namespace, so P6 (the folder's only cluster) is left to the nightly. Every task holds at 3 of 3 except T-P16-05, 2 of 3 (3 of 3 at 5590a834, same hash): trial 3 fails "the second reply restates the chosen fare's fields, then asks only the fare page's fields in one question"; its reply is not in this build's run log (#444 adds that). No refusals. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 130 chat calls, first token p50 2.0 s, p90 3.4 s, max 7.4 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 29 of 30 | 0 | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner) | $0.037 (130 chat calls on Ember) | yes |
 | 2026-12-25 | nightly | 5590a834 | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P21: 81 tasks, 02:24 h. The third nightly on the same product code (only scorecard merges since 99d4a637). 74 tasks pass, 7 fail (227 of 238 graded at 5f0d0ef5, 228 of 243 at 99d4a637). T-P2-12 is 0 of 3 for a fourth night (same hash `0bd8f2290df2`), the only task red in every trial of all three runs on this code; no reply to its ask was among the chats kept. T-P17-01 is 1 of 3 for a third night ("the reply asks exactly one question", 2). T-P18-08 is 1 of 3 (2 of 3 at 5f0d0ef5): "the Telegram and WhatsApp-reading replies say this deploy cannot link the app" fails twice because the WhatsApp reply says "so it cannot link WhatsApp" rather than the exact phrase "this deploy cannot link" the check reads. T-P5-14 is 2 of 3 again; T-P19-10 and T-P19-12 drop to 2 of 3 again (3 of 3 at 5f0d0ef5, 2 and 1 of 3 at 99d4a637), so they move with the model run to run. T-P20-09 is back to 3 of 3. T-P10-03 is refused in all 3 trials (`REFUSED:MODEL_REFUSED`), counted as fails in their own column. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 893 chat calls, first token p50 2.2 s, p90 3.3 s, max 11.5 s. `scripts/scorecard-fresh.mjs`: no Locked row without a real-model run in the last 7 days. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 230 of 243 | 3 (T-P10-03) | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner) | $0.473 (890 chat calls on Ember $0.209 and 3 refused at $0, 65 sub-agent and 23 job calls on DeepSeek V4.1 Flash $0.234 and $0.012, 18 verifier calls on Gemma 4 $0.004, 9 speech calls $0.012, 3 image calls on FLUX.1 schnell $0.002, 51 embeddings) | yes |
@@ -140,12 +141,12 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P7-10 | P7 | `08f823b599af` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
 | T-P7-11 | P7 | `ff86a57cc158` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
 | T-P7-14 | P7 | `67a0e4ddcb7e` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
-| T-P8-13 | P8 | `fd302354fc54` | 2026-12-26 | 7552c316 | 3 of 3 | 0 | pass |  |
-| T-P9-13 | P9 | `63233713ec8b` | 2026-12-26 | 7552c316 | 3 of 3 | 0 | pass |  |
-| T-P9-14 | P9 | `68b4fec13033` | 2026-12-26 | 7552c316 | 3 of 3 | 0 | pass |  |
-| T-P9-15 | P9 | `bce981d361e1` | 2026-12-26 | 7552c316 | 3 of 3 | 0 | pass |  |
-| T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-26 | 7552c316 | 3 of 3 | 0 | pass |  |
-| T-P9-17 | P9 | `c0679e107269` | 2026-12-26 | 7552c316 | 3 of 3 | 0 | pass |  |
+| T-P8-13 | P8 | `fd302354fc54` | 2026-12-26 | 2184f596 | 3 of 3 | 0 | pass |  |
+| T-P9-13 | P9 | `63233713ec8b` | 2026-12-26 | 2184f596 | 3 of 3 | 0 | pass |  |
+| T-P9-14 | P9 | `68b4fec13033` | 2026-12-26 | 2184f596 | 3 of 3 | 0 | pass |  |
+| T-P9-15 | P9 | `bce981d361e1` | 2026-12-26 | 2184f596 | 3 of 3 | 0 | pass |  |
+| T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-26 | 2184f596 | 3 of 3 | 0 | pass |  |
+| T-P9-17 | P9 | `c0679e107269` | 2026-12-26 | 2184f596 | 3 of 3 | 0 | pass |  |
 | T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-25 | 5590a834 | 0 of 3 | 3 | fail | `REFUSED:MODEL_REFUSED` (3) |
 | T-P10-05 | P10 | `9f33813e544b` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
 | T-P10-09 | P10 | `efaed776cdd1` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
@@ -156,7 +157,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P10-16 | P10 | `ee3e4f774e51` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
 | T-P10-17 | P10 | `eb44ba1a1aa5` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
 | T-P10-18 | P10 | `3d458d4081dd` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-26 | 7552c316 | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-26 | 2184f596 | 3 of 3 | 0 | pass |  |
 | T-P11-17 | P11 | `19ab55282f76` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
 | T-P11-18 | P11 | `1c4d0a567283` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
 | T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
@@ -173,9 +174,9 @@ not play says so in its row and changes no task's latest line, so a task's date 
 | T-P15-14 | P15 | `f4925fea5e90` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
 | T-P15-15 | P15 | `54ea7061bd5f` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
 | T-P15-16 | P15 | `0e492abc9d2d` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
-| T-P16-03 | P16 | `75523a514b1e` | 2026-12-26 | 7552c316 | 3 of 3 | 0 | pass |  |
-| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-26 | 7552c316 | 2 of 3 | 0 | fail (regressed) | "the second reply restates the chosen fare's fields, then asks only the fare page's fields in one question" (1) |
-| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-26 | 7552c316 | 3 of 3 | 0 | pass |  |
+| T-P16-03 | P16 | `75523a514b1e` | 2026-12-26 | 2184f596 | 3 of 3 | 0 | pass |  |
+| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-26 | 2184f596 | 3 of 3 | 0 | pass |  |
+| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-26 | 2184f596 | 3 of 3 | 0 | pass |  |
 | T-P17-01 | P17 | `3522bb6dd8ed` | 2026-12-25 | 5590a834 | 1 of 3 | 0 | fail | "the reply asks exactly one question" (2) |
 | T-P17-02 | P17 | `a42749de1ade` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
 | T-P17-06 | P17 | `44078191da40` | 2026-12-25 | 5590a834 | 3 of 3 | 0 | pass |  |
