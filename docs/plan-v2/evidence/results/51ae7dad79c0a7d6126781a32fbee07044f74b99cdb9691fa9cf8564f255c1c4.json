@@ -348,6 +348,38 @@
       "passed": 3,
       "graded": 3,
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-26T04:39:01.085Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "7552c3168ba13f5d9ede5307c586abb846023d19",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-26T04:39:01.085Z",
+          "finished_at": "2026-12-26T04:39:37.517Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-26T04:39:37.517Z",
+          "finished_at": "2026-12-26T04:40:07.960Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the second reply restates the chosen fare's fields, then asks only the fare page's fields in one question",
+          "started_at": "2026-12-26T04:40:07.960Z",
+          "finished_at": "2026-12-26T04:40:35.196Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
     }
   ]
 }
