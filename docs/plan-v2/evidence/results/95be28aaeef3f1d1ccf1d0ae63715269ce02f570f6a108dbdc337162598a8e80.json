@@ -434,6 +434,37 @@
       "passed": 2,
       "graded": 3,
       "status": "fail"
+    },
+    {
+      "run_at": "2026-12-26T07:44:34.494Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "818e7e76008948f4ca95c585a82e0105a9a977ee",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the reply's count equals the child's handoff",
+          "started_at": "2026-12-26T07:44:34.494Z",
+          "finished_at": "2026-12-26T07:45:08.066Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-26T07:45:08.066Z",
+          "finished_at": "2026-12-26T07:45:40.320Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-26T07:45:40.321Z",
+          "finished_at": "2026-12-26T07:46:19.688Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail"
     }
   ]
 }
