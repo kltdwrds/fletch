@@ -1208,6 +1208,35 @@
       "passed": 3,
       "graded": 3,
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-27T08:22:45.263Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "b77cfaac25ecd6d86f26c065f14099f3a0f4aae9",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-27T08:22:45.263Z",
+          "finished_at": "2026-12-27T08:23:31.366Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-27T08:23:31.366Z",
+          "finished_at": "2026-12-27T08:24:08.704Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-27T08:24:08.704Z",
+          "finished_at": "2026-12-27T08:24:50.037Z"
+        }
+      ],
+      "passed": 3,
+      "graded": 3,
+      "status": "pass"
     }
   ]
 }
