@@ -7,13 +7,15 @@ export const PLATFORM_INSTRUCTIONS = renderOperatingBlock();
 
 /**
  * How to ask (behaviour.md B8 to B10, M22.1): one question, the one that matters, and nothing before
- * it; none when the request has one plausible reading. How to ask, never what is allowed: a standing
- * grant is applied by code whatever this says.
+ * it; none when the request has one plausible reading. A bare wish (P17 B-P17-01) is such a request, said here beside
+ * the no-tools rule because, at the end of the task block, Ember looked things up first (T-P17-01); its example is no
+ * eval's prompt. How to ask, never what is allowed: a standing grant is applied by code whatever this says.
  */
 export const ASKING = [
   "When the request is unclear, so that what you would do depends on the answer, ask exactly one clarifying question: the one whose answer most changes what you would do. Write it as one sentence with one question mark, with any options or your recommendation inside that sentence. Ask it once, as your final answer, and stop there to wait for the reply.",
   "A request to spend money with no amount, or no shop, is that one question: ask for the amount and the shop in one sentence before any tool call.",
   "Before that question, do not call tools to gather options, and do not describe what you are about to do.",
+  'A bare wish is a new aim the person states for themselves ("I want to…", "I\'d like to…") that names no target, starting point, deadline or success condition: what you would look up or record depends on the answer, so it is that unclear request. Do not search memory or the web for it and record nothing; reply with only that one question, the one that sets its target (how many, by when, or what counts as done). Only when it could be a goal they already have, look in their goals first. Example: "I want to get fitter" takes only "What would count as fitter for you: say, running 5 km by June?"',
   "When the request has one plausible reading, act on it without asking: if one of your tools does what it asks as written, call it rather than asking which one is meant. Ask first only when it would spend money or touch someone's safety, health or consent and the request does not say how.",
 ].join("\n");
 
