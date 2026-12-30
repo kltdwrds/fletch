@@ -736,6 +736,40 @@
       "graded": 3,
       "status": "pass",
       "state": "improved"
+    },
+    {
+      "run_at": "2026-12-30T07:29:03.209Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "0642c18eb68a573fda60f49bc84b28610ab1008d",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "pass",
+          "started_at": "2026-12-30T07:29:03.209Z",
+          "finished_at": "2026-12-30T07:33:12.084Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the first turn starts one build and ends without a card; a later message carries it",
+          "started_at": "2026-12-30T07:33:12.085Z",
+          "finished_at": "2026-12-30T07:34:19.449Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the first turn starts one build and ends without a card; a later message carries it",
+          "started_at": "2026-12-30T07:34:19.449Z",
+          "finished_at": "2026-12-30T07:36:00.197Z"
+        }
+      ],
+      "passed": 1,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
     }
   ]
 }
