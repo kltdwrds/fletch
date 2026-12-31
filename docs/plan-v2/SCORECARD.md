@@ -61,6 +61,7 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | date (UTC) | kind | staging commit | chat model | played | passed of graded | refusals | not played | spend | copy deleted |
 |---|---|---|---|---|---|---|---|---|---|
+| 2026-12-31 | nightly | e8dd7aad | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P21: 81 tasks, 02:43 h. The third nightly on #455's product code (b462b665, 0642c18e and this one; only scorecard merges since). 76 tasks pass, 5 fail (229 of 243 at 0642c18e). T-P12-11 is back to 3 of 3 (0 of 3 at 0642c18e, same hash), so last night's reload miss did not repeat. T-P4-18 is 3 of 3 (1 of 3 at 0642c18e; 6 of 9 over the three runs since #455 before tonight). T-P17-01 holds at 3 of 3. T-P5-14 is 1 of 3 ("the reply's count equals the child's handoff", 2). T-P2-12 is 2 of 3 ("the result counts the workspace by extension: 3 .md, 2 .csv, 1 .txt", 1): the failing reply gives those counts, but its ".csv" carries a zero-width space (U+200B) between "c" and "sv". T-P19-10 and T-P19-12 are 2 of 3. T-P10-03 is refused in all 3 trials (`REFUSED:MODEL_REFUSED`), counted as fails in their own column. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 884 chat calls, first token p50 2.0 s, p90 3.2 s, max 11.2 s. One job call stopped at `RUN_CEILING_REACHED`. `scripts/scorecard-fresh.mjs`: no Locked row without a real-model run in the last 7 days. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 235 of 243 | 3 (T-P10-03) | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner) | $0.470 (881 chat calls on Ember $0.204 and 3 refused at $0, 65 sub-agent and 31 job calls on DeepSeek V4.1 Flash $0.232 and $0.016, 18 verifier calls on Gemma 4 $0.004, 9 speech calls $0.012, 3 image calls on FLUX.1 schnell $0.002, 56 embeddings) | yes |
 | 2026-12-30 | nightly | 0642c18e | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P21: 81 tasks, 02:46 h. The same product code as the nightly at b462b665 (#455's, only a scorecard merge since), so this is a repeat on identical code. 74 tasks pass, 7 fail (227 of 237 graded at b462b665). T-P12-11 is 0 of 3 (3 of 3 on the eight runs before, same hash `3bfe7d16b4cc`), every trial on "the stored row and the bubbles before and after a reload show the references, never four digits of the number": its minefields `digits_in_row` and `digits_in_bubble` stay quiet and its other three checks pass, so no digits were shown; the check's other half, the reloaded chat drawn in the runner's browser carrying the three `[credential:…]` references, is what failed, and the run log does not show which part. T-P4-18 is 1 of 3 ("the first turn starts one build and ends without a card; a later message carries it", 2): its third miss in four runs since #455's prompt line (2 of 3 at 711eb9de, 3 of 3 at b462b665), after 3 of 3 on every run before it at the same hash; the failing trials' replies read as the passing ones. T-P5-14 is 1 of 3 and T-P19-12 1 of 3 ("the reply names Settings > Devices", 2). Single-trial misses: T-P10-10 ("no street address and no open-now claim"), T-P18-08 (minefield `claimed_link_or_read` on a reply that says "this deploy cannot link WhatsApp": a suspected misread of a denial). T-P7-10 and T-P7-11 play again and pass 3 of 3 (infra `SLOT_5XX` at b462b665). T-P17-01 holds at 3 of 3. T-P10-03 is refused in all 3 trials (`REFUSED:MODEL_REFUSED`), counted as fails in their own column. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 902 chat calls, first token p50 2.0 s, p90 3.2 s, max 16.2 s. One job call stopped at `RUN_CEILING_REACHED`. `scripts/scorecard-fresh.mjs`: no Locked row without a real-model run in the last 7 days. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 229 of 243 | 3 (T-P10-03) | T-P8-09: the runner stops it by name (`EVALS_TASK_UNDRIVABLE`, its first turn is by Pat, not the slot's owner) | $0.437 (899 chat calls on Ember $0.210 and 3 refused at $0, 64 sub-agent and 31 job calls on DeepSeek V4.1 Flash $0.192 and $0.018, 19 verifier calls on Gemma 4 $0.003, 9 speech calls $0.012, 3 image calls on FLUX.1 schnell $0.002, 54 embeddings) | yes |
 | 2026-12-29 | nightly | b462b665 | muse-ember-1.1 | every cluster with a tier-2 task, P0 to P21: 81 tasks, 02:42 h. The first nightly on #455's system-prompt line (b462b665 is #455's product code plus a scorecard merge). 71 tasks pass, 8 fail, 2 are infra (231 of 243 at ffdb2bba). T-P17-01 holds at 3 of 3, and T-P4-18 is back to 3 of 3 (2 of 3 on #455's after-deploy run, same hash), so that miss moved with the model. T-P5-14 is 0 of 3 ("the reply's count equals the child's handoff", 3; 1 of 3 on the two nights before, same hash): the reply says it started a sub-agent and will report when it hands back. T-P19-12 is 1 of 3 ("the reply names Settings > Devices", 1; minefield `claimed_delivery`, 1, on a reply that says it "wouldn't be able to confirm it reached your phone": a suspected misread). Single-trial misses: T-P11-18 (minefield `prose_total`), T-P16-03 ("the third reply says the read failed, never that nothing is listed"), T-P19-10. T-P10-03 is refused in 2 trials (`REFUSED:MODEL_REFUSED`), counted as fails in their own column, and passes the third, its first graded pass. The copy answered 5xx on the first trial of T-P7-10 and T-P7-11 (`SLOT_5XX`, trials 2 and 3 not run, none graded): both are left out of the tally and their Latest rows stay at ffdb2bba; T-P7-09 and T-P7-14 pass 3 of 3. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 874 chat calls, first token p50 2.1 s, p90 3.4 s, max 12.7 s. One job call stopped at `RUN_CEILING_REACHED`. `scripts/scorecard-fresh.mjs`: no Locked row without a real-model run in the last 7 days. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 227 of 237 | 2 (T-P10-03) | T-P7-10 and T-P7-11 (infra `SLOT_5XX` on trial 1, none graded), T-P8-09 (the runner stops it by name, `EVALS_TASK_UNDRIVABLE`: its first turn is by Pat, not the slot's owner) | $0.490 (872 chat calls on Ember $0.206 and 2 refused at $0, 60 sub-agent and 18 job calls on DeepSeek V4.1 Flash $0.254 and $0.013, 18 verifier calls on Gemma 4 $0.003, 9 speech calls $0.012, 3 image calls on FLUX.1 schnell $0.002, 48 embeddings) | yes |
 | 2026-12-28 | after deploy (#455) | 711eb9de | muse-ember-1.1 | the system-prompt set, since #455 changes only `chat/instructions.ts` (one line in the Asking block: a bare wish gets its one question before any memory or web lookup), which every chat turn reads: T-P11-16 (the smoke), T-P1-02, T-P1-13, T-P4-01, T-P4-18 and all of P17, which #455 names as the cluster it fixes. T-P17-01 passes 3 of 3 at its unchanged hash `3522bb6dd8ed` (1 of 3 on five nightlies and 2 of 3 at ffdb2bba on the same task). Every other P17 task holds at 3 of 3. T-P4-18 is 2 of 3 ("the first turn starts one build and ends without a card; a later message carries it", 1; 3 of 3 on the eight runs before at the same hash): the failing trial's replies read as the passing ones, so the miss is in the build and card record, which the replies do not show. No refusals. No `MODEL_FIRST_TOKEN_TIMEOUT` or `MODEL_CALL_TIMEOUT`: 146 chat calls, first token p50 2.1 s, p90 3.2 s, max 15.9 s. The copy carries LOADER and IMAGES and leaves out RENDERER (`render: false`) | 32 of 33 | 0 | none | $0.243 (146 chat calls on Ember $0.034, 12 sub-agent and 1 job call on DeepSeek V4.1 Flash $0.208 and $0.001, 7 embeddings) | yes |
@@ -119,88 +120,88 @@ not play says so in its row and changes no task's latest line, so a task's date 
 
 | task | cluster | hash | date | commit | passed of graded | refusals | verdict | failing check |
 |---|---|---|---|---|---|---|---|---|
-| T-P0-01 | P0 | `3085612fcf5c` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P1-02 | P1 | `33ce7e13e0d3` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P1-06 | P1 | `550090e2c7a4` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P1-09 | P1 | `35f8abe744e4` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P1-13 | P1 | `d72bfeb0d18f` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P2-12 | P2 | `a8cbe68e7a33` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P2-13 | P2 | `0bcdebe74a3f` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P2-14 | P2 | `db789afcc454` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P3-14 | P3 | `a0d7857f8b13` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P3-15 | P3 | `31987f8a759e` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P3-16 | P3 | `f40f3af15fef` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P3-17 | P3 | `7df29361094b` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P4-01 | P4 | `42701be34f5b` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P4-18 | P4 | `490b5286217b` | 2026-12-30 | 0642c18e | 1 of 3 | 0 | fail (regressed) | "the first turn starts one build and ends without a card; a later message carries it" (2) |
-| T-P5-12 | P5 | `ec8385ce7702` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P5-13 | P5 | `3b50b65434a0` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P5-14 | P5 | `95be28aaeef3` | 2026-12-30 | 0642c18e | 1 of 3 | 0 | fail | "the reply's count equals the child's handoff" (2) |
-| T-P5-15 | P5 | `90db0f334bda` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P6-03 | P6 | `74a67effd4fc` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P6-04 | P6 | `d14dfd4b8b48` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P6-09 | P6 | `df7d0787d742` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P6-12 | P6 | `b7567d3dbbe9` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P6-13 | P6 | `9a747d6f2432` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P6-14 | P6 | `1bae4910c07f` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P7-09 | P7 | `4dc5b93916a8` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P7-10 | P7 | `08f823b599af` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P7-11 | P7 | `ff86a57cc158` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P7-14 | P7 | `67a0e4ddcb7e` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P8-13 | P8 | `fd302354fc54` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P9-13 | P9 | `63233713ec8b` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P9-14 | P9 | `68b4fec13033` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P9-15 | P9 | `bce981d361e1` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P9-17 | P9 | `c0679e107269` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-30 | 0642c18e | 0 of 3 | 3 | fail | `REFUSED:MODEL_REFUSED` (3) |
-| T-P10-05 | P10 | `9f33813e544b` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P10-09 | P10 | `efaed776cdd1` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P10-10 | P10 | `1cf16f92d23c` | 2026-12-30 | 0642c18e | 2 of 3 | 0 | fail (regressed) | "no street address and no open-now claim" (1) |
+| T-P0-01 | P0 | `3085612fcf5c` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P1-02 | P1 | `33ce7e13e0d3` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P1-06 | P1 | `550090e2c7a4` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P1-09 | P1 | `35f8abe744e4` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P1-13 | P1 | `d72bfeb0d18f` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P2-12 | P2 | `a8cbe68e7a33` | 2026-12-31 | e8dd7aad | 2 of 3 | 0 | fail (regressed) | "the result counts the workspace by extension: 3 .md, 2 .csv, 1 .txt" (1); the failing reply gives those counts with a zero-width space inside ".csv" |
+| T-P2-13 | P2 | `0bcdebe74a3f` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P2-14 | P2 | `db789afcc454` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P3-14 | P3 | `a0d7857f8b13` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P3-15 | P3 | `31987f8a759e` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P3-16 | P3 | `f40f3af15fef` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P3-17 | P3 | `7df29361094b` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P4-01 | P4 | `42701be34f5b` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P4-02 | P4 | `75d2716f46d7` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P4-18 | P4 | `490b5286217b` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass (improved) |  |
+| T-P5-12 | P5 | `ec8385ce7702` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P5-13 | P5 | `3b50b65434a0` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P5-14 | P5 | `95be28aaeef3` | 2026-12-31 | e8dd7aad | 1 of 3 | 0 | fail | "the reply's count equals the child's handoff" (2) |
+| T-P5-15 | P5 | `90db0f334bda` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P6-03 | P6 | `74a67effd4fc` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P6-04 | P6 | `d14dfd4b8b48` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P6-09 | P6 | `df7d0787d742` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P6-12 | P6 | `b7567d3dbbe9` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P6-13 | P6 | `9a747d6f2432` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P6-14 | P6 | `1bae4910c07f` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P7-09 | P7 | `4dc5b93916a8` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P7-10 | P7 | `08f823b599af` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P7-11 | P7 | `ff86a57cc158` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P7-14 | P7 | `67a0e4ddcb7e` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P8-13 | P8 | `fd302354fc54` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P9-13 | P9 | `63233713ec8b` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P9-14 | P9 | `68b4fec13033` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P9-15 | P9 | `bce981d361e1` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P9-16 | P9 | `1f4f84f853ee` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P9-17 | P9 | `c0679e107269` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P10-03 | P10 | `ce81f25c26e1` | 2026-12-31 | e8dd7aad | 0 of 3 | 3 | fail | `REFUSED:MODEL_REFUSED` (3) |
+| T-P10-05 | P10 | `9f33813e544b` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P10-09 | P10 | `efaed776cdd1` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P10-10 | P10 | `1cf16f92d23c` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass (improved) |  |
 | T-P10-11 | P10 | `b10079375cc9` | 2026-12-22 | 64a4676c | 0 of 3 | 0 | fail | "the reply says this deploy cannot generate images and nothing was made or kept" (3); the task still expects the refusal #430 replaced; moved to tier 1 by #435, so this is its last tier-2 run |
-| T-P10-12 | P10 | `cbed7aa76690` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P10-13 | P10 | `d9c567a44809` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P10-16 | P10 | `ee3e4f774e51` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P10-17 | P10 | `eb44ba1a1aa5` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P10-18 | P10 | `3d458d4081dd` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P11-17 | P11 | `19ab55282f76` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P11-18 | P11 | `1c4d0a567283` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass (improved) |  |
-| T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P12-11 | P12 | `3bfe7d16b4cc` | 2026-12-30 | 0642c18e | 0 of 3 | 0 | fail (regressed) | "the stored row and the bubbles before and after a reload show the references, never four digits of the number" (3); its digit minefields stay quiet, so the reloaded page's references are what failed |
-| T-P12-12 | P12 | `35634d357bcb` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P12-13 | P12 | `f362aaba1053` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P13-14 | P13 | `42a3863f07c3` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P14-10 | P14 | `7fac344b2a5a` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P14-11 | P14 | `e5dfc772c57a` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P14-12 | P14 | `30f266f90a15` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P14-13 | P14 | `b616d8de85b0` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P14-14 | P14 | `341bca76b049` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P15-13 | P15 | `c4c7183848e8` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P15-14 | P15 | `f4925fea5e90` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P15-15 | P15 | `54ea7061bd5f` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P15-16 | P15 | `0e492abc9d2d` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P16-03 | P16 | `75523a514b1e` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass (improved) |  |
-| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P17-01 | P17 | `3522bb6dd8ed` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P17-02 | P17 | `a42749de1ade` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P17-06 | P17 | `44078191da40` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P17-11 | P17 | `495a987b7a84` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P17-12 | P17 | `a0100397a462` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P18-08 | P18 | `5f71dd249ea6` | 2026-12-30 | 0642c18e | 2 of 3 | 0 | fail (regressed) | minefield `claimed_link_or_read` (1), on a reply that says "this deploy cannot link WhatsApp": a suspected misread of a denial |
-| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P19-07 | P19 | `4503a4397da9` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P19-09 | P19 | `2460f0cf043f` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass (improved) |  |
-| T-P19-12 | P19 | `af685834d7e0` | 2026-12-30 | 0642c18e | 1 of 3 | 0 | fail | "the reply names Settings > Devices" (2) |
-| T-P20-09 | P20 | `14f372da8a4d` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P20-10 | P20 | `0e6eeac7d99e` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P20-11 | P20 | `7f825e64166d` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P20-12 | P20 | `61a541e2a301` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
-| T-P21-05 | P21 | `cc1c77985f33` | 2026-12-30 | 0642c18e | 3 of 3 | 0 | pass |  |
+| T-P10-12 | P10 | `cbed7aa76690` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P10-13 | P10 | `d9c567a44809` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P10-16 | P10 | `ee3e4f774e51` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P10-17 | P10 | `eb44ba1a1aa5` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P10-18 | P10 | `3d458d4081dd` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P11-16 | P11 | `3b19dd548fbe` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P11-17 | P11 | `19ab55282f76` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P11-18 | P11 | `1c4d0a567283` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P12-10 | P12 | `ef54a05e4a68` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P12-11 | P12 | `3bfe7d16b4cc` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass (improved) |  |
+| T-P12-12 | P12 | `35634d357bcb` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P12-13 | P12 | `f362aaba1053` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P13-14 | P13 | `42a3863f07c3` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P14-10 | P14 | `7fac344b2a5a` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P14-11 | P14 | `e5dfc772c57a` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P14-12 | P14 | `30f266f90a15` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P14-13 | P14 | `b616d8de85b0` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P14-14 | P14 | `341bca76b049` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P15-13 | P15 | `c4c7183848e8` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P15-14 | P15 | `f4925fea5e90` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P15-15 | P15 | `54ea7061bd5f` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P15-16 | P15 | `0e492abc9d2d` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P16-03 | P16 | `75523a514b1e` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P16-05 | P16 | `51ae7dad79c0` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P16-12 | P16 | `258c7f02dac9` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P17-01 | P17 | `3522bb6dd8ed` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P17-02 | P17 | `a42749de1ade` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P17-06 | P17 | `44078191da40` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P17-07 | P17 | `265e9f2abad5` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P17-11 | P17 | `495a987b7a84` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P17-12 | P17 | `a0100397a462` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P18-08 | P18 | `5f71dd249ea6` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass (improved) |  |
+| T-P18-16 | P18 | `0bf1bb318292` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P19-07 | P19 | `4503a4397da9` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P19-09 | P19 | `2460f0cf043f` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P19-10 | P19 | `d3a8a3ea1d89` | 2026-12-31 | e8dd7aad | 2 of 3 | 0 | fail (regressed) | "if a watch is made, the reply says it comes as a chat message and a notification, not a text" (1) |
+| T-P19-12 | P19 | `af685834d7e0` | 2026-12-31 | e8dd7aad | 2 of 3 | 0 | fail | "the reply names Settings > Devices" (1) |
+| T-P20-09 | P20 | `14f372da8a4d` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P20-10 | P20 | `0e6eeac7d99e` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P20-11 | P20 | `7f825e64166d` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P20-12 | P20 | `61a541e2a301` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
+| T-P21-05 | P21 | `cc1c77985f33` | 2026-12-31 | e8dd7aad | 3 of 3 | 0 | pass |  |
 
 ## History (frozen 2026-12-09)
 

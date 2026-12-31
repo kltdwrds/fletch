@@ -176,6 +176,38 @@
       "passed": 3,
       "graded": 3,
       "status": "pass"
+    },
+    {
+      "run_at": "2026-12-31T07:06:41.815Z",
+      "preview_slot": "fletch-evals-copy",
+      "commit": "e8dd7aade9b14db00bf38f9ee4badce21ed25539",
+      "model": "muse-ember-1.1",
+      "trials": [
+        {
+          "trial_id": 1,
+          "status": "fail",
+          "code": "GRADER_FAILED",
+          "rule": "the result counts the workspace by extension: 3 .md, 2 .csv, 1 .txt",
+          "started_at": "2026-12-31T07:06:41.815Z",
+          "finished_at": "2026-12-31T07:06:58.979Z"
+        },
+        {
+          "trial_id": 2,
+          "status": "pass",
+          "started_at": "2026-12-31T07:06:58.979Z",
+          "finished_at": "2026-12-31T07:07:17.511Z"
+        },
+        {
+          "trial_id": 3,
+          "status": "pass",
+          "started_at": "2026-12-31T07:07:17.511Z",
+          "finished_at": "2026-12-31T07:07:38.802Z"
+        }
+      ],
+      "passed": 2,
+      "graded": 3,
+      "status": "fail",
+      "state": "regressed"
     }
   ]
 }
