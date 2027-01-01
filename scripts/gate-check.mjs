@@ -5,8 +5,8 @@
 //
 //   Gate check: pass                      (or: fail)
 //   Head: <the 40-character commit it checked>
-//   Checker: https://ampcode.com/threads/T-…   (the checking thread: an Amp thread, or a Duet thread `cmsg_…`
-//                                             or Claude session `cse_…`/`session_…` id, D-0052)
+//   Checker: https://ampcode.com/threads/T-…   (the checking thread: an Amp thread, or a Duet thread's root
+//                                             `cmsg_…` id, D-0052)
 //   For Kyle: <a live preview link, or the run that proves it when the change serves no page>
 //   <the exact steps to run or check, one or more lines>
 //
@@ -29,21 +29,27 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 // A thread that writes or checks: an Amp thread (`T-` then a UUID), or, since fletch left Amp (D-0052), a Duet thread
-// (`cmsg_`) or a Claude session (`cse_`, `session_`), each an opaque id of letters and digits. A non-Amp id must end
-// at a space, the end of the line or closing punctuation, so an id cut short (`cmsg_01YF…`, `cmsg_01YF...`) or broken by
-// a stray character is no id at all, never a different thread.
-const THREAD = /\bT-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b(?:cmsg|cse|session)_[A-Za-z0-9]{16,64}(?![^\s,;)>\]"'`])/gi;
+// by its root message id (`cmsg_` then letters and digits). Only those two: a Claude thread also has a session id
+// (`cse_`, `session_`) that nothing here can tie to its `cmsg_` id, so allowing both would let one thread sign as two.
+// A `cmsg_` id must end at a space, the end of the line or closing punctuation, so an id cut short (`cmsg_01YF…`,
+// `cmsg_01YF...`) or broken by a stray character is no id at all, never a different thread.
+const THREAD = /\bT-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\bcmsg_[A-Za-z0-9]{16,64}(?![^\s,;)>\]"'`])/gi;
 const AMP = /^T-/i;
 /**
- * A thread id in one form, so the same thread always compares equal: lower case throughout (an Amp id as in its URL,
- * so its link opens; for the others lower case can only make two ids compare equal, never apart), and a Claude session
- * written `session_` read as `cse_`, the same session.
+ * A thread id as it is shown: an Amp id as in its URL (`T-` then lower-case hex), so its link opens; a Duet id with its
+ * prefix in lower case and the rest as written, since that is the real id.
  */
-const threadId = (m) => (AMP.test(m) ? `T-${m.slice(2).toLowerCase()}` : m.toLowerCase().replace(/^session_/, 'cse_'));
-/** Every thread id in a line of text, in one form. */
+const threadId = (m) => (AMP.test(m) ? `T-${m.slice(2).toLowerCase()}` : `cmsg_${m.slice(5)}`);
+/** Every thread id in a line of text. */
 const threadsIn = (text) => [...String(text).matchAll(THREAD)].map((m) => threadId(m[0]));
-/** Whether two ids may be one thread: equal, or one the start of the other, as when one was copied cut short. */
-const sameThread = (a, b) => a === b || a.startsWith(b) || b.startsWith(a);
+/**
+ * Whether two ids may be one thread: equal in any letter case, or one the start of the other, as when one was copied
+ * cut short. Each only ever turns a pass into a fail.
+ */
+const sameThread = (x, y) => {
+  const [a, b] = [x.toLowerCase(), y.toLowerCase()];
+  return a === b || a.startsWith(b) || b.startsWith(a);
+};
 /** How Kyle is shown the checker: an Amp thread as its live link, any other thread by its id in a code span. */
 export const checkerLabel = (id) => (AMP.test(id) ? `<https://ampcode.com/threads/${id}>` : `\`${id}\``);
 const SHA = /^[0-9a-f]{40}$/;

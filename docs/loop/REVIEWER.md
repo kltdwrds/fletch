@@ -29,7 +29,7 @@ first line is the verdict (`scripts/gate-check.mjs` reads it):
 ```
 Gate check: pass
 Head: <the 40-character head commit checked>
-Checker: https://ampcode.com/threads/T-…   (this thread)
+Checker: cmsg_…   (this thread's root message id, or an Amp thread's https://ampcode.com/threads/T-…)
 For Kyle: <a live preview link, or the run that proves it when the change serves no page; the link alone>
 <the exact steps to run or check>
 ```
@@ -43,7 +43,8 @@ Then, on a pass, it applies the `gate-change` label; the label is what runs gate
 off and needs a new check. On a fail, post `Gate check: fail` with the findings and remove the label if it is on:
 a comment reruns nothing, and removing the label is what makes gate-guard read the fail. To rerun gate-guard with the
 label already on, remove it and add it again; a re-run of the old job reads the old event. Every commit on the PR must
-name its thread on a trailer line (`Thread:`, `Amp-Thread-ID:` or `Amp-Thread:`), or the check fails as `GATE_CHECK_AUTHOR_UNKNOWN`,
+name its thread on a trailer line (`Thread:`, `Amp-Thread-ID:` or `Amp-Thread:`), by a Duet thread's root `cmsg_` id or an
+Amp thread's `T-` id (D-0052; a Claude session id names no thread), or the check fails as `GATE_CHECK_AUTHOR_UNKNOWN`,
 so bring a gated PR level with main by rebasing it, never with GitHub's "Update branch", whose merge commit names no
 thread. The checker's thread is
 its own word, since every agent posts as the owner (D-0045); name your own thread, never another.
