@@ -5,7 +5,8 @@
 //
 //   Gate check: pass                      (or: fail)
 //   Head: <the 40-character commit it checked>
-//   Checker: https://ampcode.com/threads/T-…   (the checking thread)
+//   Checker: https://ampcode.com/threads/T-…   (the checking thread: an Amp thread, or a Duet thread's root
+//                                             `cmsg_…` id, D-0052)
 //   For Kyle: <a live preview link, or the run that proves it when the change serves no page>
 //   <the exact steps to run or check, one or more lines>
 //
@@ -27,9 +28,30 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const THREAD = /T-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
-/** A thread id as Amp writes it in a thread's URL (`T-` then lower-case hex), so the same thread compares equal and its link opens. */
-const threadId = (m) => `T-${m.slice(2).toLowerCase()}`;
+// A thread that writes or checks: an Amp thread (`T-` then a UUID), or, since fletch left Amp (D-0052), a Duet thread
+// by its root message id (`cmsg_` then letters and digits). Only those two: a Claude thread also has a session id
+// (`cse_`, `session_`) that nothing here can tie to its `cmsg_` id, so allowing both would let one thread sign as two.
+// A `cmsg_` id must end at a space, the end of the line or closing punctuation, so an id cut short (`cmsg_01YF…`,
+// `cmsg_01YF...`) or broken by a stray character is no id at all, never a different thread.
+const THREAD = /\bT-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\bcmsg_[A-Za-z0-9]{16,64}(?![^\s,;)>\]"'`])/gi;
+const AMP = /^T-/i;
+/**
+ * A thread id as it is shown: an Amp id as in its URL (`T-` then lower-case hex), so its link opens; a Duet id with its
+ * prefix in lower case and the rest as written, since that is the real id.
+ */
+const threadId = (m) => (AMP.test(m) ? `T-${m.slice(2).toLowerCase()}` : `cmsg_${m.slice(5)}`);
+/** Every thread id in a line of text. */
+const threadsIn = (text) => [...String(text).matchAll(THREAD)].map((m) => threadId(m[0]));
+/**
+ * Whether two ids may be one thread: equal in any letter case, or one the start of the other, as when one was copied
+ * cut short. Each only ever turns a pass into a fail.
+ */
+const sameThread = (x, y) => {
+  const [a, b] = [x.toLowerCase(), y.toLowerCase()];
+  return a === b || a.startsWith(b) || b.startsWith(a);
+};
+/** How Kyle is shown the checker: an Amp thread as its live link, any other thread by its id in a code span. */
+export const checkerLabel = (id) => (AMP.test(id) ? `<https://ampcode.com/threads/${id}>` : `\`${id}\``);
 const SHA = /^[0-9a-f]{40}$/;
 /**
  * Kyle's link: https, then a host of dotted names with nothing before it (no `user@`), an optional port, and a path,
@@ -71,7 +93,7 @@ export function parseCheck(body) {
   return {
     pass: first[1].toLowerCase() === 'pass',
     head: head && SHA.test(head) ? head : null,
-    checker: ((m) => (m ? threadId(m[0]) : null))(THREAD.exec(field('checker').v ?? '')),
+    checker: threadsIn(field('checker').v ?? '')[0] ?? null,
     link: linkOf(kyle.v),
     steps: kyle.i < 0 ? '' : lines.slice(kyle.i + 1).join('\n').trim(),
   };
@@ -82,8 +104,7 @@ export function authorThreads(log) {
   const ids = new Set();
   for (const line of String(log).split('\n')) {
     if (!/^\s*(?:thread|amp-thread-id|amp-thread)\s*:/i.test(line)) continue;
-    const m = THREAD.exec(line);
-    if (m) ids.add(threadId(m[0]));
+    for (const id of threadsIn(line)) ids.add(id);
   }
   return ids;
 }
@@ -120,7 +141,7 @@ export function secondCheck({ comments, owner, head, authors, unmarked = [] }) {
   if (unmarked.length > 0 || authors.size === 0) {
     return no('GATE_CHECK_AUTHOR_UNKNOWN', unmarked.length ? `commit ${unmarked.join(', ')} names no thread on a Thread: or Amp-Thread-ID: trailer` : 'no commit names its thread');
   }
-  if (authors.has(check.checker)) return no('GATE_CHECK_SELF', `the checker ${check.checker} wrote commits on this pull request`);
+  if ([...authors].some((a) => sameThread(a, check.checker))) return no('GATE_CHECK_SELF', `the checker ${check.checker} wrote commits on this pull request`);
   if (!check.link) return no('GATE_CHECK_NO_LINK', 'the check gives Kyle no https link on its For Kyle line');
   if (!check.steps) return no('GATE_CHECK_NO_STEPS', 'the check gives Kyle no steps under its For Kyle line');
   return { ok: true, code: null, why: `checked by ${check.checker}`, check };
@@ -191,7 +212,7 @@ export function notify({ repo, pr, sha, io = realIo }) {
   const lines = [`#${pr} merged as ${sha}: \`${title}\``, ''];
   if (found.ok) {
     const steps = found.check.steps.length > MAX_STEPS ? `${found.check.steps.slice(0, MAX_STEPS)}\n[cut at ${MAX_STEPS} characters: read the rest on the pull request]` : found.check.steps;
-    lines.push(`Checked by the thread its check names, <https://ampcode.com/threads/${found.check.checker}>. Every agent posts as your login, so that name is the thread's own word. Look at: <${found.check.link}>`, '', 'Steps, as the check gave them:', '', fenced(steps));
+    lines.push(`Checked by the thread its check names, ${checkerLabel(found.check.checker)}. Every agent posts as your login, so that name is the thread's own word. Look at: <${found.check.link}>`, '', 'Steps, as the check gave them:', '', fenced(steps));
   } else lines.push(`It merged without a passing second check on its last head (${found.code}). Look at it first.`);
   // Only the issue this workflow's bot opened: an issue anyone else wrote, marker and title included, is not Kyle's.
   const open = JSON.parse(io.gh(['issue', 'list', '--repo', repo, '--state', 'open', '--limit', '500', '--json', 'number,title,body,author']));

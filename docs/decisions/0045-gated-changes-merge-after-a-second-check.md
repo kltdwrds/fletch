@@ -18,7 +18,7 @@ label goes back to Kyle alone.
 ## Context
 
 Every agent acts on GitHub as the repository's owner, so GitHub's login cannot tell a PR's author from its checker.
-The checker is told apart by thread: the commits name their threads on trailer lines (`Thread:`, `Amp-Thread-ID:` or
+The checker is told apart by thread (an Amp thread, or since D-0052 a Duet thread's root `cmsg_` id): the commits name their threads on trailer lines (`Thread:`, `Amp-Thread-ID:` or
 `Amp-Thread:`), and the check names its own.
 
 ## What it holds, and what it does not

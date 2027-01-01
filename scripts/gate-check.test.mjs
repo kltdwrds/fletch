@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { authorThreads, commitThreads, fenced, KYLE_MARKER, KYLE_TITLE, linkOf, MAX_LINK, MAX_STEPS, notify, parseArgs, parseCheck, secondCheck, verify } from './gate-check.mjs';
+import { authorThreads, checkerLabel, commitThreads, fenced, KYLE_MARKER, KYLE_TITLE, linkOf, MAX_LINK, MAX_STEPS, notify, parseArgs, parseCheck, secondCheck, verify } from './gate-check.mjs';
 import { PROTECTED } from './gate-guard.mjs';
 
 const HEAD = 'a'.repeat(40);
@@ -207,6 +207,39 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     };
     notify({ repo: 'o/r', pr: '7', sha: OLD, io: paged });
     assert.deepEqual([pages.length, /GATE_CHECK_AUTHOR_UNKNOWN/.test(io.posted)], [2, true]);
+  });
+
+  it('tells apart Duet threads as well as Amp threads, since fletch left Amp (D-0052)', () => {
+    const DUET_AUTHOR = 'cmsg_01YFn73Mt4CZ83R5y3thi1Kr1eLEYgKXDCX4LUqKzssqUr';
+    const DUET_CHECKER = 'cmsg_01YFn73Mt4CZ83R5y3thi1KrZZZZZZZZZZZZZZZZZZZZ';
+    const log = `feat: x\n\nThread: ${DUET_AUTHOR}\n\nfix: y\n\nThread: https://x.example/${DUET_CHECKER}, CMSG_AAAAAAAAAAAAAAAAAAAA\n`;
+    assert.deepEqual([...authorThreads(log)], [DUET_AUTHOR, DUET_CHECKER, 'cmsg_AAAAAAAAAAAAAAAAAAAA'], 'every id on a trailer line, as written');
+    const run = (checker, a) => secondCheck({ comments: [{ login: 'o', body: check({ checker }) }], owner: 'o', head: HEAD, authors: authorThreads(a.map((t) => `Thread: ${t}`).join('\n')), unmarked: [] });
+    assert.equal(run(DUET_CHECKER, [DUET_AUTHOR]).ok, true, 'another Duet thread checks a Duet thread');
+    assert.equal(run(CHECKER, [DUET_AUTHOR]).ok, true, 'an Amp thread still checks');
+    assert.equal(run(DUET_AUTHOR, [DUET_AUTHOR]).code, 'GATE_CHECK_SELF');
+    assert.equal(run(DUET_AUTHOR.toLowerCase(), [DUET_AUTHOR]).code, 'GATE_CHECK_SELF', 'in any letter case');
+    // A Claude thread also has a session id that cannot be tied to its cmsg_ id, so a session id is no thread here:
+    // the author cannot pass its own work by signing the check with its session.
+    assert.equal(run('cse_012VnHfcjVBzYLPhEMWD2Kng', [DUET_AUTHOR]).code, 'GATE_CHECK_NO_CHECKER', 'a cse_ session id is no checker');
+    assert.equal(run('session_012VnHfcjVBzYLPhEMWD2Kng', [DUET_AUTHOR]).code, 'GATE_CHECK_NO_CHECKER', 'a session_ id is no checker');
+    assert.equal(run(DUET_CHECKER, ['cse_012VnHfcjVBzYLPhEMWD2Kng']).code, 'GATE_CHECK_AUTHOR_UNKNOWN', 'a commit naming only a session names no thread');
+    for (const cut of [`${DUET_AUTHOR.slice(0, 30)}…`, `${DUET_AUTHOR.slice(0, 30)}...`, `${DUET_AUTHOR.slice(0, 30)}-${DUET_AUTHOR.slice(30)}`, `${DUET_AUTHOR.slice(0, 30)}\u212A`]) {
+      assert.equal(run(cut, [DUET_AUTHOR]).code, 'GATE_CHECK_NO_CHECKER', `an id cut short is no id: ${cut}`);
+    }
+    assert.equal(run(DUET_AUTHOR.slice(0, 24), [DUET_AUTHOR]).code, 'GATE_CHECK_SELF', 'an id that starts another may be the same thread');
+    assert.equal(run(DUET_CHECKER, [`${DUET_AUTHOR.slice(0, 30)}…`]).code, 'GATE_CHECK_AUTHOR_UNKNOWN', 'a commit whose id is cut short names no thread');
+    assert.equal(run('cmsg_short', [DUET_AUTHOR]).code, 'GATE_CHECK_NO_CHECKER', 'too short to be an id');
+    assert.equal(run(`xcmsg_${DUET_AUTHOR.slice(5)}`, [DUET_AUTHOR]).code, 'GATE_CHECK_NO_CHECKER', 'inside a longer word is no id');
+    assert.equal(parseCheck(check({ checker: `CMSG_${DUET_CHECKER.slice(5)}` })).checker, DUET_CHECKER, 'the id keeps its own case');
+    assert.equal(checkerLabel(CHECKER), `<https://ampcode.com/threads/${CHECKER}>`);
+    assert.equal(checkerLabel(DUET_CHECKER), `\`${DUET_CHECKER}\``, 'no link for an id with no public page');
+  });
+
+  it('shows Kyle a Duet checker by its real id, in its own case', () => {
+    const DUET = 'cmsg_01YFn73Mt4CZ83R5y3thi1KrZZZZZZZZZZZZZZZZZZZZ';
+    const line = told(check({ checker: DUET })).posted.split('\n').find((l) => l.startsWith('Checked by'));
+    assert.ok(line.startsWith(`Checked by the thread its check names, \`${DUET}\`. `), line);
   });
 
   it('gives Kyle a checker link that opens the checking thread, however the check wrote its id', () => {

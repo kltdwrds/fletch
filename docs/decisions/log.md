@@ -292,3 +292,6 @@ Entries from before November 2026 are in `log-2026-10.md` (moved whole on 2026-1
   `RUNNER_REPOSITORY_INVALID` before any card. A start is not idempotent at the runner, so the tool's description tells
   the model never to start the same task twice; the card already runs it at most once. Rejected: sending `agentMode`
   or `project` (the runner picks Claude Code and finds the project from the repository).
+- 2027-01-01, D-0052: fletch's checks leave Amp. A commit's `Thread:` trailer and a check's `Checker:` line may name a
+  Duet thread by its root `cmsg_` id as well as an Amp thread (not a Claude session id, which could not be tied to
+  its thread); Kyle's notice names a Duet checker by its id. The change to the check merges once by Kyle's bypass, since main's check reads only Amp ids.
