@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { authorThreads, commitThreads, fenced, KYLE_MARKER, KYLE_TITLE, linkOf, MAX_LINK, MAX_STEPS, notify, parseArgs, parseCheck, secondCheck, verify } from './gate-check.mjs';
+import { authorThreads, checkerLabel, commitThreads, fenced, KYLE_MARKER, KYLE_TITLE, linkOf, MAX_LINK, MAX_STEPS, notify, parseArgs, parseCheck, secondCheck, verify } from './gate-check.mjs';
 import { PROTECTED } from './gate-guard.mjs';
 
 const HEAD = 'a'.repeat(40);
@@ -207,6 +207,23 @@ describe('[F33] the second check on a gated pull request (D-0045)', () => {
     };
     notify({ repo: 'o/r', pr: '7', sha: OLD, io: paged });
     assert.deepEqual([pages.length, /GATE_CHECK_AUTHOR_UNKNOWN/.test(io.posted)], [2, true]);
+  });
+
+  it('tells apart Duet threads and Claude sessions as well as Amp threads, since fletch left Amp (D-0052)', () => {
+    const DUET_AUTHOR = 'cmsg_01YFn73Mt4CZ83R5y3thi1Kr1eLEYgKXDCX4LUqKzssqUr';
+    const DUET_CHECKER = 'cmsg_01YFn73Mt4CZ83R5y3thi1KrZZZZZZZZZZZZZZZZZZZZ';
+    const log = `feat: x\n\nThread: ${DUET_AUTHOR}\n\nfix: y\n\nThread: https://claude.ai/code/session_011CUabcdefghijklmnop\n`;
+    assert.deepEqual([...authorThreads(log)], [DUET_AUTHOR, 'session_011CUabcdefghijklmnop']);
+    const run = (checker, a) => secondCheck({ comments: [{ login: 'o', body: check({ checker }) }], owner: 'o', head: HEAD, authors: new Set(a), unmarked: [] });
+    assert.equal(run(DUET_CHECKER, [DUET_AUTHOR]).ok, true, 'another Duet thread checks a Duet thread');
+    assert.equal(run(DUET_AUTHOR, [DUET_AUTHOR]).code, 'GATE_CHECK_SELF');
+    assert.equal(run(`CMSG_${DUET_AUTHOR.slice(5)}`, [DUET_AUTHOR]).code, 'GATE_CHECK_SELF', 'the prefix in any case');
+    assert.equal(run(`cmsg_${DUET_AUTHOR.slice(5).toLowerCase()}`, [DUET_AUTHOR]).ok, true, 'the id after the prefix is case-sensitive');
+    assert.equal(run(CHECKER, [DUET_AUTHOR]).ok, true, 'an Amp thread still checks');
+    assert.equal(run('cmsg_short', [DUET_AUTHOR]).code, 'GATE_CHECK_NO_CHECKER', 'too short to be an id');
+    assert.equal(run(`xcmsg_${DUET_AUTHOR.slice(5)}`, [DUET_AUTHOR]).code, 'GATE_CHECK_NO_CHECKER', 'inside a longer word is no id');
+    assert.equal(checkerLabel(CHECKER), `<https://ampcode.com/threads/${CHECKER}>`);
+    assert.equal(checkerLabel(DUET_CHECKER), `\`${DUET_CHECKER}\``, 'no link for an id with no public page');
   });
 
   it('gives Kyle a checker link that opens the checking thread, however the check wrote its id', () => {
