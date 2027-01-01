@@ -17,9 +17,14 @@ Amp checker.
 
 ## What changes
 
-- `THREAD` in `scripts/gate-check.mjs` reads the three new kinds of id, 16 to 64 letters and digits after the prefix,
-  as a whole word. An Amp id is compared in lower case, as before; the others keep their case after the prefix,
-  because those ids are case-sensitive.
+- `THREAD` in `scripts/gate-check.mjs` reads the three new kinds of id, 16 to 64 letters and digits after the prefix.
+  A non-Amp id must end at a space, the end of the line or closing punctuation: an id cut short (`cmsg_01YF…`) or
+  broken by a stray character is no id, so a check naming one fails and a commit naming one names no thread.
+- Every id is compared in lower case, a session's `session_` is read as `cse_`, and a checker whose id starts an
+  author's id (or the other way round) counts as that author. Each of these can only turn a pass into a fail.
+- Every id on a trailer line counts as an author, not only the first.
+- A Duet thread writes its thread's root `cmsg_` id, on its commits and on its check, so the same thread is always
+  written the same way.
 - Kyle's notice links an Amp checker to its thread as before; any other checker has no public page, so the notice
   names its id in a code span.
 

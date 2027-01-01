@@ -29,15 +29,21 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 // A thread that writes or checks: an Amp thread (`T-` then a UUID), or, since fletch left Amp (D-0052), a Duet thread
-// (`cmsg_`) or a Claude session (`cse_`, `session_`), each an opaque id of letters and digits. \b keeps a longer word
-// from being read as one.
-const THREAD = /\bT-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b(?:cmsg|cse|session)_[A-Za-z0-9]{16,64}\b/i;
+// (`cmsg_`) or a Claude session (`cse_`, `session_`), each an opaque id of letters and digits. A non-Amp id must end
+// at a space, the end of the line or closing punctuation, so an id cut short (`cmsg_01YF…`, `cmsg_01YF...`) or broken by
+// a stray character is no id at all, never a different thread.
+const THREAD = /\bT-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b(?:cmsg|cse|session)_[A-Za-z0-9]{16,64}(?![^\s,;)>\]"'`])/gi;
 const AMP = /^T-/i;
 /**
- * A thread id as its home writes it: an Amp id as in its URL (`T-` then lower-case hex), so the same thread compares
- * equal and its link opens; any other id as written, with its prefix in lower case, since those ids are case-sensitive.
+ * A thread id in one form, so the same thread always compares equal: lower case throughout (an Amp id as in its URL,
+ * so its link opens; for the others lower case can only make two ids compare equal, never apart), and a Claude session
+ * written `session_` read as `cse_`, the same session.
  */
-const threadId = (m) => (AMP.test(m) ? `T-${m.slice(2).toLowerCase()}` : m.replace(/^[A-Za-z]+_/, (p) => p.toLowerCase()));
+const threadId = (m) => (AMP.test(m) ? `T-${m.slice(2).toLowerCase()}` : m.toLowerCase().replace(/^session_/, 'cse_'));
+/** Every thread id in a line of text, in one form. */
+const threadsIn = (text) => [...String(text).matchAll(THREAD)].map((m) => threadId(m[0]));
+/** Whether two ids may be one thread: equal, or one the start of the other, as when one was copied cut short. */
+const sameThread = (a, b) => a === b || a.startsWith(b) || b.startsWith(a);
 /** How Kyle is shown the checker: an Amp thread as its live link, any other thread by its id in a code span. */
 export const checkerLabel = (id) => (AMP.test(id) ? `<https://ampcode.com/threads/${id}>` : `\`${id}\``);
 const SHA = /^[0-9a-f]{40}$/;
@@ -81,7 +87,7 @@ export function parseCheck(body) {
   return {
     pass: first[1].toLowerCase() === 'pass',
     head: head && SHA.test(head) ? head : null,
-    checker: ((m) => (m ? threadId(m[0]) : null))(THREAD.exec(field('checker').v ?? '')),
+    checker: threadsIn(field('checker').v ?? '')[0] ?? null,
     link: linkOf(kyle.v),
     steps: kyle.i < 0 ? '' : lines.slice(kyle.i + 1).join('\n').trim(),
   };
@@ -92,8 +98,7 @@ export function authorThreads(log) {
   const ids = new Set();
   for (const line of String(log).split('\n')) {
     if (!/^\s*(?:thread|amp-thread-id|amp-thread)\s*:/i.test(line)) continue;
-    const m = THREAD.exec(line);
-    if (m) ids.add(threadId(m[0]));
+    for (const id of threadsIn(line)) ids.add(id);
   }
   return ids;
 }
@@ -130,7 +135,7 @@ export function secondCheck({ comments, owner, head, authors, unmarked = [] }) {
   if (unmarked.length > 0 || authors.size === 0) {
     return no('GATE_CHECK_AUTHOR_UNKNOWN', unmarked.length ? `commit ${unmarked.join(', ')} names no thread on a Thread: or Amp-Thread-ID: trailer` : 'no commit names its thread');
   }
-  if (authors.has(check.checker)) return no('GATE_CHECK_SELF', `the checker ${check.checker} wrote commits on this pull request`);
+  if ([...authors].some((a) => sameThread(a, check.checker))) return no('GATE_CHECK_SELF', `the checker ${check.checker} wrote commits on this pull request`);
   if (!check.link) return no('GATE_CHECK_NO_LINK', 'the check gives Kyle no https link on its For Kyle line');
   if (!check.steps) return no('GATE_CHECK_NO_STEPS', 'the check gives Kyle no steps under its For Kyle line');
   return { ok: true, code: null, why: `checked by ${check.checker}`, check };
